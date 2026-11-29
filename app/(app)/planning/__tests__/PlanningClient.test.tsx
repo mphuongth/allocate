@@ -105,6 +105,57 @@ describe('PlanningClient — error vs empty on plan fetch', () => {
   })
 })
 
+describe('PlanningClient — retry gives feedback', () => {
+  // The Retry press used to leave the error card on screen, unchanged, for the
+  // whole length of the refetch — on a backend waking up from idle, many
+  // seconds. Pressing it read as "the button does nothing".
+  it('replaces the error card with the loading state as soon as Retry is pressed', async () => {
+    let call = 0
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      const u = String(url)
+      if (u.includes('/api/v1/monthly-plans?')) {
+        call += 1
+        if (call === 1) return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: 'boom' }) })
+        return new Promise(() => {}) // still in flight
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ challenge: null, days: [] }) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      render(<PlanningClient />)
+      const retry = (await screen.findAllByRole('button', { name: /Try again/i }))[0]
+      await userEvent.click(retry)
+      expect(screen.queryByTestId('planning-error-state')).not.toBeInTheDocument()
+      expect(screen.getByTestId('planning-loading')).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows the error again (not an endless skeleton) when a retry answers with a body it cannot read', async () => {
+    let call = 0
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      const u = String(url)
+      if (u.includes('/api/v1/monthly-plans?')) {
+        call += 1
+        if (call === 1) return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: 'boom' }) })
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('cut off')) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ challenge: null, days: [] }) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      render(<PlanningClient />)
+      const retry = (await screen.findAllByRole('button', { name: /Try again/i }))[0]
+      await userEvent.click(retry)
+      expect((await screen.findAllByTestId('planning-error-state')).length).toBeGreaterThan(0)
+      expect(screen.queryByTestId('planning-loading')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('PlanningClient — toast delivery', () => {
   it('surfaces a confirmation toast (via sonner) after a successful income edit', async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {

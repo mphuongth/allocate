@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslations, useLocale } from 'next-intl'
@@ -110,20 +110,32 @@ export default function PlanningClient() {
   // and let the two copies drift apart after a tick.
   const challenge = useSavingsChallenge(year, month, showToast)
 
+  // Which load is the newest. A Retry, or a month change, issues a new request
+  // while an older one may still be in flight; only the newest may write.
+  const loadSeq = useRef(0)
+
   const fetchPlan = useCallback(async (opts?: { force?: boolean }) => {
     if (opts?.force) bustPlanCache(month, year)
+    const seq = ++loadSeq.current
+    const stale = () => loadSeq.current !== seq
 
     let res: Response
+    let p
     try {
       res = await fetch(`/api/v1/monthly-plans?month=${month}&year=${year}&full=true`)
+      // Read the body inside the guard too: a response cut off mid-body (a
+      // function timing out) throws here, and an uncaught throw left the page
+      // on whatever it showed before — the skeleton after a Retry.
+      if (res.ok) p = await res.json()
     } catch {
+      if (stale()) return
       setLoadError(true)
       setLoading(false)
       return
     }
+    if (stale()) return
     if (res.ok) {
       setLoadError(false)
-      const p = await res.json()
 
       const overrideMap = new Map(
         (p.fixed_expense_overrides as Array<{ fixed_expense_id: string; monthly_amount_override_vnd: number }>)
@@ -216,7 +228,17 @@ export default function PlanningClient() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- data load; see above
   useEffect(() => { fetchPlan() }, [fetchPlan])
 
-  const refetch = useCallback(() => fetchPlan({ force: true }), [fetchPlan])
+  // Retry swaps the error card for the loading state on the press. Left on
+  // screen for the length of the refetch — many seconds while the backend wakes
+  // from idle — the error card made the button look dead. A challenge that
+  // failed to read is read again with it: the same outage took both down.
+  const { error: challengeFailed, reload: reloadChallenge } = challenge
+  const refetch = useCallback(() => {
+    setLoadError(false)
+    setLoading(true)
+    if (challengeFailed) reloadChallenge()
+    return fetchPlan({ force: true })
+  }, [fetchPlan, challengeFailed, reloadChallenge])
 
   const navigatePrev = useCallback(() => {
     const { m, y } = prevMonth(month, year)

@@ -54,9 +54,54 @@ describe('reading a month', () => {
     fetchMock.mockReturnValue(json({ error: 'boom' }, 500))
     const { result } = renderHook(() => useSavingsChallenge(2026, 9))
 
+    // Past the automatic retries below.
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.error).toBe(true)
     expect(result.current.challenge).toBeNull()
+  })
+
+  // The dashboard card is silent on a failed read — it has no retry button of
+  // its own. A read that failed once (a cold backend after the app sat idle)
+  // used to hide the card until the next full page load.
+  it('tries a failed read again on its own, and shows the month once it answers', async () => {
+    fetchMock
+      .mockReturnValueOnce(json({ error: 'boom' }, 500))
+      .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+      .mockReturnValue(json({ challenge: SEPTEMBER, days: [1] }))
+    const { result } = renderHook(() => useSavingsChallenge(2026, 9))
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    await waitFor(() => expect(result.current.challenge).toEqual(SEPTEMBER))
+    expect(result.current.error).toBe(false)
+    expect(result.current.loading).toBe(false)
+    expect(result.current.days).toEqual([1])
+  })
+
+  it('stays loading between attempts rather than flashing the error', async () => {
+    fetchMock
+      .mockReturnValueOnce(json({ error: 'boom' }, 500))
+      .mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useSavingsChallenge(2026, 9))
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(result.current.error).toBe(false)
+    expect(result.current.loading).toBe(true)
+  })
+
+  it('gives up after a few attempts, and a manual reload starts again', async () => {
+    fetchMock.mockReturnValue(json({ error: 'boom' }, 500))
+    const { result } = renderHook(() => useSavingsChallenge(2026, 9))
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    await waitFor(() => expect(result.current.error).toBe(true))
+    const attempts = fetchMock.mock.calls.length
+    expect(attempts).toBe(3)
+
+    fetchMock.mockReturnValue(json({ challenge: SEPTEMBER, days: [] }))
+    act(() => result.current.reload())
+    await waitFor(() => expect(result.current.challenge).toEqual(SEPTEMBER))
+    expect(result.current.error).toBe(false)
   })
 
   it('distinguishes a month with no challenge from one that failed', async () => {
@@ -66,6 +111,27 @@ describe('reading a month', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.error).toBe(false)
     expect(result.current.challenge).toBeNull()
+  })
+
+  it('reads a failed month again when the app comes back to the foreground', async () => {
+    fetchMock.mockReturnValue(json({ error: 'boom' }, 500))
+    const { result } = renderHook(() => useSavingsChallenge(2026, 9))
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    await waitFor(() => expect(result.current.error).toBe(true))
+
+    fetchMock.mockReturnValue(json({ challenge: SEPTEMBER, days: [2] }))
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(result.current.challenge).toEqual(SEPTEMBER))
+    expect(result.current.error).toBe(false)
+  })
+
+  it('does not re-read a month that loaded fine when the app comes back', async () => {
+    fetchMock.mockReturnValue(json({ challenge: SEPTEMBER, days: [] }))
+    const { result } = renderHook(() => useSavingsChallenge(2026, 9))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('ignores an answer for a month the user has already left', async () => {
