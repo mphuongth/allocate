@@ -68,6 +68,13 @@ export type SavingsChallengeState = {
 
 const BASE = '/api/v1/savings-challenges'
 
+// Waits before each automatic re-read of a month that failed to load. A failed
+// read is almost always the backend waking up after the app sat idle, and the
+// dashboard card has no retry button of its own: it hides on an error. Without
+// this, one slow first request hid the card until the next full page load.
+// Reads only — a write that fails is reported, never repeated on its own.
+const READ_RETRY_DELAYS_MS = [1_500, 4_000]
+
 async function refusalMessage(res: Response, fallback: string): Promise<string> {
   try {
     const body = await res.json()
@@ -107,37 +114,64 @@ export function useSavingsChallenge(
     const wanted = `${year}-${month}`
     wantedRef.current = wanted
     let cancelled = false
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     setLoading(true)
     setError(false)
 
-    fetch(`${BASE}?year=${year}&month=${month}`)
-      .then(async res => {
-        if (!res.ok) throw new Error(String(res.status))
-        return res.json()
-      })
-      .then((body: { challenge: ChallengeRow | null; days: number[] }) => {
-        if (cancelled || wantedRef.current !== wanted) return
-        setChallenge(body.challenge ?? null)
-        setPendingUnitVnd(null)
-        setDays(Array.isArray(body.days) ? body.days : [])
-        setLoading(false)
-      })
-      .catch(() => {
-        if (cancelled || wantedRef.current !== wanted) return
-        // NOT "no challenge yet": that shape offers the step picker, and
-        // offering it over a failed read invites the user to start a month they
-        // may already have started.
-        setChallenge(null)
-        setPendingUnitVnd(null)
-        setDays([])
-        setError(true)
-        setLoading(false)
-      })
+    const read = (attempt: number) => {
+      fetch(`${BASE}?year=${year}&month=${month}`)
+        .then(async res => {
+          if (!res.ok) throw new Error(String(res.status))
+          return res.json()
+        })
+        .then((body: { challenge: ChallengeRow | null; days: number[] }) => {
+          if (cancelled || wantedRef.current !== wanted) return
+          setChallenge(body.challenge ?? null)
+          setPendingUnitVnd(null)
+          setDays(Array.isArray(body.days) ? body.days : [])
+          setLoading(false)
+        })
+        .catch(() => {
+          if (cancelled || wantedRef.current !== wanted) return
+          // Still loading between attempts: flashing the error state (and on
+          // Planning, its retry button) for a read that is about to be retried
+          // anyway would only invite a second, overlapping request.
+          const delay = READ_RETRY_DELAYS_MS[attempt]
+          if (delay !== undefined) {
+            retryTimer = setTimeout(() => read(attempt + 1), delay)
+            return
+          }
+          // NOT "no challenge yet": that shape offers the step picker, and
+          // offering it over a failed read invites the user to start a month they
+          // may already have started.
+          setChallenge(null)
+          setPendingUnitVnd(null)
+          setDays([])
+          setError(true)
+          setLoading(false)
+        })
+    }
+    read(0)
 
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      clearTimeout(retryTimer)
+    }
   }, [year, month, reloadKey])
 
   const reload = useCallback(() => setReloadKey(k => k + 1), [])
+
+  // A month that failed every attempt is read again when the app comes back to
+  // the foreground — reopening the installed app is when a user looks for the
+  // dashboard card, and the card itself has no retry button to press.
+  useEffect(() => {
+    if (!error) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [error, reload])
 
   const fail = useCallback((message: string) => {
     notify.current?.(message)
