@@ -87,6 +87,38 @@ export function challengeDayAmount(
 
 export type ChallengeDay = { day: number; amountVnd: number }
 
+/**
+ * How many days into a new month the previous one can still be ticked.
+ *
+ * A month closes when it ends — but a day forgotten on the 30th is still a day
+ * the user really did (or did not) set aside, and refusing it at 00:00 on the
+ * 1st turns a one-tap fix into a permanent hole. The grace covers ticking and
+ * un-ticking only; the month's step and its existence stay frozen.
+ */
+export const CHALLENGE_GRACE_DAYS = 5
+
+function previousYearMonth(year: number, month: number): { year: number; month: number } {
+  return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 }
+}
+
+/** Is `year`/`month` the month before the business month, still inside the grace? */
+function isInGrace(year: number, month: number, now: Date): boolean {
+  if (businessDayOfMonth(now) > CHALLENGE_GRACE_DAYS) return false
+  const business = businessYearMonth(now)
+  const prev = previousYearMonth(business.year, business.month)
+  return prev.year === year && prev.month === month
+}
+
+/**
+ * Can this month's days be ticked or un-ticked right now? The current business
+ * month, or last month during the first CHALLENGE_GRACE_DAYS of this one. The
+ * day routes call this; the UI reads the same answer through canTick.
+ */
+export function isChallengeMonthTickable(year: number, month: number, now: Date = new Date()): boolean {
+  const business = businessYearMonth(now)
+  return (business.year === year && business.month === month) || isInGrace(year, month, now)
+}
+
 // The whole month, one row per real day, heaviest first.
 export function challengeSchedule(
   year: number, month: number, unitVnd: number,
@@ -122,8 +154,10 @@ export type ChallengeMonthState = {
   dueVnd: number
   /** dueVnd - savedVnd, floored at 0. */
   behindVnd: number
-  /** Is this the business month? Only then is anything tickable. */
+  /** Is this the business month? Only then can the step be picked or changed. */
   isCurrentMonth: boolean
+  /** Last month, in the first CHALLENGE_GRACE_DAYS of this one: every day tickable. */
+  inGrace: boolean
   /** Today's day of month, or null when this isn't the business month. */
   today: number | null
   todayAmountVnd: number
@@ -158,6 +192,7 @@ export function challengeMonthState({
   const isCurrentMonth = business.year === year && business.month === month
   const isPast = year < business.year || (year === business.year && month < business.month)
   const today = isCurrentMonth ? businessDayOfMonth(now) : null
+  const inGrace = isInGrace(year, month, now)
 
   const inMonth = new Set(
     checkedDays.filter(d => Number.isInteger(d) && d >= 1 && d <= totalDays),
@@ -190,20 +225,24 @@ export function challengeMonthState({
     dueVnd,
     behindVnd: Math.max(0, dueVnd - savedVnd),
     isCurrentMonth,
+    inGrace,
     today,
     todayAmountVnd: unitVnd === null || today === null ? 0 : challengeDayAmount(year, month, unitVnd, today),
     todayChecked: today !== null && inMonth.has(today),
     locked,
-    // Ticking is the current month's business only. A past month is history —
-    // reopening it would mean a "saved" figure that can still change after the
-    // month it describes has ended — and a future day has not happened yet.
+    // Ticking is the current month's business, plus last month for the grace
+    // days. Past that, a month is history — reopening it would mean a "saved"
+    // figure that keeps changing long after the month it describes — and a
+    // future day has not happened yet. In the grace every day of the month has
+    // passed, so all of them are open.
     canTick: (day: number) =>
       unitVnd !== null
-      && isCurrentMonth
-      && today !== null
       && Number.isInteger(day)
       && day >= 1
-      && day <= today,
+      && (
+        (isCurrentMonth && today !== null && day <= today)
+        || (inGrace && day <= totalDays)
+      ),
   }
 }
 

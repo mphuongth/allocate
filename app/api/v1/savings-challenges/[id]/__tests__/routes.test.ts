@@ -212,6 +212,25 @@ describe('POST /api/v1/savings-challenges/[id]/days', () => {
     expect((await TICK(body({ day: 5 }), params())).status).toBe(200)
   })
 
+  it('ticks any day of last month during the grace days', async () => {
+    // 3 October: September's 30th is not "in the future" just because 30 > 3.
+    vi.setSystemTime(new Date('2026-10-03T00:30:00Z'))
+    const res = await TICK(body({ day: 30 }), params())
+    expect(res.status).toBe(201)
+    expect(h.ops).toContainEqual({
+      table: 'savings_challenge_days',
+      op: 'insert',
+      payload: { challenge_id: ID, day: 30, amount_vnd: 1_000 },
+    })
+  })
+
+  it('will not tick last month once the grace has passed', async () => {
+    vi.setSystemTime(new Date('2026-10-06T00:30:00Z'))
+    const res = await TICK(body({ day: 30 }), params())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('challenge_month_closed')
+  })
+
   it('will not tick into a month that has ended', async () => {
     h.challenge = { ...SEPTEMBER, month: 8 }
     const res = await TICK(body({ day: 5 }), params())
@@ -241,6 +260,20 @@ describe('DELETE /api/v1/savings-challenges/[id]/days/[day]', () => {
     expect((await UNTICK(bare(), dayParams('32'))).status).toBe(400)
     expect((await UNTICK(bare(), dayParams('x'))).status).toBe(400)
     expect(h.ops.filter(o => o.op === 'delete')).toEqual([])
+  })
+
+  it('un-ticks a day of last month during the grace days', async () => {
+    vi.setSystemTime(new Date('2026-10-03T00:30:00Z'))
+    h.writeResult = { data: null, error: null }
+    expect((await UNTICK(bare(), dayParams('30'))).status).toBe(204)
+  })
+
+  it('still will not re-price or abandon last month during the grace', async () => {
+    // The grace is for catching up on days, not for reopening the month's terms.
+    vi.setSystemTime(new Date('2026-10-03T00:30:00Z'))
+    expect((await PATCH(body({ unit_vnd: 7000 }, 'PATCH'), params())).status).toBe(409)
+    expect((await DELETE(bare(), params())).status).toBe(409)
+    expect(h.ops).toEqual([])
   })
 
   it('will not un-tick a month that has ended', async () => {

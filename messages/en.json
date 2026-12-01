@@ -833,6 +833,7 @@
   "challenge": {
     "title": "Savings challenge",
     "pickPrompt": "Pick this month's step. It locks as soon as you tick the first day.",
+    "graceNote": "This month is over — you can still fill in its days through {month}/{day}.",
     "monthClosedEmpty": "No challenge ran this month.",
     "stepTotal": "{total}/month",
     "stepOf": "{step} a step · {total}/month",

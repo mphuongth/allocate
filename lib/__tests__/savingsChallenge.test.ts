@@ -7,6 +7,8 @@ import {
   challengeSchedule,
   challengeTotalVnd,
   challengeMonthState,
+  isChallengeMonthTickable,
+  CHALLENGE_GRACE_DAYS,
 } from '@/lib/savingsChallenge'
 
 // The instant every "today" in this file is pinned to: 16 September 2026,
@@ -186,6 +188,47 @@ describe('where a month stands', () => {
 
     const lastYear = state({ year: 2025, month: 9 })
     expect(lastYear.isCurrentMonth).toBe(false)
+  })
+
+  it('keeps last month tickable for the first days of the new one', () => {
+    // 07:30 on 3 October in Vietnam: September ended two days ago, and a day
+    // forgotten on the 30th can still be filled in.
+    const graceNow = new Date('2026-10-03T00:30:00Z')
+    const sept = state({ now: graceNow, checkedDays: [1] })
+    expect(sept.isCurrentMonth).toBe(false)
+    expect(sept.inGrace).toBe(true)
+    expect(sept.today).toBeNull()
+    expect(sept.canTick(1)).toBe(true)
+    expect(sept.canTick(30)).toBe(true)
+    expect(sept.canTick(31)).toBe(false)
+    // The whole month is due — the grace is for catching up, not a new deadline.
+    expect(sept.dueVnd).toBe(challengeTotalVnd(2026, 9, 1000))
+
+    // The month before that stays closed.
+    const aug = state({ month: 8, now: graceNow })
+    expect(aug.inGrace).toBe(false)
+    expect(aug.canTick(1)).toBe(false)
+
+    // A month with no step picked has nothing to tick, grace or not.
+    expect(state({ unitVnd: null, now: graceNow }).canTick(1)).toBe(false)
+  })
+
+  it('closes the grace at the end of its last day, in Vietnam', () => {
+    expect(CHALLENGE_GRACE_DAYS).toBe(5)
+    // 23:30 on 5 October in Vietnam — still open.
+    expect(state({ now: new Date('2026-10-05T16:30:00Z') }).canTick(30)).toBe(true)
+    // 00:30 on 6 October in Vietnam (still the 5th in UTC) — closed.
+    const closed = state({ now: new Date('2026-10-05T17:30:00Z') })
+    expect(closed.inGrace).toBe(false)
+    expect(closed.canTick(30)).toBe(false)
+  })
+
+  it('carries the grace across a new year', () => {
+    const jan = new Date('2027-01-02T00:30:00Z')
+    expect(isChallengeMonthTickable(2026, 12, jan)).toBe(true)
+    expect(isChallengeMonthTickable(2027, 1, jan)).toBe(true)
+    expect(isChallengeMonthTickable(2026, 11, jan)).toBe(false)
+    expect(isChallengeMonthTickable(2027, 2, jan)).toBe(false)
   })
 
   it('opens no month early either', () => {
