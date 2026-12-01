@@ -33,6 +33,7 @@ function stateFor({
   loading = false,
   error = false,
   actions = {} as Partial<SavingsChallengeState>,
+  now = NOW,
 } = {}): SavingsChallengeState {
   return {
     challenge: unitVnd === null || !confirmed
@@ -40,7 +41,7 @@ function stateFor({
       : { challenge_id: 'c-1', year, month, unit_vnd: unitVnd },
     unitVnd,
     days,
-    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, now: NOW }),
+    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, now }),
     loading,
     error,
     busy: false,
@@ -248,6 +249,28 @@ describe('a month that has ended', () => {
     expect(dayCell(2)).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Đổi mức' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('challenge-lock')).not.toBeInTheDocument()
+  })
+})
+
+describe('last month, during the grace days', () => {
+  // 07:30 on 3 October in Vietnam — September is two days over.
+  const GRACE = new Date('2026-10-03T00:30:00Z')
+
+  it('lets every day be ticked or undone, and says until when', async () => {
+    const state = stateFor({ unitVnd: 1000, days: [1], now: GRACE })
+    show(state)
+    expect(dayCell(30)).toBeEnabled()
+    expect(dayCell(1)).toBeEnabled()
+    expect(screen.getByText(/hết ngày 5\/10/)).toBeInTheDocument()
+    // Terms stay closed: no re-price, no cancel.
+    expect(screen.queryByRole('button', { name: 'Đổi mức' })).not.toBeInTheDocument()
+    await userEvent.click(dayCell(30))
+    expect(state.toggleDay).toHaveBeenCalledWith(30)
+  })
+
+  it('offers no picker for a month that never started', () => {
+    show(stateFor({ unitVnd: null, now: GRACE }))
+    noStepButtons()
   })
 })
 

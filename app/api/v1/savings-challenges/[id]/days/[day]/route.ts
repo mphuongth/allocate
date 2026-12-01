@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateInteger, validateUUID } from '@/lib/validation'
-import { challengeRefusal, isBusinessMonth, loadOwnedChallenge, notCurrentMonth } from '../../../challengeAccess'
+import { isChallengeMonthTickable } from '@/lib/savingsChallenge'
+import { challengeRefusal, loadOwnedChallenge, notCurrentMonth } from '../../../challengeAccess'
 
 // Un-tick a day — "I didn't actually set that aside".
 //
 // No "has this day arrived" check, unlike the tick: undoing a mistake does not
 // require the day to be re-doable, and the whole month stays undoable until it
-// ends. That symmetry is what keeps the step lock honest — the last day a user
-// un-ticks hands the choice back, which the database allows precisely
-// because getting there costs the month's entire progress.
+// ends (plus its grace days). That symmetry is what keeps the step lock honest —
+// the last day a user un-ticks hands the choice back, which the database allows
+// precisely because getting there costs the month's entire progress.
 
 export async function DELETE(
   _req: NextRequest,
@@ -32,7 +33,8 @@ export async function DELETE(
 
   const owned = await loadOwnedChallenge(supabase, challengeId, user.id)
   if (!owned.ok) return owned.response
-  if (!isBusinessMonth(owned.challenge.year, owned.challenge.month)) return notCurrentMonth()
+  // Same window as the tick: the current month, or last month in its grace days.
+  if (!isChallengeMonthTickable(owned.challenge.year, owned.challenge.month)) return notCurrentMonth()
 
   // Scoped by challenge_id, and the challenge was just proven to be this user's
   // — so a day of someone else's month matches nothing rather than being

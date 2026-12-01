@@ -833,6 +833,7 @@
   "challenge": {
     "title": "Thử thách tiết kiệm",
     "pickPrompt": "Chọn mức tiết kiệm cho tháng này. Chọn xong là khoá khi bạn tick ngày đầu tiên.",
+    "graceNote": "Tháng đã qua — vẫn tick bổ sung được đến hết ngày {day}/{month}.",
     "monthClosedEmpty": "Tháng này không chạy thử thách nào.",
     "stepTotal": "{total}/tháng",
     "stepOf": "Mức {step} · {total}/tháng",

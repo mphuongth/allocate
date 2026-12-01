@@ -26,7 +26,7 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Check, Lock } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { CHALLENGE_UNITS_VND, challengeTotalVnd } from '@/lib/savingsChallenge'
+import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeTotalVnd } from '@/lib/savingsChallenge'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
 const cardStyle: React.CSSProperties = {
@@ -160,6 +160,15 @@ export default function SavingsChallengeCard({
 
       <Progress view={view} t={t} />
 
+      {/* Last month, still open for a few days: say until when, so the grace
+          reads as a deadline to catch up by rather than as the month never
+          having closed. */}
+      {confirmed && view.inGrace && (
+        <p data-testid="challenge-grace" style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
+          {t('graceNote', { day: CHALLENGE_GRACE_DAYS, month: (month % 12) + 1 })}
+        </p>
+      )}
+
       <div
         role="group"
         aria-label={t('daysLabel')}
@@ -174,9 +183,11 @@ export default function SavingsChallengeCard({
       >
         {view.schedule.map(({ day, amountVnd }) => {
           const ticked = state.days.includes(day)
-          // A ticked day stays pressable all month so a mistake can be undone;
-          // an unticked one waits for its turn.
-          const enabled = confirmed && view.isCurrentMonth && (ticked || view.canTick(day))
+          // A ticked day stays pressable all month (and through last month's
+          // grace days) so a mistake can be undone; an unticked one waits for
+          // its turn.
+          const open = view.isCurrentMonth || view.inGrace
+          const enabled = confirmed && open && (ticked || view.canTick(day))
           return (
             <button
               key={day}

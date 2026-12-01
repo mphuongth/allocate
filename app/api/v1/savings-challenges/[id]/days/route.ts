@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateInteger, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { challengeDayAmount } from '@/lib/savingsChallenge'
+import { challengeDayAmount, isChallengeMonthTickable } from '@/lib/savingsChallenge'
 import { todayIso } from '@/lib/dates'
 import { challengeRefusal, isBusinessMonth, loadOwnedChallenge, notCurrentMonth } from '../../challengeAccess'
 
@@ -38,7 +38,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const owned = await loadOwnedChallenge(supabase, challengeId, user.id)
   if (!owned.ok) return owned.response
   const { year, month, unit_vnd: unitVnd } = owned.challenge
-  if (!isBusinessMonth(year, month)) return notCurrentMonth()
+  // The current month, or last month during its grace days (lib/savingsChallenge).
+  if (!isChallengeMonthTickable(year, month)) return notCurrentMonth()
 
   const amountVnd = challengeDayAmount(year, month, unitVnd, day)
   // 0 means the month has no such day — the same answer the database's trigger
@@ -54,8 +55,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // A day that has not happened yet. Derived through lib/dates like every other
   // "today" in the app: between 00:00 and 06:59 Vietnam time the UTC date is
   // still yesterday, which would refuse the very day the user is ticking (#591).
+  //
+  // Only the current month has days still to come: in last month's grace every
+  // day has already passed, and comparing its 30th against today's 3rd would
+  // refuse exactly the forgotten day the grace exists for.
   const today = Number(todayIso().slice(8, 10))
-  if (day > today) {
+  if (isBusinessMonth(year, month) && day > today) {
     return NextResponse.json(
       { error: 'That day has not arrived yet.', code: 'challenge_day_future' },
       { status: 409 },
