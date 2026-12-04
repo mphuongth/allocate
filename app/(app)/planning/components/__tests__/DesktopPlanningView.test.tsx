@@ -174,6 +174,30 @@ describe('DesktopPlanningView — recurring deep-link edit', () => {
     }
   })
 
+  // The per-month override takes any positive amount, below the default too —
+  // the menu item used to read "Save more this month", which hid that you can
+  // send less in a month when the goal is nearly met.
+  it('"Change this month\'s amount" saves a month amount below the default', async () => {
+    const fetchMock = vi.fn((_url?: string, _init?: RequestInit) => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: "Change this month's amount" }))
+      const input = screen.getByDisplayValue('2.000.000')
+      await userEvent.clear(input)
+      await userEvent.type(input, '500000')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => {
+        const call = fetchMock.mock.calls.find((c) => String(c[0]).includes('/recurring-saving-overrides'))
+        expect(call).toBeDefined()
+        expect(JSON.parse(String(call![1]!.body))).toEqual({ recurring_saving_id: 'rs1', monthly_amount_override_vnd: 500_000 })
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('the "Manage savings" button opens the manager in LIST mode (no deep-link)', async () => {
     const fetchMock = vi.fn((url: string) => {
       const u = String(url)
