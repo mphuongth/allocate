@@ -5,7 +5,7 @@
 // plus the generic plan line item used by the fixed/insurance/other sections.
 // Prop-driven and layout-only — the view owns the data + action handlers.
 import { useState, useRef } from 'react'
-import { Check, ChevronDown, ChevronUp, MoreHorizontal, Plus, RefreshCw, Target, TrendingUp, X, PiggyBank } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, MoreHorizontal, Plus, RefreshCw, Target, ArrowUpDown, X, PiggyBank } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
 import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
@@ -160,7 +160,7 @@ function GoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onReco
             ) : (
               <>
                 <MenuItem icon={<Plus size={13} />} label={isVI ? 'Ghi nhận đã gửi tháng này' : 'Record deposit this month'} onClick={() => { onRecordDeposit(); setMenuOpen(false) }} />
-                <MenuItem icon={<TrendingUp size={13} />} label={isVI ? 'Tiết kiệm thêm tháng này' : 'Save more this month'} onClick={() => { onOverride(); setMenuOpen(false) }} />
+                <MenuItem icon={<ArrowUpDown size={13} />} label={isVI ? 'Đổi số tiền tháng này' : "Change this month's amount"} onClick={() => { onOverride(); setMenuOpen(false) }} />
                 <MenuItem icon={<EditIcon size={13} />} label={isVI ? 'Sửa kế hoạch định kỳ' : 'Edit recurring plan'} onClick={() => { onEdit(); setMenuOpen(false) }} />
                 {item.overridden && <MenuItem icon={<RefreshCw size={13} />} label={isVI ? 'Khôi phục mặc định' : 'Restore default'} onClick={() => { onRestore(); setMenuOpen(false) }} />}
                 <MenuItem icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onSkip(); setMenuOpen(false) }} danger noBorder />

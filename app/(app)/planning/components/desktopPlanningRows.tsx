@@ -5,7 +5,7 @@
 // by the fixed/insurance sections, plus the shared kebab MenuBtn. Prop-driven and
 // layout-only — DesktopPlanningView owns the data + action handlers.
 import { useState, useRef } from 'react'
-import { Check, Plus, RefreshCw, TrendingUp, MoreHorizontal, X, PiggyBank } from 'lucide-react'
+import { Check, Plus, RefreshCw, ArrowUpDown, MoreHorizontal, X, PiggyBank } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
 import { type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
@@ -155,7 +155,7 @@ export function DGoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit
                   ) : (
                     <>
                       <MenuBtn icon={<Plus size={13} />} label={isVI ? 'Ghi nhận đã gửi tháng này' : 'Record deposit this month'} onClick={() => { onRecordDeposit(); setOpen(false) }} />
-                      <MenuBtn icon={<TrendingUp size={13} />} label={isVI ? 'Tiết kiệm thêm tháng này' : 'Save more this month'} onClick={() => { onOverride(); setOpen(false) }} />
+                      <MenuBtn icon={<ArrowUpDown size={13} />} label={isVI ? 'Đổi số tiền tháng này' : "Change this month's amount"} onClick={() => { onOverride(); setOpen(false) }} />
                       <MenuBtn icon={<EditIcon size={13} />} label={isVI ? 'Sửa kế hoạch định kỳ' : 'Edit recurring plan'} onClick={() => { onEdit(); setOpen(false) }} />
                       {item.overridden && <MenuBtn icon={<RefreshCw size={13} />} label={isVI ? 'Khôi phục mặc định' : 'Restore default'} onClick={() => { onRestore(); setOpen(false) }} />}
                       <MenuBtn icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onSkip(); setOpen(false) }} danger noBorder />

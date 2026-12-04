@@ -687,7 +687,7 @@ describe('MobilePlanningView — save error feedback (no false success)', () => 
       render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} onToast={onToast} />)
       await userEvent.click(screen.getByText('Retirement'))
       await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Save more this month' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: "Change this month's amount" }))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(onToast).toHaveBeenCalled())
       const urls = fetchMock.mock.calls.map((c) => String(c[0]))
