@@ -130,9 +130,14 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # Pinned, not "latest". "latest" makes the action ask the GitHub API which
+      # release is newest, unauthenticated, and that call gets rate limited: the
+      # nightly E2E died in setup on 2026-12-02 and 2026-12-05 without running a
+      # test. 3.5.0 is what "latest" resolved to on the last green nightly. Bump
+      # deliberately (config.toml needs 3.x — #784).
       - uses: supabase/setup-cli@v2
         with:
-          version: latest
+          version: 3.5.0
 
       # Only Postgres (and the auth stack the migrations reference) is needed —
       # skip the containers the SQL suite never touches so the job stays quick.
