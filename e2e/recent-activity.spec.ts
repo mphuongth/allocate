@@ -211,3 +211,56 @@ test.describe('Recent activity — delete from ledger', () => {
     await expect(page.getByTestId('tx-ledger-row').filter({ hasText: NOTE })).toHaveCount(0, { timeout: 10_000 })
   })
 })
+
+// ─── iPad: date fields stay inside the transaction modals ────────────────────
+// iOS/iPadOS Safari draws a native date control at its own intrinsic width and
+// ignores width/max-width until -webkit-appearance is reset (#447). That reset
+// was scoped to `max-width: 768px`, so an iPad (820–1366px) kept the native
+// control and the NGÀY field spilled out of the transaction modals. Chromium
+// cannot draw Safari's control, so the witness here is the computed appearance
+// on a touch device at iPad width — plus the field still fitting its modal.
+test.describe('Transaction modals — iPad date fields', () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })
+
+  const NOTE = 'E2E iPad date field'
+  test.beforeEach(async () => { await api.deleteAllTransactionsByNotes(NOTE) })
+  test.afterEach(async () => { await api.deleteAllTransactionsByNotes(NOTE) })
+
+  async function expectDateFieldsFit(dialog: import('@playwright/test').Locator) {
+    const fields = dialog.locator('input[type="date"]')
+    await expect(fields.first()).toBeVisible()
+    const box = (await dialog.boundingBox())!
+    for (const field of await fields.all()) {
+      if (!(await field.isVisible())) continue
+      expect(await field.evaluate((el) => getComputedStyle(el).webkitAppearance || getComputedStyle(el).appearance)).toBe('none')
+      const f = (await field.boundingBox())!
+      expect(f.x + f.width).toBeLessThanOrEqual(box.x + box.width + 1)
+    }
+  }
+
+  test('ledger filters, add and edit keep the date field inside the modal', async ({ page }) => {
+    await api.createTransaction({
+      asset_type: 'bank',
+      amount_vnd: 4_321_000,
+      investment_date: '2026-11-20',
+      interest_rate: 5,
+      notes: NOTE,
+    })
+    await page.goto('/dashboard')
+    await page.waitForLoadState('networkidle')
+    await page.getByTestId('recent-activity-view-all').click()
+
+    const ledger = page.getByTestId('tx-ledger')
+    await expect(ledger).toBeVisible({ timeout: 5_000 })
+    await expectDateFieldsFit(ledger)
+
+    await ledger.getByTestId('tx-ledger-add').click()
+    const addSheet = page.getByRole('dialog').filter({ hasText: /add transaction/i }).last()
+    await expectDateFieldsFit(addSheet)
+    await page.keyboard.press('Escape')
+
+    const row = ledger.getByTestId('tx-ledger-row').filter({ hasText: NOTE }).first()
+    await row.getByRole('button', { name: /edit/i }).click()
+    await expectDateFieldsFit(page.getByRole('dialog').last())
+  })
+})
