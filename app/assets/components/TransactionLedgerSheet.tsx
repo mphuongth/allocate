@@ -766,7 +766,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             </Field>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
             <Field label={t('colDate')}>
               <input type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
             </Field>
@@ -798,7 +798,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           )}
 
           {txForm.asset_type === 'bank' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <Field label={t('colInterest')}>
                 <input type="text" inputMode="decimal" value={formatDecimalVN(txForm.interest_rate)} onChange={(e) => setTxForm((f) => ({ ...f, interest_rate: parseDecimalVN(e.target.value) }))} placeholder="6,5" className="cn-input tabular" />
               </Field>

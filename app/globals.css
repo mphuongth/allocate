@@ -345,11 +345,16 @@
 @media (max-width: 768px) {
   .cn-input { font-size: 16px; }
   input, textarea, select { font-size: 16px; }
-  /* iOS Safari renders native date/time controls at an intrinsic width and
-     ignores width/max-width until -webkit-appearance is reset — so the NGÀY
-     field spilled past the edit-transaction sheet (#447). Resetting appearance
-     lets our width:100%/box-sizing apply; iOS still shows its native picker on
-     tap. Scoped to mobile so desktop keeps the native calendar-picker icon. */
+}
+
+/* iOS Safari renders native date/time controls at an intrinsic width and
+   ignores width/max-width until -webkit-appearance is reset — so the NGÀY
+   field spilled past the edit-transaction sheet (#447). Resetting appearance
+   lets our width:100%/box-sizing apply; iOS still shows its native picker on
+   tap. Phones match on width; an iPad is 820–1366px wide, so it only matches
+   on its touch pointer — width alone left every iPad with the overflow.
+   A mouse-driven desktop matches neither and keeps the calendar-picker icon. */
+@media (max-width: 768px), (pointer: coarse) {
   input[type="date"],
   input[type="datetime-local"],
   input[type="time"],
