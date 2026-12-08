@@ -240,7 +240,7 @@ describe('getCachedOverview / setCachedOverview', () => {
     const data = sample(500)
     // Hand-write an entry with an old timestamp, under the CURRENT schema key.
     localStorage.setItem(
-      `dashboardOverviewCache_v2_${userId}`,
+      `dashboardOverviewCache_v3_${userId}`,
       JSON.stringify({ data, ts: Date.now() - 10 * 60 * 1000 }),
     )
 
@@ -258,6 +258,18 @@ describe('getCachedOverview / setCachedOverview', () => {
       JSON.stringify({ data: sample(700), ts: Date.now() }),
     )
 
+    expect(getCachedOverview(userId)).toBeNull()
+    expect(getCachedOverview(userId, { allowStale: true })).toBeNull()
+  })
+
+  // v3: debts. A v2 payload has no `debts`, which the empty-state gate and the
+  // liabilities read as "owes nothing" — a debt added on another device would
+  // vanish (and the dashboard could even show as empty) until the next fetch.
+  it('ignores a v2 snapshot written before debts existed', () => {
+    localStorage.setItem(
+      `dashboardOverviewCache_v2_${userId}`,
+      JSON.stringify({ data: sample(900), ts: Date.now() }),
+    )
     expect(getCachedOverview(userId)).toBeNull()
     expect(getCachedOverview(userId, { allowStale: true })).toBeNull()
   })

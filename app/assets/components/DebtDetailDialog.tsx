@@ -1,0 +1,188 @@
+'use client'
+
+import { useId, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { Trash2 } from 'lucide-react'
+import type { DebtData } from '@/features/dashboard/contracts'
+import { fmt } from '@/lib/formatters'
+import { todayIso } from '@/lib/dates'
+import DialogShell from '@/components/ui/DialogShell'
+import AmountInput from '@/components/ui/AmountInput'
+import PendingButton from '@/components/ui/PendingButton'
+import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DIALOG_OVERLAY, DIALOG_PANEL, DialogHeader, Field, fmtIsoDate } from './debtShared'
+
+interface Props {
+  debt: DebtData
+  onClose: () => void
+  onEdit: () => void
+  onChanged: () => void
+}
+
+/**
+ * One debt: where it stands, its payment history (each split into principal and
+ * interest by lib/debts), recording the next payment, and deleting. Reads the
+ * debt from props, so a refresh after a write shows the new balance in place.
+ */
+export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: Props) {
+  const t = useTranslations('debts')
+  const uid = useId()
+  const [paying, setPaying] = useState(false)
+  const [amount, setAmount] = useState(String(debt.monthlyPayment))
+  const [date, setDate] = useState(() => todayIso())
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function send(url: string, init: RequestInit, after: () => void) {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(url, init)
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}))
+        // An overpayment is refused with the excess, said here in the user's
+        // language rather than the route's.
+        if (typeof j?.excess_vnd === 'number') throw new Error(t('overpaid', { amount: fmt(j.excess_vnd) }))
+        throw new Error(j?.error || t('error'))
+      }
+      after()
+      onChanged()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const recordPayment = () => send(`/api/v1/debts/${debt.debtId}/payments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paid_date: date, amount_vnd: Number(amount) }),
+  }, () => setPaying(false))
+
+  const deletePayment = (paymentId: string) =>
+    send(`/api/v1/debts/${debt.debtId}/payments/${paymentId}`, { method: 'DELETE' }, () => {})
+
+  const deleteDebt = () => send(`/api/v1/debts/${debt.debtId}`, { method: 'DELETE' }, onClose)
+
+  const color = DEBT_STATUS_COLOR[debt.status]
+  const canPay = Number(amount) > 0 && !busy
+  const stat = (label: string, value: string) => (
+    <div>
+      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{label}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>{value}</div>
+    </div>
+  )
+
+  return (
+    <DialogShell onClose={onClose} labelledBy={`${uid}-title`} dismissOnClickAway={!busy}
+      overlayStyle={DIALOG_OVERLAY} panelStyle={DIALOG_PANEL}>
+      <DialogHeader id={`${uid}-title`} title={debt.debtName} closeLabel={t('close')} onClose={onClose} />
+      <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'grid', gap: 16 }}>
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('outstanding')}</div>
+          <div style={{ fontSize: 24, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(debt.outstanding)}</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4, fontSize: 12 }}>
+            <span style={{ color, fontWeight: 600 }}>{t(DEBT_STATUS_KEY[debt.status])}</span>
+            <span style={{ color: 'var(--c-muted)' }}>
+              {t('period', { paid: debt.paidCount, total: debt.termMonths })}
+              {debt.nextDueDate && ` · ${t('nextDue', { date: fmtIsoDate(debt.nextDueDate) })}`}
+            </span>
+          </div>
+          <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 10 }}>
+            <div style={{ height: '100%', width: `${Math.min(debt.progressPct, 100)}%`, background: color }} />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+          {stat(t('principalPaid'), fmt(debt.principalPaid))}
+          {stat(t('interestPaid'), fmt(debt.interestPaid))}
+          {stat(t('monthly'), fmt(debt.monthlyPayment))}
+        </div>
+
+        {debt.unpaidInterest > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--c-warn-tint)', fontSize: 12 }}>
+            <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}>{t('unpaidInterest')}</span>
+            <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(debt.unpaidInterest)}</span>
+          </div>
+        )}
+
+        {debt.status !== 'paid_off' && !paying && (
+          <button type="button" className="cn-btn primary" style={{ justifyContent: 'center' }} onClick={() => setPaying(true)}>
+            {t('logPayment')}
+          </button>
+        )}
+        {paying && (
+          <div style={{ display: 'grid', gap: 10, padding: 14, background: 'var(--c-card-2)', borderRadius: 12 }}>
+            <Field id={`${uid}-amount`} label={t('paymentAmount')}>
+              <AmountInput id={`${uid}-amount`} className="cn-input" value={amount} onChange={setAmount} />
+            </Field>
+            <Field id={`${uid}-date`} label={t('paymentDate')}>
+              <input id={`${uid}-date`} type="date" className="cn-input" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+            </Field>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setPaying(false)}>
+                {t('cancel')}
+              </button>
+              <PendingButton pending={busy} pendingLabel={t('saving')} onClick={recordPayment} disabled={!canPay}
+                className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }}>
+                {t('confirm')}
+              </PendingButton>
+            </div>
+          </div>
+        )}
+
+        {error && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>}
+
+        <section>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600 }}>{t('history')}</h4>
+          {debt.payments.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('noPayments')}</p>
+          ) : (
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {debt.payments.map((p) => (
+                <li key={p.paymentId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--c-line)' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500 }}>{fmtIsoDate(p.paidDate)}</div>
+                    <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>
+                      {t('paymentSplit', { principal: fmt(p.principal), interest: fmt(p.interest) })}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(p.amount)}</div>
+                  <button type="button" className="cn-btn ghost" style={{ padding: 6 }} aria-label={t('deletePayment')}
+                    disabled={busy} onClick={() => deletePayment(p.paymentId)}>
+                    <Trash2 size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {confirmDelete ? (
+          <div style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid var(--c-neg)', borderRadius: 12 }}>
+            <p style={{ margin: 0, fontSize: 12 }}>{t('deleteConfirm')}</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmDelete(false)}>
+                {t('cancel')}
+              </button>
+              <button type="button" className="cn-btn" disabled={busy} onClick={deleteDebt}
+                style={{ flex: 1, justifyContent: 'center', background: 'var(--c-neg)', color: '#fff' }}>
+                {t('deleteYes')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={onEdit}>
+              {t('edit')}
+            </button>
+            <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', color: 'var(--c-neg)' }} onClick={() => setConfirmDelete(true)}>
+              {t('delete')}
+            </button>
+          </div>
+        )}
+      </div>
+    </DialogShell>
+  )
+}

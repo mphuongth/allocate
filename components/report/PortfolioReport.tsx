@@ -23,6 +23,8 @@ const labels = {
     totalInvested: 'Tổng đầu tư',
     currentValue: 'Giá trị hiện tại',
     profitLoss: 'Lãi / Lỗ',
+    liabilities: 'Nợ',
+    netWorth: 'Tài sản ròng',
     assetSection: 'Phân bổ tài sản',
     mutualFunds: 'Quỹ đầu tư',
     bankDeposit: 'Tiền gửi ngân hàng',
@@ -51,6 +53,8 @@ const labels = {
     totalInvested: 'Total Invested',
     currentValue: 'Current Value',
     profitLoss: 'Profit / Loss',
+    liabilities: 'Liabilities',
+    netWorth: 'Net Worth',
     assetSection: 'Asset Allocation',
     mutualFunds: 'Mutual Funds',
     bankDeposit: 'Bank Deposits',
@@ -165,6 +169,14 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
             value={profitText(netWorth.overallProfitLoss, netWorth.overallProfitLossPercentage)}
             profitValue={netWorth.overallProfitLoss}
           />
+          {/* What is owed comes off the current value (lib/debts) — printed
+              only when there is debt, so a debt-free report is unchanged. */}
+          {netWorth.totalLiabilities > 0 && (
+            <>
+              <LabelRow label={l.liabilities} value={fmt(netWorth.totalLiabilities)} />
+              <LabelRow label={l.netWorth} value={fmt(netWorth.netWorth)} />
+            </>
+          )}
         </View>
 
         <View style={styles.section}>

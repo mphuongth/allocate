@@ -17,6 +17,7 @@ import { valueNonFundHolding } from '@/lib/depositValuation'
 import { persistSnapshot, shouldWriteSnapshot } from '@/lib/snapshots'
 import { createServerTiming, type ServerTiming } from '@/lib/serverTiming'
 import { todayIso } from '@/lib/dates'
+import { buildDebtsOverview, type DebtRow } from '@/lib/debts'
 import { isUnitEstimateDue } from '@/lib/depositMove'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -117,7 +118,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -152,6 +153,11 @@ export async function buildDashboardOverview(
       .eq('user_id', userId)
       .eq('snapshot_date', today)
       .maybeSingle(),
+    // Loans and installment purchases — the liabilities side of net worth.
+    supabase
+      .from('debts')
+      .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
+      .eq('user_id', userId),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -187,6 +193,9 @@ export async function buildDashboardOverview(
     insuranceSavingsRes.error,
     recSavingsRes.error,
     snapshotRes.error,
+    // Not part of the snapshot (that stays on assets), but a missing debts read
+    // would show net worth without its liabilities — an overstated headline.
+    debtsRes.error,
     insExclusionsRes.error,
     insOverridesRes.error,
     recOverridesRes.error,
@@ -630,7 +639,11 @@ export async function buildDashboardOverview(
     }
   })
 
-  const totalLiabilities = 0
+  // What the user still owes: the principal outstanding across their debts,
+  // plus any interest that fell due and went unpaid, derived from the recorded
+  // payments. Future interest isn't owed yet, so it isn't a liability.
+  const debts = buildDebtsOverview((debtsRes.data ?? []) as DebtRow[], today)
+  const totalLiabilities = debts.reduce((sum, d) => sum + d.outstanding, 0)
   const netWorth = totalAssets - totalLiabilities
   const overallProfitLoss = totalAssets - totalInvestedGlobal
   const overallProfitLossPercentage = totalInvestedGlobal > 0
@@ -689,6 +702,7 @@ export async function buildDashboardOverview(
     byType: { bank: nonFundByType.bank, gold: nonFundByType.gold, stock: nonFundByType.stock },
     goldUnits,
     insurance: insuranceOutput,
+    debts,
     estimatedPurchases,
   } }
 }
