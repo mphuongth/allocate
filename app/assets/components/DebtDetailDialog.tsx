@@ -40,6 +40,9 @@ export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: P
       const res = await fetch(url, init)
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
+        // An overpayment is refused with the excess, said here in the user's
+        // language rather than the route's.
+        if (typeof j?.excess_vnd === 'number') throw new Error(t('overpaid', { amount: fmt(j.excess_vnd) }))
         throw new Error(j?.error || t('error'))
       }
       after()

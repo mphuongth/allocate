@@ -7,6 +7,7 @@ import {
   buildDebtsOverview,
   parseDebtInput,
   parsePaymentInput,
+  overpaidBy,
   type DebtTerms,
   type DebtRow,
 } from '../debts'
@@ -375,5 +376,26 @@ describe('parsePaymentInput', () => {
     ['a date after today', { paid_date: '2026-12-09', amount_vnd: 1000 }],
   ])('refuses %s', (_label, input) => {
     expect(() => parsePaymentInput(input, '2026-12-08')).toThrow(ValidationError)
+  })
+})
+
+describe('overpaidBy', () => {
+  it('is 0 for a payment within what is owed', () => {
+    expect(overpaidBy(phone, [], pay('new', '2027-01-05', 24_000_000), '2027-01-05')).toBe(0)
+  })
+
+  it('is the excess of a payment above what is owed', () => {
+    expect(overpaidBy(phone, [pay('a', '2027-01-05', 2_000_000)], pay('new', '2027-02-05', 30_000_000), '2027-02-05')).toBe(8_000_000)
+  })
+
+  it('counts interest due as owed', () => {
+    // 120m + the 1.2m of interest due on 31 Dec can be paid in full.
+    expect(overpaidBy(bank, [], pay('new', '2026-12-31', 121_200_000), '2026-12-31')).toBe(0)
+    expect(overpaidBy(bank, [], pay('new', '2026-12-31', 121_200_001), '2026-12-31')).toBe(1)
+  })
+
+  it('catches a backdated payment that leaves a later one paying more than was owed', () => {
+    const later = pay('b', '2027-03-05', 20_000_000)
+    expect(overpaidBy(phone, [later], pay('new', '2027-01-05', 10_000_000), '2027-03-05')).toBe(6_000_000)
   })
 })

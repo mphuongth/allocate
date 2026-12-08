@@ -147,6 +147,21 @@ export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentI
 }
 
 /**
+ * How far a new payment would overpay the debt: the part of the ledger that
+ * would settle neither interest due nor principal, once the payment is replayed
+ * with the others (it goes last among same-day payments, being the newest). A
+ * backdated payment can push a later one over, so every payment is counted.
+ * The payment route refuses anything above 0 — an excess has no place in the
+ * ledger and would leave the history unable to reconcile.
+ */
+export function overpaidBy(
+  terms: DebtTerms, payments: readonly DebtPaymentInput[], next: DebtPaymentInput, asOf: string,
+): number {
+  const { splits } = replayPayments(terms, [...payments, { ...next, createdAt: '\uffff' }], asOf)
+  return splits.reduce((sum, s) => sum + (s.amount - s.interest - s.principal), 0)
+}
+
+/**
  * The planned repayment schedule if the agreed payment is made every month. The
  * final period pays off whatever is left, so lender rounding in the agreed
  * payment never leaves a residue; a payment large enough to clear the debt
@@ -220,7 +235,13 @@ export interface DebtRow {
   debt_payments?: { payment_id: string; paid_date: string; amount_vnd: number; created_at?: string }[] | null
 }
 
-function debtTermsOf(row: DebtRow): DebtTerms {
+export function debtPaymentsOf(row: DebtRow): DebtPaymentInput[] {
+  return (row.debt_payments ?? []).map((p) => ({
+    id: p.payment_id, paidDate: p.paid_date, amount: Number(p.amount_vnd), createdAt: p.created_at,
+  }))
+}
+
+export function debtTermsOf(row: DebtRow): DebtTerms {
   return {
     principal: Number(row.principal_vnd),
     method: row.interest_method,
@@ -239,7 +260,7 @@ function debtTermsOf(row: DebtRow): DebtTerms {
 export function buildDebtsOverview(rows: readonly DebtRow[], today: string): DebtData[] {
   const out = rows.map((row): DebtData => {
     const terms = debtTermsOf(row)
-    const payments = (row.debt_payments ?? []).map((p) => ({ id: p.payment_id, paidDate: p.paid_date, amount: Number(p.amount_vnd), createdAt: p.created_at }))
+    const payments = debtPaymentsOf(row)
     const status = debtStatus(terms, payments, today)
     const { splits } = replayPayments(terms, payments, today)
     return {

@@ -172,8 +172,22 @@ describe('POST /api/v1/debts/[id]/payments', () => {
     expect(h.ops[0].filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
   })
 
+  const debtRow = {
+    debt_id: DEBT, debt_name: 'iPhone', kind: 'installment', lender: null, principal_vnd: 24_000_000,
+    interest_method: 'none', annual_rate_pct: 0, term_months: 12, monthly_payment_vnd: 2_000_000,
+    first_due_date: '2026-01-05',
+    debt_payments: [{ payment_id: 'p0', paid_date: '2026-01-05', amount_vnd: 20_000_000, created_at: '2026-01-05T00:00:00Z' }],
+  }
+
+  it('400s on a payment above what is still owed, and writes nothing', async () => {
+    h.results['debts:select'] = { data: debtRow, error: null }
+    const res = await payments.POST(req('POST', { ...body, amount_vnd: 4_000_001 }), params({ id: DEBT }))
+    expect(res.status).toBe(400)
+    expect(h.ops.map((o) => o.op)).toEqual(['select'])
+  })
+
   it('records the payment against the debt', async () => {
-    h.results['debts:select'] = { data: { debt_id: DEBT }, error: null }
+    h.results['debts:select'] = { data: debtRow, error: null }
     h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
     const res = await payments.POST(req('POST', body), params({ id: DEBT }))
     expect(res.status).toBe(201)
@@ -183,7 +197,7 @@ describe('POST /api/v1/debts/[id]/payments', () => {
   it('500s when either the lookup or the insert fails', async () => {
     h.results['debts:select'] = { data: null, error: { message: 'boom' } }
     expect((await payments.POST(req('POST', body), params({ id: DEBT }))).status).toBe(500)
-    h.results['debts:select'] = { data: { debt_id: DEBT }, error: null }
+    h.results['debts:select'] = { data: debtRow, error: null }
     h.results['debt_payments:insert'] = { data: null, error: { message: 'boom' } }
     expect((await payments.POST(req('POST', body), params({ id: DEBT }))).status).toBe(500)
   })

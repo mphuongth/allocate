@@ -1028,6 +1028,7 @@
     "delete": "Xoá khoản nợ",
     "deleteConfirm": "Xoá khoản nợ này cùng toàn bộ lịch sử trả? Không thể hoàn tác.",
     "deleteYes": "Xoá",
-    "error": "Không thể lưu. Vui lòng thử lại."
+    "error": "Không thể lưu. Vui lòng thử lại.",
+    "overpaid": "Số tiền vượt số còn nợ {amount}."
   }
 }

@@ -95,6 +95,15 @@ describe('DebtsSection — detail and payments', () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
+  it('explains a payment above what is owed in the user\'s words', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ error: 'The payment is 8000000 more than is owed.', excess_vnd: 8_000_000 }) })
+    renderSection([phone])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền vượt số còn nợ ₫ 8.000.000.')
+  })
+
   it('deletes a recorded payment', async () => {
     const { onChanged } = renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
