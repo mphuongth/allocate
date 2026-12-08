@@ -10,7 +10,9 @@ const OVERVIEW_CACHE_TTL = 2 * 60 * 1000 // 2 minutes
 // principal (#587). Served without it, a sale falls back to a figure the database
 // refuses — a pre-deploy snapshot is stale in a way the TTL cannot express, and
 // `allowStale` reads have no age bound at all.
-const OVERVIEW_CACHE_SCHEMA = 'v2'
+// v3: `debts`. A v2 payload has none, which the liabilities and the empty-state
+// gate read as "owes nothing", hiding a debt recorded on another device.
+const OVERVIEW_CACHE_SCHEMA = 'v3'
 
 function overviewCacheKey(userId: string) {
   return `dashboardOverviewCache_${OVERVIEW_CACHE_SCHEMA}_${userId}`
