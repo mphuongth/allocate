@@ -26,7 +26,9 @@ function getDisplayName(email: string, userMetaName?: string): string {
 
 export default async function SettingsPage() {
   const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  // An Auth outage throws (lib/supabase-server.ts). The proxy already let this
+  // visitor in, so render without the profile details rather than an error page.
+  const user = await supabase.auth.getUser().then(({ data }) => data.user, () => null)
   const email = user?.email ?? ''
 
   return (
