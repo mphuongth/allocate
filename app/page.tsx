@@ -223,7 +223,9 @@ html, body { overflow-x: clip; }
 
 export default async function HomePage() {
   const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  // An Auth outage throws (lib/supabase-server.ts). On the public front door,
+  // not knowing who the visitor is just means showing them the page.
+  const user = await supabase.auth.getUser().then(({ data }) => data.user, () => null)
   if (user) redirect('/dashboard')
 
   const t = await getTranslations('landing')
