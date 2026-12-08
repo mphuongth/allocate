@@ -15,12 +15,14 @@ export class AuthUnavailableError extends Error {
 
 /**
  * Auth failed to answer, as opposed to answering "no". A retryable fetch error is
- * a network failure or a 502/503/504; any other 5xx is Auth's own fault too.
- * Everything else — no session, a rejected token — is a real "not signed in".
+ * a network failure or a 502/503/504; any other 5xx is Auth's own fault too,
+ * and a 429 is Auth declining to answer for now. Everything else — no session,
+ * a rejected token — is a real "not signed in".
  */
 function isAuthOutage(error: unknown): boolean {
   if (isAuthRetryableFetchError(error)) return true
-  return isAuthError(error) && typeof error.status === 'number' && error.status >= 500
+  if (!isAuthError(error) || typeof error.status !== 'number') return false
+  return error.status === 429 || error.status >= 500
 }
 
 export async function createSupabaseServerClient() {

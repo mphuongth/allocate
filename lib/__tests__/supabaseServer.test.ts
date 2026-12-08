@@ -68,6 +68,17 @@ describe('createSupabaseServerClient().auth.getUser', () => {
     await expect(supabase.auth.getUser()).rejects.toBeInstanceOf(AuthUnavailableError)
   })
 
+  it('throws instead of reporting no user when Auth is rate-limiting', async () => {
+    h.getUser.mockResolvedValue({
+      data: { user: null },
+      error: new AuthApiError('too many requests', 429, 'over_request_rate_limit'),
+    })
+    const { createSupabaseServerClient, AuthUnavailableError } = await import('../supabase-server')
+    const supabase = await createSupabaseServerClient()
+
+    await expect(supabase.auth.getUser()).rejects.toBeInstanceOf(AuthUnavailableError)
+  })
+
   it('throws instead of reporting no user when Auth answered with a server error', async () => {
     h.getUser.mockResolvedValue({
       data: { user: null },
