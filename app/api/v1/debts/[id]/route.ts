@@ -5,6 +5,9 @@ import { readJsonBody } from '@/lib/apiBody'
 import { debtPaymentsOf, debtTermsOf, ledgerExcess, parseDebtInput, type DebtRow } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
 
+const TERM_COLUMNS = ['debt_name', 'kind', 'lender', 'principal_vnd', 'interest_method', 'annual_rate_pct', 'term_months', 'monthly_payment_vnd', 'first_due_date'] as const
+const TERMS_AND_PAYMENTS = `${TERM_COLUMNS.join(', ')}, debt_payments(payment_id, paid_date, amount_vnd, created_at)`
+
 // Edit replaces the whole agreement: the form always sends every field, and a
 // debt's terms only make sense together (a method without its rate, a term
 // without its payment), so there is no partial update to get half-right.
@@ -32,7 +35,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // can't place.
   const { data: current, error: lookupError } = await supabase
     .from('debts')
-    .select('debt_payments(payment_id, paid_date, amount_vnd, created_at)')
+    .select(TERMS_AND_PAYMENTS)
     .eq('debt_id', debtId)
     .eq('user_id', user.id)
     .maybeSingle()
@@ -41,7 +44,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: 'Failed to update debt' }, { status: 500 })
   }
   if (!current) return NextResponse.json({ error: 'Debt not found' }, { status: 404 })
-  const row = { ...input, debt_id: debtId, debt_payments: (current as Partial<DebtRow>).debt_payments } as DebtRow
+  const row = { ...input, debt_id: debtId, debt_payments: (current as unknown as Partial<DebtRow>).debt_payments } as DebtRow
   const excess = ledgerExcess(debtTermsOf(row), debtPaymentsOf(row), todayIso())
   if (excess > 0) {
     return NextResponse.json({ error: `The recorded payments are ${excess} more than these terms owe.`, excess_vnd: excess }, { status: 400 })
@@ -60,6 +63,33 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: 'Failed to update debt' }, { status: 500 })
   }
   if (!debt) return NextResponse.json({ error: 'Debt not found' }, { status: 404 })
+
+  // A payment recorded between the check above and this update was judged
+  // against the old terms. Read the ledger back under the new ones; if it no
+  // longer reconciles, put the old terms back rather than leave it overpaid.
+  const { data: after } = await supabase
+    .from('debts')
+    .select(TERMS_AND_PAYMENTS)
+    .eq('debt_id', debtId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+  const afterPayments = (after as unknown as Partial<DebtRow> | null)?.debt_payments
+  const overBy = ledgerExcess(debtTermsOf(row), debtPaymentsOf({ ...row, debt_payments: afterPayments }), todayIso())
+  if (overBy > 0) {
+    const previous = Object.fromEntries(TERM_COLUMNS.map((c) => [c, (current as unknown as Record<string, unknown>)[c]]))
+    const { error: restoreError } = await supabase
+      .from('debts')
+      .update({ ...previous, updated_at: new Date().toISOString() })
+      .eq('debt_id', debtId)
+      .eq('user_id', user.id)
+      .select('debt_id')
+      .maybeSingle()
+    if (restoreError) {
+      console.error('[debts] restoring terms failed', { code: (restoreError as { code?: string }).code })
+      return NextResponse.json({ error: 'Failed to update debt' }, { status: 500 })
+    }
+    return NextResponse.json({ error: `A payment was recorded meanwhile; the recorded payments are ${overBy} more than these terms owe.`, excess_vnd: overBy }, { status: 409 })
+  }
   return NextResponse.json({ debt })
 }
 

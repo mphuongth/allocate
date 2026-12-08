@@ -122,6 +122,20 @@ describe('PUT /api/v1/debts/[id]', () => {
     expect(h.ops.map((o) => o.op)).toEqual(['select'])
   })
 
+  it('puts the old terms back and 409s when a payment recorded meanwhile leaves them overpaid', async () => {
+    const before = { ...validDebt, debt_id: DEBT, lender: null, annual_rate_pct: 0, principal_vnd: 24_000_000, debt_payments: [] }
+    const after = { debt_payments: [{ payment_id: 'p', paid_date: '2026-01-05', amount_vnd: 2_000_000 }] }
+    h.results['debts:select'] = [{ data: before, error: null }, { data: after, error: null }]
+    h.results['debts:update'] = { data: { debt_id: DEBT }, error: null }
+    const res = await one.PUT(req('PUT', { ...validDebt, principal_vnd: 1_000_000, monthly_payment_vnd: 100_000 }), params({ id: DEBT }))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ excess_vnd: 1_000_000 })
+    const restore = h.ops.at(-1)!
+    expect(restore.op).toBe('update')
+    expect(restore.payload).toMatchObject({ principal_vnd: 24_000_000, monthly_payment_vnd: 2_000_000 })
+    expect(restore.filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
+  })
+
   it('404s before writing when the debt is not the caller\'s', async () => {
     h.results['debts:select'] = { data: null, error: null }
     expect((await one.PUT(req('PUT', validDebt), params({ id: DEBT }))).status).toBe(404)
@@ -133,7 +147,7 @@ describe('PUT /api/v1/debts/[id]', () => {
     h.results['debts:update'] = { data: { debt_id: DEBT }, error: null }
     const res = await one.PUT(req('PUT', validDebt), params({ id: DEBT }))
     expect(res.status).toBe(200)
-    expect(h.ops.map((o) => o.op)).toEqual(['select', 'update'])
+    expect(h.ops.map((o) => o.op)).toEqual(['select', 'update', 'select'])
     for (const op of h.ops) expect(op.filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
     expect(h.ops[1].payload).toMatchObject({ debt_name: 'iPhone', updated_at: expect.any(String) })
   })
@@ -238,6 +252,18 @@ describe('POST /api/v1/debts/[id]/payments', () => {
     const undo = h.ops.at(-1)!
     expect(undo).toMatchObject({ table: 'debt_payments', op: 'delete' })
     expect(undo.filters).toEqual([['payment_id', PAY], ['debt_id', DEBT]])
+  })
+
+  it('500s rather than claim a rejection when its own rollback fails', async () => {
+    const raced = { ...debtRow, debt_payments: [
+      ...debtRow.debt_payments,
+      { payment_id: 'other', paid_date: todayIso(), amount_vnd: 3_000_000, created_at: '2026-12-08T01:00:00Z' },
+      { payment_id: PAY, paid_date: todayIso(), amount_vnd: 2_000_000, created_at: '2026-12-08T01:00:01Z' },
+    ] }
+    h.results['debts:select'] = [{ data: debtRow, error: null }, { data: raced, error: null }]
+    h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
+    h.results['debt_payments:delete'] = { data: null, error: { message: 'boom' } }
+    expect((await payments.POST(req('POST', body), params({ id: DEBT }))).status).toBe(500)
   })
 
   it('500s when either the lookup or the insert fails', async () => {

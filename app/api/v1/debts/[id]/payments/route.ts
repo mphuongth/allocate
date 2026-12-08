@@ -71,7 +71,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const afterRow = after as unknown as DebtRow
     const overBy = ledgerExcess(debtTermsOf(afterRow), debtPaymentsOf(afterRow), today)
     if (overBy > 0) {
-      await supabase.from('debt_payments').delete().eq('payment_id', (payment as { payment_id: string }).payment_id).eq('debt_id', debtId)
+      const { error: undoError } = await supabase.from('debt_payments').delete()
+        .eq('payment_id', (payment as { payment_id: string }).payment_id).eq('debt_id', debtId)
+      if (undoError) {
+        // The payment is still in the ledger: saying it was rejected would be
+        // the one answer certain to be wrong.
+        console.error('[debts] payment rollback failed', { code: (undoError as { code?: string }).code })
+        return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
+      }
       return NextResponse.json({ error: `Another payment was recorded at the same time; together they are ${overBy} more than is owed.`, excess_vnd: overBy }, { status: 409 })
     }
   }
