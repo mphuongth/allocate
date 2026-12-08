@@ -98,6 +98,22 @@ describe('replayPayments', () => {
     expect(r.outstanding).toBe(100_981_673)
   })
 
+  it('orders same-day payments by when they were recorded, whatever order the rows arrive in', () => {
+    // Two payments on one day split differently depending on which goes first
+    // on a reducing balance, so the order can't be left to the database.
+    const first = { id: 'z', paidDate: '2026-12-31', amount: 1_200_000, createdAt: '2026-12-31T01:00:00Z' }
+    const second = { id: 'a', paidDate: '2026-12-31', amount: 10_000_000, createdAt: '2026-12-31T02:00:00Z' }
+    const one = replayPayments(bank, [first, second])
+    const other = replayPayments(bank, [second, first])
+    expect(other.splits.map((s) => s.id)).toEqual(['z', 'a'])
+    expect(other.splits).toEqual(one.splits)
+  })
+
+  it('falls back to the id when same-day payments carry no recorded time', () => {
+    const r = replayPayments(bank, [pay('b', '2026-12-31', 1_000), pay('a', '2026-12-31', 2_000)])
+    expect(r.splits.map((s) => s.id)).toEqual(['a', 'b'])
+  })
+
   it('puts a payment smaller than the interest entirely toward interest', () => {
     const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000)])
     expect(r.splits[0]).toMatchObject({ interest: 500_000, principal: 0, balanceAfter: 120_000_000 })
@@ -225,6 +241,16 @@ describe('buildDebtsOverview', () => {
     expect(d.payments.map((p) => p.paymentId)).toEqual(['b', 'a'])
     expect(d.payments[0]).toEqual({ paymentId: 'b', paidDate: '2027-02-05', amount: 2_000_000, interest: 0, principal: 2_000_000, balanceAfter: 20_000_000 })
     expect(d.outstanding).toBe(20_000_000)
+  })
+
+  it('reads each payment\'s recorded time so same-day payments replay in a fixed order', () => {
+    const [d] = buildDebtsOverview([row({
+      debt_payments: [
+        { payment_id: 'late', paid_date: '2027-01-05', amount_vnd: 1_000_000, created_at: '2027-01-05T09:00:00Z' },
+        { payment_id: 'early', paid_date: '2027-01-05', amount_vnd: 1_000_000, created_at: '2027-01-05T08:00:00Z' },
+      ],
+    })], '2027-01-06')
+    expect(d.payments.map((p) => p.paymentId)).toEqual(['late', 'early'])
   })
 
   it('treats missing embedded payments as none', () => {

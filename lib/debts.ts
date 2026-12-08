@@ -40,6 +40,8 @@ export interface DebtPaymentInput {
   id: string
   paidDate: string // YYYY-MM-DD
   amount: number
+  /** When the payment was recorded — orders payments made on the same day. */
+  createdAt?: string
 }
 
 export interface PaymentSplit extends DebtPaymentInput {
@@ -100,8 +102,13 @@ export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentI
   principalPaid: number
   interestPaid: number
 } {
-  // Stable sort on date: two payments on the same day keep their given order.
-  const ordered = [...payments].sort((a, b) => (a.paidDate < b.paidDate ? -1 : a.paidDate > b.paidDate ? 1 : 0))
+  // Date, then when it was recorded, then id. On a reducing balance two
+  // same-day payments split differently depending on which goes first, so the
+  // order must not be whatever the database happened to return.
+  const ordered = [...payments].sort((a, b) =>
+    a.paidDate.localeCompare(b.paidDate)
+    || (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+    || a.id.localeCompare(b.id))
   let balance = terms.principal
   let interestPaid = 0
   const splits = ordered.map((p) => {
@@ -191,7 +198,7 @@ export interface DebtRow {
   term_months: number
   monthly_payment_vnd: number
   first_due_date: string
-  debt_payments?: { payment_id: string; paid_date: string; amount_vnd: number }[] | null
+  debt_payments?: { payment_id: string; paid_date: string; amount_vnd: number; created_at?: string }[] | null
 }
 
 function debtTermsOf(row: DebtRow): DebtTerms {
@@ -213,7 +220,7 @@ function debtTermsOf(row: DebtRow): DebtTerms {
 export function buildDebtsOverview(rows: readonly DebtRow[], today: string): DebtData[] {
   const out = rows.map((row): DebtData => {
     const terms = debtTermsOf(row)
-    const payments = (row.debt_payments ?? []).map((p) => ({ id: p.payment_id, paidDate: p.paid_date, amount: Number(p.amount_vnd) }))
+    const payments = (row.debt_payments ?? []).map((p) => ({ id: p.payment_id, paidDate: p.paid_date, amount: Number(p.amount_vnd), createdAt: p.created_at }))
     const status = debtStatus(terms, payments, today)
     const { splits } = replayPayments(terms, payments)
     return {

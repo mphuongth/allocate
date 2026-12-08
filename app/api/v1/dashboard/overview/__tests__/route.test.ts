@@ -549,6 +549,8 @@ describe('GET /api/v1/dashboard/overview — debts are the liabilities', () => {
   it('asks for the payments with each debt', async () => {
     await GET()
     expect(h.selects.debts).toContain('debt_payments(')
+    // Same-day payments are ordered by when they were recorded (lib/debts).
+    expect(h.selects.debts).toMatch(/debt_payments\([^)]*created_at/)
   })
 
   it('reports no liabilities and no debts for a user who owes nothing', async () => {
