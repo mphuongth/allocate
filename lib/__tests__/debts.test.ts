@@ -4,7 +4,6 @@ import {
   replayPayments,
   debtSchedule,
   debtStatus,
-  totalOutstanding,
   buildDebtsOverview,
   parseDebtInput,
   parsePaymentInput,
@@ -61,7 +60,7 @@ describe('suggestedMonthlyPayment', () => {
 
 describe('replayPayments', () => {
   it('owes the whole principal before anything is paid', () => {
-    const r = replayPayments(phone, [])
+    const r = replayPayments(phone, [], '2026-12-01')
     expect(r.outstanding).toBe(24_000_000)
     expect(r.unpaidInterest).toBe(0)
     expect(r.principalPaid).toBe(0)
@@ -70,14 +69,14 @@ describe('replayPayments', () => {
   })
 
   it('takes a 0 % payment entirely off the principal', () => {
-    const r = replayPayments(phone, [pay('a', '2027-01-05', 2_000_000), pay('b', '2027-02-05', 2_000_000)])
+    const r = replayPayments(phone, [pay('a', '2027-01-05', 2_000_000), pay('b', '2027-02-05', 2_000_000)], '2027-02-05')
     expect(r.outstanding).toBe(20_000_000)
     expect(r.principalPaid).toBe(4_000_000)
     expect(r.splits.map((s) => s.balanceAfter)).toEqual([22_000_000, 20_000_000])
   })
 
   it('charges reducing-balance interest on what is still owed', () => {
-    const r = replayPayments(bank, [pay('a', '2026-12-31', 10_661_854), pay('b', '2027-01-31', 10_661_854)])
+    const r = replayPayments(bank, [pay('a', '2026-12-31', 10_661_854), pay('b', '2027-01-31', 10_661_854)], '2027-01-31')
     // Month 1: 1 % of 120m = 1.2m interest, 9,461,854 principal.
     expect(r.splits[0]).toMatchObject({ interest: 1_200_000, principal: 9_461_854, balanceAfter: 110_538_146 })
     // Month 2: 1 % of 110,538,146 = 1,105,381 interest.
@@ -87,14 +86,14 @@ describe('replayPayments', () => {
   })
 
   it('charges flat interest on the original principal every month', () => {
-    const r = replayPayments(flat, [pay('a', '2027-01-10', 1_240_000), pay('b', '2027-02-10', 1_240_000)])
+    const r = replayPayments(flat, [pay('a', '2027-01-10', 1_240_000), pay('b', '2027-02-10', 1_240_000)], '2027-02-10')
     expect(r.splits.map((s) => s.interest)).toEqual([240_000, 240_000])
     expect(r.splits.map((s) => s.principal)).toEqual([1_000_000, 1_000_000])
     expect(r.outstanding).toBe(10_000_000)
   })
 
   it('replays in date order, whatever order the rows arrive in', () => {
-    const r = replayPayments(bank, [pay('b', '2027-01-31', 10_661_854), pay('a', '2026-12-31', 10_661_854)])
+    const r = replayPayments(bank, [pay('b', '2027-01-31', 10_661_854), pay('a', '2026-12-31', 10_661_854)], '2027-01-31')
     expect(r.splits.map((s) => s.id)).toEqual(['a', 'b'])
     expect(r.outstanding).toBe(100_981_673)
   })
@@ -104,20 +103,20 @@ describe('replayPayments', () => {
     // on a reducing balance, so the order can't be left to the database.
     const first = { id: 'z', paidDate: '2026-12-31', amount: 1_200_000, createdAt: '2026-12-31T01:00:00Z' }
     const second = { id: 'a', paidDate: '2026-12-31', amount: 10_000_000, createdAt: '2026-12-31T02:00:00Z' }
-    const one = replayPayments(bank, [first, second])
-    const other = replayPayments(bank, [second, first])
+    const one = replayPayments(bank, [first, second], '2026-12-31')
+    const other = replayPayments(bank, [second, first], '2026-12-31')
     expect(other.splits.map((s) => s.id)).toEqual(['z', 'a'])
     expect(other.splits).toEqual(one.splits)
   })
 
   it('falls back to the id when same-day payments carry no recorded time', () => {
-    const r = replayPayments(bank, [pay('b', '2026-12-31', 1_000), pay('a', '2026-12-31', 2_000)])
+    const r = replayPayments(bank, [pay('b', '2026-12-31', 1_000), pay('a', '2026-12-31', 2_000)], '2026-12-31')
     expect(r.splits.map((s) => s.id)).toEqual(['a', 'b'])
   })
 
   it('carries interest a short payment left unpaid, and counts it as owed', () => {
     // 1.2m of interest falls due; only 500k is paid. The other 700k is owed now.
-    const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000)])
+    const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000)], '2026-12-31')
     expect(r.splits[0]).toMatchObject({ interest: 500_000, principal: 0, balanceAfter: 120_000_000 })
     expect(r.unpaidInterest).toBe(700_000)
     expect(r.outstanding).toBe(120_700_000)
@@ -125,14 +124,46 @@ describe('replayPayments', () => {
 
   it('settles carried interest first on the next payment', () => {
     // Month 2 owes 700k carried + 1.2m on the untouched 120m balance = 1.9m.
-    const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000), pay('b', '2027-01-31', 10_000_000)])
+    const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000), pay('b', '2027-01-31', 10_000_000)], '2027-01-31')
     expect(r.splits[1]).toMatchObject({ interest: 1_900_000, principal: 8_100_000, balanceAfter: 111_900_000 })
     expect(r.unpaidInterest).toBe(0)
     expect(r.outstanding).toBe(111_900_000)
   })
 
+  it('accrues a period of interest on every due date that passes, paid or not', () => {
+    // Three due dates (31 Dec, 31 Jan, 28 Feb) pass with nothing paid: 3 × 1.2m.
+    const r = replayPayments(bank, [], '2027-03-01')
+    expect(r.unpaidInterest).toBe(3_600_000)
+    expect(r.outstanding).toBe(123_600_000)
+  })
+
+  it('does not accrue for a due date that has not come yet', () => {
+    expect(replayPayments(bank, [], '2026-12-30').unpaidInterest).toBe(0)
+    expect(replayPayments(bank, [], '2026-12-31').unpaidInterest).toBe(1_200_000)
+  })
+
+  it('settles every overdue period\'s interest before principal on a late payment', () => {
+    const r = replayPayments(bank, [pay('a', '2027-02-28', 10_661_854)], '2027-02-28')
+    expect(r.splits[0]).toMatchObject({ interest: 3_600_000, principal: 7_061_854, balanceAfter: 112_938_146 })
+    expect(r.unpaidInterest).toBe(0)
+  })
+
+  it('charges no interest on a payment made before the first due date, then accrues on what is left', () => {
+    const r = replayPayments(bank, [pay('a', '2026-12-10', 20_000_000)], '2026-12-31')
+    expect(r.splits[0]).toMatchObject({ interest: 0, principal: 20_000_000 })
+    expect(r.unpaidInterest).toBe(1_000_000) // 1 % of the 100m left
+  })
+
+  it('stops accruing after the last period of the term', () => {
+    expect(replayPayments(bank, [], '2030-01-01').unpaidInterest).toBe(12 * 1_200_000)
+  })
+
+  it('accrues nothing on an interest-free debt however late it runs', () => {
+    expect(replayPayments(phone, [], '2030-01-01').outstanding).toBe(24_000_000)
+  })
+
   it('never takes the balance below zero, and charges no interest once it is paid off', () => {
-    const r = replayPayments(phone, [pay('a', '2027-01-05', 30_000_000), pay('b', '2027-02-05', 2_000_000)])
+    const r = replayPayments(phone, [pay('a', '2027-01-05', 30_000_000), pay('b', '2027-02-05', 2_000_000)], '2027-02-05')
     expect(r.splits[0]).toMatchObject({ principal: 24_000_000, balanceAfter: 0 })
     expect(r.splits[1]).toMatchObject({ interest: 0, principal: 0, balanceAfter: 0 })
     expect(r.outstanding).toBe(0)
@@ -140,7 +171,7 @@ describe('replayPayments', () => {
   })
 
   it('stops charging flat interest once the debt is cleared', () => {
-    const r = replayPayments(flat, [pay('a', '2027-01-10', 20_000_000), pay('b', '2027-02-10', 1_240_000)])
+    const r = replayPayments(flat, [pay('a', '2027-01-10', 20_000_000), pay('b', '2027-02-10', 1_240_000)], '2027-02-10')
     expect(r.splits[0]).toMatchObject({ interest: 240_000, principal: 12_000_000, balanceAfter: 0 })
     expect(r.splits[1]).toMatchObject({ interest: 0, principal: 0 })
   })
@@ -194,6 +225,11 @@ describe('debtStatus', () => {
     expect(debtStatus(phone, [], '2027-01-05').status).toBe('due_soon')
   })
 
+  it('owes the interest of an overdue installment', () => {
+    const s = debtStatus(bank, [], '2027-01-05')
+    expect(s).toMatchObject({ status: 'overdue', unpaidInterest: 1_200_000, outstanding: 121_200_000 })
+  })
+
   it('is overdue once the next installment date has passed unpaid', () => {
     const s = debtStatus(phone, [], '2027-01-06')
     expect(s.status).toBe('overdue')
@@ -214,19 +250,6 @@ describe('debtStatus', () => {
   it('is paid off with nothing left owing, and has no next due date', () => {
     const s = debtStatus(phone, [pay('a', '2027-01-05', 24_000_000)], '2027-01-06')
     expect(s).toMatchObject({ outstanding: 0, status: 'paid_off', nextDueDate: null, daysUntilDue: null, progressPct: 100 })
-  })
-})
-
-describe('totalOutstanding', () => {
-  it('sums what is still owed across debts', () => {
-    expect(totalOutstanding([
-      { terms: phone, payments: [pay('a', '2027-01-05', 2_000_000)] },
-      { terms: flat, payments: [] },
-    ])).toBe(22_000_000 + 12_000_000)
-  })
-
-  it('is 0 with no debts', () => {
-    expect(totalOutstanding([])).toBe(0)
   })
 })
 

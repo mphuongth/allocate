@@ -53,6 +53,9 @@ export function isDashboardEmpty(data: DashboardData | null): boolean {
     && data.unallocated.funds.length === 0
     && data.unallocated.nonFunds.length === 0
     && data.insurance.length === 0
+    // A user who only owes money still has a net worth to show, and the debt
+    // has to stay reachable to record payments against it.
+    && (data.debts ?? []).length === 0
 }
 
 // A finished goal's percentage is the one it was archived at, not the one its

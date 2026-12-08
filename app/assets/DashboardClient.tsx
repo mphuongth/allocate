@@ -322,10 +322,17 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
         {/* Empty state */}
         {!loading && !error && isEmpty && (
-          <OverviewEmptyState
-            onAddGoal={() => setShowGoalForm(true)}
-            onAddInsurance={() => setShowAddInsurance(true)}
-          />
+          <>
+            <OverviewEmptyState
+              onAddGoal={() => setShowGoalForm(true)}
+              onAddInsurance={() => setShowAddInsurance(true)}
+            />
+            {/* A debt can be the first thing a user records; once it exists
+                the dashboard is no longer empty and shows it in place. */}
+            <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
+              <DebtsSection debts={[]} onChanged={() => fetchData({ force: true })} />
+            </div>
+          </>
         )}
 
 
