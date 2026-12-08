@@ -271,3 +271,32 @@ describe('PortfolioReport — what each goal holds', () => {
     expect(screen.getByText('Recurring savings')).toBeInTheDocument()
   })
 })
+
+// Net worth subtracts what the user owes (lib/debts); the export has to say so,
+// or its "current value" reads as a net worth the dashboard no longer shows.
+describe('PortfolioReport — liabilities', () => {
+  afterEach(cleanup)
+  const withDebt: DashboardData = {
+    ...mockData,
+    netWorth: { ...baseNetWorth, totalLiabilities: 22_000_000, netWorth: 478_000_000 },
+  }
+
+  it('prints what is owed and the net worth after it', () => {
+    render(React.createElement(PortfolioReport, { data: withDebt, locale: 'vi' }))
+    expect(screen.getByText('Nợ')).toBeInTheDocument()
+    expect(screen.getByText('₫ 22.000.000')).toBeInTheDocument()
+    expect(screen.getByText('Tài sản ròng')).toBeInTheDocument()
+    expect(screen.getByText('₫ 478.000.000')).toBeInTheDocument()
+  })
+
+  it('labels them in English', () => {
+    render(React.createElement(PortfolioReport, { data: withDebt, locale: 'en' }))
+    expect(screen.getByText('Liabilities')).toBeInTheDocument()
+    expect(screen.getByText('Net Worth')).toBeInTheDocument()
+  })
+
+  it('leaves them out for a user who owes nothing', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
+    expect(screen.queryByText('Nợ')).not.toBeInTheDocument()
+  })
+})
