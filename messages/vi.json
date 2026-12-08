@@ -1014,6 +1014,7 @@
     "statusPaidOff": "Đã trả xong",
     "principalPaid": "Gốc đã trả",
     "interestPaid": "Lãi đã trả",
+    "unpaidInterest": "Lãi chưa trả",
     "monthly": "Mỗi tháng",
     "logPayment": "Ghi nhận trả kỳ",
     "paymentAmount": "Số tiền (₫)",

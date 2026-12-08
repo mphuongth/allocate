@@ -82,8 +82,10 @@ export interface DebtData {
   termMonths: number
   monthlyPayment: number
   firstDueDate: string
-  /** Principal still owed — what net worth counts as a liability. */
+  /** Principal still owed plus interest due and unpaid — net worth's liability. */
   outstanding: number
+  /** Interest that fell due and a short payment left unpaid (part of outstanding). */
+  unpaidInterest: number
   principalPaid: number
   interestPaid: number
   /** Recorded payments; each counts as one installment. */

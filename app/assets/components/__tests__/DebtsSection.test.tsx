@@ -15,7 +15,7 @@ const phone: DebtData = {
   debtId: 'd-1', debtName: 'iPhone 16', kind: 'installment', lender: 'FE Credit',
   principal: 24_000_000, interestMethod: 'none', annualRatePct: 0, termMonths: 12,
   monthlyPayment: 2_000_000, firstDueDate: '2026-11-05',
-  outstanding: 22_000_000, principalPaid: 2_000_000, interestPaid: 0, paidCount: 1,
+  outstanding: 22_000_000, unpaidInterest: 0, principalPaid: 2_000_000, interestPaid: 0, paidCount: 1,
   nextDueDate: '2026-12-05', daysUntilDue: -3, status: 'overdue', progressPct: 8.33,
   payments: [{ paymentId: 'p-1', paidDate: '2026-11-05', amount: 2_000_000, interest: 0, principal: 2_000_000, balanceAfter: 22_000_000 }],
 }
@@ -112,6 +112,16 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xoá' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/debts/d-1', { method: 'DELETE' })
+  })
+
+  it('calls out interest that fell due and went unpaid, and only then', async () => {
+    renderSection([{ ...car, debtId: 'd-3', debtName: 'Vay tiêu dùng', status: 'overdue', outstanding: 120_700_000, unpaidInterest: 700_000 }, phone])
+    await userEvent.click(screen.getByRole('button', { name: /Vay tiêu dùng/ }))
+    expect(within(screen.getByRole('dialog')).getByText('Lãi chưa trả')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByText('₫ 700.000')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    expect(within(screen.getByRole('dialog')).queryByText('Lãi chưa trả')).not.toBeInTheDocument()
   })
 
   it('does not offer to record a payment on a debt that is paid off', async () => {

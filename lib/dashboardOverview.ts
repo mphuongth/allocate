@@ -640,8 +640,8 @@ export async function buildDashboardOverview(
   })
 
   // What the user still owes: the principal outstanding across their debts,
-  // derived from the recorded payments. Future interest isn't owed yet, so it
-  // isn't a liability.
+  // plus any interest that fell due and went unpaid, derived from the recorded
+  // payments. Future interest isn't owed yet, so it isn't a liability.
   const debts = buildDebtsOverview((debtsRes.data ?? []) as DebtRow[], today)
   const totalLiabilities = debts.reduce((sum, d) => sum + d.outstanding, 0)
   const netWorth = totalAssets - totalLiabilities

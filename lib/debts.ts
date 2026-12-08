@@ -98,7 +98,9 @@ export function suggestedMonthlyPayment(
  */
 export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentInput[]): {
   splits: PaymentSplit[]
+  /** Principal still owed plus interest that has fallen due and gone unpaid. */
   outstanding: number
+  unpaidInterest: number
   principalPaid: number
   interestPaid: number
 } {
@@ -110,15 +112,27 @@ export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentI
     || (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
     || a.id.localeCompare(b.id))
   let balance = terms.principal
+  // Interest that fell due but a short payment didn't cover. It is owed now —
+  // unlike future interest — so it carries into the next payment, which settles
+  // it first, and counts toward what is outstanding.
+  let carried = 0
   let interestPaid = 0
   const splits = ordered.map((p) => {
-    const interest = Math.min(p.amount, periodInterest(terms, balance))
+    const due = carried + periodInterest(terms, balance)
+    const interest = Math.min(p.amount, due)
+    carried = due - interest
     const principal = Math.min(p.amount - interest, balance)
     balance -= principal
     interestPaid += interest
     return { ...p, interest, principal, balanceAfter: balance }
   })
-  return { splits, outstanding: balance, principalPaid: terms.principal - balance, interestPaid }
+  return {
+    splits,
+    outstanding: balance + carried,
+    unpaidInterest: carried,
+    principalPaid: terms.principal - balance,
+    interestPaid,
+  }
 }
 
 /**
@@ -156,6 +170,7 @@ export function debtSchedule(terms: DebtTerms): ScheduleRow[] {
  */
 export function debtStatus(terms: DebtTerms, payments: readonly DebtPaymentInput[], today: string): {
   outstanding: number
+  unpaidInterest: number
   principalPaid: number
   interestPaid: number
   paidCount: number
@@ -164,19 +179,19 @@ export function debtStatus(terms: DebtTerms, payments: readonly DebtPaymentInput
   status: DebtStatusKind
   progressPct: number
 } {
-  const { outstanding, principalPaid, interestPaid } = replayPayments(terms, payments)
+  const { outstanding, unpaidInterest, principalPaid, interestPaid } = replayPayments(terms, payments)
   const paidCount = payments.length
   const progressPct = (principalPaid / terms.principal) * 100
   if (outstanding <= 0) {
-    return { outstanding: 0, principalPaid, interestPaid, paidCount, nextDueDate: null, daysUntilDue: null, status: 'paid_off', progressPct: 100 }
+    return { outstanding: 0, unpaidInterest: 0, principalPaid, interestPaid, paidCount, nextDueDate: null, daysUntilDue: null, status: 'paid_off', progressPct: 100 }
   }
   const nextDueDate = addMonths(terms.firstDueDate, paidCount)
   const daysUntilDue = daysUntilIso(nextDueDate, today)
   const status: DebtStatusKind = daysUntilDue < 0 ? 'overdue' : daysUntilDue <= DUE_SOON_DAYS ? 'due_soon' : 'on_track'
-  return { outstanding, principalPaid, interestPaid, paidCount, nextDueDate, daysUntilDue, status, progressPct }
+  return { outstanding, unpaidInterest, principalPaid, interestPaid, paidCount, nextDueDate, daysUntilDue, status, progressPct }
 }
 
-/** Net worth's liabilities: the principal still owed across every debt. */
+/** Net worth's liabilities: principal still owed, plus interest due and unpaid, across every debt. */
 export function totalOutstanding(
   debts: readonly { terms: DebtTerms; payments: readonly DebtPaymentInput[] }[],
 ): number {

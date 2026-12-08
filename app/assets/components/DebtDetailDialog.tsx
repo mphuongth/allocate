@@ -97,6 +97,13 @@ export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: P
           {stat(t('monthly'), fmt(debt.monthlyPayment))}
         </div>
 
+        {debt.unpaidInterest > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--c-warn-tint)', fontSize: 12 }}>
+            <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}>{t('unpaidInterest')}</span>
+            <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(debt.unpaidInterest)}</span>
+          </div>
+        )}
+
         {debt.status !== 'paid_off' && !paying && (
           <button type="button" className="cn-btn primary" style={{ justifyContent: 'center' }} onClick={() => setPaying(true)}>
             {t('logPayment')}

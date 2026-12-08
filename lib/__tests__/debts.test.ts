@@ -63,6 +63,7 @@ describe('replayPayments', () => {
   it('owes the whole principal before anything is paid', () => {
     const r = replayPayments(phone, [])
     expect(r.outstanding).toBe(24_000_000)
+    expect(r.unpaidInterest).toBe(0)
     expect(r.principalPaid).toBe(0)
     expect(r.interestPaid).toBe(0)
     expect(r.splits).toEqual([])
@@ -114,10 +115,20 @@ describe('replayPayments', () => {
     expect(r.splits.map((s) => s.id)).toEqual(['a', 'b'])
   })
 
-  it('puts a payment smaller than the interest entirely toward interest', () => {
+  it('carries interest a short payment left unpaid, and counts it as owed', () => {
+    // 1.2m of interest falls due; only 500k is paid. The other 700k is owed now.
     const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000)])
     expect(r.splits[0]).toMatchObject({ interest: 500_000, principal: 0, balanceAfter: 120_000_000 })
-    expect(r.outstanding).toBe(120_000_000)
+    expect(r.unpaidInterest).toBe(700_000)
+    expect(r.outstanding).toBe(120_700_000)
+  })
+
+  it('settles carried interest first on the next payment', () => {
+    // Month 2 owes 700k carried + 1.2m on the untouched 120m balance = 1.9m.
+    const r = replayPayments(bank, [pay('a', '2026-12-31', 500_000), pay('b', '2027-01-31', 10_000_000)])
+    expect(r.splits[1]).toMatchObject({ interest: 1_900_000, principal: 8_100_000, balanceAfter: 111_900_000 })
+    expect(r.unpaidInterest).toBe(0)
+    expect(r.outstanding).toBe(111_900_000)
   })
 
   it('never takes the balance below zero, and charges no interest once it is paid off', () => {
@@ -193,6 +204,11 @@ describe('debtStatus', () => {
     const s = debtStatus(phone, [pay('a', '2027-01-04', 2_000_000)], '2027-01-06')
     expect(s).toMatchObject({ paidCount: 1, nextDueDate: '2027-02-05', status: 'on_track' })
     expect(s.progressPct).toBeCloseTo(8.33, 2)
+  })
+
+  it('counts carried interest in what is owed and is not paid off while it stands', () => {
+    const s = debtStatus(bank, [pay('a', '2026-12-31', 500_000)], '2027-01-01')
+    expect(s).toMatchObject({ outstanding: 120_700_000, unpaidInterest: 700_000, status: 'on_track', progressPct: 0 })
   })
 
   it('is paid off with nothing left owing, and has no next due date', () => {

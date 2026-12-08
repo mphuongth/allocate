@@ -1014,6 +1014,7 @@
     "statusPaidOff": "Paid off",
     "principalPaid": "Principal paid",
     "interestPaid": "Interest paid",
+    "unpaidInterest": "Unpaid interest",
     "monthly": "Monthly",
     "logPayment": "Record payment",
     "paymentAmount": "Amount (₫)",
