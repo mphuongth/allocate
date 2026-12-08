@@ -11,7 +11,7 @@ type Op = { table: string; op: string; payload?: unknown; filters: [string, unkn
 
 const h = vi.hoisted(() => ({
   user: { id: 'user-1' } as { id: string } | null,
-  results: {} as Record<string, { data: unknown; error: unknown }>,
+  results: {} as Record<string, { data: unknown; error: unknown } | { data: unknown; error: unknown }[]>,
   ops: [] as Op[],
 }))
 
@@ -19,7 +19,12 @@ vi.mock('@/lib/supabase-server', () => {
   function chainFor(table: string) {
     const rec: Op = { table, op: 'select', filters: [] }
     h.ops.push(rec)
-    const result = () => h.results[`${table}:${rec.op}`] ?? { data: null, error: null }
+    // A queued array answers successive calls in order (the last answer repeats).
+    const result = () => {
+      const r = h.results[`${table}:${rec.op}`] as unknown
+      if (Array.isArray(r)) return r.length > 1 ? r.shift() : r[0]
+      return (r as { data: unknown; error: unknown }) ?? { data: null, error: null }
+    }
     const chain: Record<string, unknown> = {
       select: () => chain,
       insert: (payload: unknown) => { rec.op = 'insert'; rec.payload = payload; return chain },
@@ -108,20 +113,41 @@ describe('PUT /api/v1/debts/[id]', () => {
     expect(h.ops).toHaveLength(0)
   })
 
+  it('refuses new terms the recorded payments already overpay, and writes nothing', async () => {
+    // 2m already paid; a 1m principal leaves 1m paid beyond the debt.
+    h.results['debts:select'] = { data: { debt_payments: [{ payment_id: 'p', paid_date: '2026-01-05', amount_vnd: 2_000_000 }] }, error: null }
+    const res = await one.PUT(req('PUT', { ...validDebt, principal_vnd: 1_000_000, monthly_payment_vnd: 100_000 }), params({ id: DEBT }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ excess_vnd: 1_000_000 })
+    expect(h.ops.map((o) => o.op)).toEqual(['select'])
+  })
+
+  it('404s before writing when the debt is not the caller\'s', async () => {
+    h.results['debts:select'] = { data: null, error: null }
+    expect((await one.PUT(req('PUT', validDebt), params({ id: DEBT }))).status).toBe(404)
+    expect(h.ops.map((o) => o.op)).toEqual(['select'])
+  })
+
   it('updates only the caller\'s debt', async () => {
+    h.results['debts:select'] = { data: { debt_payments: [] }, error: null }
     h.results['debts:update'] = { data: { debt_id: DEBT }, error: null }
     const res = await one.PUT(req('PUT', validDebt), params({ id: DEBT }))
     expect(res.status).toBe(200)
-    expect(h.ops[0].filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
-    expect(h.ops[0].payload).toMatchObject({ debt_name: 'iPhone', updated_at: expect.any(String) })
+    expect(h.ops.map((o) => o.op)).toEqual(['select', 'update'])
+    for (const op of h.ops) expect(op.filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
+    expect(h.ops[1].payload).toMatchObject({ debt_name: 'iPhone', updated_at: expect.any(String) })
   })
 
   it('404s when no debt of the caller\'s matched', async () => {
+    h.results['debts:select'] = { data: { debt_payments: [] }, error: null }
     h.results['debts:update'] = { data: null, error: null }
     expect((await one.PUT(req('PUT', validDebt), params({ id: DEBT }))).status).toBe(404)
   })
 
-  it('500s when the update fails', async () => {
+  it('500s when the lookup or the update fails', async () => {
+    h.results['debts:select'] = { data: null, error: { message: 'boom' } }
+    expect((await one.PUT(req('PUT', validDebt), params({ id: DEBT }))).status).toBe(500)
+    h.results['debts:select'] = { data: { debt_payments: [] }, error: null }
     h.results['debts:update'] = { data: null, error: { message: 'boom' } }
     expect((await one.PUT(req('PUT', validDebt), params({ id: DEBT }))).status).toBe(500)
   })
@@ -191,7 +217,27 @@ describe('POST /api/v1/debts/[id]/payments', () => {
     h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
     const res = await payments.POST(req('POST', body), params({ id: DEBT }))
     expect(res.status).toBe(201)
+    // Re-read after the insert, and nothing undone.
+    expect(h.ops.map((o) => `${o.table}:${o.op}`)).toEqual(['debts:select', 'debt_payments:insert', 'debts:select'])
     expect(h.ops[1]).toMatchObject({ table: 'debt_payments', payload: { debt_id: DEBT, ...body } })
+  })
+
+  it('undoes its own insert and 409s when a concurrent payment left the debt overpaid', async () => {
+    // Both requests passed the check on the same ledger; on re-reading, the
+    // other one's 3m is there too and the two together pay past the 4m owed.
+    const raced = { ...debtRow, debt_payments: [
+      ...debtRow.debt_payments,
+      { payment_id: 'other', paid_date: todayIso(), amount_vnd: 3_000_000, created_at: '2026-12-08T01:00:00Z' },
+      { payment_id: PAY, paid_date: todayIso(), amount_vnd: 2_000_000, created_at: '2026-12-08T01:00:01Z' },
+    ] }
+    h.results['debts:select'] = [{ data: debtRow, error: null }, { data: raced, error: null }]
+    h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
+    const res = await payments.POST(req('POST', body), params({ id: DEBT }))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ excess_vnd: 1_000_000 })
+    const undo = h.ops.at(-1)!
+    expect(undo).toMatchObject({ table: 'debt_payments', op: 'delete' })
+    expect(undo.filters).toEqual([['payment_id', PAY], ['debt_id', DEBT]])
   })
 
   it('500s when either the lookup or the insert fails', async () => {

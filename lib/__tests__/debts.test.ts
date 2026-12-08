@@ -8,6 +8,7 @@ import {
   parseDebtInput,
   parsePaymentInput,
   overpaidBy,
+  ledgerExcess,
   type DebtTerms,
   type DebtRow,
 } from '../debts'
@@ -397,5 +398,16 @@ describe('overpaidBy', () => {
   it('catches a backdated payment that leaves a later one paying more than was owed', () => {
     const later = pay('b', '2027-03-05', 20_000_000)
     expect(overpaidBy(phone, [later], pay('new', '2027-01-05', 10_000_000), '2027-03-05')).toBe(6_000_000)
+  })
+})
+
+describe('ledgerExcess', () => {
+  it('is 0 while every payment fits what was owed', () => {
+    expect(ledgerExcess(phone, [pay('a', '2027-01-05', 24_000_000)], '2027-01-05')).toBe(0)
+  })
+
+  it('is what the recorded payments paid beyond the debt — e.g. after its principal was lowered', () => {
+    const lowered = { ...phone, principal: 20_000_000 }
+    expect(ledgerExcess(lowered, [pay('a', '2027-01-05', 24_000_000)], '2027-01-05')).toBe(4_000_000)
   })
 })

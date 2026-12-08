@@ -176,6 +176,15 @@ describe('DebtsSection — adding a debt', () => {
     expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeDisabled()
   })
 
+  it('explains new terms that the recorded payments already overpay', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ error: 'x', excess_vnd: 1_000_000 }) })
+    renderSection([phone])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Sửa khoản nợ' })).getByRole('button', { name: 'Lưu' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Các lần đã trả vượt điều khoản mới ₫ 1.000.000.')
+  })
+
   it('edits a debt with its current terms filled in', async () => {
     renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))

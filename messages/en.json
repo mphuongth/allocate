@@ -1029,6 +1029,7 @@
     "deleteConfirm": "Delete this debt and all of its payment history? This can't be undone.",
     "deleteYes": "Delete",
     "error": "Couldn't save. Please try again.",
-    "overpaid": "That is {amount} more than is owed."
+    "overpaid": "That is {amount} more than is owed.",
+    "termsOverpaid": "The recorded payments are {amount} more than these terms owe."
   }
 }

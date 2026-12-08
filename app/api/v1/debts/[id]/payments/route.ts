@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { debtPaymentsOf, debtTermsOf, overpaidBy, parsePaymentInput, type DebtRow } from '@/lib/debts'
+import { debtPaymentsOf, debtTermsOf, ledgerExcess, overpaidBy, parsePaymentInput, type DebtRow } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
+
+const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)'
 
 // Record one installment paid on a debt. The balance it leaves is derived on
 // read (lib/debts), so nothing else is written here.
@@ -30,12 +32,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // RLS would refuse a payment on someone else's debt too, but as a 42501 the
   // client can't tell from a real failure. Asking first makes it a clean 404 —
   // and the terms and payments it returns are what an overpayment is judged by.
-  const { data: debt, error: lookupError } = await supabase
+  const readDebt = () => supabase
     .from('debts')
-    .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
+    .select(DEBT_COLUMNS)
     .eq('debt_id', debtId)
     .eq('user_id', user.id)
     .maybeSingle()
+  const { data: debt, error: lookupError } = await readDebt()
   if (lookupError) {
     console.error('[debts] payment lookup failed', { code: (lookupError as { code?: string }).code })
     return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
@@ -58,6 +61,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (error) {
     console.error('[debts] payment insert failed', { code: (error as { code?: string }).code })
     return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
+  }
+  // Two payments posted at once can both pass the check above against the same
+  // ledger. Read it back with this payment in: if together they overpay, this
+  // request takes its own payment out again, so the ledger never stays
+  // overpaid — at worst both step back and the user records again.
+  const { data: after } = await readDebt()
+  if (after) {
+    const afterRow = after as unknown as DebtRow
+    const overBy = ledgerExcess(debtTermsOf(afterRow), debtPaymentsOf(afterRow), today)
+    if (overBy > 0) {
+      await supabase.from('debt_payments').delete().eq('payment_id', (payment as { payment_id: string }).payment_id).eq('debt_id', debtId)
+      return NextResponse.json({ error: `Another payment was recorded at the same time; together they are ${overBy} more than is owed.`, excess_vnd: overBy }, { status: 409 })
+    }
   }
   return NextResponse.json({ payment }, { status: 201 })
 }

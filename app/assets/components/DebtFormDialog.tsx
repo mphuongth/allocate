@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import type { DebtData } from '@/features/dashboard/contracts'
 import { suggestedMonthlyPayment, type InterestMethod, type DebtKind } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
+import { fmt } from '@/lib/formatters'
 import DialogShell from '@/components/ui/DialogShell'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -63,6 +64,8 @@ export default function DebtFormDialog({ debt, onClose, onSaved }: Props) {
       })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
+        // Terms that the payments already recorded would overpay.
+        if (typeof j?.excess_vnd === 'number') throw new Error(t('termsOverpaid', { amount: fmt(j.excess_vnd) }))
         throw new Error(j?.error || t('error'))
       }
       onSaved()

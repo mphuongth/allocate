@@ -147,18 +147,25 @@ export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentI
 }
 
 /**
- * How far a new payment would overpay the debt: the part of the ledger that
- * would settle neither interest due nor principal, once the payment is replayed
- * with the others (it goes last among same-day payments, being the newest). A
- * backdated payment can push a later one over, so every payment is counted.
- * The payment route refuses anything above 0 — an excess has no place in the
- * ledger and would leave the history unable to reconcile.
+ * What the recorded payments paid beyond the debt: the part of the ledger that
+ * settled neither interest due nor principal. 0 for a ledger that reconciles.
+ * Terms edited down (a lower principal) can push existing payments over.
+ */
+export function ledgerExcess(terms: DebtTerms, payments: readonly DebtPaymentInput[], asOf: string): number {
+  const { splits } = replayPayments(terms, payments, asOf)
+  return splits.reduce((sum, s) => sum + (s.amount - s.interest - s.principal), 0)
+}
+
+/**
+ * How far a new payment would overpay the debt, replayed with the others (last
+ * among same-day payments, being the newest). A backdated payment can push a
+ * later one over, so the whole ledger is counted. The payment route refuses
+ * anything above 0 — an excess has no place in the ledger.
  */
 export function overpaidBy(
   terms: DebtTerms, payments: readonly DebtPaymentInput[], next: DebtPaymentInput, asOf: string,
 ): number {
-  const { splits } = replayPayments(terms, [...payments, { ...next, createdAt: '\uffff' }], asOf)
-  return splits.reduce((sum, s) => sum + (s.amount - s.interest - s.principal), 0)
+  return ledgerExcess(terms, [...payments, { ...next, createdAt: '\uffff' }], asOf)
 }
 
 /**
