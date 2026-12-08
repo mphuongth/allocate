@@ -87,6 +87,16 @@ describe('landing page — who it is served to', () => {
     expect(redirect).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
+
+  it('still renders the marketing page when Supabase Auth is unreachable', async () => {
+    // createSupabaseServerClient throws on an Auth outage so API routes stop
+    // answering 401 for it. The public front door must not turn that into an
+    // error page — not knowing who the visitor is just means showing the page.
+    getUser.mockRejectedValue(new Error('Supabase Auth is unavailable'))
+    await renderLanding()
+    expect(redirect).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
 })
 
 describe('landing page — nav', () => {
