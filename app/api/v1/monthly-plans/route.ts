@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateInteger } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
+import { debtInstallmentsForMonth, type DebtRow } from '@/lib/debts'
 
 export async function GET(request: NextRequest) {
   const supabase = await createSupabaseServerClient()
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
 
     const planDateForActive = `${plan.year}-${String(plan.month).padStart(2, '0')}-01`
     const ym = `${plan.year}-${String(plan.month).padStart(2, '0')}`
-    const [invRes, savRes, overridesRes, expRes, insRes, exclRes, insOverridesRes, goalsRes, fundsRes, otherExpRes, recSavRes, recSavOverridesRes, dcaSkipsRes, recFulfillmentsRes] = await Promise.all([
+    const [invRes, savRes, overridesRes, expRes, insRes, exclRes, insOverridesRes, goalsRes, fundsRes, otherExpRes, recSavRes, recSavOverridesRes, dcaSkipsRes, recFulfillmentsRes, debtsRes] = await Promise.all([
       supabase
         .from('investment_transactions')
         .select('transaction_id, plan_id, fund_id, goal_id, amount_vnd, units, unit_price, investment_date, is_dca_seeded, funds!fund_id(name, nav), savings_goals(goal_name)')
@@ -118,6 +119,13 @@ export async function GET(request: NextRequest) {
       supabase
         .from('recurring_saving_fulfillments')
         .select('recurring_saving_id, amount_vnd, source').eq('user_id', user.id).eq('ym', ym),
+      // Open debts' installments come out of the month like a fixed expense.
+      // Read with their payments: whether a debt is paid off is derived from
+      // them (lib/debts), never stored.
+      supabase
+        .from('debts')
+        .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
+        .eq('user_id', user.id),
     ])
 
     // Fail closed: every child query above feeds the plan the client renders.
@@ -140,6 +148,7 @@ export async function GET(request: NextRequest) {
       ['recurring_saving_overrides', recSavOverridesRes.error],
       ['dca_skips', dcaSkipsRes.error],
       ['recurring_fulfillments', recFulfillmentsRes.error],
+      ['debts', debtsRes.error],
     ]
     const failedSources = childErrors.filter(([, e]) => e).map(([name]) => name)
     if (failedSources.length > 0) {
@@ -163,6 +172,7 @@ export async function GET(request: NextRequest) {
       recurring_saving_overrides:  recSavOverridesRes.data ?? [],
       dca_skips:                   dcaSkipsRes.data ?? [],
       recurring_fulfillments:      recFulfillmentsRes.data ?? [],
+      debt_installments:           debtInstallmentsForMonth((debtsRes.data ?? []) as DebtRow[], ym),
     })
   }
 

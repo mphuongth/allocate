@@ -24,9 +24,13 @@ function MenuBtn({ icon, label, onClick, danger, noBorder }: {
   )
 }
 
-export function DPlanRow({ primary, secondary, amount, relationship, defaultAmount, muted, last, isVI, onSkip, onRestore, onOverride }: {
+export function DPlanRow({ primary, secondary, amount, relationship, defaultAmount, muted, last, isVI, readOnly, onSkip, onRestore, onOverride }: {
   primary: string; secondary?: string | null; amount: number; relationship?: string; defaultAmount?: number; muted?: boolean
-  last?: boolean; isVI: boolean; onSkip?: () => void; onRestore?: () => void; onOverride?: () => void
+  last?: boolean; isVI: boolean
+  // No skip/override menu: a line edited somewhere else (a debt's installment).
+  // The cell stays so the amount column lines up with its neighbours.
+  readOnly?: boolean
+  onSkip?: () => void; onRestore?: () => void; onOverride?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 })
@@ -61,9 +65,9 @@ export function DPlanRow({ primary, secondary, amount, relationship, defaultAmou
         </span>
       </td>
       <td style={{ padding: '11px 8px 11px 4px', textAlign: 'right', verticalAlign: 'middle', width: 36 }}>
-        <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label="More options" aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+        {!readOnly && <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label="More options" aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
           <MoreHorizontal size={14} />
-        </button>
+        </button>}
         {open && (
           <>
             <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />

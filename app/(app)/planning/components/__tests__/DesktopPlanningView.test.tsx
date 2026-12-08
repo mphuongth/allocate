@@ -3,7 +3,7 @@ import { challengeMonthState } from '@/lib/savingsChallenge'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DesktopPlanningView from '../DesktopPlanningView'
-import type { MonthlyPlan, FundInvestment, DirectSaving, RecurringSaving, RecurringFulfillment, InsuranceMember, FixedExpense } from '@/features/planning/contracts'
+import type { MonthlyPlan, FundInvestment, DirectSaving, RecurringSaving, RecurringFulfillment, InsuranceMember, FixedExpense, DebtInstallment } from '@/features/planning/contracts'
 
 const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: toastErrorMock, success: vi.fn() }) }))
@@ -643,5 +643,36 @@ describe('DesktopPlanningView — amount unit label uses (VND)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit income' }))
     expect(await screen.findByText('Monthly income (VND)')).toBeInTheDocument()
     expect(screen.queryByText('Monthly income (₫)')).not.toBeInTheDocument()
+  })
+})
+
+// An open debt's installment comes out of the month as a read-only line in the
+// fixed expenses table — it is edited from the dashboard's Debts section.
+describe('DesktopPlanningView — debt installments', () => {
+  const installments: DebtInstallment[] = [{ debt_id: 'd1', debt_name: 'iPhone 16', amount_vnd: 2_000_000 }]
+  const rent: FixedExpense[] = [{ expense_id: 'fe1', expense_name: 'Rent', amount_vnd: 8_500_000 }]
+
+  it('lists the installment among the fixed expenses, read-only', () => {
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} fixedExpenses={rent} debtInstallments={installments} />)
+    const row = screen.getByText('iPhone 16').closest('tr') as HTMLElement
+    expect(within(row).getByText('Installment · edit on the Dashboard')).toBeInTheDocument()
+    expect(within(row).getByText('₫ 2000000')).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'More options' })).toBeNull()
+    // Rent keeps its menu.
+    expect(screen.getAllByRole('button', { name: 'More options' })).toHaveLength(1)
+  })
+
+  it('counts the installment in the fixed total and takes it off Remaining', () => {
+    // 45M − 8.5M − 2M = 34.5M
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} fixedExpenses={rent} debtInstallments={installments} />)
+    const card = screen.getByTestId('planning-alloc-card')
+    expect(within(card).getByText('+34.5M ₫')).toBeInTheDocument()
+    expect(within(card).getAllByText('10.5M ₫').length).toBeGreaterThan(0)
+  })
+
+  it('shows the installment instead of the empty note when there are no fixed expenses', () => {
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} debtInstallments={installments} />)
+    expect(screen.getByText('iPhone 16')).toBeInTheDocument()
+    expect(screen.queryByText('No fixed expenses yet')).toBeNull()
   })
 })

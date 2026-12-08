@@ -18,12 +18,12 @@ import { Sheet, SalarySheet, DeletePlanSheet, OtherExpenseSheet, SimpleOverrideS
 import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent, debtInstallmentNote } from '@/features/planning/planModel'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import { MobilePlanningSkeleton } from './PlanningSkeleton'
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense,
-  InsuranceMember, OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal,
+  InsuranceMember, OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
@@ -36,6 +36,8 @@ interface Props {
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
+  // Open debts' installments due this month — read-only lines (lib/debts).
+  debtInstallments?: DebtInstallment[]
   insuranceMembers: InsuranceMember[]
   otherExpenses: OtherExpense[]
   recurringSavings: RecurringSaving[]
@@ -68,7 +70,7 @@ type SheetState =
 // ─── Main MobilePlanningView ──────────────────────────────────────────────────
 
 export default function MobilePlanningView({
-  month, year, plan, investments, savings, fixedExpenses, insuranceMembers, otherExpenses,
+  month, year, plan, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
   onRetry, onPlanCreated, onPlanDeleted, onRefresh, onToast, challenge,
 }: Props) {
@@ -96,11 +98,12 @@ export default function MobilePlanningView({
     byGoal,
     totalGoals, contributedTotal, totalFixed, totalInsurance, totalOther, totalOutflow, remaining,
   } = usePlanningDerivations({
-    plan, investments, savings, fixedExpenses, insuranceMembers, otherExpenses,
+    plan, investments, savings, fixedExpenses, debtInstallments, insuranceMembers, otherExpenses,
     recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, isVI,
     ym: `${year}-${String(month).padStart(2, '0')}`,
     challengeSavedVnd: challenge.view.savedVnd,
   })
+  const fixedLineCount = fixedExpenses.length + debtInstallments.length
   const savedPct = plan ? savedPercent({ goals: totalGoals, insurance: totalInsurance, challenge: challenge.view.savedVnd }, plan.salary_vnd) : null
 
   // ─── Skip/restore handlers ─────────────────────────────────────────────────
@@ -269,7 +272,7 @@ export default function MobilePlanningView({
                 icon={FixedExpIcon}
                 iconColor="var(--c-accent-fixed)"
                 title={isVI ? 'Chi phí cố định' : 'Fixed expenses'}
-                count={`${fixedExpenses.length} ${isVI ? 'khoản' : fixedExpenses.length === 1 ? 'item' : 'items'}`}
+                count={`${fixedLineCount} ${isVI ? 'khoản' : fixedLineCount === 1 ? 'item' : 'items'}`}
                 total={totalFixed}
                 testId="section-fixed-expenses"
                 action={
@@ -284,7 +287,7 @@ export default function MobilePlanningView({
                   </button>
                 }
               >
-                {fixedExpenses.length === 0 && (
+                {fixedLineCount === 0 && (
                   <div style={{ padding: '14px', fontSize: 13, color: 'var(--c-muted)' }}>
                     {isVI ? 'Chưa có chi phí cố định nào' : 'No fixed expenses yet'}
                   </div>
@@ -302,7 +305,7 @@ export default function MobilePlanningView({
                       amount={row.amount}
                       muted={row.skipped}
                       overridden={row.overridden}
-                      last={i === fixedExpenses.length - 1}
+                      last={i === fixedExpenses.length - 1 && debtInstallments.length === 0}
                       isVI={isVI}
                       onSkip={() => handleSkipFE(fe)}
                       onRestore={() => handleRestoreFE(fe)}
@@ -310,6 +313,17 @@ export default function MobilePlanningView({
                     />
                   )
                 })}
+                {debtInstallments.map((d, i) => (
+                  <PlanLineItem
+                    key={`debt-${d.debt_id}`}
+                    primary={d.debt_name}
+                    secondary={debtInstallmentNote(isVI)}
+                    amount={d.amount_vnd}
+                    last={i === debtInstallments.length - 1}
+                    isVI={isVI}
+                    readOnly
+                  />
+                ))}
               </BudgetSection>
 
             {/* Insurance section */}

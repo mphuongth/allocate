@@ -135,6 +135,15 @@ export function insuranceRow(member: InsuranceMember): InsuranceLine {
   }
 }
 
+/**
+ * The note under a debt's installment line. The plan only shows the debt — its
+ * amount and schedule are edited from the dashboard's Debts section — so the
+ * line says where to go instead of offering skip/override.
+ */
+export function debtInstallmentNote(isVI: boolean): string {
+  return isVI ? 'Trả góp · sửa ở Tổng quan' : 'Installment · edit on the Dashboard'
+}
+
 // ─── Summary ─────────────────────────────────────────────────────────────────
 
 /**

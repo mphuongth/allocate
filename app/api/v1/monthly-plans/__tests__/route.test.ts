@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-// A `?full=true` monthly-plan read fires 14 child queries in parallel. A single
+// A `?full=true` monthly-plan read fires 15 child queries in parallel. A single
 // failed child must not be silently converted to an empty collection — that
 // makes real data look deleted behind an HTTP 200 (#514). The handler must fail
 // closed with a 500 instead.
@@ -33,6 +33,7 @@ const TABLE_KEY: Record<string, string> = {
   recurring_saving_overrides: 'recurring_saving_overrides',
   plan_dca_skips: 'dca_skips',
   recurring_saving_fulfillments: 'recurring_fulfillments',
+  debts: 'debts',
 }
 
 vi.mock('@/lib/supabase-server', () => {
@@ -95,6 +96,7 @@ function baseHappy() {
     recurring_saving_overrides: { data: [], error: null },
     dca_skips: { data: [], error: null },
     recurring_fulfillments: { data: [], error: null },
+    debts: { data: [], error: null },
   }
 }
 
@@ -122,6 +124,7 @@ const CHILD_GROUPS = [
   'recurring_saving_overrides',
   'dca_skips',
   'recurring_fulfillments',
+  'debts',
 ] as const
 
 describe('GET /api/v1/monthly-plans?full=true — fail closed on child-query failure (#514)', () => {
@@ -177,5 +180,39 @@ describe('GET /api/v1/monthly-plans — parked DCA', () => {
     expect(skips).toMatch(/investment_transactions!parked_in_tx_id\([^)]*notes[^)]*amount_vnd/)
     const bank = h.selects.find((sel) => sel.startsWith('investment_transactions:') && sel.includes('interest_rate'))
     expect(bank).toContain('renewed_from_transaction_id')
+  })
+})
+
+// Open debts' installments come out of the month like a fixed expense. The
+// route reads the debts with their payments and hands back only the lines that
+// fall in the plan's month (lib/debts debtInstallmentsForMonth).
+describe('GET /api/v1/monthly-plans — debt installments', () => {
+  const debt = (over: Record<string, unknown>) => ({
+    debt_id: 'd1', debt_name: 'iPhone', kind: 'installment', lender: null,
+    principal_vnd: 24_000_000, interest_method: 'none', annual_rate_pct: 0, term_months: 12,
+    monthly_payment_vnd: 2_000_000, first_due_date: '2026-03-05', debt_payments: [],
+    ...over,
+  })
+
+  it('returns the installments due in the plan month, and none of the others', async () => {
+    h.results.debts = { data: [
+      debt({}),
+      debt({ debt_id: 'future', first_due_date: '2026-07-05' }),
+      debt({ debt_id: 'paid', debt_payments: [{ payment_id: 'p', paid_date: '2026-04-01', amount_vnd: 24_000_000 }] }),
+    ], error: null }
+    const res = await GET(req())
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.debt_installments).toEqual([{ debt_id: 'd1', debt_name: 'iPhone', amount_vnd: 2_000_000 }])
+    expect(body.debts).toBeUndefined()
+  })
+
+  it('reads each debt with its payments, scoped to the user', async () => {
+    h.selects = []
+    await GET(req())
+    const sel = h.selects.find((s) => s.startsWith('debts:'))
+    expect(sel).toMatch(/monthly_payment_vnd/)
+    expect(sel).toMatch(/first_due_date/)
+    expect(sel).toMatch(/debt_payments\([^)]*paid_date[^)]*amount_vnd/)
   })
 })

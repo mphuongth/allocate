@@ -3,7 +3,7 @@ import { challengeMonthState } from '@/lib/savingsChallenge'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MobilePlanningView from '../MobilePlanningView'
-import type { MonthlyPlan, FixedExpense, InsuranceMember, OtherExpense, FundInvestment, DirectSaving, RecurringFulfillment } from '@/features/planning/contracts'
+import type { MonthlyPlan, FixedExpense, InsuranceMember, OtherExpense, FundInvestment, DirectSaving, RecurringFulfillment, DebtInstallment } from '@/features/planning/contracts'
 
 const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: toastErrorMock, success: vi.fn() }) }))
@@ -854,5 +854,35 @@ describe('MobilePlanningView — amount unit label uses (VND)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit income' }))
     expect(await screen.findByText('Monthly income (VND)')).toBeInTheDocument()
     expect(screen.queryByText('Monthly income (₫)')).not.toBeInTheDocument()
+  })
+})
+
+// An open debt's installment comes out of the month as a read-only line in the
+// fixed expenses section — it is edited from the dashboard's Debts section.
+describe('MobilePlanningView — debt installments', () => {
+  const installments: DebtInstallment[] = [{ debt_id: 'd1', debt_name: 'iPhone 16', amount_vnd: 2_000_000 }]
+
+  it('lists the installment in the fixed expenses section and counts it in the section total', () => {
+    render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} debtInstallments={installments} />)
+    const section = screen.getByTestId('section-fixed-expenses').closest('[data-testid="budget-section"]') as HTMLElement
+    expect(within(section).getByText('iPhone 16')).toBeInTheDocument()
+    expect(within(section).getByText('Installment · edit on the Dashboard')).toBeInTheDocument()
+    // 8.5M + 1.2M + 2M
+    expect(within(section).getByTestId('budget-section-total')).toHaveTextContent('11.7M ₫')
+    expect(within(section).getByText('· 3 items')).toBeInTheDocument()
+  })
+
+  it('takes the installment off Remaining', () => {
+    // 45M − 9.7M − 2M = 33.3M
+    render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} debtInstallments={installments} />)
+    expect(within(screen.getByTestId('planning-alloc-card')).getByText('+33.3M ₫')).toBeInTheDocument()
+  })
+
+  it('offers no skip/override menu on the installment — it is read-only here', () => {
+    render(<MobilePlanningView {...defaultProps} plan={basePlan} debtInstallments={installments} />)
+    const section = screen.getByTestId('section-fixed-expenses').closest('[data-testid="budget-section"]') as HTMLElement
+    expect(within(section).getByText('iPhone 16')).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'More options' })).toBeNull()
+    expect(within(section).queryByText('No fixed expenses yet')).toBeNull()
   })
 })
