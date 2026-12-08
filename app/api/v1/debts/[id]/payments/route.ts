@@ -66,21 +66,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // ledger. Read it back with this payment in: if together they overpay, this
   // request takes its own payment out again, so the ledger never stays
   // overpaid — at worst both step back and the user records again.
-  const { data: after } = await readDebt()
-  if (after) {
-    const afterRow = after as unknown as DebtRow
-    const overBy = ledgerExcess(debtTermsOf(afterRow), debtPaymentsOf(afterRow), today)
-    if (overBy > 0) {
-      const { error: undoError } = await supabase.from('debt_payments').delete()
-        .eq('payment_id', (payment as { payment_id: string }).payment_id).eq('debt_id', debtId)
-      if (undoError) {
-        // The payment is still in the ledger: saying it was rejected would be
-        // the one answer certain to be wrong.
-        console.error('[debts] payment rollback failed', { code: (undoError as { code?: string }).code })
-        return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
-      }
-      return NextResponse.json({ error: `Another payment was recorded at the same time; together they are ${overBy} more than is owed.`, excess_vnd: overBy }, { status: 409 })
+  // If the ledger can't be read back, this payment is unverified: take it out
+  // again rather than report a success that may have overpaid the debt.
+  const { data: after, error: verifyError } = await readDebt()
+  const overBy = verifyError || !after
+    ? null
+    : ledgerExcess(debtTermsOf(after as unknown as DebtRow), debtPaymentsOf(after as unknown as DebtRow), today)
+  if (overBy === null || overBy > 0) {
+    const { error: undoError } = await supabase.from('debt_payments').delete()
+      .eq('payment_id', (payment as { payment_id: string }).payment_id).eq('debt_id', debtId)
+    if (undoError || overBy === null) {
+      // Either way the client must not be told the payment was rejected while
+      // it may still be in the ledger, nor that it was recorded unverified.
+      console.error('[debts] payment not verified', {
+        verify: (verifyError as { code?: string } | null)?.code, undo: (undoError as { code?: string } | null)?.code,
+      })
+      return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
     }
+    return NextResponse.json({ error: `Another payment was recorded at the same time; together they are ${overBy} more than is owed.`, excess_vnd: overBy }, { status: 409 })
   }
   return NextResponse.json({ payment }, { status: 201 })
 }

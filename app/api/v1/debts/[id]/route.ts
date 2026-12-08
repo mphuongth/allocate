@@ -67,15 +67,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // A payment recorded between the check above and this update was judged
   // against the old terms. Read the ledger back under the new ones; if it no
   // longer reconciles, put the old terms back rather than leave it overpaid.
-  const { data: after } = await supabase
+  const { data: after, error: verifyError } = await supabase
     .from('debts')
     .select(TERMS_AND_PAYMENTS)
     .eq('debt_id', debtId)
     .eq('user_id', user.id)
     .maybeSingle()
-  const afterPayments = (after as unknown as Partial<DebtRow> | null)?.debt_payments
-  const overBy = ledgerExcess(debtTermsOf(row), debtPaymentsOf({ ...row, debt_payments: afterPayments }), todayIso())
-  if (overBy > 0) {
+  // An unreadable ledger is an unverified edit: put the old terms back too.
+  const overBy = verifyError || !after
+    ? null
+    : ledgerExcess(debtTermsOf(row), debtPaymentsOf({ ...row, debt_payments: (after as unknown as Partial<DebtRow>).debt_payments }), todayIso())
+  if (overBy === null || overBy > 0) {
     const previous = Object.fromEntries(TERM_COLUMNS.map((c) => [c, (current as unknown as Record<string, unknown>)[c]]))
     const { error: restoreError } = await supabase
       .from('debts')
@@ -84,8 +86,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .eq('user_id', user.id)
       .select('debt_id')
       .maybeSingle()
-    if (restoreError) {
-      console.error('[debts] restoring terms failed', { code: (restoreError as { code?: string }).code })
+    if (restoreError || overBy === null) {
+      console.error('[debts] edit not verified', {
+        verify: (verifyError as { code?: string } | null)?.code, restore: (restoreError as { code?: string } | null)?.code,
+      })
       return NextResponse.json({ error: 'Failed to update debt' }, { status: 500 })
     }
     return NextResponse.json({ error: `A payment was recorded meanwhile; the recorded payments are ${overBy} more than these terms owe.`, excess_vnd: overBy }, { status: 409 })

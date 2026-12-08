@@ -136,6 +136,15 @@ describe('PUT /api/v1/debts/[id]', () => {
     expect(restore.filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
   })
 
+  it('puts the old terms back and 500s when the ledger cannot be re-read to verify them', async () => {
+    const before = { ...validDebt, debt_id: DEBT, lender: null, annual_rate_pct: 0, principal_vnd: 24_000_000, debt_payments: [] }
+    h.results['debts:select'] = [{ data: before, error: null }, { data: null, error: { message: 'timeout' } }]
+    h.results['debts:update'] = { data: { debt_id: DEBT }, error: null }
+    const res = await one.PUT(req('PUT', { ...validDebt, principal_vnd: 1_000_000, monthly_payment_vnd: 100_000 }), params({ id: DEBT }))
+    expect(res.status).toBe(500)
+    expect(h.ops.at(-1)).toMatchObject({ op: 'update', payload: { principal_vnd: 24_000_000 } })
+  })
+
   it('404s before writing when the debt is not the caller\'s', async () => {
     h.results['debts:select'] = { data: null, error: null }
     expect((await one.PUT(req('PUT', validDebt), params({ id: DEBT }))).status).toBe(404)
@@ -252,6 +261,13 @@ describe('POST /api/v1/debts/[id]/payments', () => {
     const undo = h.ops.at(-1)!
     expect(undo).toMatchObject({ table: 'debt_payments', op: 'delete' })
     expect(undo.filters).toEqual([['payment_id', PAY], ['debt_id', DEBT]])
+  })
+
+  it('takes its payment back out and 500s when the ledger cannot be re-read to verify it', async () => {
+    h.results['debts:select'] = [{ data: debtRow, error: null }, { data: null, error: { message: 'timeout' } }]
+    h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
+    expect((await payments.POST(req('POST', body), params({ id: DEBT }))).status).toBe(500)
+    expect(h.ops.at(-1)).toMatchObject({ table: 'debt_payments', op: 'delete' })
   })
 
   it('500s rather than claim a rejection when its own rollback fails', async () => {
