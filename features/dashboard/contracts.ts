@@ -60,6 +60,42 @@ export interface GoalData {
   completionPercentage?: number | null
 }
 
+/** A recorded payment on a debt, split into interest and principal. */
+interface DebtPaymentData {
+  paymentId: string
+  paidDate: string
+  amount: number
+  interest: number
+  principal: number
+  balanceAfter: number
+}
+
+/** A loan or installment purchase and where it stands today (lib/debts). */
+export interface DebtData {
+  debtId: string
+  debtName: string
+  kind: 'loan' | 'installment'
+  lender: string | null
+  principal: number
+  interestMethod: 'none' | 'reducing' | 'flat'
+  annualRatePct: number
+  termMonths: number
+  monthlyPayment: number
+  firstDueDate: string
+  /** Principal still owed — what net worth counts as a liability. */
+  outstanding: number
+  principalPaid: number
+  interestPaid: number
+  /** Recorded payments; each counts as one installment. */
+  paidCount: number
+  nextDueDate: string | null
+  daysUntilDue: number | null
+  status: 'on_track' | 'due_soon' | 'overdue' | 'paid_off'
+  progressPct: number
+  /** Newest first. */
+  payments: DebtPaymentData[]
+}
+
 export interface InsuranceData {
   insuranceId: string
   insuranceName: string
@@ -118,6 +154,10 @@ export interface DashboardData {
   byType: { bank: number; gold: number; stock: number }
   goldUnits?: number
   insurance: InsuranceData[]
+  // Loans and installment purchases, open first (lib/debts). Their outstanding
+  // principal is netWorth.totalLiabilities. Optional for cached payloads
+  // predating the field.
+  debts?: DebtData[]
   // Fund purchases whose units are still an estimate (a deposit moved to its
   // fund at the NAV the app knew), within the week the order takes to fill.
   // The "needs attention" card asks the user to correct them. Optional for

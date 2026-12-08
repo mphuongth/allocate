@@ -91,6 +91,7 @@ function baseHappy() {
     plan_insurance_member_overrides: { data: [], error: null },
     recurring_saving_overrides: { data: [], error: null },
     recurring_saving_fulfillments: { data: [], error: null },
+    debts: { data: [], error: null },
   }
 }
 
@@ -129,6 +130,9 @@ describe('GET /api/v1/dashboard/overview — partial reads never corrupt snapsho
     'recurring_savings',
     'recurring_saving_fulfillments',
     'net_worth_snapshots',
+    // A failed debts read would show net worth without its liabilities — an
+    // overstated headline, so it fails the request like any other source.
+    'debts',
   ] as const
 
   for (const table of requiredAlwaysRun) {
@@ -503,5 +507,82 @@ describe('GET /api/v1/dashboard/overview — reports where the time went', () =>
     for (const entry of (res.headers.get('Server-Timing') ?? '').split(', ')) {
       expect(entry).toMatch(/^[a-z-]+;dur=\d+\.\d$/)
     }
+  })
+})
+
+// Liabilities used to be a hard-coded 0. They are now the principal still owed
+// across the user's debts, derived from the recorded payments (lib/debts).
+describe('GET /api/v1/dashboard/overview — debts are the liabilities', () => {
+  function withAssetsAndDebt() {
+    h.tables.gold_price_settings = { data: { price_per_chi: 10_000_000 }, error: null }
+    h.tables.active_investment_transactions = {
+      data: [{
+        transaction_id: 'gold-1', goal_id: null, asset_type: 'gold', transaction_type: 'investment',
+        amount_vnd: 40_000_000, units: 5, investment_date: '2025-01-01', affects_progress: true,
+      }],
+      error: null,
+    }
+    h.tables.debts = {
+      data: [
+        {
+          debt_id: 'd-paid', debt_name: 'Old TV', kind: 'installment', lender: null,
+          principal_vnd: 6_000_000, interest_method: 'none', annual_rate_pct: 0, term_months: 3,
+          monthly_payment_vnd: 2_000_000, first_due_date: '2025-01-01',
+          debt_payments: [{ payment_id: 'x', paid_date: '2025-01-01', amount_vnd: 6_000_000 }],
+        },
+        {
+          debt_id: 'd-1', debt_name: 'iPhone', kind: 'installment', lender: 'FE Credit',
+          principal_vnd: 24_000_000, interest_method: 'none', annual_rate_pct: '0.000', term_months: 12,
+          monthly_payment_vnd: 2_000_000, first_due_date: addDaysIso(todayIso(), -27),
+          debt_payments: [{ payment_id: 'p-1', paid_date: addDaysIso(todayIso(), -27), amount_vnd: 2_000_000 }],
+        },
+      ],
+      error: null,
+    }
+  }
+
+  type DebtOut = {
+    debtId: string; outstanding: number; paidCount: number; status: string
+    annualRatePct: number; nextDueDate: string | null; payments: { paymentId: string; principal: number }[]
+  }
+
+  it('asks for the payments with each debt', async () => {
+    await GET()
+    expect(h.selects.debts).toContain('debt_payments(')
+  })
+
+  it('reports no liabilities and no debts for a user who owes nothing', async () => {
+    const res = await GET()
+    const d = await res.json() as { netWorth: { totalLiabilities: number; netWorth: number; totalAssets: number }; debts: unknown[] }
+    expect(d.netWorth.totalLiabilities).toBe(0)
+    expect(d.netWorth.netWorth).toBe(d.netWorth.totalAssets)
+    expect(d.debts).toEqual([])
+  })
+
+  it('takes the principal still owed off net worth', async () => {
+    withAssetsAndDebt()
+    const res = await GET()
+    expect(res.status).toBe(200)
+    const d = await res.json() as { netWorth: { totalAssets: number; totalLiabilities: number; netWorth: number }; debts: DebtOut[] }
+    expect(d.netWorth.totalAssets).toBe(50_000_000)
+    expect(d.netWorth.totalLiabilities).toBe(22_000_000)
+    expect(d.netWorth.netWorth).toBe(28_000_000)
+  })
+
+  it('lists open debts first, each with its balance, status and split payments', async () => {
+    withAssetsAndDebt()
+    const d = await (await GET()).json() as { debts: DebtOut[] }
+    expect(d.debts.map((x) => x.debtId)).toEqual(['d-1', 'd-paid'])
+    expect(d.debts[0]).toMatchObject({
+      outstanding: 22_000_000, paidCount: 1, status: 'due_soon', annualRatePct: 0,
+      payments: [{ paymentId: 'p-1', principal: 2_000_000 }],
+    })
+    expect(d.debts[1]).toMatchObject({ outstanding: 0, status: 'paid_off', nextDueDate: null })
+  })
+
+  it('keeps the history snapshot on assets, not net of debt', async () => {
+    withAssetsAndDebt()
+    await GET()
+    expect(h.upsertCalls[0]).toMatchObject({ total_assets: 50_000_000 })
   })
 })

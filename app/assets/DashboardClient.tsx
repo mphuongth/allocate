@@ -12,6 +12,7 @@ import GoalCard from './components/GoalCard'
 import UnallocatedSection from './components/UnallocatedSection'
 import InsuranceCard from './components/InsuranceCard'
 import InsuranceDetailSheet from './components/InsuranceDetailSheet'
+import DebtsSection from './components/DebtsSection'
 import { SellWithdrawSheet, type SellItem } from './components/SellWithdrawSheet'
 import GoalDetailSheet from './components/GoalDetailSheet'
 import AssignGoalSheet from './components/AssignGoalSheet'
@@ -483,6 +484,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   />
                 </section>
 
+                {/* Debts — loans and installments; their balance is the
+                    Net Worth panel's liabilities line. */}
+                <section style={{ marginBottom: 24 }}>
+                  <DebtsSection debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+                </section>
+
                 {/* Recent activity — last section */}
                 <section style={{ marginBottom: 24 }}>
                   <RecentActivityCard
@@ -710,6 +717,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   />
                 )}
               </section>
+
+              {/* Debts */}
+              <DebtsSection debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard
