@@ -25,13 +25,13 @@ import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards
 import { type GoalItem, type GoalRow } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, debtInstallmentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import { businessYearMonth } from '@/lib/dates'
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense,
-  InsuranceMember, OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal,
+  InsuranceMember, OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
@@ -58,6 +58,8 @@ interface Props {
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
+  // Open debts' installments due this month — read-only lines (lib/debts).
+  debtInstallments?: DebtInstallment[]
   insuranceMembers: InsuranceMember[]
   otherExpenses: OtherExpense[]
   recurringSavings: RecurringSaving[]
@@ -82,7 +84,7 @@ interface Props {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function DesktopPlanningView({
-  month, year, plan, investments, savings, fixedExpenses, insuranceMembers,
+  month, year, plan, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
   onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onRefresh, onToast, challenge,
 }: Props) {
@@ -123,7 +125,7 @@ export default function DesktopPlanningView({
     totalFixed: fixedTotal, totalInsurance: insTotal, totalOther: otherTotal,
     totalOutflow, remaining,
   } = usePlanningDerivations({
-    plan, investments, savings, fixedExpenses, insuranceMembers, otherExpenses,
+    plan, investments, savings, fixedExpenses, debtInstallments, insuranceMembers, otherExpenses,
     recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, isVI,
     ym: `${year}-${String(month).padStart(2, '0')}`,
     challengeSavedVnd: challenge.view.savedVnd,
@@ -499,7 +501,7 @@ export default function DesktopPlanningView({
               >
                 <THead col1={isVI ? 'Chi phí' : 'Expense'} col2={isVI ? 'Số tiền' : 'Amount'} />
                 <tbody>
-                  {fixedExpenses.length === 0 ? (
+                  {fixedExpenses.length + debtInstallments.length === 0 ? (
                     <tr><td colSpan={3} style={{ padding: '16px', textAlign: 'center', color: 'var(--c-muted)', fontSize: 12 }}>{isVI ? 'Chưa có chi phí cố định nào' : 'No fixed expenses yet'}</td></tr>
                   ) : fixedExpenses.map((fe, i) => {
                     const row = fixedExpenseRow(fe)
@@ -510,7 +512,7 @@ export default function DesktopPlanningView({
                         secondary={row.skipped ? (isVI ? 'Bỏ qua tháng này' : 'Skipped') : row.overridden ? (isVI ? '(đã ghi đè)' : '(overridden)') : null}
                         amount={row.amount}
                         muted={row.skipped}
-                        last={i === fixedExpenses.length - 1}
+                        last={i === fixedExpenses.length - 1 && debtInstallments.length === 0}
                         isVI={isVI}
                         onSkip={() => handleFESkip(fe)}
                         onRestore={row.hasStoredOverride ? () => handleFERestore(fe) : undefined}
@@ -518,6 +520,17 @@ export default function DesktopPlanningView({
                       />
                     )
                   })}
+                  {debtInstallments.map((d, i) => (
+                    <DPlanRow
+                      key={`debt-${d.debt_id}`}
+                      primary={d.debt_name}
+                      secondary={debtInstallmentNote(isVI)}
+                      amount={d.amount_vnd}
+                      last={i === debtInstallments.length - 1}
+                      isVI={isVI}
+                      readOnly
+                    />
+                  ))}
                 </tbody>
               </PlanTable>
 

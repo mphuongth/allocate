@@ -46,6 +46,15 @@ export interface FixedExpense {
   override?: number // overridden monthly amount if set
 }
 
+// A debt's monthly installment as a line of the plan (lib/debts
+// debtInstallmentsForMonth). Read-only here: the debt is edited from the
+// dashboard's Debts section.
+export interface DebtInstallment {
+  debt_id: string
+  debt_name: string
+  amount_vnd: number
+}
+
 export interface InsuranceMember {
   member_id: string
   member_name: string

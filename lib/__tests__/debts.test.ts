@@ -9,6 +9,7 @@ import {
   parsePaymentInput,
   overpaidBy,
   ledgerExcess,
+  debtInstallmentsForMonth,
   type DebtTerms,
   type DebtRow,
 } from '../debts'
@@ -409,5 +410,94 @@ describe('ledgerExcess', () => {
   it('is what the recorded payments paid beyond the debt — e.g. after its principal was lowered', () => {
     const lowered = { ...phone, principal: 20_000_000 }
     expect(ledgerExcess(lowered, [pay('a', '2027-01-05', 24_000_000)], '2027-01-05')).toBe(4_000_000)
+  })
+})
+
+describe('debtInstallmentsForMonth', () => {
+  // A 0 % phone: 2m a month for 12 months, Jan–Dec 2027.
+  const row = (over: Partial<DebtRow> = {}): DebtRow => ({
+    debt_id: 'd', debt_name: 'iPhone', kind: 'installment', lender: null,
+    principal_vnd: 24_000_000, interest_method: 'none', annual_rate_pct: 0, term_months: 12,
+    monthly_payment_vnd: 2_000_000, first_due_date: '2027-01-05', debt_payments: [],
+    ...over,
+  })
+  const ids = (rows: DebtRow[], ym: string) => debtInstallmentsForMonth(rows, ym).map((d) => d.debt_id)
+
+  it('starts in the month of the first due date, not before', () => {
+    expect(ids([row()], '2026-12')).toEqual([])
+    expect(debtInstallmentsForMonth([row()], '2027-01')).toEqual([
+      { debt_id: 'd', debt_name: 'iPhone', amount_vnd: 2_000_000 },
+    ])
+  })
+
+  it('runs through the month of the last scheduled period and stops after it', () => {
+    expect(ids([row()], '2027-12')).toEqual(['d'])
+    expect(ids([row()], '2028-01')).toEqual([])
+  })
+
+  it('budgets the agreed payment even when the final period is smaller', () => {
+    // 23.5m at 2m a month: the 12th period only pays 1.5m.
+    const [line] = debtInstallmentsForMonth([row({ principal_vnd: 23_500_000 })], '2027-12')
+    expect(line.amount_vnd).toBe(2_000_000)
+  })
+
+  it('ends with the schedule when the agreed payment clears the debt early', () => {
+    // 24m at 4m a month is done after 6 periods (Jan–Jun), though the term says 12.
+    const early = row({ monthly_payment_vnd: 4_000_000 })
+    expect(ids([early], '2027-06')).toEqual(['d'])
+    expect(ids([early], '2027-07')).toEqual([])
+  })
+
+  it('drops a debt paid off before the month starts', () => {
+    const paid = row({ debt_payments: [{ payment_id: 'p', paid_date: '2027-03-20', amount_vnd: 24_000_000 }] })
+    expect(ids([paid], '2027-04')).toEqual([])
+  })
+
+  it('keeps the line in the month the debt was paid off, and in the months before', () => {
+    const paid = row({ debt_payments: [{ payment_id: 'p', paid_date: '2027-03-20', amount_vnd: 24_000_000 }] })
+    expect(ids([paid], '2027-03')).toEqual(['d'])
+    expect(ids([paid], '2027-02')).toEqual(['d'])
+  })
+
+  it('keeps a debt that is only partly repaid', () => {
+    const part = row({ debt_payments: [
+      { payment_id: 'a', paid_date: '2027-01-05', amount_vnd: 2_000_000 },
+      { payment_id: 'b', paid_date: '2027-02-05', amount_vnd: 2_000_000 },
+    ] })
+    expect(ids([part], '2027-03')).toEqual(['d'])
+  })
+
+  it('counts interest that fell due unpaid as still owed', () => {
+    // Reducing balance: principal fully repaid on day one, but January's
+    // interest (1 % of 120m) fell due afterwards and is unpaid — not paid off.
+    const loan = row({
+      interest_method: 'reducing', annual_rate_pct: '12.000', principal_vnd: 120_000_000,
+      monthly_payment_vnd: 10_661_854, first_due_date: '2027-01-31',
+      debt_payments: [{ payment_id: 'p', paid_date: '2027-01-01', amount_vnd: 120_000_000 }],
+    })
+    expect(ids([loan], '2027-02')).toEqual([])
+    const lateInterest = row({
+      interest_method: 'reducing', annual_rate_pct: 12, principal_vnd: 120_000_000,
+      monthly_payment_vnd: 10_661_854, first_due_date: '2027-01-31',
+      debt_payments: [{ payment_id: 'p', paid_date: '2027-01-31', amount_vnd: 120_000_000 }],
+    })
+    // On the due date interest is charged first, so 1.2m of principal is left.
+    expect(ids([lateInterest], '2027-02')).toEqual(['d'])
+  })
+
+  it('lists every debt in the month, in the order given, coercing amounts read as strings', () => {
+    const lines = debtInstallmentsForMonth([
+      row({ debt_id: 'a', debt_name: 'Phone' }),
+      row({ debt_id: 'b', debt_name: 'Laptop', monthly_payment_vnd: '1500000' as unknown as number, first_due_date: '2027-02-10' }),
+      row({ debt_id: 'c', debt_name: 'Later', first_due_date: '2027-05-01' }),
+    ], '2027-02')
+    expect(lines).toEqual([
+      { debt_id: 'a', debt_name: 'Phone', amount_vnd: 2_000_000 },
+      { debt_id: 'b', debt_name: 'Laptop', amount_vnd: 1_500_000 },
+    ])
+  })
+
+  it('returns nothing for no debts', () => {
+    expect(debtInstallmentsForMonth([], '2027-01')).toEqual([])
   })
 })

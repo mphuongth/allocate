@@ -17,8 +17,9 @@
 // Interest falls due on each installment date that passes; a payment settles
 // interest due first and the rest goes to principal. Money is whole VND.
 
-import { addMonths, daysUntilIso } from './dates'
+import { addDaysIso, addMonths, daysUntilIso } from './dates'
 import type { DebtData } from '@/features/dashboard/contracts'
+import type { DebtInstallment } from '@/features/planning/contracts'
 import { ValidationError, validateAmount, validateDate, validateEnum, validateInteger, validateText } from './validation'
 
 export type InterestMethod = 'none' | 'reducing' | 'flat'
@@ -292,6 +293,35 @@ export function buildDebtsOverview(rows: readonly DebtRow[], today: string): Deb
     if ((a.nextDueDate === null) !== (b.nextDueDate === null)) return a.nextDueDate === null ? 1 : -1
     return (a.nextDueDate ?? '').localeCompare(b.nextDueDate ?? '')
   })
+}
+
+// ── the monthly plan's view of the debts ─────────────────────────────────────
+
+/**
+ * The installments a plan month (`ym`, "YYYY-MM") budgets for: every debt with
+ * a scheduled period due that month (debtSchedule — so a payment that clears
+ * the debt early ends the window early) that was not yet paid off going into
+ * the month. The amount is the agreed monthly payment: the schedule's final
+ * period may be smaller, but the plan sets aside what the contract asks for.
+ *
+ * "Paid off" is judged on the payments dated before the month starts, so the
+ * month a debt is cleared still shows its installment and past months keep the
+ * plan they had; only the months after it drop the line.
+ */
+export function debtInstallmentsForMonth(rows: readonly DebtRow[], ym: string): DebtInstallment[] {
+  const monthStart = `${ym}-01`
+  const dayBefore = addDaysIso(monthStart, -1)
+  const out: DebtInstallment[] = []
+  for (const row of rows) {
+    const terms = debtTermsOf(row)
+    const schedule = debtSchedule(terms)
+    if (schedule.length === 0) continue
+    if (ym < schedule[0].dueDate.slice(0, 7) || ym > schedule[schedule.length - 1].dueDate.slice(0, 7)) continue
+    const before = debtPaymentsOf(row).filter((p) => p.paidDate < monthStart)
+    if (replayPayments(terms, before, dayBefore).outstanding <= 0) continue
+    out.push({ debt_id: row.debt_id, debt_name: row.debt_name, amount_vnd: terms.monthlyPayment })
+  }
+  return out
 }
 
 // ── input from the forms ─────────────────────────────────────────────────────

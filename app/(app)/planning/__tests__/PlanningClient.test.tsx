@@ -220,3 +220,29 @@ describe('PlanningClient — toast delivery', () => {
     }
   })
 })
+
+// The monthly-plan read hands back the month's debt installments; they must
+// reach both views as read-only fixed lines.
+describe('PlanningClient — debt installments', () => {
+  it('renders the installments the plan read returns', async () => {
+    localStorage.clear()
+    const fetchMock = vi.fn((url: string) => {
+      if (String(url).includes('/api/v1/monthly-plans?')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({
+          ...FULL_PLAN,
+          debt_installments: [{ debt_id: 'd1', debt_name: 'iPhone 16', amount_vnd: 2_000_000 }],
+        }) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      render(<PlanningClient />)
+      // Desktop and mobile views are both mounted.
+      expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
+      expect(screen.getAllByText('Installment · edit on the Dashboard')).toHaveLength(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

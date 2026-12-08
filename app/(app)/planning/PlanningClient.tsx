@@ -16,7 +16,7 @@ import { monthLabel } from '@/features/planning/planModel'
 // this `'use client'` component.
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense, InsuranceMember,
-  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal,
+  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 
 const PLAN_CACHE_TTL = 2 * 60 * 1000
@@ -59,6 +59,7 @@ export default function PlanningClient() {
   const [investments, setInvestments] = useState<FundInvestment[]>([])
   const [savings, setSavings] = useState<DirectSaving[]>([])
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpense[]>([])
+  const [debtInstallments, setDebtInstallments] = useState<DebtInstallment[]>([])
   const [insuranceMembers, setInsuranceMembers] = useState<InsuranceMember[]>([])
   const [otherExpenses, setOtherExpenses] = useState<OtherExpense[]>([])
   const [recurringSavings, setRecurringSavings] = useState<RecurringSaving[]>([])
@@ -86,6 +87,7 @@ export default function PlanningClient() {
       setInvestments(cached.investments ?? [])
       setSavings(cached.savings ?? [])
       setFixedExpenses(cached.fixedExpenses ?? [])
+      setDebtInstallments(cached.debtInstallments ?? [])
       setInsuranceMembers(cached.insuranceMembers ?? [])
       setOtherExpenses(cached.otherExpenses ?? [])
       setRecurringSavings(cached.recurringSavings ?? [])
@@ -165,6 +167,7 @@ export default function PlanningClient() {
         investments: p.fund_investments ?? [],
         savings: p.direct_savings ?? [],
         fixedExpenses,
+        debtInstallments: (p.debt_installments ?? []) as DebtInstallment[],
         insuranceMembers,
         otherExpenses: p.other_expenses ?? [],
         goals: p.goals ?? [],
@@ -179,6 +182,7 @@ export default function PlanningClient() {
       setInvestments(fresh.investments)
       setSavings(fresh.savings)
       setFixedExpenses(fresh.fixedExpenses)
+      setDebtInstallments(fresh.debtInstallments)
       setInsuranceMembers(fresh.insuranceMembers)
       setOtherExpenses(fresh.otherExpenses)
       setGoals(fresh.goals)
@@ -194,6 +198,7 @@ export default function PlanningClient() {
       setPlan(null)
       setInvestments([])
       setSavings([])
+      setDebtInstallments([])
       setOtherExpenses([])
       setGoals([])
       setFunds([])
@@ -310,6 +315,7 @@ export default function PlanningClient() {
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
+        debtInstallments={debtInstallments}
         insuranceMembers={insuranceMembers}
         otherExpenses={otherExpenses}
         recurringSavings={recurringSavings}
@@ -343,6 +349,7 @@ export default function PlanningClient() {
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
+        debtInstallments={debtInstallments}
         insuranceMembers={insuranceMembers}
         otherExpenses={otherExpenses}
         recurringSavings={recurringSavings}

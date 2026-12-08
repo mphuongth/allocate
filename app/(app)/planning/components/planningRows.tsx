@@ -249,7 +249,7 @@ function GoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onReco
 // ─── PlanLineItem (with kebab menu) ───────────────────────────────────────────
 
 export function PlanLineItem({
-  primary, secondary, amount, muted, overridden, last, isVI,
+  primary, secondary, amount, muted, overridden, last, isVI, readOnly,
   onSkip, onRestore, onOverride,
 }: {
   primary: string
@@ -259,6 +259,9 @@ export function PlanLineItem({
   overridden?: boolean
   last?: boolean
   isVI: boolean
+  // No skip/override menu: a line edited somewhere else (a debt's installment).
+  // A spacer keeps its amount in line with the rows that do have the menu.
+  readOnly?: boolean
   onSkip?: () => void
   onRestore?: () => void
   onOverride?: () => void
@@ -301,7 +304,7 @@ export function PlanLineItem({
         {fmt(muted ? 0 : amount)}
       </span>
       {/* Kebab menu — dropdown uses position:fixed to escape overflow:hidden on BudgetSection */}
-      <button
+      {readOnly ? <span aria-hidden style={{ minWidth: 44 }} /> : <button
         ref={btnRef}
         onClick={() => menuOpen ? setMenuOpen(false) : openMenu()}
         aria-label="More options"
@@ -310,7 +313,7 @@ export function PlanLineItem({
         style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       >
         <MoreHorizontal size={14} color="var(--c-muted)" />
-      </button>
+      </button>}
       {menuOpen && (
         <>
           <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 50 }} />

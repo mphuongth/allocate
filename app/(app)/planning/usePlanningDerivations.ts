@@ -8,7 +8,7 @@ import {
 } from '@/lib/planning'
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense, InsuranceMember,
-  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal,
+  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 import { planRemaining } from '@/features/planning/planModel'
 
@@ -34,6 +34,9 @@ export interface PlanningDerivationsInput {
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
+  // Open debts' installments due this month (lib/debts debtInstallmentsForMonth).
+  // Read-only, never skipped: they count in full toward the fixed total.
+  debtInstallments?: DebtInstallment[]
   insuranceMembers: InsuranceMember[]
   otherExpenses: OtherExpense[]
   recurringSavings: RecurringSaving[]
@@ -91,7 +94,11 @@ export function usePlanningDerivations(input: PlanningDerivationsInput) {
 
   const totalGoals = useMemo(() => byGoal.reduce((s, g) => s + g.totalAllocated, 0), [byGoal])
   const contributedTotal = useMemo(() => byGoal.reduce((s, g) => s + g.contributed, 0), [byGoal])
-  const totalFixed = useMemo(() => getFixedTotal(fixedExpenses), [fixedExpenses])
+  const debtInstallments = input.debtInstallments
+  const totalDebt = useMemo(() => (debtInstallments ?? []).reduce((s, d) => s + d.amount_vnd, 0), [debtInstallments])
+  // A debt's installment is a fixed cost of the month like rent: it sits in the
+  // fixed total, so it comes off Còn lại and shows in the allocation card.
+  const totalFixed = useMemo(() => getFixedTotal(fixedExpenses), [fixedExpenses]) + totalDebt
   const totalInsurance = useMemo(() => getInsTotal(insuranceMembers), [insuranceMembers])
   const totalOther = useMemo(() => otherExpenses.reduce((s, e) => s + e.amount_vnd, 0), [otherExpenses])
   const totalOutflow = totalGoals + totalFixed + totalInsurance + totalOther
@@ -100,6 +107,6 @@ export function usePlanningDerivations(input: PlanningDerivationsInput) {
 
   return {
     goalsById, resolvedRecurring, skippedDcaInvestments, fulfillments, byGoal,
-    totalGoals, contributedTotal, totalFixed, totalInsurance, totalOther, totalOutflow, remaining, challengeSaved,
+    totalGoals, contributedTotal, totalFixed, totalDebt, totalInsurance, totalOther, totalOutflow, remaining, challengeSaved,
   }
 }
