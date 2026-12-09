@@ -6,15 +6,16 @@ import type { DebtData } from '@/features/dashboard/contracts'
 import { suggestedMonthlyPayment, type InterestMethod, type DebtKind } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
-import DialogShell from '@/components/ui/DialogShell'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import PendingButton from '@/components/ui/PendingButton'
-import { DIALOG_OVERLAY, DIALOG_PANEL, DialogHeader, Field } from './debtShared'
+import { DebtDialog, Field } from './debtShared'
 
 interface Props {
   /** The debt to edit; absent to create one. */
   debt?: DebtData
+  /** Centred modal on desktop, bottom sheet on a phone. */
+  desktop: boolean
   onClose: () => void
   onSaved: () => void
 }
@@ -24,7 +25,7 @@ interface Props {
  * "Suggest" button fills it from the terms (lib/debts), but the user can type
  * what the lender actually charges. Rendered only while open.
  */
-export default function DebtFormDialog({ debt, onClose, onSaved }: Props) {
+export default function DebtFormDialog({ debt, desktop, onClose, onSaved }: Props) {
   const t = useTranslations('debts')
   const uid = useId()
   const [name, setName] = useState(debt?.debtName ?? '')
@@ -80,10 +81,8 @@ export default function DebtFormDialog({ debt, onClose, onSaved }: Props) {
   const title = debt ? t('editDebt') : t('addDebt')
 
   return (
-    <DialogShell onClose={onClose} labelledBy={id('title')} dismissOnClickAway={!saving}
-      overlayStyle={DIALOG_OVERLAY} panelStyle={DIALOG_PANEL}>
-      <DialogHeader id={id('title')} title={title} closeLabel={t('close')} onClose={onClose} />
-      <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'grid', gap: 14 }}>
+    <DebtDialog desktop={desktop} titleId={id('title')} title={title} closeLabel={t('close')} onClose={onClose}
+      dismissOnClickAway={!saving} gap={14}>
         <Field id={id('name')} label={t('name')}>
           <input id={id('name')} className="cn-input" value={name} placeholder={t('namePlaceholder')}
             onChange={(e) => setName(e.target.value)} maxLength={200} />
@@ -145,7 +144,6 @@ export default function DebtFormDialog({ debt, onClose, onSaved }: Props) {
             {t('save')}
           </PendingButton>
         </div>
-      </div>
-    </DialogShell>
+    </DebtDialog>
   )
 }

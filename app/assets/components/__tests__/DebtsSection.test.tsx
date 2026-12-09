@@ -32,10 +32,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
 })
 
-function renderSection(debts: DebtData[], onChanged = vi.fn()) {
+function renderSection(debts: DebtData[], onChanged = vi.fn(), desktop = false) {
   render(
     <NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh">
-      <DebtsSection debts={debts} onChanged={onChanged} />
+      <DebtsSection debts={debts} onChanged={onChanged} desktop={desktop} />
     </NextIntlClientProvider>,
   )
   return { onChanged }
@@ -197,5 +197,61 @@ describe('DebtsSection — adding a debt', () => {
     expect(url).toBe('/api/v1/debts/d-1')
     expect((init as RequestInit).method).toBe('PUT')
     expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ debt_name: 'iPhone 16', lender: 'FE Credit', first_due_date: '2026-11-05' })
+  })
+})
+
+// The debt dialogs follow the rest of the dashboard's dialogs: a centred modal
+// on desktop, a bottom sheet with a drag handle on a phone, an X icon close
+// with a 44px touch target, and amounts that never break across lines.
+describe('DebtsSection — dialog chrome matches the other dashboard dialogs', () => {
+  const overlayOf = () => screen.getByRole('dialog').parentElement as HTMLElement
+
+  it('opens the detail as a bottom sheet with a drag handle on mobile', async () => {
+    renderSection([phone])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    expect(screen.getByTestId('debt-sheet-handle')).toBeInTheDocument()
+    expect(overlayOf()).toHaveStyle({ alignItems: 'flex-end' })
+    expect(screen.getByRole('dialog')).toHaveStyle({ borderTopLeftRadius: '20px', borderTopRightRadius: '20px' })
+  })
+
+  it('opens the add form as a bottom sheet on mobile too', async () => {
+    renderSection([])
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm' }))
+    expect(screen.getByRole('dialog', { name: 'Thêm khoản nợ' })).toBeInTheDocument()
+    expect(screen.getByTestId('debt-sheet-handle')).toBeInTheDocument()
+  })
+
+  it('keeps the centred modal, with no drag handle, on desktop', async () => {
+    renderSection([phone], vi.fn(), true)
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    expect(screen.queryByTestId('debt-sheet-handle')).toBeNull()
+    expect(overlayOf()).toHaveStyle({ alignItems: 'center' })
+    expect(screen.getByRole('dialog').style.borderRadius).toBe('16px')
+  })
+
+  it('closes with an icon button that has a 44px touch target, not a "×" glyph', async () => {
+    renderSection([phone])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    const close = screen.getByRole('button', { name: 'Đóng' })
+    expect(close).toHaveStyle({ minWidth: '44px', minHeight: '44px' })
+    expect(close.querySelector('svg')).not.toBeNull()
+    expect(close).not.toHaveTextContent('×')
+  })
+
+  it('gives the delete-payment button a 44px touch target', async () => {
+    renderSection([phone])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    expect(screen.getByRole('button', { name: 'Xoá lần trả này' })).toHaveStyle({ minWidth: '44px', minHeight: '44px' })
+  })
+
+  it('keeps each amount in the summary on one line so ₫ never drops under the number', async () => {
+    renderSection([phone])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    const dialog = screen.getByRole('dialog')
+    // Gốc đã trả, Lãi đã trả, Mỗi tháng.
+    for (const value of within(dialog).getAllByTestId('debt-stat-value')) {
+      expect(value).toHaveStyle({ whiteSpace: 'nowrap' })
+    }
+    expect(within(dialog).getAllByTestId('debt-stat-value')).toHaveLength(3)
   })
 })

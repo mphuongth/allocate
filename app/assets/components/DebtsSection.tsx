@@ -11,17 +11,19 @@ import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, fmtIsoDate } from './debtShared'
 
 interface Props {
   debts: DebtData[]
+  /** Dialogs open as a centred modal on desktop, a bottom sheet on a phone. */
+  desktop: boolean
   /** Refetch the overview after a write — balances are derived server-side. */
   onChanged: () => void
 }
 
 /**
- * The dashboard's debts section — loans and installment purchases. Same on
- * desktop and mobile: a list card per debt, a dialog for one debt's detail and
- * payments, a dialog to add or edit. What is still owed here is the Net Worth
+ * The dashboard's debts section — loans and installment purchases: a list card
+ * per debt, a dialog for one debt's detail and payments, a dialog to add or
+ * edit. The list is the same everywhere; the dialogs wear the viewport's chrome. What is still owed here is the Net Worth
  * card's "Liabilities" line.
  */
-export default function DebtsSection({ debts, onChanged }: Props) {
+export default function DebtsSection({ debts, desktop, onChanged }: Props) {
   const t = useTranslations('debts')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [form, setForm] = useState<{ debt?: DebtData } | null>(null)
@@ -96,12 +98,13 @@ export default function DebtsSection({ debts, onChanged }: Props) {
       {selected && !form && (
         <DebtDetailDialog
           debt={selected}
+          desktop={desktop}
           onClose={() => setSelectedId(null)}
           onEdit={() => setForm({ debt: selected })}
           onChanged={onChanged}
         />
       )}
-      {form && <DebtFormDialog debt={form.debt} onClose={() => setForm(null)} onSaved={onChanged} />}
+      {form && <DebtFormDialog debt={form.debt} desktop={desktop} onClose={() => setForm(null)} onSaved={onChanged} />}
     </section>
   )
 }
