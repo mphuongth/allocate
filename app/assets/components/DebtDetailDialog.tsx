@@ -6,13 +6,15 @@ import { Trash2 } from 'lucide-react'
 import type { DebtData } from '@/features/dashboard/contracts'
 import { fmt } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
-import DialogShell from '@/components/ui/DialogShell'
 import AmountInput from '@/components/ui/AmountInput'
 import PendingButton from '@/components/ui/PendingButton'
-import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DIALOG_OVERLAY, DIALOG_PANEL, DialogHeader, Field, fmtIsoDate } from './debtShared'
+import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DebtDialog, Field, fmtIsoDate } from './debtShared'
+import { iconHit } from './iconHit'
 
 interface Props {
   debt: DebtData
+  /** Centred modal on desktop, bottom sheet on a phone. */
+  desktop: boolean
   onClose: () => void
   onEdit: () => void
   onChanged: () => void
@@ -23,7 +25,7 @@ interface Props {
  * interest by lib/debts), recording the next payment, and deleting. Reads the
  * debt from props, so a refresh after a write shows the new balance in place.
  */
-export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: Props) {
+export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onChanged }: Props) {
   const t = useTranslations('debts')
   const uid = useId()
   const [paying, setPaying] = useState(false)
@@ -67,18 +69,19 @@ export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: P
 
   const color = DEBT_STATUS_COLOR[debt.status]
   const canPay = Number(amount) > 0 && !busy
+  // Three columns on desktop; on a phone a third of the sheet is too narrow
+  // for "₫ 24.000.000", so each stat is a label-and-amount row instead. The
+  // amount never wraps either way: a lone "₫" under the number reads as broken.
   const stat = (label: string, value: string) => (
-    <div>
-      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{label}</div>
-      <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>{value}</div>
+    <div style={desktop ? undefined : { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ fontSize: desktop ? 11 : 12, color: 'var(--c-muted)' }}>{label}</div>
+      <div data-testid="debt-stat-value" style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: desktop ? 2 : 0, whiteSpace: 'nowrap' }}>{value}</div>
     </div>
   )
 
   return (
-    <DialogShell onClose={onClose} labelledBy={`${uid}-title`} dismissOnClickAway={!busy}
-      overlayStyle={DIALOG_OVERLAY} panelStyle={DIALOG_PANEL}>
-      <DialogHeader id={`${uid}-title`} title={debt.debtName} closeLabel={t('close')} onClose={onClose} />
-      <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'grid', gap: 16 }}>
+    <DebtDialog desktop={desktop} titleId={`${uid}-title`} title={debt.debtName} closeLabel={t('close')} onClose={onClose}
+      dismissOnClickAway={!busy} gap={16}>
         <div>
           <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('outstanding')}</div>
           <div style={{ fontSize: 24, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(debt.outstanding)}</div>
@@ -94,7 +97,7 @@ export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: P
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: desktop ? 'repeat(3, 1fr)' : '1fr', gap: desktop ? 10 : 8 }}>
           {stat(t('principalPaid'), fmt(debt.principalPaid))}
           {stat(t('interestPaid'), fmt(debt.interestPaid))}
           {stat(t('monthly'), fmt(debt.monthlyPayment))}
@@ -149,7 +152,7 @@ export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: P
                     </div>
                   </div>
                   <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(p.amount)}</div>
-                  <button type="button" className="cn-btn ghost" style={{ padding: 6 }} aria-label={t('deletePayment')}
+                  <button type="button" className="cn-btn ghost" style={{ ...iconHit, padding: 6, flexShrink: 0 }} aria-label={t('deletePayment')}
                     disabled={busy} onClick={() => deletePayment(p.paymentId)}>
                     <Trash2 size={14} />
                   </button>
@@ -182,7 +185,6 @@ export default function DebtDetailDialog({ debt, onClose, onEdit, onChanged }: P
             </button>
           </div>
         )}
-      </div>
-    </DialogShell>
+    </DebtDialog>
   )
 }

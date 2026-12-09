@@ -330,7 +330,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
             {/* A debt can be the first thing a user records; once it exists
                 the dashboard is no longer empty and shows it in place. */}
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
-              <DebtsSection debts={[]} onChanged={() => fetchData({ force: true })} />
+              <DebtsSection desktop={isDesktop} debts={[]} onChanged={() => fetchData({ force: true })} />
             </div>
           </>
         )}
@@ -494,7 +494,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 {/* Debts — loans and installments; their balance is the
                     Net Worth panel's liabilities line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <DebtsSection debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -726,7 +726,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
               </section>
 
               {/* Debts */}
-              <DebtsSection debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard

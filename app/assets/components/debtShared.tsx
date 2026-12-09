@@ -1,6 +1,9 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { X } from 'lucide-react'
+import DialogShell from '@/components/ui/DialogShell'
+import { iconHit } from './iconHit'
 import type { DebtData } from '@/features/dashboard/contracts'
 
 // Shared bits of the debts UI: status colour and label key, the date format the
@@ -26,30 +29,70 @@ export function fmtIsoDate(iso: string): string {
   return `${d}/${m}/${y}`
 }
 
-export const DIALOG_PANEL = {
+// The dashboard's dialog chrome (AddInsuranceMemberModal, CreateGoalSheet, …):
+// a centred modal on desktop, a bottom sheet with a drag handle on a phone.
+const DESKTOP_OVERLAY: CSSProperties = { zIndex: 200, padding: 24, backdropFilter: 'blur(2px)' }
+const DESKTOP_PANEL: CSSProperties = {
   width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 48px)',
   background: 'var(--c-card)', borderRadius: 16,
   boxShadow: '0 24px 48px rgba(15,23,42,0.18), 0 8px 16px rgba(15,23,42,0.08)',
   display: 'flex', flexDirection: 'column', overflow: 'hidden',
-} as const
+}
+const SHEET_OVERLAY: CSSProperties = {
+  zIndex: 200, alignItems: 'flex-end', background: 'rgba(15, 23, 42, 0.45)',
+  animation: 'fade-in 180ms ease',
+}
+const SHEET_PANEL: CSSProperties = {
+  width: '100%', maxWidth: 480, maxHeight: '90dvh',
+  background: 'var(--c-card)', borderTopLeftRadius: 20, borderTopRightRadius: 20,
+  display: 'flex', flexDirection: 'column', overflow: 'hidden',
+  animation: 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+  boxShadow: '0 -8px 24px rgba(0,0,0,0.12)',
+}
 
-export const DIALOG_OVERLAY = { zIndex: 200, padding: 24, backdropFilter: 'blur(2px)' } as const
-
-export function DialogHeader({ id, title, closeLabel, onClose }: {
-  id: string; title: string; closeLabel: string; onClose: () => void
+/**
+ * A debt dialog: DialogShell (focus, Escape, semantics) with the chrome every
+ * other dashboard dialog wears for the viewport it is on. Rendered only while
+ * open.
+ */
+export function DebtDialog({ desktop, titleId, title, closeLabel, onClose, dismissOnClickAway, gap, children }: {
+  desktop: boolean
+  titleId: string
+  title: string
+  closeLabel: string
+  onClose: () => void
+  /** False while a write is in flight, so a stray tap cannot discard it. */
+  dismissOnClickAway: boolean
+  gap: number
+  children: ReactNode
 }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-      padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0,
-    }}>
-      <h3 id={id} style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {title}
-      </h3>
-      <button type="button" onClick={onClose} aria-label={closeLabel} className="cn-btn ghost" style={{ padding: 6 }}>
-        ×
-      </button>
-    </div>
+    <DialogShell onClose={onClose} labelledBy={titleId} dismissOnClickAway={dismissOnClickAway}
+      overlayStyle={desktop ? DESKTOP_OVERLAY : SHEET_OVERLAY} panelStyle={desktop ? DESKTOP_PANEL : SHEET_PANEL}>
+      {!desktop && (
+        <div data-testid="debt-sheet-handle" style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '6px auto 14px', flexShrink: 0 }} />
+      )}
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexShrink: 0,
+        ...(desktop ? { padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)' } : { padding: '0 16px 12px' }),
+      }}>
+        <h3 id={titleId} style={{
+          margin: 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)',
+          ...(desktop ? { fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' } : { fontSize: 17, fontWeight: 600 }),
+        }}>
+          {title}
+        </h3>
+        <button type="button" onClick={onClose} aria-label={closeLabel} className="cn-btn ghost" style={{ ...iconHit, padding: 6, flexShrink: 0 }}>
+          <X size={18} />
+        </button>
+      </div>
+      <div style={{
+        overflowY: 'auto', display: 'grid', gap,
+        ...(desktop ? { padding: '18px 20px' } : { flex: 1, overflowX: 'hidden', overscrollBehavior: 'contain', padding: '4px 16px 32px' }),
+      }}>
+        {children}
+      </div>
+    </DialogShell>
   )
 }
 
