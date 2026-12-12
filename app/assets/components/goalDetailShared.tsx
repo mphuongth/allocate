@@ -98,11 +98,13 @@ export function AffectsProgressControl({
     on: 'Khoản rút này sẽ làm giảm tiến độ của mục tiêu.',
     off: 'Tiến độ giữ nguyên — khoản tiền vẫn rời mục tiêu nhưng vẫn được tính vào tiến độ.',
     title: 'Tiến độ mục tiêu', unchanged: 'Giữ nguyên', offGoalValue: 'khỏi giá trị mục tiêu',
+    redeposit: 'Sẽ gửi lại số tiền này vào mục tiêu (ví dụ tách thành sổ mới)? Hãy để BẬT — nếu tắt, tiến độ sẽ tính số tiền này 2 lần.',
   } : {
     label: 'Count toward goal progress',
     on: 'This withdrawal lowers your tracked progress for this goal.',
     off: 'Progress stays the same — the money still leaves, but it keeps counting toward this goal.',
     title: 'Goal progress', unchanged: 'Unchanged', offGoalValue: 'off goal value',
+    redeposit: 'Will you re-deposit this money into the goal (for example, split into new deposits)? Keep this on — off, the progress counts the money twice.',
   }
 
   const hasTarget = targetAmount != null && targetAmount > 0
@@ -127,6 +129,14 @@ export function AffectsProgressControl({
         </div>
         <Switch checked={checked} onChange={onChange} />
       </div>
+
+      {/* OFF + re-depositing into the same goal counts the money twice (#342):
+          the add-back keeps the old holding on the bar, the new one adds it again. */}
+      {!checked && (
+        <div data-testid="affects-progress-warning" style={{ borderTop: '1px solid var(--c-line)', padding: '9px 14px', fontSize: 11, lineHeight: 1.45, color: 'var(--c-warn, #d97706)', background: 'var(--c-warn-tint, #fffbeb)' }}>
+          {t.redeposit}
+        </div>
+      )}
 
       {/* Live progress-impact preview */}
       {hasTarget && (

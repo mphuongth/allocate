@@ -44,7 +44,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { goal_id, asset_type, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, target_fund_id, accumulating, top_up_lock_days } = body
+  const { goal_id, asset_type, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, target_fund_id, accumulating, top_up_lock_days, affects_progress } = body
 
   let txId: string
   let cleanAssetType: typeof ASSET_TYPES[number] | undefined
@@ -62,6 +62,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // "Tích luỹ" chosen on a term deposit: it becomes an accumulating book.
   let toBook = false
   let cleanLockDays: number | null = null
+  let cleanAffectsProgress: boolean | undefined
 
   try {
     txId = validateUUID(id, 'transaction_id')
@@ -106,6 +107,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (target_fund_id !== undefined) {
       cleanTargetFundId = target_fund_id === null || target_fund_id === '' ? null : validateUUID(target_fund_id, 'target_fund_id')
+    }
+    if (affects_progress !== undefined) {
+      if (typeof affects_progress !== 'boolean') throw new ValidationError('affects_progress must be a boolean')
+      cleanAffectsProgress = affects_progress
     }
     if (accumulating !== undefined && accumulating !== null) {
       if (typeof accumulating !== 'boolean') throw new ValidationError('accumulating must be a boolean')
@@ -169,11 +174,28 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // fields to the edited row together. Non-book holdings use the generic path below.
   const { data: existing } = await supabase
     .from('investment_transactions')
-    .select('deposit_group_id, asset_type, transaction_type, renewed_from_transaction_id, held_for_merge')
+    .select('deposit_group_id, asset_type, transaction_type, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id')
     .eq('transaction_id', txId)
     .eq('user_id', user.id)
     .single()
   if (!existing) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
+
+  // "Count toward goal progress" is a withdrawal's flag, and the user's to
+  // correct (#342): OFF keeps the money on the goal bar, which is right when it
+  // was spent on the goal and double-counts it when it was re-deposited into the
+  // goal. A held or consumed settlement is not offered the choice — the merge
+  // pool already adds its cash to the bar, so it must always count (the table
+  // refuses anything else, 20260731000001 / 20260815000005).
+  if (cleanAffectsProgress !== undefined && (
+    existing.transaction_type !== 'withdrawal'
+    || existing.held_for_merge
+    || existing.consumed_by_inv_id
+  )) {
+    return NextResponse.json(
+      { error: 'Only a plain withdrawal can change whether it counts toward goal progress.', code: 'not_a_progress_withdrawal' },
+      { status: 400 },
+    )
+  }
 
   // A deposit that becomes a book must be one a book can be made of: a live bank
   // deposit (20260815000002) — not a withdrawal, not a closed cycle, not cash
@@ -287,6 +309,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (interest_rate !== undefined) updates.interest_rate = cleanInterestRate
   if (expiry_date !== undefined) updates.expiry_date = cleanExpiryDate
   if (notes !== undefined) updates.notes = cleanNotes
+  if (cleanAffectsProgress !== undefined) updates.affects_progress = cleanAffectsProgress
   if (fund_id !== undefined) updates.fund_id = cleanAssetType === 'fund' ? cleanFundId : null
   // Scope bank_code to bank deposits (mirror POST): a stray bank_code on a
   // fund/gold edit is forced to null. Effective type = the edit's asset_type if
