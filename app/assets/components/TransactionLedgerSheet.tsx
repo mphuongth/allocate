@@ -16,6 +16,7 @@ import { deleteTransaction } from './deleteTransaction'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
+import { AffectsProgressControl } from './goalDetailShared'
 
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
 interface Fund { id: string; name: string; code: string; nav: number }
@@ -177,7 +178,9 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // are the claim the DB invariants measure against that holding, so editing them
   // here would offer a change the table refuses.
   const [wdTx, setWdTx] = useState<LedgerTransaction | null>(null)
-  const [wdForm, setWdForm] = useState({ amount_vnd: '', investment_date: '', notes: '' })
+  // affects_progress is the one flag beyond the cash the user may correct (#342):
+  // OFF then re-depositing into the same goal counted the money twice on the bar.
+  const [wdForm, setWdForm] = useState({ amount_vnd: '', investment_date: '', notes: '', affects_progress: true })
   const [wdError, setWdError] = useState('')
   const [wdSaving, setWdSaving] = useState(false)
   // Where a transaction can be MOVED to, which is not the same list as the one
@@ -355,6 +358,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       amount_vnd: String(tx.amount_vnd),
       investment_date: tx.investment_date,
       notes: tx.notes ?? '',
+      affects_progress: tx.affects_progress !== false,
     })
     setWdError('')
     setWdTx(tx)
@@ -367,9 +371,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     if (!wdForm.investment_date) { setWdError(t('dateRequired')); return }
 
     setWdSaving(true)
-    // Only the three fields the dialog shows. The PUT applies exactly what the
-    // body names, so omitting the rest leaves the claim columns
-    // (principal_withdrawn, units_withdrawn, parent_transaction_id) untouched.
+    // Only the fields the dialog shows. The PUT applies exactly what the body
+    // names, so omitting the rest leaves the claim columns (principal_withdrawn,
+    // units_withdrawn, parent_transaction_id) untouched. The progress flag is
+    // shown — and so sent — only for a withdrawal filed under a goal.
     const res = await fetch(`/api/v1/investment-transactions/${wdTx.transaction_id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -377,6 +382,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         amount_vnd: Number(wdForm.amount_vnd),
         investment_date: wdForm.investment_date,
         notes: wdForm.notes || null,
+        ...(wdTx.goal_id ? { affects_progress: wdForm.affects_progress } : {}),
       }),
     })
     if (!res.ok) {
@@ -834,6 +840,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <Field label={tc('notes')}>
             <textarea value={wdForm.notes} onChange={(e) => setWdForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
           </Field>
+          {wdTx?.goal_id && (
+            <AffectsProgressControl
+              checked={wdForm.affects_progress}
+              onChange={(v) => setWdForm((f) => ({ ...f, affects_progress: v }))}
+              isVi={locale === 'vi'}
+              progressValue={0}
+              targetAmount={null}
+            />
+          )}
 
           {wdError && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{wdError}</p>}
 

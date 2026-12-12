@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildWithdrawalMaps, type WithdrawalRow } from '../withdrawalProgress'
+import { valueNonFundHolding } from '../depositValuation'
 
 function makeWithdrawal(overrides: Partial<WithdrawalRow> = {}): WithdrawalRow {
   return {
@@ -285,5 +286,51 @@ describe('buildWithdrawalMaps', () => {
       const { parentWdMapAll } = buildWithdrawalMaps([wd])
       expect(parentWdMapAll.get('buy-1')).toEqual({ principal: 400_000, units: 0 })
     })
+  })
+})
+
+// "Thuế và thầu": one deposit settled in full to be split into two smaller
+// ones, the withdrawal recorded with "count toward goal progress" OFF, and the
+// two new deposits added back to the same goal. Net worth is right — the old
+// deposit is gone, the new ones hold the cash — but the goal bar counted the
+// same money twice: the OFF withdrawal keeps the settled deposit on the bar
+// (the add-back), and the new deposits put it on the bar again (#342).
+//
+// The flag cannot tell "spent on the goal's purpose" (OFF is right: the bar
+// holds) from "re-deposited into the goal" (ON is right: the new deposits carry
+// the progress). Only the user knows which, so the repair is to let them set the
+// flag on the recorded withdrawal. These cases pin down that ON is the exact
+// accounting for the split, so flipping it is the whole fix for the data.
+describe('settle-and-split inside one goal (#342)', () => {
+  // No interest rate, so value === principal and the numbers read plainly.
+  const deposit = (id: string, amount: number) => ({
+    transaction_id: id, asset_type: 'bank', amount_vnd: amount, units: null,
+    interest_rate: null, investment_date: '2026-11-01', expiry_date: null,
+  })
+  const settled = deposit('old', 300_000_000)
+  const splitA = deposit('new-a', 200_000_000)
+  const splitB = deposit('new-b', 100_000_000)
+  const holdings = [settled, splitA, splitB]
+  const settle = (affects_progress: boolean) => makeWithdrawal({
+    transaction_id: 'wd-old', parent_transaction_id: 'old', principal_withdrawn: 300_000_000, affects_progress,
+  })
+
+  function axes(wd: WithdrawalRow) {
+    const { parentWdMap, parentWdMapAll } = buildWithdrawalMaps([wd])
+    const sum = (map: typeof parentWdMap) =>
+      holdings.reduce((s, h) => s + (valueNonFundHolding(h, map, null)?.currentValue ?? 0), 0)
+    return { netWorth: sum(parentWdMapAll), progress: sum(parentWdMap) }
+  }
+
+  it('with the withdrawal OFF, the bar counts the split money twice', () => {
+    const { netWorth, progress } = axes(settle(false))
+    expect(netWorth).toBe(300_000_000)
+    expect(progress).toBe(600_000_000)
+  })
+
+  it('with the withdrawal ON, the bar equals what the goal holds', () => {
+    const { netWorth, progress } = axes(settle(true))
+    expect(netWorth).toBe(300_000_000)
+    expect(progress).toBe(300_000_000)
   })
 })
