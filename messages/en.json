@@ -47,6 +47,7 @@
     "recordTitle": "Record recurring saving",
     "recordContext": "{name} · {amount} ₫ · month {month}",
     "recordCounts": "This records “{name}” as paid this month.",
+    "recordFolds": "This new deposit includes “{name}” {amount} ₫ for this month. The plan counts only {amount} ₫ as this month’s saving, not the whole deposit.",
     "recordWontCount": "This is not the planned {amount} ₫, so “{name}” will stay unrecorded this month.",
     "rateRequired": "Enter the interest rate for this top-up.",
     "topUp": "Top up",

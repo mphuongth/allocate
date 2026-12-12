@@ -514,5 +514,16 @@ export function recordDefaultChoice(books: TopUpBook[], linkedBookId: string | n
 // planned amount (the month + goal + amount rule in lib/finance, lib/planning).
 export function recordCounts(rec: RecordContext, chosen: string, amount: string): boolean {
   if (rec.linkedBookId && chosen === rec.linkedBookId) return true
+  if (recordFolds(rec, chosen, amount)) return true
   return Number(amount.replace(/\./g, '')) === rec.amount
+}
+
+// Whether saving this folds the month into a NEW deposit that holds it on top of
+// other money (a deposit split out of a settled one, plus this month's saving).
+// Its amount is not the planned amount, so the month + goal + amount rule cannot
+// see it; the route writes the month's fulfillment with the deposit instead
+// (lib/recurringFold). Exactly the planned amount keeps the usual path.
+export function recordFolds(rec: RecordContext, chosen: string, amount: string): boolean {
+  if (chosen !== 'new') return false
+  return Number(amount.replace(/\./g, '')) > rec.amount
 }

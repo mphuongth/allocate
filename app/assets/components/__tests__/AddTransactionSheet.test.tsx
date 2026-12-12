@@ -1022,6 +1022,37 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(postTo(m)!.body).toMatchObject({ tops_up_deposit_id: 'b2', amount_vnd: 2_500_000 })
   })
 
+  // Follow-up to #342: a new deposit holding this month's saving on top of other
+  // money is written with the month's fulfillment, not tied to the plan.
+  it('folds the month into a new deposit larger than the planned amount', async () => {
+    const m = fetchWith([])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} />)
+
+    await waitFor(() => expect(screen.getByPlaceholderText('10.000.000')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '103000000' } })
+    expect(screen.getByTestId('record-folds')).toBeInTheDocument()
+    expect(screen.queryByTestId('record-wont-count')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 103_000_000, goal_id: 'g1', folds_recurring_saving_id: 's1', plan_id: null })
+  })
+
+  it('records the planned amount into a new deposit the usual way, tied to the plan', async () => {
+    const m = fetchWith([])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} />)
+
+    await waitFor(() => expect(screen.getByTestId('record-counts')).toBeInTheDocument())
+    expect(screen.queryByTestId('record-folds')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1' })
+    expect(postTo(m)!.body).not.toHaveProperty('folds_recurring_saving_id')
+  })
+
   it('will not file a tranche without its rate', async () => {
     const m = fetchWith([anchor('b1', { interest_rate: null })])
     vi.stubGlobal('fetch', m)
