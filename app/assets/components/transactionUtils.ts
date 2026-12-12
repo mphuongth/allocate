@@ -23,6 +23,8 @@ export interface LedgerTransaction {
   notes: string | null
   principal_withdrawn?: number | null
   units_withdrawn?: number | null
+  // A withdrawal's "count toward goal progress" flag; null/absent reads as on.
+  affects_progress?: boolean | null
   // "Ví chờ gộp": a withdrawal that PARKED its cash for a future merge rather than
   // spending it. consumed_by_inv_id is set once the merge folds it in.
   held_for_merge?: boolean | null

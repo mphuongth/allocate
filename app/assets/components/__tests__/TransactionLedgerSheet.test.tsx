@@ -486,6 +486,45 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     release({ ok: true, json: async () => ({}) })
   })
 
+  // #342: a deposit settled with "count toward goal progress" OFF and then
+  // re-deposited into the same goal (one deposit split into two) is counted on
+  // the goal bar twice. The flag is the user's to correct, here, beside the
+  // received amount.
+  const goalWithdrawTx = { ...withdrawTx, transaction_id: 'w2', goal_id: 'g1', affects_progress: false }
+
+  it('shows the progress flag of a goal withdrawal as it was recorded', async () => {
+    mockTxs([goalWithdrawTx])
+    render(<TransactionLedgerSheet {...props} />)
+    ;(await screen.findByTestId('tx-ledger-withdraw-edit')).click()
+
+    const toggle = await screen.findByTestId('affects-progress-switch')
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('sends the corrected flag with the save', async () => {
+    mockTxs([goalWithdrawTx])
+    render(<TransactionLedgerSheet {...props} />)
+    ;(await screen.findByTestId('tx-ledger-withdraw-edit')).click()
+
+    const toggle = await screen.findByTestId('affects-progress-switch')
+    toggle.click()
+    await vi.waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+    screen.getByTestId('withdraw-edit-save').click()
+
+    await vi.waitFor(() => expect(putCalls).toHaveLength(1))
+    expect(putCalls[0].url).toBe('/api/v1/investment-transactions/w2')
+    expect(putCalls[0].body).toMatchObject({ affects_progress: true })
+  })
+
+  it('offers no progress flag on a withdrawal outside any goal — there is no bar to count it', async () => {
+    mockTxs([withdrawTx])
+    render(<TransactionLedgerSheet {...props} />)
+    ;(await screen.findByTestId('tx-ledger-withdraw-edit')).click()
+
+    await screen.findByTestId('withdraw-received-input')
+    expect(screen.queryByTestId('affects-progress-switch')).toBeNull()
+  })
+
   it('leaves a held-for-merge settlement uneditable — its cash is a claim on the merge pool', async () => {
     mockTxs([heldTx])
     render(<TransactionLedgerSheet {...props} />)
