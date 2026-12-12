@@ -9,7 +9,7 @@ import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
-import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker } from './addTransactionForms'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 
@@ -575,9 +575,15 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       }
     }
 
+    // Recording a recurring into a new deposit that holds more than the month:
+    // the month is folded in, and the deposit is not tied to the plan — only the
+    // folded part is this month's saving (lib/recurringFold).
+    const folds = !!record && asksTarget && recordFolds(record, bookChoice, bankAmount)
+
     // Buy / create a new investment (POST).
-    const r = buildBuyPayload(form, prefill?.plan_id ?? null)
+    const r = buildBuyPayload(form, folds ? null : prefill?.plan_id ?? null)
     if (!r.ok) { setError(t(r.errorKey)); return }
+    if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     const summary = assetType === 'bank'
       ? { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null }
       : undefined
@@ -600,6 +606,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // same-amount deposit would count as.
   const recurringMatch = asksTarget && !record ? matchingRecurring(pendingRecurring, bankAmount) : null
   const recordWillCount = record && asksTarget && bankFormReady ? recordCounts(record, bookChoice, bankAmount) : null
+  const recordWillFold = record && asksTarget && bankFormReady ? recordFolds(record, bookChoice, bankAmount) : false
   const title = existing ? t('editTitle') : record ? t('recordTitle') : t('title')
 
   const formBody = (
@@ -742,10 +749,12 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
           {recordWillCount != null && record && (
             <div
-              data-testid={recordWillCount ? 'record-counts' : 'record-wont-count'}
+              data-testid={recordWillFold ? 'record-folds' : recordWillCount ? 'record-counts' : 'record-wont-count'}
               style={{ background: recordWillCount ? 'var(--c-pos-tint)' : 'var(--c-warn-tint, #fef3c7)', color: recordWillCount ? 'var(--c-pos)' : 'var(--c-warn, #92400e)', borderRadius: 10, padding: '9px 12px', fontSize: 12, lineHeight: 1.45 }}
             >
-              {recordWillCount
+              {recordWillFold
+                ? t('recordFolds', { name: record.name, amount: formatIntVN(String(record.amount)) })
+                : recordWillCount
                 ? t('recordCounts', { name: record.name })
                 : t('recordWontCount', { name: record.name, amount: formatIntVN(String(record.amount)) })}
             </div>

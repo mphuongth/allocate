@@ -6,7 +6,8 @@ import { isFutureInvestmentDate } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { readJsonBody } from '@/lib/apiBody'
 import { contentionError } from '@/lib/contention'
-import { archivedGoalError } from '@/lib/assertOwned'
+import { archivedGoalError, completedGoalError } from '@/lib/assertOwned'
+import { recurringFoldAmount } from '@/lib/recurringFold'
 
 const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
 
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id } = body
+  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id } = body
 
   const isWithdrawal = transaction_type === 'withdrawal'
 
@@ -152,6 +153,9 @@ export async function POST(request: NextRequest) {
   const cleanHeldForMerge = isWithdrawal && held_for_merge === true
   let cleanMergeTargetGoalId: string | null = null
   let cleanMergeAnchorInvId: string | null = null
+  // A new deposit that holds this month's recurring saving on top of other money
+  // (lib/recurringFold). Written with the month's fulfillment, never alone.
+  let cleanFoldSavingId: string | null = null
 
   try {
     cleanTxType = validateEnum(transaction_type, ['investment', 'withdrawal'] as const, 'transaction_type')
@@ -196,6 +200,16 @@ export async function POST(request: NextRequest) {
       const lockDays = Number(top_up_lock_days)
       if (!Number.isInteger(lockDays) || lockDays < 0 || lockDays > 3650) throw new ValidationError('top_up_lock_days must be a whole number from 0 to 3650')
       cleanTopUpLockDays = lockDays
+    }
+    if (folds_recurring_saving_id) {
+      cleanFoldSavingId = validateUUID(folds_recurring_saving_id, 'folds_recurring_saving_id')
+      if (isWithdrawal || cleanAssetType !== 'bank' || tops_up_deposit_id || !goal_id) {
+        throw new ValidationError('A recurring saving can only be folded into a new bank deposit in its goal.')
+      }
+      // The deposit is not this month's saving — only the folded part is, and the
+      // fulfillment says so. Tied to the plan, the Plan's "contributed" would
+      // count the whole deposit as saved this month.
+      cleanPlanId = null
     }
     if (cleanHeldForMerge) {
       if (merge_target_goal_id) cleanMergeTargetGoalId = validateUUID(merge_target_goal_id, 'merge_target_goal_id')
@@ -392,6 +406,12 @@ export async function POST(request: NextRequest) {
   // so a top-up inherits them (copied down) and the tranche just carries its own
   // amount/rate/date.
   //
+  if (cleanFoldSavingId) return foldRecurringIntoDeposit(supabase, user.id, {
+    savingId: cleanFoldSavingId, goalId: cleanGoalId!, date: cleanInvestmentDate, amount: cleanAmount,
+    rate: cleanInterestRate, expiry: cleanExpiryDate, notes: cleanNotes, bankCode: cleanBankCode,
+    targetFundId: cleanTargetFundId, accumulating: accumulating === true, lockDays: cleanTopUpLockDays,
+  })
+
   // Both ways in — starting a book (`accumulating`) and joining one
   // (`tops_up_deposit_id`) — set deposit_group_id, so what a book is made of is
   // checked once, in front of them, rather than in whichever branch happens to
@@ -540,4 +560,88 @@ export async function POST(request: NextRequest) {
   // the insert's own error and is handled above — and covers every writer rather
   // than only the code path that remembered to run it.
   return NextResponse.json(transaction, { status: 201 })
+}
+
+// Write a new deposit that holds this month's recurring saving, with the month's
+// fulfillment, in one transaction (create_deposit_folding_recurring). The folded
+// amount is the plan's — base or this month's override — never the client's.
+async function foldRecurringIntoDeposit(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  userId: string,
+  d: {
+    savingId: string; goalId: string; date: string; amount: number
+    rate: number | null; expiry: string | null; notes: string | null; bankCode: string | null
+    targetFundId: string | null; accumulating: boolean; lockDays: number | null
+  },
+): Promise<NextResponse> {
+  const { data: saving } = await supabase
+    .from('recurring_savings')
+    .select('goal_id, amount_vnd, effective_from, effective_to')
+    .eq('saving_id', d.savingId)
+    .eq('user_id', userId)
+    .single()
+  if (!saving) return NextResponse.json({ error: 'Recurring saving not found' }, { status: 404 })
+
+  const ym = d.date.slice(0, 7)
+  const { data: plan } = await supabase
+    .from('monthly_plans')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('year', Number(ym.slice(0, 4)))
+    .eq('month', Number(ym.slice(5, 7)))
+    .maybeSingle()
+  let overrideAmount: number | null = null
+  if (plan) {
+    const { data: ov } = await supabase
+      .from('recurring_saving_overrides')
+      .select('monthly_amount_override_vnd')
+      .eq('plan_id', plan.id)
+      .eq('recurring_saving_id', d.savingId)
+      .maybeSingle()
+    overrideAmount = ov?.monthly_amount_override_vnd ?? null
+  }
+
+  const check = recurringFoldAmount({ saving, depositGoalId: d.goalId, ym, overrideAmount, depositAmount: d.amount })
+  if (!check.ok) {
+    const messages: Record<typeof check.reason, string> = {
+      other_goal: 'This recurring saving belongs to another goal.',
+      not_active: 'This recurring saving is not active in the deposit\'s month.',
+      skipped: 'This month of the recurring saving is skipped in the plan.',
+      exceeds_deposit: 'The deposit is smaller than this month\'s recurring saving.',
+    }
+    return NextResponse.json({ error: messages[check.reason], code: `fold_${check.reason}` }, { status: 400 })
+  }
+
+  const { data: deposit, error } = await supabase
+    .rpc('create_deposit_folding_recurring', {
+      p_saving_id: d.savingId,
+      p_ym: ym,
+      p_fold_amount: check.amount,
+      p_goal_id: d.goalId,
+      p_investment_date: d.date,
+      p_amount_vnd: d.amount,
+      p_interest_rate: d.rate,
+      p_expiry_date: d.expiry,
+      p_notes: d.notes,
+      p_bank_code: d.bankCode,
+      p_target_fund_id: d.accumulating ? null : d.targetFundId,
+      p_accumulating: d.accumulating,
+      p_top_up_lock_days: d.accumulating ? d.lockDays : null,
+    })
+    .single()
+  if (error || !deposit) {
+    const msg = error?.message ?? ''
+    if (msg.startsWith('fold recurring: ')) {
+      const already = msg.includes('already recorded')
+      return NextResponse.json(
+        { error: already ? 'This month of the recurring saving is already recorded.' : msg.slice('fold recurring: '.length), code: already ? 'fold_already_recorded' : 'fold_refused' },
+        { status: already ? 409 : 400 },
+      )
+    }
+    const doneErr = completedGoalError(error)
+    if (doneErr) return doneErr
+    console.error('create_deposit_folding_recurring failed', msg)
+    return NextResponse.json({ error: 'Failed to create transaction' }, { status: 500 })
+  }
+  return NextResponse.json(deposit, { status: 201 })
 }

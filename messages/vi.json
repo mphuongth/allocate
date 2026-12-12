@@ -47,6 +47,7 @@
     "recordTitle": "Ghi nhận khoản định kỳ",
     "recordContext": "{name} · {amount} ₫ · tháng {month}",
     "recordCounts": "Khoản này sẽ ghi nhận “{name}” đã gửi tháng này.",
+    "recordFolds": "Sổ mới này gồm khoản “{name}” {amount} ₫ của tháng này. Kế hoạch chỉ tính {amount} ₫ là tiết kiệm của tháng, không tính cả sổ.",
     "recordWontCount": "Số tiền khác {amount} ₫ đã lên kế hoạch, nên “{name}” tháng này chưa được tính là đã gửi.",
     "rateRequired": "Nhập lãi suất cho khoản nạp này.",
     "topUp": "Nạp thêm",

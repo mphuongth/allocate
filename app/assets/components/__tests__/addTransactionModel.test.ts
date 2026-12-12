@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts,
+  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds,
   type PreviewHolding, type TxForm,
 } from '../addTransactionModel'
 
@@ -511,6 +511,26 @@ describe('recording a recurring saving', () => {
     it('counts any other deposit only at the planned amount (the month + goal + amount rule)', () => {
       expect(recordCounts(rec, 'new', '3.000.000')).toBe(true)
       expect(recordCounts(rec, 'b2', '2.500.000')).toBe(false)
+    })
+  })
+
+  // A new deposit that holds the month's saving on top of other money: the
+  // split-out deposit plus this month's 3.5M (follow-up to #342).
+  describe('recordFolds', () => {
+    it('folds the month into a new deposit larger than the planned amount', () => {
+      expect(recordFolds(rec, 'new', '103.000.000')).toBe(true)
+      expect(recordCounts(rec, 'new', '103.000.000')).toBe(true)
+    })
+    it('leaves the planned amount to the month + goal + amount rule', () => {
+      expect(recordFolds(rec, 'new', '3.000.000')).toBe(false)
+    })
+    it('cannot fold into less than the planned amount', () => {
+      expect(recordFolds(rec, 'new', '2.000.000')).toBe(false)
+      expect(recordCounts(rec, 'new', '2.000.000')).toBe(false)
+    })
+    it('folds only into a NEW deposit — the linked book has its own top-up, another book is a tranche', () => {
+      expect(recordFolds(rec, 'b1', '103.000.000')).toBe(false)
+      expect(recordFolds(rec, 'b2', '103.000.000')).toBe(false)
     })
   })
 })
