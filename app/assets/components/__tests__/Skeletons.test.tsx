@@ -76,3 +76,16 @@ describe('TxRowsSkeleton', () => {
     expect(getAllByTestId('skeleton-tx-row')).toHaveLength(6)
   })
 })
+
+// Mirrors DashboardColumns: below xl (an iPad in portrait with the sidebar
+// open) the net-worth rail stacks on top, from xl up it sits on the right —
+// otherwise the page jumps shape when the data arrives (#806).
+describe('DesktopDashboardSkeleton — narrow desktop', () => {
+  it('stacks the rail like the loaded page', () => {
+    const { getByTestId } = render(<DesktopDashboardSkeleton />)
+    expect(getByTestId('dashboard-skeleton-body')).toHaveClass('flex-col', 'xl:flex-row')
+    const rail = getByTestId('dashboard-skeleton-rail')
+    expect(rail).toHaveClass('order-first', 'xl:order-none', 'w-full', 'xl:w-[300px]')
+    expect(rail.style.width).toBe('')
+  })
+})

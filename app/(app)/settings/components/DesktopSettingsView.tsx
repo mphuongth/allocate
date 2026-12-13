@@ -157,7 +157,9 @@ export default function DesktopSettingsView({ email, initials, displayName }: Se
 
       {/* ─── Scrollable content ────────────────────────────────────────────── */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 28px 40px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, maxWidth: 900 }}>
+        {/* One column below lg: an iPad in portrait with the sidebar open
+            leaves ~540px, too little for two columns of cards (#806). */}
+        <div data-testid="desktop-settings-grid" className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: 20, maxWidth: 900 }}>
 
           {/* ── Left column ─────────────────────────────────────────────── */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

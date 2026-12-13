@@ -60,6 +60,7 @@ import InsuranceEmpty from './components/InsuranceEmpty'
 import AddInsuranceMemberModal from './components/AddInsuranceMemberModal'
 import { OverviewEmptyState } from './components/OverviewEmptyState'
 import SortDropdown from './components/SortDropdown'
+import DashboardColumns from './components/DashboardColumns'
 import DesktopGoalDetail from './components/DesktopGoalDetail'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 
@@ -381,10 +382,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 </div>
               </header>
 
-              {/* Two-column body — clips overflow so each column scrolls on its own */}
-              <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-              {/* Left column: goals, unallocated, insurance */}
-              <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 20px 40px 28px' }}>
+              {/* Two columns — see DashboardColumns for how they stack below xl. */}
+              <DashboardColumns
+                revealKey={selectedGoal?.goalId ?? (selectedInsurance ? `ins:${selectedInsurance.insuranceId}` : null)}
+                main={<>
                 {/* Term deposits needing a maturity decision */}
                 <MaturityActionCard
                   items={maturingDeposits.map((d) => d.inv)}
@@ -507,19 +508,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   />
                 </section>
 
-              </div>
-
-              {/* Right column: net worth panel — has its own scroll inside the
-                  two-column body, no sticky needed since the body itself is the
-                  scroll container. */}
-              <div style={{
-                width: 300, flexShrink: 0,
-                borderLeft: '1px solid var(--c-line)',
-                overflowY: 'auto',
-                // Match the Plan page's right panel: content sits ~flush to the
-                // divider, no extra left/right margin (issue #230).
-                padding: '20px 20px 40px 4px',
-              }}>
+                </>}
+                rail={<>
                 {selectedGoal ? (
                   <DesktopGoalDetail
                     goal={selectedGoal}
@@ -553,8 +543,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     onRangeChange={setTimeRange}
                   />
                 )}
-              </div>
-              </div>{/* end two-column body */}
+                </>}
+              />
             </div>
           ) : (
             /* ── Mobile layout ── */

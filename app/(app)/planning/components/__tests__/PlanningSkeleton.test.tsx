@@ -44,3 +44,14 @@ describe('MobilePlanningSkeleton', () => {
     expect(getAllByTestId('mobile-planning-skeleton-section').length).toBeGreaterThanOrEqual(2)
   })
 })
+
+// The skeleton mirrors the loaded page: two by two below xl, four across from
+// xl up — otherwise the strip jumps shape when the plan arrives (#806).
+describe('PlanningSkeleton — narrow desktop', () => {
+  it('lays the summary placeholder out like the loaded strip', () => {
+    const { container } = render(<DesktopPlanningSkeleton />)
+    const strip = container.querySelector('[data-testid="planning-skeleton-summary"]') as HTMLElement
+    expect(strip).toHaveClass('grid-cols-2', 'xl:grid-cols-4')
+    expect(strip.style.gridTemplateColumns).toBe('')
+  })
+})
