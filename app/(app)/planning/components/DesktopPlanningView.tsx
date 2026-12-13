@@ -299,10 +299,14 @@ export default function DesktopPlanningView({
       </header>
 
       {/* ── Two-panel body ───────────────────────────────────────────────────── */}
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+      {/* Two panels from xl (1280px) up. Below that — an iPad in portrait with
+          the sidebar open left the plan ~270px beside a fixed 280px rail — the
+          rail stacks under the plan and the body scrolls as one. Layout lives in
+          classes: an inline style would beat the breakpoint. */}
+      <div data-testid="planning-body" className="flex flex-col xl:flex-row overflow-y-auto xl:overflow-hidden" style={{ flex: 1, minHeight: 0 }}>
 
         {/* Left — main scrollable content */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 40px', minWidth: 0 }}>
+        <div className="xl:flex-1 xl:overflow-y-auto" style={{ padding: '20px 24px 40px', minWidth: 0 }}>
           {loading ? (
             <div data-testid="planning-loading">
               <DesktopPlanningSkeleton />
@@ -361,7 +365,8 @@ export default function DesktopPlanningView({
               {/* Summary strip */}
               <div
                 data-testid="planning-summary-strip"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}
+                className="grid grid-cols-2 xl:grid-cols-4"
+                style={{ gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}
               >
                 {([
                   {
@@ -621,7 +626,7 @@ export default function DesktopPlanningView({
 
         {/* Right — allocation sidebar */}
         {plan && !error && (
-          <div style={{ width: 280, flexShrink: 0, overflowY: 'auto', padding: '20px 20px 40px 4px', borderLeft: '1px solid var(--c-line)' }}>
+          <div data-testid="planning-alloc-rail" className="w-full px-6 pb-10 xl:w-[280px] xl:shrink-0 xl:overflow-y-auto xl:pt-5 xl:pr-5 xl:pl-1 xl:border-l" style={{ borderColor: 'var(--c-line)' }}>
             <AllocationCard
               salary={plan.salary_vnd}
               totalGoalAmount={totalGoalAmount}

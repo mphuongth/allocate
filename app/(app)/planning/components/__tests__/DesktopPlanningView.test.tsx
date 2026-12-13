@@ -676,3 +676,28 @@ describe('DesktopPlanningView — debt installments', () => {
     expect(screen.queryByText('No fixed expenses yet')).toBeNull()
   })
 })
+
+// Reported from an iPad in portrait (~820px) with the sidebar expanded: 220px
+// of sidebar and a fixed 280px allocation rail left the plan itself ~270px, so
+// the four summary tiles were cut off and the goal table's header text ran into
+// its total. Below Tailwind's xl (1280px) the rail stacks under the plan and
+// the strip goes two by two; from xl up the layout is the old one. jsdom has no
+// layout, so this pins the responsive classes — and that no inline width or
+// grid template overrides them (an inline style beats any class).
+describe('DesktopPlanningView — narrow desktop (iPad portrait, sidebar open)', () => {
+  it('stacks the allocation rail under the plan below xl, beside it from xl up', () => {
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} />)
+    const body = screen.getByTestId('planning-body')
+    expect(body).toHaveClass('flex-col', 'xl:flex-row')
+    const rail = screen.getByTestId('planning-alloc-rail')
+    expect(rail).toHaveClass('w-full', 'xl:w-[280px]')
+    expect(rail.style.width).toBe('')
+  })
+
+  it('lays the summary strip out two by two below xl, four across from xl up', () => {
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} />)
+    const strip = screen.getByTestId('planning-summary-strip')
+    expect(strip).toHaveClass('grid-cols-2', 'xl:grid-cols-4')
+    expect(strip.style.gridTemplateColumns).toBe('')
+  })
+})
