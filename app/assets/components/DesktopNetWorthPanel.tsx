@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowDownToLine } from 'lucide-react'
-import { fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo } from '@/lib/formatters'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
@@ -35,6 +35,23 @@ interface Props {
   history?: ChartPoint[]
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
+}
+
+// The panel was drawn for the dashboard's 300px column, where a full amount
+// does not fit, so it showed every figure compact (945.4M ₫). Below xl that
+// column stacks full width (#806) and the compact figures sat in a mostly empty
+// card, each up to ±50,000 ₫ off. The card is a size container: narrower than
+// @md (28rem) the compact form shows, wider the exact one the goal cards use.
+function Amount({ value, signed = false }: { value: number; signed?: boolean }) {
+  const plus = signed && value >= 0 ? '+' : ''
+  const compact = plus + fmtCompact(value)
+  const full = (value < 0 ? '-' : plus) + fmt(Math.abs(value))
+  return (
+    <>
+      <span className="@md:hidden">{compact}</span>
+      <span className="hidden @md:inline">{full}</span>
+    </>
+  )
 }
 
 export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], timeRange = '1Y', onRangeChange }: Props) {
@@ -72,7 +89,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
 
   return (
     <div data-testid="desktop-net-worth-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="cn-card" style={{ padding: '22px 20px 18px' }}>
+      <div className="cn-card @container" style={{ padding: '22px 20px 18px' }}>
         {/* Label */}
         <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
           {isVi ? 'Tài sản ròng' : 'Net worth'}
@@ -81,7 +98,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         {/* Value — pulses + shows an XS Cairn while re-fetching (value stays visible).
             The `num-refresh` wrapper is what scopes the `.num` pulse animation. */}
         <div className={refreshing ? 'num-refresh' : undefined} style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={refreshing ? 'num' : undefined}>{fmtCompact(netWorth.netWorth)}</span>
+          <span className={refreshing ? 'num' : undefined}><Amount value={netWorth.netWorth} /></span>
           {refreshing && <CairnLoader size={14} variant="muted" />}
         </div>
 
@@ -96,7 +113,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             {fmtPct(netWorth.overallProfitLossPercentage)}
           </span>
           <span style={{ fontSize: 12, color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
-            {isPos ? '+' : ''}{fmtCompact(netWorth.overallProfitLoss)}
+            <Amount value={netWorth.overallProfitLoss} signed />
           </span>
           <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>
             {isVi ? 'tổng thể' : 'overall'}
@@ -140,7 +157,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           {kpis.map((k, i) => (
             <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
               <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{fmtCompact(k.v)}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount value={k.v} /></div>
             </div>
           ))}
         </div>
@@ -195,7 +212,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
                     {seg.pct.toFixed(seg.pct < 10 ? 1 : 0)}%
                   </span>
                   <span data-testid={`allocation-value-${seg.type}`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
-                    {fmtCompact(seg.value)}
+                    <Amount value={seg.value} />
                   </span>
                 </div>
               ))}
