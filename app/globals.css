@@ -478,3 +478,28 @@
   .num-refresh .num { animation: none; opacity: 1; }
   .sync-bar-float { animation: none; }
 }
+
+/* iPadOS 26 draws a "glass" blur over the status bar and ~40pt below it in a
+   Home Screen web app, which smeared the page title. WebKit skips it when the
+   element 4px below the middle of the top edge is fixed/sticky, spans >= 90% of
+   the viewport, is taller than 10px and has a plain background colour — it then
+   fills the edge with that colour. No header qualifies (they are in-flow, and
+   narrower than 90% beside an open sidebar), so this band does. It paints
+   nothing (background-clip: text with no text) and never takes a tap. */
+.ios-edge-band { display: none; }
+@media (display-mode: standalone) {
+  .ios-edge-band {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: var(--c-canvas);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
