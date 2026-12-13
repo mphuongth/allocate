@@ -160,6 +160,12 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
               <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount value={k.v} /></div>
             </div>
           ))}
+          {(netWorth.totalLent ?? 0) > 0 && (
+            <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{isVi ? 'Đang cho vay' : 'Lent out'}</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount value={netWorth.totalLent ?? 0} /></div>
+            </div>
+          )}
         </div>
 
         {/* Allocation bar + breakdown */}

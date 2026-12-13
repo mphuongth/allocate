@@ -109,6 +109,23 @@ describe('DesktopNetWorthPanel', () => {
   })
 })
 
+describe('DesktopNetWorthPanel — money lent out', () => {
+  it('shows what is lent out, in the panel\'s language, when there is any', () => {
+    const lent = { netWorth: { ...data.netWorth, totalLent: 90_000_000 } } as unknown as DashboardData
+    const { unmount } = renderPanel({ data: lent })
+    expect(screen.getByText('Lent out')).toBeInTheDocument()
+    expect(screen.getByText(/90\.0M/)).toBeInTheDocument()
+    unmount()
+    renderPanel({ data: lent, locale: 'vi' })
+    expect(screen.getByText('Đang cho vay')).toBeInTheDocument()
+  })
+
+  it('leaves the line out when nothing is lent', () => {
+    renderPanel()
+    expect(screen.queryByText('Lent out')).not.toBeInTheDocument()
+  })
+})
+
 // The panel was drawn for a 300px column, so every amount is compact (945.4M ₫).
 // Below xl the column stacks full width (#806) and the compact figures sat in a
 // mostly empty card, each up to ±50,000 ₫ off. The panel is now a size

@@ -18,6 +18,7 @@ import { persistSnapshot, shouldWriteSnapshot } from '@/lib/snapshots'
 import { createServerTiming, type ServerTiming } from '@/lib/serverTiming'
 import { todayIso } from '@/lib/dates'
 import { buildDebtsOverview, type DebtRow } from '@/lib/debts'
+import { buildLoansGivenOverview, type LoanGivenRow } from '@/lib/loansGiven'
 import { isUnitEstimateDue } from '@/lib/depositMove'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -118,7 +119,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -158,6 +159,11 @@ export async function buildDashboardOverview(
       .from('debts')
       .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
       .eq('user_id', userId),
+    // Money lent out — an asset until it comes back.
+    supabase
+      .from('loans_given')
+      .select('loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, created_at)')
+      .eq('user_id', userId),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -196,6 +202,9 @@ export async function buildDashboardOverview(
     // Not part of the snapshot (that stays on assets), but a missing debts read
     // would show net worth without its liabilities — an overstated headline.
     debtsRes.error,
+    // Lent money is in total assets and the snapshot: a missing read would
+    // record a dip of everything lent out.
+    loansGivenRes.error,
     insExclusionsRes.error,
     insOverridesRes.error,
     recOverridesRes.error,
@@ -639,6 +648,16 @@ export async function buildDashboardOverview(
     }
   })
 
+  // Money lent out (cho vay): the withdrawal that funded it already took the
+  // cash out of the holdings above, but it is not gone — it is owed back. Only
+  // the principal not yet received counts (interest not received isn't money
+  // the user has), added to value and invested alike so lending moves neither
+  // profit/loss nor any goal. It is in total assets, so the snapshot keeps it.
+  const loansGiven = buildLoansGivenOverview((loansGivenRes.data ?? []) as LoanGivenRow[], today)
+  const totalLent = loansGiven.reduce((sum, l) => sum + l.principalOutstanding, 0)
+  totalAssets += totalLent
+  totalInvestedGlobal += totalLent
+
   // What the user still owes: the principal outstanding across their debts,
   // plus any interest that fell due and went unpaid, derived from the recorded
   // payments. Future interest isn't owed yet, so it isn't a liability.
@@ -681,6 +700,7 @@ export async function buildDashboardOverview(
     netWorth: {
       totalAssets,
       totalLiabilities,
+      totalLent,
       netWorth,
       totalInvested: totalInvestedGlobal,
       currentValue: totalAssets,
@@ -703,6 +723,7 @@ export async function buildDashboardOverview(
     goldUnits,
     insurance: insuranceOutput,
     debts,
+    loansGiven,
     estimatedPurchases,
   } }
 }

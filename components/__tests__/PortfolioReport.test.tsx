@@ -300,3 +300,26 @@ describe('PortfolioReport — liabilities', () => {
     expect(screen.queryByText('Nợ')).not.toBeInTheDocument()
   })
 })
+
+// Money lent out is part of the current value (lib/loansGiven); the export
+// names it so the figure is not read as invested holdings alone.
+describe('PortfolioReport — money lent out', () => {
+  afterEach(cleanup)
+  const withLoan: DashboardData = { ...mockData, netWorth: { ...baseNetWorth, totalLent: 90_000_000 } }
+
+  it('prints what is lent out', () => {
+    render(React.createElement(PortfolioReport, { data: withLoan, locale: 'vi' }))
+    expect(screen.getByText('Đang cho vay')).toBeInTheDocument()
+    expect(screen.getByText('₫ 90.000.000')).toBeInTheDocument()
+  })
+
+  it('labels it in English', () => {
+    render(React.createElement(PortfolioReport, { data: withLoan, locale: 'en' }))
+    expect(screen.getByText('Lent out')).toBeInTheDocument()
+  })
+
+  it('leaves it out when nothing is lent, or for a payload that predates it', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
+    expect(screen.queryByText('Đang cho vay')).not.toBeInTheDocument()
+  })
+})

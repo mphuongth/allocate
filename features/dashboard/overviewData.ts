@@ -12,7 +12,9 @@ const OVERVIEW_CACHE_TTL = 2 * 60 * 1000 // 2 minutes
 // `allowStale` reads have no age bound at all.
 // v3: `debts`. A v2 payload has none, which the liabilities and the empty-state
 // gate read as "owes nothing", hiding a debt recorded on another device.
-const OVERVIEW_CACHE_SCHEMA = 'v3'
+// v4: `loansGiven` and `netWorth.totalLent`. A v3 payload has neither, so a
+// loan recorded on another device would vanish until the next fetch.
+const OVERVIEW_CACHE_SCHEMA = 'v4'
 
 function overviewCacheKey(userId: string) {
   return `dashboardOverviewCache_${OVERVIEW_CACHE_SCHEMA}_${userId}`

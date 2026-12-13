@@ -111,3 +111,18 @@ describe('NetWorthCard', () => {
     for (const pill of pills) expect(pill).toHaveClass('hit-44')
   })
 })
+
+// Money lent out is inside total assets (lib/loansGiven); the card says how
+// much of it, so a jump in assets the day of lending is explained.
+describe('NetWorthCard — money lent out', () => {
+  it('shows what is lent out when there is any', () => {
+    render(<NetWorthCard {...baseProps} totalLent={90_000_000} />)
+    expect(screen.getByText('lentOut')).toBeInTheDocument()
+    expect(screen.getByText(/90\.0M/)).toBeInTheDocument()
+  })
+
+  it('leaves the line out when nothing is lent', () => {
+    render(<NetWorthCard {...baseProps} totalLent={0} />)
+    expect(screen.queryByText('lentOut')).not.toBeInTheDocument()
+  })
+})
