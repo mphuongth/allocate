@@ -9,6 +9,7 @@ import MobileTopBar from '../navigation/MobileTopBar'
 import OfflineBanner from '@/components/layout/OfflineBanner'
 import CacheOwnerAnnouncer from '@/components/layout/CacheOwnerAnnouncer'
 import SessionExpiredGate from '@/components/layout/SessionExpiredGate'
+import IosEdgeBand from '@/components/layout/IosEdgeBand'
 
 function getInitials(email: string): string {
   const parts = email.split('@')[0].split(/[._-]/)
@@ -39,7 +40,8 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
   const isFullHeightDesktop = PAGES_WITH_FULL_HEIGHT_DESKTOP.has(pathname)
 
   return (
-    <div className="flex h-screen bg-canvas dark:bg-gray-950 overflow-hidden">
+    <div className="flex h-screen bg-canvas overflow-hidden">
+      <IosEdgeBand />
       {/* Sidebar (tablet + desktop only) */}
       <div className="hidden md:flex shrink-0">
         <Sidebar email={email} initials={initials} />
