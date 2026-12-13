@@ -357,3 +357,15 @@ describe('DesktopSettingsView — savings deposits', () => {
     expect(screen.getByRole('textbox', { name: /renew at or above/i })).toBeInTheDocument()
   })
 })
+
+// iPad in portrait with the sidebar open leaves ~540px for settings: two
+// columns of ~260px squeezed every card. One column below lg (1024px), two from
+// lg up. jsdom has no layout, so this pins the classes.
+describe('DesktopSettingsView — narrow desktop (iPad portrait, sidebar open)', () => {
+  it('uses one column below lg and two from lg up', () => {
+    render(<DesktopSettingsView {...defaultProps} />)
+    const grid = screen.getByTestId('desktop-settings-grid')
+    expect(grid).toHaveClass('grid-cols-1', 'lg:grid-cols-2')
+    expect(grid.style.gridTemplateColumns).toBe('')
+  })
+})

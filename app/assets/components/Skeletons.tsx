@@ -137,10 +137,10 @@ export function DesktopDashboardSkeleton() {
         </div>
       </header>
 
-      {/* Two-column body */}
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      {/* Two-column body — stacks below xl exactly like DashboardColumns. */}
+      <div data-testid="dashboard-skeleton-body" className="flex flex-col xl:flex-row" style={{ flex: 1, minHeight: 0 }}>
         {/* Left column — goals grid + recent activity */}
-        <div style={{ flex: 1, minWidth: 0, padding: '20px 20px 28px 28px', overflow: 'hidden' }}>
+        <div className="xl:flex-1" style={{ minWidth: 0, padding: '20px 20px 28px 28px', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14 }}>
             <div>
               <Skeleton width={120} height={16} style={{ marginBottom: 6 }} />
@@ -168,8 +168,8 @@ export function DesktopDashboardSkeleton() {
           </div>
         </div>
 
-        {/* Right rail — net worth panel (300px, own border) */}
-        <div style={{ width: 300, flexShrink: 0, borderLeft: '1px solid var(--c-line)', padding: '20px 20px 28px 16px' }}>
+        {/* Right rail — net worth panel (300px, own border from xl; on top below) */}
+        <div data-testid="dashboard-skeleton-rail" className="order-first w-full pt-5 pr-5 pl-7 xl:order-none xl:w-[300px] xl:shrink-0 xl:border-l xl:pb-7 xl:pl-4" style={{ borderColor: 'var(--c-line)' }}>
           <div style={skCard}>
             <Skeleton width={70} height={10} />
             <Skeleton width="72%" height={26} />

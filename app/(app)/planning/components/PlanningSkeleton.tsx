@@ -19,7 +19,8 @@ export function DesktopPlanningSkeleton() {
       {/* Summary strip — Income / Outflow / Remaining / Saved % */}
       <div
         data-testid="planning-skeleton-summary"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}
+        className="grid grid-cols-2 xl:grid-cols-4"
+        style={{ gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}
       >
         {[0, 1, 2, 3].map((i) => (
           <div key={i} style={{ background: 'var(--c-card)', padding: '14px 18px' }}>
