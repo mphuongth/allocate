@@ -56,6 +56,9 @@ export function isDashboardEmpty(data: DashboardData | null): boolean {
     // A user who only owes money still has a net worth to show, and the debt
     // has to stay reachable to record payments against it.
     && (data.debts ?? []).length === 0
+    // Money lent out is an asset, and the loan has to stay reachable to record
+    // what comes back.
+    && (data.loansGiven ?? []).length === 0
 }
 
 // A finished goal's percentage is the one it was archived at, not the one its

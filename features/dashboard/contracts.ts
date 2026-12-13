@@ -98,6 +98,43 @@ export interface DebtData {
   payments: DebtPaymentData[]
 }
 
+/** Money received back on a loan the user gave, split by the loan's proportion. */
+interface LoanReceiptData {
+  receiptId: string
+  receivedDate: string
+  amount: number
+  principal: number
+  interest: number
+  /** What is still to be received after this one. */
+  remainingAfter: number
+}
+
+/** Money the user lent to someone, and where it stands today (lib/loansGiven). */
+export interface LoanGivenData {
+  loanId: string
+  borrowerName: string
+  note: string | null
+  principal: number
+  annualRatePct: number
+  termMonths: number
+  /** Agreed total to get back: principal plus simple interest, editable. */
+  totalDue: number
+  lentDate: string
+  dueDate: string
+  received: number
+  /** totalDue − received. */
+  remaining: number
+  principalRecovered: number
+  interestReceived: number
+  /** Principal not yet back — what net worth counts as an asset. */
+  principalOutstanding: number
+  daysUntilDue: number | null
+  status: 'on_track' | 'due_soon' | 'overdue' | 'paid_off'
+  progressPct: number
+  /** Newest first. */
+  receipts: LoanReceiptData[]
+}
+
 export interface InsuranceData {
   insuranceId: string
   insuranceName: string
@@ -142,6 +179,8 @@ export interface DashboardData {
   netWorth: {
     totalAssets: number
     totalLiabilities: number
+    /** Principal lent out and not yet back — part of totalAssets. Optional for cached payloads. */
+    totalLent?: number
     netWorth: number
     totalInvested: number
     currentValue: number
@@ -160,6 +199,9 @@ export interface DashboardData {
   // principal is netWorth.totalLiabilities. Optional for cached payloads
   // predating the field.
   debts?: DebtData[]
+  // Money the user lent out, open first (lib/loansGiven). The principal not yet
+  // back is netWorth.totalLent. Optional for cached payloads predating it.
+  loansGiven?: LoanGivenData[]
   // Fund purchases whose units are still an estimate (a deposit moved to its
   // fund at the NAV the app knew), within the week the order takes to fill.
   // The "needs attention" card asks the user to correct them. Optional for

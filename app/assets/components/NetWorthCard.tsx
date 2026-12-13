@@ -98,6 +98,8 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
 interface Props {
   totalAssets: number
   totalLiabilities: number
+  /** Principal lent out and not yet back — already inside totalAssets. */
+  totalLent?: number
   netWorth: number
   totalInvested: number
   currentValue: number
@@ -114,7 +116,7 @@ interface Props {
 }
 
 export default function NetWorthCard({
-  totalAssets, totalLiabilities, netWorth, totalInvested, currentValue,
+  totalAssets, totalLiabilities, totalLent = 0, netWorth, totalInvested, currentValue,
   overallProfitLoss, overallProfitLossPercentage, allocationBar, refreshing,
   history = [], timeRange = '1Y', onRangeChange,
 }: Props) {
@@ -235,6 +237,14 @@ export default function NetWorthCard({
             </div>
           </div>
         ))}
+        {/* Money lent out is part of total assets; a full-width row says how
+            much, so the day of lending doesn't read as a jump from nowhere. */}
+        {totalLent > 0 && (
+          <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('lentOut')}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(totalLent)}</div>
+          </div>
+        )}
       </div>
 
       {/* Allocation bar */}

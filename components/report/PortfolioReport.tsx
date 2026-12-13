@@ -24,6 +24,7 @@ const labels = {
     currentValue: 'Giá trị hiện tại',
     profitLoss: 'Lãi / Lỗ',
     liabilities: 'Nợ',
+    lentOut: 'Đang cho vay',
     netWorth: 'Tài sản ròng',
     assetSection: 'Phân bổ tài sản',
     mutualFunds: 'Quỹ đầu tư',
@@ -54,6 +55,7 @@ const labels = {
     currentValue: 'Current Value',
     profitLoss: 'Profit / Loss',
     liabilities: 'Liabilities',
+    lentOut: 'Lent out',
     netWorth: 'Net Worth',
     assetSection: 'Asset Allocation',
     mutualFunds: 'Mutual Funds',
@@ -169,6 +171,11 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
             value={profitText(netWorth.overallProfitLoss, netWorth.overallProfitLossPercentage)}
             profitValue={netWorth.overallProfitLoss}
           />
+          {/* Money lent out is inside the current value (lib/loansGiven) —
+              named only when there is some. */}
+          {(netWorth.totalLent ?? 0) > 0 && (
+            <LabelRow label={l.lentOut} value={fmt(netWorth.totalLent ?? 0)} />
+          )}
           {/* What is owed comes off the current value (lib/debts) — printed
               only when there is debt, so a debt-free report is unchanged. */}
           {netWorth.totalLiabilities > 0 && (

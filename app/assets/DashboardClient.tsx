@@ -13,6 +13,7 @@ import UnallocatedSection from './components/UnallocatedSection'
 import InsuranceCard from './components/InsuranceCard'
 import InsuranceDetailSheet from './components/InsuranceDetailSheet'
 import DebtsSection from './components/DebtsSection'
+import LoansGivenSection from './components/LoansGivenSection'
 import { SellWithdrawSheet, type SellItem } from './components/SellWithdrawSheet'
 import GoalDetailSheet from './components/GoalDetailSheet'
 import AssignGoalSheet from './components/AssignGoalSheet'
@@ -333,6 +334,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
               <DebtsSection desktop={isDesktop} debts={[]} onChanged={() => fetchData({ force: true })} />
             </div>
+            {/* So can money lent out. */}
+            <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
+              <LoansGivenSection desktop={isDesktop} loans={[]} onChanged={() => fetchData({ force: true })} />
+            </div>
           </>
         )}
 
@@ -496,6 +501,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     Net Worth panel's liabilities line. */}
                 <section style={{ marginBottom: 24 }}>
                   <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+                </section>
+
+                {/* Money lent out — the principal not yet back is the Net
+                    Worth panel's "Lent out" line. */}
+                <section style={{ marginBottom: 24 }}>
+                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={() => fetchData({ force: true })} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -717,6 +728,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
               {/* Debts */}
               <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+
+              {/* Money lent out */}
+              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={() => fetchData({ force: true })} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard

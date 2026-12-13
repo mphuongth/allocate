@@ -16,6 +16,14 @@ total (principal + interest), the loan is done.
 4. **No source link in v1.** The owner records the bank withdrawal / CCQ sale
    as today, then creates the loan. (Old PR 2 dropped.)
 
+5. **Late payment: no automatic penalty.** Past the due date the loan reads
+   "Quá hạn N ngày"; the total stays as agreed. To charge more, the owner
+   presses **Gia hạn** (extend): N more months, the app suggests
+   `principal still out × rate × N / 12` on top of the total, the owner can
+   edit it, and the save is an edit of `term_months` and `total_due_vnd`.
+   (Civil Code 2015, Art. 466 allows 150 % of the rate on overdue principal
+   unless agreed otherwise — the app does not apply it; owner to verify.)
+
 ## Consequence: a separate table, not `debts`
 
 The `debts` engine is schedule-based (due dates, per-period interest,
@@ -56,7 +64,7 @@ Effect on the day of lending: the withdrawal removes 100tr, the loan adds
 
 ## PRs
 
-### PR 1 — Lent loans (this is the whole v1)
+### PR 1 — Lent loans (this is the whole v1) — DONE
 - Migration + `supabase/tests` for constraints and RLS.
 - `lib/loansGiven.ts` (TDD, `lines: 100` coverage like the other money modules):
   `suggestedTotal`, `loanStatus` (received, remaining, principal recovered,
@@ -65,7 +73,7 @@ Effect on the day of lending: the withdrawal removes 100tr, the loan adds
 - Overview: `loans` + `totalLent` added to `totalAssets`.
 - UI: "Cho vay" section on assets: list, create/edit form (principal, rate,
   term → suggested total, editable), detail with receipts and "Ghi nhận tiền
-  nhận". Component tests for copy and states.
+  nhận", "Gia hạn". Component tests for copy and states.
 - E2E: one smoke-free round-trip only if overview wiring can't be pinned by unit tests.
 
 ### Later (not now)

@@ -108,3 +108,20 @@ describe('DesktopNetWorthPanel', () => {
     expect(screen.getByTestId('allocation-units-gold')).toHaveTextContent('9.2 chỉ')
   })
 })
+
+describe('DesktopNetWorthPanel — money lent out', () => {
+  it('shows what is lent out, in the panel\'s language, when there is any', () => {
+    const lent = { netWorth: { ...data.netWorth, totalLent: 90_000_000 } } as unknown as DashboardData
+    const { unmount } = renderPanel({ data: lent })
+    expect(screen.getByText('Lent out')).toBeInTheDocument()
+    expect(screen.getByText(/90\.0M/)).toBeInTheDocument()
+    unmount()
+    renderPanel({ data: lent, locale: 'vi' })
+    expect(screen.getByText('Đang cho vay')).toBeInTheDocument()
+  })
+
+  it('leaves the line out when nothing is lent', () => {
+    renderPanel()
+    expect(screen.queryByText('Lent out')).not.toBeInTheDocument()
+  })
+})

@@ -70,6 +70,12 @@ describe('isDashboardEmpty', () => {
     expect(isDashboardEmpty(dash({ debts: [] }))).toBe(true)
   })
 
+  it('is not empty for a user who only lent money — the loan has to stay reachable', () => {
+    const loan = { loanId: 'l' } as NonNullable<DashboardData['loansGiven']>[number]
+    expect(isDashboardEmpty(dash({ loansGiven: [loan] }))).toBe(false)
+    expect(isDashboardEmpty(dash({ loansGiven: [] }))).toBe(true)
+  })
+
   it('is false while data is still loading', () => {
     // `null` is "not known yet" — rendering the empty state then would flash the
     // onboarding CTA at every user on every cold load.

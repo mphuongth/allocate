@@ -92,6 +92,7 @@ function baseHappy() {
     recurring_saving_overrides: { data: [], error: null },
     recurring_saving_fulfillments: { data: [], error: null },
     debts: { data: [], error: null },
+    loans_given: { data: [], error: null },
   }
 }
 
@@ -133,6 +134,8 @@ describe('GET /api/v1/dashboard/overview — partial reads never corrupt snapsho
     // A failed debts read would show net worth without its liabilities — an
     // overstated headline, so it fails the request like any other source.
     'debts',
+    // Same for money lent: without it net worth drops by everything lent out.
+    'loans_given',
   ] as const
 
   for (const table of requiredAlwaysRun) {
@@ -586,5 +589,77 @@ describe('GET /api/v1/dashboard/overview — debts are the liabilities', () => {
     withAssetsAndDebt()
     await GET()
     expect(h.upsertCalls[0]).toMatchObject({ total_assets: 50_000_000 })
+  })
+})
+
+describe('GET /api/v1/dashboard/overview — money lent out (cho vay)', () => {
+  type Out = {
+    netWorth: { totalAssets: number; totalInvested: number; totalLent?: number; netWorth: number; overallProfitLoss: number }
+    loansGiven: { loanId: string; principalOutstanding: number; status: string; receipts: { receiptId: string }[] }[]
+  }
+
+  function withSavingsAndLoan() {
+    h.tables.active_investment_transactions = {
+      data: [{
+        transaction_id: 'gold-1', goal_id: null, asset_type: 'gold', transaction_type: 'investment',
+        amount_vnd: 40_000_000, units: 5, investment_date: '2025-01-01', affects_progress: true,
+      }],
+      error: null,
+    }
+    h.tables.loans_given = {
+      data: [
+        {
+          loan_id: 'l-done', borrower_name: 'An', note: null, principal_vnd: 5_000_000, annual_rate_pct: 0,
+          term_months: 3, total_due_vnd: 5_000_000, lent_date: '2025-01-01',
+          loan_receipts: [{ receipt_id: 'x', received_date: '2025-02-01', amount_vnd: 5_000_000 }],
+        },
+        {
+          // 100m at 10 % for 12 months; 11m came back → 10m principal, 90m still out.
+          loan_id: 'l-1', borrower_name: 'Nam', note: null, principal_vnd: 100_000_000, annual_rate_pct: '10.000',
+          term_months: 12, total_due_vnd: 110_000_000, lent_date: addDaysIso(todayIso(), -40),
+          loan_receipts: [{ receipt_id: 'r-1', received_date: addDaysIso(todayIso(), -10), amount_vnd: 11_000_000 }],
+        },
+      ],
+      error: null,
+    }
+  }
+
+  it('asks for the receipts with each loan, with when each was recorded', async () => {
+    await GET()
+    expect(h.selects.loans_given).toMatch(/loan_receipts\([^)]*created_at/)
+  })
+
+  it('reports nothing lent for a user who lent nothing', async () => {
+    const d = await (await GET()).json() as Out
+    expect(d.netWorth.totalLent).toBe(0)
+    expect(d.loansGiven).toEqual([])
+  })
+
+  it('counts the principal not yet back as an asset, without touching profit/loss', async () => {
+    withSavingsAndLoan()
+    const lent = h.tables.loans_given
+    h.tables.loans_given = { data: [], error: null }
+    const without = await (await GET()).json() as Out
+    h.tables.loans_given = lent
+    const d = await (await GET()).json() as Out
+    expect(d.netWorth.totalLent).toBe(90_000_000)
+    expect(d.netWorth.totalAssets).toBe(without.netWorth.totalAssets + 90_000_000)
+    expect(d.netWorth.netWorth).toBe(without.netWorth.netWorth + 90_000_000)
+    expect(d.netWorth.totalInvested).toBe(without.netWorth.totalInvested + 90_000_000)
+    expect(d.netWorth.overallProfitLoss).toBe(without.netWorth.overallProfitLoss)
+  })
+
+  it('lists open loans first, each with what is still out and its receipts', async () => {
+    withSavingsAndLoan()
+    const d = await (await GET()).json() as Out
+    expect(d.loansGiven.map((l) => l.loanId)).toEqual(['l-1', 'l-done'])
+    expect(d.loansGiven[0]).toMatchObject({ principalOutstanding: 90_000_000, status: 'on_track', receipts: [{ receiptId: 'r-1' }] })
+    expect(d.loansGiven[1]).toMatchObject({ principalOutstanding: 0, status: 'paid_off' })
+  })
+
+  it('keeps money lent in the history snapshot, so lending does not dip the chart', async () => {
+    withSavingsAndLoan()
+    await GET()
+    expect(h.upsertCalls[0]).toMatchObject({ total_assets: 40_000_000 + 90_000_000 })
   })
 })
