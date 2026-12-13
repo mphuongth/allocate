@@ -125,3 +125,57 @@ describe('DesktopNetWorthPanel — money lent out', () => {
     expect(screen.queryByText('Lent out')).not.toBeInTheDocument()
   })
 })
+
+// The panel was drawn for a 300px column, so every amount is compact (945.4M ₫).
+// Below xl the column stacks full width (#806) and the compact figures sat in a
+// mostly empty card, each up to ±50,000 ₫ off. The panel is now a size
+// container: narrower than @md (28rem) it stays compact, wider it shows the
+// exact amount the goal cards use (₫ 945.412.345). jsdom has no layout, so both
+// forms are in the DOM — this pins which one each width shows.
+describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => {
+  const exact = {
+    netWorth: {
+      netWorth: 945_412_345,
+      overallProfitLoss: -8_412_345,
+      overallProfitLossPercentage: -0.86,
+      totalInvested: 968_600_123,
+      currentValue: 960_212_345,
+      totalAssets: 960_212_345,
+      totalLiabilities: 14_800_000,
+    },
+  } as unknown as DashboardData
+
+  function pair(compact: string, full: string) {
+    const c = screen.getAllByText(compact)[0]
+    expect(c).toHaveClass('@md:hidden')
+    const f = screen.getAllByText(full)[0]
+    expect(f).toHaveClass('hidden', '@md:inline')
+  }
+
+  it('makes the card a size container', () => {
+    renderPanel({ data: exact })
+    expect(screen.getByTestId('desktop-net-worth-panel').querySelector('.cn-card')).toHaveClass('@container')
+  })
+
+  it('pairs the net worth with its exact amount', () => {
+    renderPanel({ data: exact })
+    pair('945.4M ₫', '₫ 945.412.345')
+  })
+
+  it('pairs the overall profit or loss, sign first', () => {
+    renderPanel({ data: exact })
+    pair('-8.4M ₫', '-₫ 8.412.345')
+  })
+
+  it('pairs every KPI', () => {
+    renderPanel({ data: exact })
+    pair('968.6M ₫', '₫ 968.600.123')
+    pair('14.8M ₫', '₫ 14.800.000')
+  })
+
+  it('pairs every allocation row', () => {
+    renderPanel({ data: exact, allocationTotals: { fundTotal: 409_700_456, bankTotal: 487_600_789, goldTotal: 0, stockTotal: 0 } as unknown as AllocationTotals })
+    pair('409.7M ₫', '₫ 409.700.456')
+    expect(screen.getByTestId('allocation-value-bank')).toHaveTextContent('₫ 487.600.789')
+  })
+})
