@@ -272,26 +272,27 @@ test('insurance "Mark as Paid" updates status', async ({ page }) => {
   }
 })
 
-// Regression: a policy whose start date is in the past was incorrectly rendered
-// as "Overdue". The premium isn't due until the next anniversary, so the row
-// must show the on-track ("Not due") status — not Overdue. The status is derived
-// by the overview API, so this stays an end-to-end check.
-test('a policy started in the past is not shown as Overdue', async ({ page }) => {
-  // Started ~60 days ago → next anniversary ~10 months out → on_track.
-  const start = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+// payment_date is the premium's DUE date. A due date that has passed with no
+// payment recorded is a missed premium: the row must say Overdue and show the
+// due date. It used to be read as a start date, pushed a year out and shown as
+// "Not due". The status and date come from the overview API, so this stays an
+// end-to-end check.
+test('a passed, unpaid due date is shown as Overdue with its due date', async ({ page }) => {
+  const due = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   const member = await api.createInsuranceMember({
-    member_name: 'E2E Past Start Member',
+    member_name: 'E2E Missed Premium Member',
     relationship: 'Self',
     annual_payment_vnd: 12_000_000,
-    payment_date: start,
+    payment_date: due,
   })
   cleanup.add(() => api.deleteInsuranceMember(member.member_id))
 
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
 
-  const row = page.getByTestId('insurance-row').filter({ hasText: 'E2E Past Start Member' })
+  const row = page.getByTestId('insurance-row').filter({ hasText: 'E2E Missed Premium Member' })
   await expect(row).toBeVisible({ timeout: 10_000 })
-  await expect(row).not.toContainText(/Overdue|Quá hạn/)
-  await expect(row).toContainText(/Not due|Chưa đến hạn/)
+  await expect(row).toContainText(/Overdue|Quá hạn/)
+  const [y, m, d] = due.split('-')
+  await expect(row.getByTestId('insurance-due-date')).toContainText(`${d}/${m}/${y}`)
 })

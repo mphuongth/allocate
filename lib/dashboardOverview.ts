@@ -10,7 +10,7 @@
 // contain that user's real data.
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
-import { isNavStale, insuranceStatus, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
+import { isNavStale, insuranceStatus, insuranceNextDueDate, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
 import { valueNonFundHolding } from '@/lib/depositValuation'
@@ -644,6 +644,8 @@ export async function buildDashboardOverview(
       savingsProgressPercentage,
       status,
       nextPaymentDate: m.payment_date ?? null,
+      // The due date the status is judged against — what the card shows.
+      dueDate: insuranceNextDueDate(m.payment_date, m.last_payment_date),
       lastPaymentDate: m.last_payment_date ?? null,
     }
   })

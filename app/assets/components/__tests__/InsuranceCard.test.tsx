@@ -5,7 +5,8 @@ import InsuranceCard from '../InsuranceCard'
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, vars?: Record<string, unknown>) =>
-    vars && 'year' in vars ? `${key}:${vars.year}` : key,
+    vars && 'year' in vars ? `${key}:${vars.year}`
+      : vars && 'date' in vars ? `${key}:${vars.date}` : key,
 }))
 
 const baseProps = {
@@ -49,5 +50,31 @@ describe('InsuranceCard — paid-for-the-year badge (issue #227)', () => {
     render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2025-05-28" />)
     expect(screen.getByText('statusNotDue')).toBeInTheDocument()
     expect(screen.queryByText(/statusPaidForYear/)).not.toBeInTheDocument()
+  })
+})
+
+// The card shows the date the premium is due, so a missed one is visible at a
+// glance — not only behind the status label.
+describe('InsuranceCard — due date', () => {
+  it('shows the due date as dd/mm/yyyy', () => {
+    render(<InsuranceCard {...baseProps} status="upcoming" dueDate="2027-01-05" />)
+    expect(screen.getByTestId('insurance-due-date')).toHaveTextContent('insuranceDueOn:05/01/2027')
+  })
+
+  it('paints an overdue due date in the negative colour', () => {
+    render(<InsuranceCard {...baseProps} status="overdue" dueDate="2026-12-01" />)
+    const el = screen.getByTestId('insurance-due-date')
+    expect(el).toHaveTextContent('insuranceDueOn:01/12/2026')
+    expect(el).toHaveStyle({ color: 'var(--c-neg)' })
+  })
+
+  it('falls back to the stored payment date for a cached payload without dueDate', () => {
+    render(<InsuranceCard {...baseProps} nextPaymentDate="2026-08-01" />)
+    expect(screen.getByTestId('insurance-due-date')).toHaveTextContent('01/08/2026')
+  })
+
+  it('shows no due line when there is no date at all', () => {
+    render(<InsuranceCard {...baseProps} />)
+    expect(screen.queryByTestId('insurance-due-date')).not.toBeInTheDocument()
   })
 })

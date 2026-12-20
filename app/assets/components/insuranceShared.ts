@@ -57,6 +57,18 @@ export function insurancePaidState(status: string, lastPaymentDate?: string | nu
   return { paidYear, effectiveStatus }
 }
 
+// A YYYY-MM-DD (or timestamptz) due date as dd/mm/yyyy — the card's "Hạn đóng"
+// line. Built from the string's parts so it never shifts across a timezone.
+export function formatInsuranceDueDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-')
+  return `${d}/${m}/${y}`
+}
+
+// Due-date colour: red once the premium is missed, muted otherwise.
+export function insuranceDueColor(effectiveStatus: string): string {
+  return effectiveStatus === 'overdue' ? 'var(--c-neg)' : 'var(--c-muted)'
+}
+
 // Hardcoded status labels for the desktop views. The mobile InsuranceCard uses
 // next-intl instead, so it intentionally does not share this.
 export function insuranceStatusLabel(status: string, isVi: boolean): string {

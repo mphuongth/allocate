@@ -622,6 +622,7 @@
     "statusOverdue": "Overdue",
     "statusCompleted": "Paid",
     "statusPaidForYear": "Paid for {year}",
+    "insuranceDueOn": "Due {date}",
     "statusReady": "Ready to pay",
     "goldPrice": "Doji Gold Price",
     "navUpdated": "NAV updated",

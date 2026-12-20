@@ -24,6 +24,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
   const [coverage, setCoverage] = useState('Self')
   const [premium, setPremium] = useState<number>(12_000_000)
   const [startDate, setStartDate] = useState(() => todayIso())
+  const [alreadyPaid, setAlreadyPaid] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Keep the mobile sheet mounted through its slide-down exit animation.
@@ -37,6 +38,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
       setCoverage('Self')
       setPremium(12_000_000)
       setStartDate(todayIso())
+      setAlreadyPaid(false)
       setSubmitting(false)
       setError(null)
     } else {
@@ -65,16 +67,21 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
   if (desktop ? !open : !mounted) return null
 
   const monthly = (premium || 0) / 12
+  // The date is the premium's DUE date. Once it has arrived, ask whether that
+  // cycle is already paid: an existing policy isn't then reported overdue, and a
+  // missed premium isn't hidden. A future due date can't be paid yet.
+  const dueHasArrived = !!startDate && startDate <= todayIso()
+  const sendAlreadyPaid = dueHasArrived && alreadyPaid
   const canSubmit = name.trim().length > 0 && premium > 0 && !submitting
 
   const t = isVi
     ? { title: 'Thêm thành viên BH', name: 'Họ tên', namePh: 'VD. Linh Nguyễn',
         coverage: 'Mối quan hệ', premium: 'Phí bảo hiểm năm (₫)',
-        start: 'Ngày đóng phí', monthly: 'Đóng góp hàng tháng',
+        start: 'Ngày đóng phí', alreadyPaid: 'Kỳ này đã đóng', monthly: 'Đóng góp hàng tháng',
         save: 'Thêm thành viên', saving: 'Đang lưu...', cancel: 'Hủy' }
     : { title: 'Add insurance member', name: 'Full name', namePh: 'e.g. Linh Nguyen',
         coverage: 'Relationship', premium: 'Annual premium (₫)',
-        start: 'Payment date', monthly: 'Monthly contribution',
+        start: 'Payment date', alreadyPaid: 'This cycle is already paid', monthly: 'Monthly contribution',
         save: 'Add member', saving: 'Saving...', cancel: 'Cancel' }
 
   async function handleSubmit() {
@@ -90,6 +97,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
           relationship: coverage,
           annual_payment_vnd: premium,
           payment_date: startDate || null,
+          ...(sendAlreadyPaid ? { already_paid: true } : {}),
         }),
       })
       if (!res.ok) {
@@ -178,6 +186,16 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
           onChange={(e) => setStartDate(e.target.value)}
           className="cn-input"
         />
+        {dueHasArrived && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2, fontSize: 12, color: 'var(--c-ink)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={alreadyPaid}
+              onChange={(e) => setAlreadyPaid(e.target.checked)}
+            />
+            {t.alreadyPaid}
+          </label>
+        )}
       </FormField>
 
       {error && (

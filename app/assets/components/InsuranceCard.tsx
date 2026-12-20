@@ -3,7 +3,7 @@
 import { Shield, ChevronRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insurancePaidState, formatInsuranceDueDate, insuranceDueColor } from './insuranceShared'
 
 interface Props {
   insuranceName: string
@@ -13,13 +13,17 @@ interface Props {
   savingsProgressPercentage: number
   status: 'on_track' | 'upcoming' | 'overdue' | 'completed' | 'ready'
   lastPaymentDate?: string | null
+  /** Next due date (YYYY-MM-DD) the status is judged against. */
+  dueDate?: string | null
+  /** Stored payment date — the fallback for a cached payload without dueDate. */
+  nextPaymentDate?: string | null
   isLast?: boolean
   onClick?: () => void
 }
 
 export default function InsuranceCard({
   insuranceName, coverageType, annualPremium, amountSaved,
-  savingsProgressPercentage, status, lastPaymentDate, isLast, onClick,
+  savingsProgressPercentage, status, lastPaymentDate, dueDate, nextPaymentDate, isLast, onClick,
 }: Props) {
   const t = useTranslations('dashboard')
 
@@ -27,6 +31,7 @@ export default function InsuranceCard({
   const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
   const bar = BAR_COLOR[effectiveStatus] ?? 'var(--c-warn)'
   const progress = Math.min(savingsProgressPercentage, 100)
+  const due = dueDate ?? nextPaymentDate ?? null
 
   const statusLabel: Record<string, string> = {
     on_track:  t('statusNotDue'),
@@ -69,6 +74,11 @@ export default function InsuranceCard({
             <div style={{ height: '100%', borderRadius: 999, width: `${progress}%`, background: bar, transition: 'width 400ms ease' }} />
           </div>
         </div>
+        {due && (
+          <div data-testid="insurance-due-date" style={{ fontSize: 11, marginTop: 4, color: insuranceDueColor(effectiveStatus), fontVariantNumeric: 'tabular-nums' }}>
+            {t('insuranceDueOn', { date: formatInsuranceDueDate(due) })}
+          </div>
+        )}
       </div>
 
       <div style={{ textAlign: 'right', flexShrink: 0 }}>

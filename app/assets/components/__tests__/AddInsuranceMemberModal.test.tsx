@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import AddInsuranceMemberModal from '../AddInsuranceMemberModal'
 
 describe('AddInsuranceMemberModal — responsive presentation', () => {
@@ -48,5 +48,57 @@ describe('AddInsuranceMemberModal — responsive presentation', () => {
     }
     expect(screen.queryByRole('button', { name: 'Husband' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Wife' })).not.toBeInTheDocument()
+  })
+})
+
+// The date is the premium's DUE date. A date that has already arrived may be a
+// premium already paid (an existing policy) or a missed one: the form asks, so
+// an existing policy isn't reported overdue and a missed one isn't hidden.
+describe('AddInsuranceMemberModal — already-paid cycle', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function setup(date: string) {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<AddInsuranceMemberModal open onClose={vi.fn()} locale="vi" />)
+    fireEvent.change(screen.getByPlaceholderText('VD. Linh Nguyễn'), { target: { value: 'Minh' } })
+    fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: date } })
+    return fetchMock
+  }
+  const sentBody = (fetchMock: ReturnType<typeof vi.fn>) => JSON.parse(fetchMock.mock.calls[0][1].body)
+
+  it('asks whether a past due date is already paid, unticked by default', () => {
+    setup('2020-01-15')
+    const box = screen.getByRole('checkbox', { name: 'Kỳ này đã đóng' })
+    expect(box).not.toBeChecked()
+  })
+
+  it('does not ask for a future due date', () => {
+    setup('2999-01-15')
+    expect(screen.queryByRole('checkbox', { name: 'Kỳ này đã đóng' })).not.toBeInTheDocument()
+  })
+
+  it('sends already_paid when ticked', async () => {
+    const fetchMock = setup('2020-01-15')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kỳ này đã đóng' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm thành viên' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sentBody(fetchMock)).toMatchObject({ payment_date: '2020-01-15', already_paid: true })
+  })
+
+  it('sends no already_paid when left unticked', async () => {
+    const fetchMock = setup('2020-01-15')
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm thành viên' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sentBody(fetchMock).already_paid).toBeUndefined()
+  })
+
+  it('drops a tick once the date moves into the future', async () => {
+    const fetchMock = setup('2020-01-15')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kỳ này đã đóng' }))
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: '2999-01-15' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm thành viên' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sentBody(fetchMock).already_paid).toBeUndefined()
   })
 })

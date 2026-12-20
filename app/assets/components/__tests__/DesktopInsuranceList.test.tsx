@@ -120,3 +120,19 @@ describe('DesktopInsuranceList — status labels', () => {
     expect(screen.getByTestId('insurance-row')).toHaveTextContent('Ready to pay')
   })
 })
+
+describe('DesktopInsuranceList — due date', () => {
+  it('shows the due date on the row, in Vietnamese', () => {
+    const m = { ...member, status: 'overdue' as const, dueDate: '2026-12-01' }
+    render(<DesktopInsuranceList insurance={[m]} goalCount={0} locale="vi" onOpen={vi.fn()} onAdd={vi.fn()} />)
+    const el = screen.getByTestId('insurance-due-date')
+    expect(el).toHaveTextContent('Hạn đóng 01/12/2026')
+    expect(el).toHaveStyle({ color: 'var(--c-neg)' })
+  })
+
+  it('shows the due date on the row, in English', () => {
+    const m = { ...member, dueDate: '2027-01-05' }
+    render(<DesktopInsuranceList insurance={[m]} goalCount={0} locale="en" onOpen={vi.fn()} onAdd={vi.fn()} />)
+    expect(screen.getByTestId('insurance-due-date')).toHaveTextContent('Due 05/01/2027')
+  })
+})

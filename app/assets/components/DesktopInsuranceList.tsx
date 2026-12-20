@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Shield, Plus, AlertTriangle } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState, insuranceStatusLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 
 interface Props {
@@ -133,6 +133,7 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
           ? (isVi ? `Đã thanh toán ${paidYear}` : `Paid for ${paidYear}`)
           : insuranceStatusLabel(ins.status, isVi)
         const isLast = i === insurance.length - 1
+        const due = ins.dueDate ?? ins.nextPaymentDate ?? null
 
         return (
           <button
@@ -160,6 +161,11 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
                   <div style={{ height: '100%', width: `${progress}%`, background: barColor, borderRadius: 999, transition: 'width 400ms ease' }} />
                 </div>
               </div>
+              {due && (
+                <div data-testid="insurance-due-date" style={{ fontSize: 11, marginTop: 4, color: insuranceDueColor(effectiveStatus), fontVariantNumeric: 'tabular-nums' }}>
+                  {isVi ? 'Hạn đóng' : 'Due'} {formatInsuranceDueDate(due)}
+                </div>
+              )}
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
