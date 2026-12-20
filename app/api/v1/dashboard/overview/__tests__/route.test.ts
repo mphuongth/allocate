@@ -314,6 +314,35 @@ describe('GET /api/v1/dashboard/overview — purchases whose units are an estima
   })
 })
 
+// A premium whose due date passed with nothing paid used to read as "Not due":
+// the past date was taken as a start date and pushed a year out. The overview
+// must report it overdue AND carry the due date the card shows.
+describe('GET /api/v1/dashboard/overview — insurance due date', () => {
+  const member = (payment_date: string, last_payment_date: string | null) => ({
+    member_id: 'm1', member_name: 'Minh', relationship: 'Self', annual_payment_vnd: 12_000_000,
+    payment_date, last_payment_date,
+  })
+
+  it('reports a passed, unpaid due date as overdue with that due date', async () => {
+    const due = addDaysIso(todayIso(), -19)
+    h.tables.insurance_members = { data: [member(due, null)], error: null }
+    const res = await GET()
+    expect(res.status).toBe(200)
+    const d = await res.json() as { insurance: { status: string; dueDate?: string | null }[] }
+    expect(d.insurance[0].status).toBe('overdue')
+    expect(d.insurance[0].dueDate).toBe(due)
+  })
+
+  it('reports the next due date once the premium is paid', async () => {
+    const due = addDaysIso(todayIso(), 200)
+    h.tables.insurance_members = { data: [member(due, addDaysIso(todayIso(), -165))], error: null }
+    const res = await GET()
+    const d = await res.json() as { insurance: { status: string; dueDate?: string | null }[] }
+    expect(d.insurance[0].status).toBe('on_track')
+    expect(d.insurance[0].dueDate).toBe(due)
+  })
+})
+
 // #606 — a withdrawal parented to a FUND PURCHASE (not itself fund-keyed: no
 // fund_id, asset_type omitted). It used to be filed under a key the dashboard
 // never reads, so the cash left while the fund kept every unit: net worth

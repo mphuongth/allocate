@@ -622,6 +622,7 @@
     "statusOverdue": "Quá hạn",
     "statusCompleted": "Đã thanh toán",
     "statusPaidForYear": "Đã thanh toán {year}",
+    "insuranceDueOn": "Hạn đóng {date}",
     "statusReady": "Đã tích lũy đủ",
     "goldPrice": "Giá vàng Doji",
     "navUpdated": "NAV cập nhật",

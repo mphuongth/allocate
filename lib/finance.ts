@@ -38,39 +38,46 @@ function parseLocalDate(value: string): Date | null {
   return isNaN(dt.getTime()) ? null : dt
 }
 
-// Premiums renew on the anniversary of `paymentDate` (its month/day). The status
-// reflects the *next* due date, so a policy whose start date is in the past does
-// not read as overdue — it only becomes overdue once a renewal anniversary has
-// come due and was never settled.
+function toIsoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// `paymentDate` is the premium's DUE date: mark-paid rolls it forward a year
+// each time a premium is settled. So the next due date is `paymentDate` itself —
+// past or future — unless a payment was recorded on/after it (an older row whose
+// due date was never rolled forward); then that payment covered the cycle and
+// the next due is the first anniversary after it. A due date that has passed
+// with no payment is a missed premium, never "covered at signup" (it used to be
+// pushed a year out, so a missed premium read as "Chưa đến hạn").
+function nextDueDate(paymentDate: string | null, lastPaymentDate: string | null): Date | null {
+  if (!paymentDate) return null
+  const due = parseLocalDate(paymentDate)
+  if (!due) return null
+  const last = lastPaymentDate ? parseLocalDate(lastPaymentDate) : null
+  if (!last || last < due) return due
+  const next = new Date(last.getFullYear(), due.getMonth(), due.getDate())
+  if (next <= last) next.setFullYear(next.getFullYear() + 1)
+  return next
+}
+
+// The next due date as YYYY-MM-DD, for display ("Hạn đóng 01/12/2026").
+export function insuranceNextDueDate(
+  paymentDate: string | null,
+  lastPaymentDate: string | null = null
+): string | null {
+  const due = nextDueDate(paymentDate, lastPaymentDate)
+  return due ? toIsoDate(due) : null
+}
+
 export function insuranceStatus(
   paymentDate: string | null,
   lastPaymentDate: string | null = null
 ): 'on_track' | 'upcoming' | 'overdue' | 'completed' {
-  if (!paymentDate) return 'on_track'
-  const anchor = parseLocalDate(paymentDate)
-  if (!anchor) return 'on_track'
+  const nextDue = nextDueDate(paymentDate, lastPaymentDate)
+  if (!nextDue) return 'on_track'
 
   const today = businessTodayDate()
-  const last = lastPaymentDate ? parseLocalDate(lastPaymentDate) : null
-
-  // Work out the next due date.
-  let nextDue: Date
-  if (last) {
-    // Paid through `last` — the next premium is the first anniversary after it.
-    nextDue = new Date(last.getFullYear(), anchor.getMonth(), anchor.getDate())
-    if (nextDue <= last) nextDue.setFullYear(nextDue.getFullYear() + 1)
-  } else if (anchor >= today) {
-    // A future date with no payment history is the upcoming due date itself.
-    nextDue = anchor
-  } else {
-    // A past date with no history is the start: the premium is covered through
-    // signup and the first renewal falls one anniversary later. (That renewal
-    // may itself be in the past — then it's a genuinely missed payment.)
-    nextDue = new Date(anchor)
-    nextDue.setFullYear(anchor.getFullYear() + 1)
-  }
-
-  // Overdue only once the next due date has actually passed without being settled.
+  // Overdue only once the due date has actually passed without being settled.
   if (nextDue < today) return 'overdue'
 
   const thirtyDaysLater = new Date(today)

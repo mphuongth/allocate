@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { calcProjectedInterest, isNavStale, insuranceStatus, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '../finance'
+import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '../finance'
 
 describe('calcProjectedInterest', () => {
   it('returns 0 when rate is null', () => {
@@ -66,27 +66,54 @@ describe('insuranceStatus', () => {
     expect(insuranceStatus(null)).toBe('on_track')
   })
 
-  // A policy's start date sits in the past by definition. It must NOT read as
-  // overdue — the first premium is covered at signup and the next one isn't due
-  // until the anniversary a year later.
-  it('treats a recently-started policy as on_track, not overdue', () => {
+  // payment_date is the premium's DUE date (mark-paid rolls it forward a year).
+  // A due date that has passed with no payment recorded is overdue — it must not
+  // be read as a "start date already covered" and pushed a year out (the bug
+  // that showed a missed premium as "Chưa đến hạn").
+  it('returns overdue when the due date passed this year and nothing was paid', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 20)) // 20 Dec 2026
+    expect(insuranceStatus('2026-12-01')).toBe('overdue')
+  })
+
+  it('returns overdue when an older due date was never paid', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 4, 28)) // 28 May 2026
-    // Started 11 Nov 2025; next anniversary is 11 Nov 2026 — far away.
-    expect(insuranceStatus('2025-11-11')).toBe('on_track')
+    expect(insuranceStatus('2025-11-11')).toBe('overdue')
   })
 
-  it('returns upcoming when the next anniversary is within 30 days', () => {
+  it('returns upcoming when the due date is today', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 3, 29)) // 29 Apr 2026
-    // Anniversary 15 May falls 16 days out.
-    expect(insuranceStatus('2025-05-15')).toBe('upcoming')
+    vi.setSystemTime(new Date(2026, 11, 20)) // 20 Dec 2026
+    expect(insuranceStatus('2026-12-20')).toBe('upcoming')
   })
 
-  it('returns on_track when the next anniversary is 31+ days away', () => {
+  it('returns upcoming when the due date is within 30 days', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 3, 29)) // 29 Apr 2026
-    expect(insuranceStatus('2025-06-15')).toBe('on_track')
+    expect(insuranceStatus('2026-05-15')).toBe('upcoming')
+  })
+
+  it('returns on_track when the due date is 31+ days away', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 3, 29)) // 29 Apr 2026
+    expect(insuranceStatus('2026-06-15')).toBe('on_track')
+  })
+
+  // A settlement on/before a due date that was never rolled forward (older rows)
+  // still covers that cycle: the next due is the first anniversary after it.
+  it('treats a stale due date as covered when a later payment exists', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 20)) // 20 Dec 2026
+    expect(insuranceStatus('2026-12-01', '2026-12-05')).toBe('on_track')
+  })
+
+  // A payment recorded before the current due date settled the PREVIOUS cycle,
+  // so the current due date still applies.
+  it('uses the due date when the last payment was before it', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 20)) // 20 Dec 2026
+    expect(insuranceStatus('2026-12-01', '2025-11-28')).toBe('overdue')
   })
 
   // Overdue requires an anniversary that came due AFTER the covered date and was
@@ -130,6 +157,24 @@ describe('insuranceStatus', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 3, 29)) // 29 Apr 2026
     expect(insuranceStatus('2025-04-01', '2026-04-05T00:00:00+00:00')).toBe('on_track')
+  })
+})
+
+describe('insuranceNextDueDate', () => {
+  it('returns null without a payment date', () => {
+    expect(insuranceNextDueDate(null)).toBeNull()
+    expect(insuranceNextDueDate('not-a-date')).toBeNull()
+  })
+  it('returns the due date itself when nothing was paid, past or future', () => {
+    expect(insuranceNextDueDate('2026-12-01')).toBe('2026-12-01')
+    expect(insuranceNextDueDate('2027-03-09')).toBe('2027-03-09')
+  })
+  it('returns the due date when the last payment settled an earlier cycle', () => {
+    expect(insuranceNextDueDate('2027-05-28', '2026-05-28')).toBe('2027-05-28')
+  })
+  it('rolls a stale due date to the first anniversary after the payment', () => {
+    expect(insuranceNextDueDate('2025-04-01', '2026-04-05')).toBe('2027-04-01')
+    expect(insuranceNextDueDate('2026-12-01', '2026-11-20T00:00:00+00:00')).toBe('2026-12-01')
   })
 })
 
@@ -320,11 +365,11 @@ describe('business-day boundaries (Asia/Ho_Chi_Minh)', () => {
   it('reads a premium that came due yesterday as overdue at 00:30 Vietnam time', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-06-14T17:30:00Z')) // 15 Jun 2026, 00:30 in VN
-    // Anniversary fell on 14 Jun 2026 — yesterday in Vietnam, but still "today"
-    // by the UTC clock, which read it as merely upcoming.
-    expect(insuranceStatus('2025-06-14')).toBe('overdue')
+    // Due on 14 Jun 2026 — yesterday in Vietnam, but still "today" by the UTC
+    // clock, which read it as merely upcoming.
+    expect(insuranceStatus('2026-06-14')).toBe('overdue')
     // The one falling today is due, not yet missed.
-    expect(insuranceStatus('2025-06-15')).toBe('upcoming')
+    expect(insuranceStatus('2026-06-15')).toBe('upcoming')
   })
 })
 

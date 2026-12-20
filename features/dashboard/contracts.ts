@@ -144,6 +144,9 @@ export interface InsuranceData {
   savingsProgressPercentage: number
   status: 'on_track' | 'upcoming' | 'overdue' | 'completed' | 'ready'
   nextPaymentDate: string | null
+  // The next due date the status is judged against (lib/finance
+  // insuranceNextDueDate). Optional for cached payloads predating the field.
+  dueDate?: string | null
   lastPaymentDate: string | null
 }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateDate, validateText } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
+import { addMonths, todayIso } from '@/lib/dates'
 
 export async function GET() {
   const supabase = await createSupabaseServerClient()
@@ -33,7 +34,7 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { member_name, relationship, annual_payment_vnd, payment_date } = body
+  const { member_name, relationship, annual_payment_vnd, payment_date, already_paid } = body
 
   let cleanName: string
   let cleanRelationship: string
@@ -46,10 +47,20 @@ export async function POST(request: NextRequest) {
     cleanAnnual = validateAmount(annual_payment_vnd, 'annual_payment_vnd')
     if (cleanAnnual <= 0) throw new ValidationError('Annual payment must be greater than 0.')
     if (payment_date) cleanPaymentDate = validateDate(payment_date, 'payment_date')
+    if (already_paid === true) {
+      if (!cleanPaymentDate) throw new ValidationError('A payment date is required when the premium is already paid.')
+      if (cleanPaymentDate > todayIso()) throw new ValidationError('A premium due in the future cannot be already paid.')
+    }
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
   }
+
+  // payment_date is the premium's DUE date. "Already paid" stores the member as
+  // mark-paid would leave it: the payment on that date, the due date a year on.
+  const dates = already_paid === true && cleanPaymentDate
+    ? { payment_date: addMonths(cleanPaymentDate, 12), last_payment_date: cleanPaymentDate }
+    : { payment_date: cleanPaymentDate }
 
   const { data: member, error } = await supabase
     .from('insurance_members')
@@ -58,7 +69,7 @@ export async function POST(request: NextRequest) {
       member_name: cleanName,
       relationship: cleanRelationship,
       annual_payment_vnd: cleanAnnual,
-      payment_date: cleanPaymentDate,
+      ...dates,
     })
     .select()
     .single()
