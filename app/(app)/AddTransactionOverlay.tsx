@@ -2,7 +2,7 @@
 
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import AddTransactionSheet from '@/app/assets/components/AddTransactionSheet'
-import { clearOverviewCache } from '@/features/dashboard/overviewData'
+import { notifyOverviewChanged } from '@/features/dashboard/overviewData'
 
 // The add-transaction sheet the mobile bottom tabs' centre "+" opens.
 //
@@ -13,5 +13,5 @@ import { clearOverviewCache } from '@/features/dashboard/overviewData'
 // NavigationContext.
 export default function AddTransactionOverlay() {
   const { addTransactionOpen, closeAddTransaction } = useNavigation()
-  return <AddTransactionSheet open={addTransactionOpen} onClose={closeAddTransaction} onSaved={clearOverviewCache} />
+  return <AddTransactionSheet open={addTransactionOpen} onClose={closeAddTransaction} onSaved={notifyOverviewChanged} />
 }

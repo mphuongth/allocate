@@ -76,6 +76,25 @@ export function clearOverviewCache(): void {
   }
 }
 
+const changeListeners = new Set<() => void>()
+
+/** Hear about saves made outside the page. Returns the unsubscribe function. */
+export function onOverviewChanged(listener: () => void): () => void {
+  changeListeners.add(listener)
+  return () => { changeListeners.delete(listener) }
+}
+
+/**
+ * For a write made by a sheet that floats over whatever page is open: drops the
+ * cache and has an Overview already on screen reload. A page's own sheets reload
+ * through their callbacks, so they only need `clearOverviewCache` — using this
+ * there too would load twice.
+ */
+export function notifyOverviewChanged(): void {
+  clearOverviewCache()
+  changeListeners.forEach((listener) => listener())
+}
+
 export interface AllocationTotals {
   /**
    * Every non-ETF fund holding's value, regardless of `fund_type`. We
