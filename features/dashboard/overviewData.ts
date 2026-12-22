@@ -86,9 +86,9 @@ export function onOverviewChanged(listener: () => void): () => void {
 
 /**
  * For a write made by a sheet that floats over whatever page is open: drops the
- * cache and has an Overview already on screen reload. A page's own sheets reload
- * through their callbacks (`refreshAfterSave` on the Overview) — using this there
- * too would load twice.
+ * cache and has the page already on screen (Overview, Plan) reload. A page's own
+ * sheets reload through their callbacks (`refreshAfterSave` on the Overview) —
+ * using this there too would load twice.
  */
 export function notifyOverviewChanged(): void {
   clearOverviewCache()
