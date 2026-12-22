@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Plus, ArrowDownToLine } from 'lucide-react'
 import { useTranslations, useLocale } from 'next-intl'
 import { useNavigation } from '@/components/navigation/NavigationContext'
@@ -32,6 +32,7 @@ import { useOverviewData } from '@/features/dashboard/useOverviewData'
 import { useFundPurchaseHistory } from '@/features/dashboard/useFundPurchaseHistory'
 import {
   isDashboardEmpty,
+  needsFirstInvestment,
   reportPreviewStats,
   sortGoals,
   tagNonFunds,
@@ -60,6 +61,8 @@ import DesktopInsuranceList from './components/DesktopInsuranceList'
 import DesktopInsuranceDetail from './components/DesktopInsuranceDetail'
 import InsuranceEmpty from './components/InsuranceEmpty'
 import AddInsuranceMemberModal from './components/AddInsuranceMemberModal'
+import OverviewNotice from './components/OverviewNotice'
+import FirstInvestmentCard from './components/FirstInvestmentCard'
 import { OverviewEmptyState } from './components/OverviewEmptyState'
 import SortDropdown from './components/SortDropdown'
 import DashboardColumns from './components/DashboardColumns'
@@ -128,8 +131,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const [showAddInsurance, setShowAddInsurance] = useState(false)
   // Data loading — cache-first paint, silent refresh, the error banner and the
   // three PWA-only staleness rules — all belongs to useOverviewData now (#602).
-  const { data, loading, refreshing, stale, error, pullY, historyKey, bumpHistoryKey, refresh: fetchData } =
-    useOverviewData(userId, tc('error'))
+  const { data, loading, refreshing, stale, updating, error, pullY, historyKey, refresh: fetchData, refreshAfterSave } =
+    useOverviewData(userId, tc('error'), t('savedNotUpdated'))
 
   const selectedGoal = data?.goals.find((g) => g.goalId === selectedGoalId) ?? null
   // Derive the selected insurance from fresh data (mirrors selectedGoal) so the
@@ -153,6 +156,19 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // switch — each card used to own its own range and reset to 1Y on remount (#5).
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y')
   const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
+
+  // The assign sheets close after a success flash, or because the user cancelled.
+  const assigned = useRef(false)
+  function refreshAfterAssign() {
+    if (assigned.current) refreshAfterSave()
+    assigned.current = false
+  }
+
+  function addFirstInvestment() {
+    // With one goal there is no doubt which one it is for.
+    setAddTxPrefill(sortedGoals.length === 1 ? { goal_id: sortedGoals[0].goalId } : null)
+    setDesktopAddTxOpen(true)
+  }
 
   async function handleGenerateReport() {
     if (!data || isGeneratingReport) return
@@ -293,21 +309,13 @@ export default function DashboardClient({ userId }: { userId: string }) {
           <CairnLoader size={20} variant="pos" />
         </div>
 
-        {/* Error state */}
-        {error && (
-          <div
-            className="mb-6 flex items-center justify-between"
-            style={{ padding: 16, background: 'var(--c-neg-tint)', border: '1px solid var(--c-neg)', borderRadius: 12 }}
-          >
-            <p className="text-sm" style={{ color: 'var(--c-neg)', margin: 0 }}>{error}</p>
-            <button onClick={() => fetchData({ force: true })} className="text-sm font-medium hover:underline ml-4" style={{ color: 'var(--c-neg)' }}>{tc('tryAgain')}</button>
-          </div>
-        )}
+        <OverviewNotice updating={updating} error={error} onRetry={() => fetchData({ force: true })} />
 
         {/* Loading skeleton — each breakpoint gets its own per the design:
             the mobile stack vs the two-column desktop Overview shell. Toggled
-            with CSS (not isDesktop) so the right one paints first, no flash. */}
-        {loading && (
+            with CSS (not isDesktop) so the right one paints first, no flash.
+            Also after the very first save: "No assets yet" is no longer true. */}
+        {(loading || (updating && isEmpty)) && (
           <>
             <div className="md:hidden">
               <DashboardSkeleton />
@@ -319,7 +327,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         )}
 
         {/* Empty state */}
-        {!loading && !error && isEmpty && (
+        {!loading && !updating && !error && isEmpty && (
           <>
             <OverviewEmptyState
               onAddGoal={() => setShowGoalForm(true)}
@@ -328,11 +336,11 @@ export default function DashboardClient({ userId }: { userId: string }) {
             {/* A debt can be the first thing a user records; once it exists
                 the dashboard is no longer empty and shows it in place. */}
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
-              <DebtsSection desktop={isDesktop} debts={[]} onChanged={() => fetchData({ force: true })} />
+              <DebtsSection desktop={isDesktop} debts={[]} onChanged={refreshAfterSave} />
             </div>
             {/* So can money lent out. */}
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
-              <LoansGivenSection desktop={isDesktop} loans={[]} onChanged={() => fetchData({ force: true })} />
+              <LoansGivenSection desktop={isDesktop} loans={[]} onChanged={refreshAfterSave} />
             </div>
           </>
         )}
@@ -437,6 +445,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   </section>
                 )}
 
+                {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} style={{ marginBottom: 24 }} />}
                 {/* Completed goals — kept on the page, out of the tracked grid */}
                 {completedGoals.length > 0 && (
                   <section data-testid="completed-goals-section" style={{ marginBottom: 24 }}>
@@ -474,7 +483,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                       // section showing the success flash, so the section decides
                       // when that is safe rather than both sides running their
                       // own timer of the same length (#567).
-                      onDesktopAssigned={() => fetchData({ force: true })}
+                      onDesktopAssigned={refreshAfterSave}
                     />
                   </div>
                 )}
@@ -496,13 +505,13 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 {/* Debts — loans and installments; their balance is the
                     Net Worth panel's liabilities line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} />
                 </section>
 
                 {/* Money lent out — the principal not yet back is the Net
                     Worth panel's "Lent out" line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={() => fetchData({ force: true })} />
+                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -511,7 +520,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     locale={locale}
                     desktop={isDesktop}
                     refreshKey={historyKey}
-                    onChanged={() => fetchData({ force: true })}
+                    onChanged={refreshAfterSave}
                   />
                 </section>
 
@@ -522,10 +531,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     goal={selectedGoal}
                     locale={locale}
                     onClose={() => setSelectedGoalId(null)}
-                    onDataChanged={() => { setSelectedGoalId(null); fetchData({ force: true }) }}
+                    onDataChanged={() => { setSelectedGoalId(null); refreshAfterSave() }}
                     // A renewal keeps the deposit in this goal — refresh in place
                     // so the panel stays open and the renewal summary is visible.
-                    onRenewed={() => fetchData({ force: true })}
+                    onRenewed={refreshAfterSave}
                     refreshKey={historyKey}
                     onAddToGoal={() => { setAddTxPrefill({ goal_id: selectedGoal.goalId }); setDesktopAddTxOpen(true) }}
                   />
@@ -534,7 +543,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     ins={selectedInsurance}
                     locale={locale}
                     onClose={() => setSelectedInsuranceId(null)}
-                    onChanged={() => fetchData({ force: true })}
+                    onChanged={refreshAfterSave}
                   />
                 ) : (
                   <DesktopNetWorthPanel
@@ -639,6 +648,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 </section>
               )}
 
+              {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} />}
+
               {/* Completed goals — kept on the page, out of the tracked list */}
               {completedGoals.length > 0 && (
                 <section data-testid="completed-goals-section" style={{ marginBottom: 20 }}>
@@ -725,17 +736,17 @@ export default function DashboardClient({ userId }: { userId: string }) {
               </section>
 
               {/* Debts */}
-              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={() => fetchData({ force: true })} />
+              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} />
 
               {/* Money lent out */}
-              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={() => fetchData({ force: true })} />
+              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard
                 locale={locale}
                 desktop={isDesktop}
                 refreshKey={historyKey}
-                onChanged={() => fetchData({ force: true })}
+                onChanged={refreshAfterSave}
               />
 
               {/* NAV updated footer */}
@@ -768,24 +779,26 @@ export default function DashboardClient({ userId }: { userId: string }) {
       {/* Assign Goal Sheet — funds */}
       <AssignGoalSheet
         open={!!goalPickerFundId}
-        onClose={() => { setGoalPickerFundId(null); setGoalPickerFundItem(null); fetchData({ force: true }) }}
+        onClose={() => { setGoalPickerFundId(null); setGoalPickerFundItem(null); refreshAfterAssign() }}
         item={goalPickerFundItem ?? undefined}
         desktop={isDesktop}
         onConfirm={async (goalId) => {
           if (!goalPickerFundId) return
           await assignInvestmentToGoal('fund', goalPickerFundId, goalId)
+          assigned.current = true
         }}
       />
 
       {/* Assign Goal Sheet — non-funds */}
       <AssignGoalSheet
         open={!!nonFundPickerTxId}
-        onClose={() => { setNonFundPickerTxId(null); setNonFundPickerItem(null); fetchData({ force: true }) }}
+        onClose={() => { setNonFundPickerTxId(null); setNonFundPickerItem(null); refreshAfterAssign() }}
         item={nonFundPickerItem ?? undefined}
         desktop={isDesktop}
         onConfirm={async (goalId) => {
           if (!nonFundPickerTxId) return
           await assignInvestmentToGoal('nonFund', nonFundPickerTxId, goalId)
+          assigned.current = true
         }}
       />
 
@@ -793,7 +806,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
       <CreateGoalSheet
         open={showGoalForm}
         onClose={() => setShowGoalForm(false)}
-        onSuccess={() => fetchData({ force: true })}
+        onSuccess={refreshAfterSave}
         desktop={isDesktop}
       />
 
@@ -805,7 +818,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         receivedPrefill={sellPayout}
         desktop={isDesktop}
         onClose={() => { setSellSheetOpen(false); setSellPayout(null) }}
-        onSuccess={() => fetchData({ force: true })}
+        onSuccess={refreshAfterSave}
       />
 
       {/* Goal-context withdraw deep-linked from the maturity flow */}
@@ -820,7 +833,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           receivedPrefill={maturityWithdraw.received}
           desktop={isDesktop}
           onClose={() => setMaturityWithdraw(null)}
-          onSuccess={() => { setMaturityWithdraw(null); fetchData({ force: true }) }}
+          onSuccess={() => { setMaturityWithdraw(null); refreshAfterSave() }}
         />
       )}
 
@@ -834,7 +847,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           heldSiblings={resolveDep?.heldSiblings}
           isVi={isVi}
           onClose={() => setResolveDep(null)}
-          onRenewed={() => { setResolveDep(null); fetchData({ force: true }) }}
+          onRenewed={() => { setResolveDep(null); refreshAfterSave() }}
           onWithdraw={(received) => withdrawMaturingDeposit(resolveDep, received)}
         />
       )}
@@ -846,7 +859,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           heldSiblings={resolveDep.heldSiblings}
           isVi={isVi}
           onClose={() => setResolveDep(null)}
-          onRenewed={() => { setResolveDep(null); fetchData({ force: true }) }}
+          onRenewed={() => { setResolveDep(null); refreshAfterSave() }}
           onWithdraw={(received) => withdrawMaturingDeposit(resolveDep, received)}
         />
       )}
@@ -856,7 +869,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         goal={selectedGoal}
         open={goalDetailOpen}
         onClose={() => setGoalDetailOpen(false)}
-        onDataChanged={() => fetchData({ force: true })}
+        onDataChanged={refreshAfterSave}
         refreshKey={historyKey}
         onAddToGoal={selectedGoal ? () => { setAddTxPrefill({ goal_id: selectedGoal.goalId }); setDesktopAddTxOpen(true) } : undefined}
       />
@@ -867,7 +880,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
       <AddTransactionSheet
         open={desktopAddTxOpen}
         onClose={() => { setDesktopAddTxOpen(false); setAddTxPrefill(null) }}
-        onSaved={() => { fetchData({ force: true }); bumpHistoryKey() }}
+        onSaved={refreshAfterSave}
         desktop={isDesktop}
         prefill={addTxPrefill}
       />
@@ -877,7 +890,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         open={!!estimateEdit}
         existing={estimateEdit}
         onClose={() => setEstimateEdit(null)}
-        onSaved={() => { setEstimateEdit(null); fetchData({ force: true }); bumpHistoryKey() }}
+        onSaved={() => { setEstimateEdit(null); refreshAfterSave() }}
         onStale={() => { setEstimateEdit(null); fetchData({ force: true }) }}
         desktop={isDesktop}
       />
@@ -898,7 +911,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
       <AddInsuranceMemberModal
         open={showAddInsurance}
         onClose={() => setShowAddInsurance(false)}
-        onCreated={() => fetchData({ force: true })}
+        onCreated={refreshAfterSave}
         locale={locale}
         desktop={isDesktop}
       />
@@ -909,7 +922,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         ins={selectedInsurance}
         locale={locale}
         onClose={() => setSelectedInsuranceId(null)}
-        onChanged={() => fetchData({ force: true })}
+        onChanged={refreshAfterSave}
       />
     </div>
   )
