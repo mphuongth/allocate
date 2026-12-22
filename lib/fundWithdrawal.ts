@@ -92,7 +92,10 @@ export function fundSaleFigures(input: {
   const isFullSale = !!navPerUnit && !!heldUnits && Math.round(gross) === Math.round(heldUnits * navPerUnit)
   const sellUnits = navPerUnit && !isFullSale ? gross / navPerUnit : (heldUnits ?? 0)
   const units = parseFloat(sellUnits.toFixed(4))
-  const principal = fundCostBasis({ totalBasis, totalUnits: heldUnits, sellUnits: units }) ?? Math.round(gross)
+  // A full sale allocates from the units held, not the 4-decimal figure: rounded
+  // down, that would look partial and leave a few đồng of basis behind.
+  const basisUnits = isFullSale ? sellUnits : units
+  const principal = fundCostBasis({ totalBasis, totalUnits: heldUnits, sellUnits: basisUnits }) ?? Math.round(gross)
   const proceeds = Math.round(received ? received : gross)
 
   return { units, principal, proceeds, gain: proceeds - principal }

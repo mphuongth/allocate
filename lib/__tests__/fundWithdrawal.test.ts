@@ -84,6 +84,16 @@ describe('fundSaleFigures', () => {
     }
   })
 
+  it('takes the whole basis on a full sale even when the units round down', () => {
+    // 10.00004 units post as 10. The DB calls that a full sale (0.0001 tolerance)
+    // and refuses anything but the whole basis, so 999,996 would be rejected.
+    const sale = fundSaleFigures({
+      gross: 100_001, navPerUnit: 10_000.05, heldUnits: 10.00004, totalBasis: 1_000_000,
+    })
+    expect(sale.units).toBe(10)
+    expect(sale.principal).toBe(1_000_000)
+  })
+
   it('records the cash the user says arrived', () => {
     const sale = fundSaleFigures({ ...bucket, gross: 3_438_000, received: 3_430_000 })
     expect(sale.proceeds).toBe(3_430_000)
