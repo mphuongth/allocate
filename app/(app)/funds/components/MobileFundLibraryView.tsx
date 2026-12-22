@@ -412,7 +412,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <span style={{ fontSize: 10, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>DCA</span>
+          <span style={{ fontSize: 10, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>{t('colDca')}</span>
           {/* ≥44px touch target (#4): the 36×20 track keeps its look but the
               tappable button fills 44×44 around it. */}
           <button
@@ -432,6 +432,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
               <input
                 autoFocus
                 data-testid={`dca-amount-input-${fund.id}`}
+                aria-label={t('dcaAmountLabel')}
                 type="text"
                 inputMode="numeric"
                 value={formatIntVN(dcaEditValue)}
@@ -704,6 +705,8 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
       // server has it (#2). Turning DCA off is done via the toggle.
       if (dcaEditIsNew) {
         setFunds((prev) => prev.map((f) => f.id === fund.id ? { ...f, is_dca: false, dca_monthly_amount_vnd: null } : f))
+        // Say why, or the switch just flips itself back (#830).
+        addToast(t('toastDcaAmountRequired'), 'error')
       }
       setDcaEditIsNew(false)
       return

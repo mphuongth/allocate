@@ -220,6 +220,7 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
           <input
             autoFocus
             data-testid={`dca-amount-input-${fund.id}`}
+            aria-label={t('dcaAmountLabel')}
             type="text"
             inputMode="numeric"
             placeholder={tc('amount')}
@@ -466,6 +467,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       // server has it (#2). Turning DCA off is done via the toggle.
       if (dcaEditIsNew) {
         setFunds(p => p.map(f => f.id === fund.id ? { ...f, is_dca: false, dca_monthly_amount_vnd: null } : f))
+        // Say why, or the switch just flips itself back (#830).
+        addToast(t('toastDcaAmountRequired'), false)
       }
       setDcaEditId(null)
       setDcaEditIsNew(false)

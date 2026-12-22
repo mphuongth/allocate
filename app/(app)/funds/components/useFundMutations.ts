@@ -118,6 +118,7 @@ export function useFundMutations({
     body: Partial<Fund>,
     failureMessage: string,
     rollbackOverride?: Partial<Fund>,
+    successMessage?: string,
   ) => {
     const rollback: Partial<Fund> = rollbackOverride ?? Object.fromEntries(
       Object.keys(optimistic).map((key) => [key, fund[key as keyof Fund]]),
@@ -128,6 +129,7 @@ export function useFundMutations({
       const res = await putFund(fund, body)
       if (!res.ok) throw new Error()
       await reload()
+      if (successMessage) notify(successMessage, true)
     } catch {
       rollbackFund(fund.id, optimistic, rollback)
       notify(failureMessage, false)
@@ -155,6 +157,7 @@ export function useFundMutations({
     // Turning DCA on flips `is_dca` locally before anything is persisted, so on
     // a first save the fund's own state isn't what to restore — off is (#2).
     isNewEnable ? { is_dca: false, dca_monthly_amount_vnd: null } : undefined,
+    t('toastDcaSaved'),
   ), [persist, t])
 
   const setDcaGoal = useCallback((fund: Fund, goalId: string | null) => persist(
