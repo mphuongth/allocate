@@ -43,6 +43,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [showLedger, setShowLedger] = useState(false)
+  const [detail, setDetail] = useState<LedgerTransaction | null>(null)
   const [localKey, setLocalKey] = useState(0)
 
   const assetLabel = useCallback((tx: LedgerTransaction): string => {
@@ -108,10 +109,14 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
       const DirIcon = kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight
       const goalName = tx.savings_goals?.goal_name ?? tt('noGoal')
       return (
-        <div
+        <button
           key={tx.transaction_id}
+          type="button"
           data-testid="recent-activity-row"
-          style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderBottom: i < txs.length - 1 ? '1px solid var(--c-line)' : 'none' }}
+          aria-haspopup="dialog"
+          onClick={() => setDetail(tx)}
+          className="hover:bg-[var(--c-card-2)]"
+          style={{ width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderBottom: i < txs.length - 1 ? '1px solid var(--c-line)' : 'none' }}
         >
           <div style={{ width: 30, height: 30, borderRadius: 8, background: `color-mix(in srgb, ${color} 12%, transparent)`, color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <DirIcon size={14} strokeWidth={2.2} />
@@ -132,7 +137,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
           <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
             {sign}{fmtCompact(tx.amount_vnd)}
           </span>
-        </div>
+        </button>
       )
     })
   )
@@ -143,6 +148,9 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
       desktop={desktop}
       locale={locale}
       onClose={() => setShowLedger(false)}
+      preview={txs}
+      detail={detail}
+      onDetailClose={() => setDetail(null)}
       onChanged={() => { setLocalKey((k) => k + 1); onChanged?.() }}
     />
   )

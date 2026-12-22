@@ -37,7 +37,7 @@ export interface MaturityDeposit {
 
 // A bank holding counts as a term deposit only when it has both an interest
 // rate and a maturity date — that is what the add-transaction form records for
-// `depositType: 'term'` (a flexible deposit leaves the rate null) — and it is
+// `depositType: 'term'` (a flexible deposit has no maturity) — and it is
 // not part of an accumulating book (those carry a deposit_group_id).
 export function isTermDeposit(inv: MaturityDeposit): boolean {
   return inv.type === 'bank' && inv.interestRate != null && !!inv.expiryDate && inv.depositGroupId == null
