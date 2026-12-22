@@ -6,6 +6,7 @@ import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
 import { unallocatedSummary } from '@/lib/unallocatedSummary'
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
+import { reportAllocation, type AllocationKind } from '@/lib/reportAllocation'
 
 Font.register({
   family: 'Roboto',
@@ -92,6 +93,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
   label: { color: '#6b7280' },
   value: { fontWeight: 'bold' },
+  allocationLabel: { flex: 1 },
+  allocationPercentage: { width: 60, textAlign: 'right', color: '#6b7280' },
+  allocationValue: { width: 140, textAlign: 'right', fontWeight: 'bold' },
+  allocationTotal: { borderTopWidth: 1, borderTopColor: '#e5e7eb', paddingTop: 5 },
   positive: { color: '#16a34a' },
   negative: { color: '#dc2626' },
   goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f9fafb', borderRadius: 4 },
@@ -143,6 +148,16 @@ function LabelRow({ label, value, profitValue }: { label: string; value: string;
   )
 }
 
+function AllocationLine({ label, percentage, value, isTotal = false }: { label: string; percentage: string; value: string; isTotal?: boolean }) {
+  return (
+    <View style={isTotal ? [styles.row, styles.allocationTotal] : styles.row}>
+      <Text style={isTotal ? [styles.allocationLabel, styles.value] : [styles.allocationLabel, styles.label]}>{label}</Text>
+      <Text style={styles.allocationPercentage}>{percentage}</Text>
+      <Text style={styles.allocationValue}>{value}</Text>
+    </View>
+  )
+}
+
 export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; locale?: string }) {
   const loc: Locale = (locale as Locale) in labels ? (locale as Locale) : 'vi'
   const l = labels[loc]
@@ -155,6 +170,16 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
     ...data.goals.flatMap((g) => g.funds),
     ...data.unallocated.funds,
   ].reduce((sum, f) => sum + f.currentValue, 0)
+
+  // Everything inside the current value, so the rows add up to it. Debts are not
+  // part of it — they come off afterwards, in the overview above.
+  const allocation = reportAllocation(
+    { funds: mutualFundsTotal, bank: byType.bank, gold: byType.gold, stock: byType.stock, lent: netWorth.totalLent ?? 0 },
+    netWorth.currentValue,
+  )
+  const allocationLabels: Record<AllocationKind, string> = {
+    funds: l.mutualFunds, bank: l.bankDeposit, gold: l.gold, stock: l.stock, lent: l.lentOut,
+  }
 
   // Everything still outside a goal, holding by holding, with the combined
   // total underneath.
@@ -194,13 +219,18 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{l.assetSection}</Text>
-          {mutualFundsTotal > 0 && <LabelRow label={l.mutualFunds} value={fmt(mutualFundsTotal)} />}
-          {byType.bank > 0 && <LabelRow label={l.bankDeposit} value={fmt(byType.bank)} />}
-          {byType.gold > 0 && <LabelRow label={l.gold} value={fmt(byType.gold)} />}
-          {byType.stock > 0 && <LabelRow label={l.stock} value={fmt(byType.stock)} />}
-          {mutualFundsTotal === 0 && byType.bank === 0 && byType.gold === 0 && byType.stock === 0 && (
-            <Text style={styles.label}>{l.noAssets}</Text>
-          )}
+          {allocation.rows.map((row) => (
+            <AllocationLine
+              key={row.kind}
+              label={allocationLabels[row.kind]}
+              percentage={localizePct(`${row.percentage.toFixed(1)}%`, loc)}
+              value={fmt(row.value)}
+            />
+          ))}
+          {allocation.rows.length > 0
+            ? <AllocationLine label={l.total} percentage={localizePct('100.0%', loc)} value={fmt(allocation.total)} isTotal />
+            : <Text style={styles.label}>{l.noAssets}</Text>
+          }
         </View>
 
         {goals.length > 0 && (

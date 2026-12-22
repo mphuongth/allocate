@@ -117,6 +117,80 @@ describe('PortfolioReport — brand and number format', () => {
   })
 })
 
+// A reader who adds the allocation rows up has to land on the current value
+// printed above them (#837). ETFs are funds, so they are in the fund row.
+describe('PortfolioReport — asset allocation', () => {
+  afterEach(cleanup)
+
+  const position = (fundId: string, fundType: string, currentValue: number) => ({
+    fundId, fundName: fundId, fundType, quantity: 1, currentNAV: currentValue, currentValue,
+    purchasePrice: currentValue, costBasis: currentValue, profitLoss: 0, profitLossPercentage: 0,
+  })
+
+  function dataFor(v: { fund: number; etf: number; bank: number; gold: number; stock: number; lent: number; owed: number }): DashboardData {
+    const currentValue = v.fund + v.etf + v.bank + v.gold + v.stock + v.lent
+    return {
+      ...mockData,
+      netWorth: {
+        ...baseNetWorth, totalAssets: currentValue, currentValue, totalInvested: currentValue,
+        overallProfitLoss: 0, overallProfitLossPercentage: 0,
+        totalLent: v.lent, totalLiabilities: v.owed, netWorth: currentValue - v.owed,
+      },
+      goals: v.fund ? [{ ...mockGoal, funds: [{ ...position('VESAF', 'equity', v.fund), goalId: 'g1' }] }] : [],
+      unallocated: { totalValue: v.etf, funds: v.etf ? [{ ...position('E1VFVN30', 'etf', v.etf), goalId: null }] : [], nonFunds: [] },
+      byType: { bank: v.bank, gold: v.gold, stock: v.stock },
+    }
+  }
+
+  /** [label, percentage, amount] of each line between two section titles. */
+  function allocationLines(data: DashboardData, locale: 'vi' | 'en') {
+    const { container, unmount } = render(React.createElement(PortfolioReport, { data, locale }))
+    const texts = [...container.querySelectorAll('span')].map((s) => s.textContent ?? '')
+    unmount()
+    const start = texts.indexOf(locale === 'vi' ? 'Phân bổ tài sản' : 'Asset Allocation') + 1
+    const lines: string[][] = []
+    for (let i = start; /%$/.test(texts[i + 1] ?? ''); i += 3) lines.push(texts.slice(i, i + 3))
+    return { lines, currentValue: texts[texts.indexOf(locale === 'vi' ? 'Giá trị hiện tại' : 'Current Value') + 1] }
+  }
+  const digits = (s: string) => Number(s.replace(/\D/g, ''))
+
+  it('pdf-allocation-adds-up', () => {
+    // Every combination of holding, not holding, lending and owing. The odd
+    // fractions are what NAV × units and accrued interest really look like.
+    for (let mask = 1; mask < 64; mask++) {
+      const on = (bit: number, value: number) => (mask & (1 << bit) ? value : 0)
+      const v = {
+        fund: on(0, 12_345_678.4), etf: on(1, 3_000_000.4), bank: on(2, 9_876_543.4),
+        gold: on(3, 5_000_000.3), stock: on(4, 2_000_000), lent: on(5, 1_000_000),
+      }
+      for (const owed of [0, 700_000]) {
+        const { lines, currentValue } = allocationLines(dataFor({ ...v, owed }), 'vi')
+        const rows = lines.slice(0, -1)
+        const total = lines[lines.length - 1]
+        const label = `mask ${mask}, owed ${owed}`
+
+        expect(total, label).toEqual(['Tổng cộng', '100,0%', currentValue])
+        expect(rows.reduce((s, r) => s + digits(r[2]), 0), label).toBe(digits(currentValue))
+        expect(rows.reduce((s, r) => s + digits(r[1]), 0), label).toBe(1000)
+        expect(rows.map((r) => r[0]), label).toEqual([
+          ...(v.fund || v.etf ? ['Quỹ đầu tư'] : []),
+          ...(v.bank ? ['Tiền gửi ngân hàng'] : []),
+          ...(v.gold ? ['Vàng'] : []),
+          ...(v.stock ? ['Cổ phiếu'] : []),
+          ...(v.lent ? ['Đang cho vay'] : []),
+        ])
+      }
+    }
+
+    const en = allocationLines(dataFor({ fund: 3_000_000, etf: 0, bank: 0, gold: 0, stock: 0, lent: 1_000_000, owed: 0 }), 'en')
+    expect(en.lines).toEqual([
+      ['Mutual Funds', '75.0%', '₫ 3.000.000'],
+      ['Lent out', '25.0%', '₫ 1.000.000'],
+      ['Total', '100.0%', '₫ 4.000.000'],
+    ])
+  })
+})
+
 describe('PortfolioReport — unallocated holdings', () => {
   afterEach(cleanup)
 
@@ -175,7 +249,8 @@ describe('PortfolioReport — unallocated holdings', () => {
     }
     render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
 
-    expect(screen.getByText('Tổng cộng')).toBeInTheDocument()
+    // Once under the asset allocation, once here.
+    expect(screen.getAllByText('Tổng cộng')).toHaveLength(2)
     // 1.200.000 + 800.000 against 2.000.000 invested = flat.
     expect(screen.getByText('₫ 2.000.000')).toBeInTheDocument()
     expect(screen.getByText('+₫ 0 (+0,00%)')).toBeInTheDocument()
@@ -206,7 +281,7 @@ describe('PortfolioReport — unallocated holdings', () => {
 
     expect(screen.getByText('Unallocated Investments')).toBeInTheDocument()
     expect(screen.getByText('Bank deposit')).toBeInTheDocument()
-    expect(screen.getByText('Total')).toBeInTheDocument()
+    expect(screen.getAllByText('Total')).toHaveLength(2)
   })
 })
 
@@ -337,13 +412,14 @@ describe('PortfolioReport — money lent out', () => {
 
   it('prints what is lent out', () => {
     render(React.createElement(PortfolioReport, { data: withLoan, locale: 'vi' }))
-    expect(screen.getByText('Đang cho vay')).toBeInTheDocument()
-    expect(screen.getByText('₫ 90.000.000')).toBeInTheDocument()
+    // In the overview, and as a row of the asset allocation.
+    expect(screen.getAllByText('Đang cho vay')).toHaveLength(2)
+    expect(screen.getAllByText('₫ 90.000.000')).toHaveLength(2)
   })
 
   it('labels it in English', () => {
     render(React.createElement(PortfolioReport, { data: withLoan, locale: 'en' }))
-    expect(screen.getByText('Lent out')).toBeInTheDocument()
+    expect(screen.getAllByText('Lent out')).toHaveLength(2)
   })
 
   it('leaves it out when nothing is lent, or for a payload that predates it', () => {
