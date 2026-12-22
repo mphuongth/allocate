@@ -180,8 +180,9 @@ describe('DesktopFundLibraryView — automatic NAV pricing', () => {
   const openAdd = async () =>
     userEvent.click(within(screen.getByTestId('desktop-funds-toolbar')).getByRole('button', { name: 'add' }))
 
+  // Opening the add form also reads the supported funds (#843): count the writes.
   const bodyOf = (call: number = 0) =>
-    JSON.parse((vi.mocked(fetch).mock.calls[call][1] as RequestInit).body as string)
+    JSON.parse(vi.mocked(fetch).mock.calls.flatMap(([, init]) => (init?.method ? [init] : []))[call].body as string)
 
   it('offers a checkbox rather than a URL field', async () => {
     render(<Harness initial={[makeFund()]} />)

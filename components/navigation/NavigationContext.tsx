@@ -24,6 +24,12 @@ interface NavigationContextValue {
   addTransactionOpen: boolean
   openAddTransaction: () => void
   closeAddTransaction: () => void
+  // The transaction list the menu's "Transactions" opens, laid out for the menu
+  // it was opened from. Rendered by the route group, like the sheet above.
+  transactionsOpen: boolean
+  transactionsView: 'desktop' | 'mobile'
+  openTransactions: (view: 'desktop' | 'mobile') => void
+  closeTransactions: () => void
 }
 
 const NavigationContext = createContext<NavigationContextValue>({
@@ -38,6 +44,10 @@ const NavigationContext = createContext<NavigationContextValue>({
   addTransactionOpen: false,
   openAddTransaction: () => {},
   closeAddTransaction: () => {},
+  transactionsOpen: false,
+  transactionsView: 'mobile',
+  openTransactions: () => {},
+  closeTransactions: () => {},
 })
 
 export function NavigationProvider({ children, userName: initialUserName }: { children: React.ReactNode; userName: string }) {
@@ -46,6 +56,9 @@ export function NavigationProvider({ children, userName: initialUserName }: { ch
   const [userName, setUserName] = useState(initialUserName)
   const [mobileTopBar, setMobileTopBarState] = useState<MobileTopBarOpts>({ title: '' })
   const [addTransactionOpen, setAddTransactionOpen] = useState(false)
+  const [transactionsOpen, setTransactionsOpen] = useState(false)
+  // Kept after closing: the sheet is still on screen for its exit animation.
+  const [transactionsView, setTransactionsView] = useState<'desktop' | 'mobile'>('mobile')
 
   // Re-sync from server-provided value when the underlying prop changes
   // (e.g. after a router.refresh that brings fresh user metadata down).
@@ -59,6 +72,11 @@ export function NavigationProvider({ children, userName: initialUserName }: { ch
 
   const openAddTransaction = useCallback(() => setAddTransactionOpen(true), [])
   const closeAddTransaction = useCallback(() => setAddTransactionOpen(false), [])
+  const closeTransactions = useCallback(() => setTransactionsOpen(false), [])
+  const openTransactions = useCallback((view: 'desktop' | 'mobile') => {
+    setTransactionsView(view)
+    setTransactionsOpen(true)
+  }, [])
 
   return (
     <NavigationContext.Provider value={{
@@ -67,6 +85,7 @@ export function NavigationProvider({ children, userName: initialUserName }: { ch
       userName, setUserName,
       mobileTopBar, setMobileTopBar,
       addTransactionOpen, openAddTransaction, closeAddTransaction,
+      transactionsOpen, transactionsView, openTransactions, closeTransactions,
     }}>
       {children}
     </NavigationContext.Provider>

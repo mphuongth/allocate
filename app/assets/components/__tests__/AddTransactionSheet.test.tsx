@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import AddTransactionSheet from '../AddTransactionSheet'
 
 let mockLocale = 'en'
@@ -684,6 +684,166 @@ describe('AddTransactionSheet — a term deposit is saved whole (#815)', () => {
   })
 })
 
+describe('AddTransactionSheet — a refused save points at the field (#880)', () => {
+  it('form-error-next-to-field', async () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      const u = String(url)
+      const body = u.includes('/api/funds') ? { funds: [{ id: 'f1', name: 'Fund One', nav: 20000, code: 'F1' }] }
+        : u.includes('/api/v1/banks') ? [{ code: 'VCB', name: 'Vietcombank' }]
+        : u.includes('/dashboard/overview') ? { goals: [], unallocated: {
+          funds: [{ fundId: 'f1', fundName: 'Fund One', quantity: 100, currentNAV: 20000, currentValue: 2_000_000, purchasePrice: 20000, costBasis: 2_000_000, profitLossPercentage: 0 }],
+          nonFunds: [
+            { transactionId: 'b1', type: 'bank', amount: 5_000_000, currentValue: 5_000_000, interestRate: 6, units: null, notes: 'Book' },
+            { transactionId: 'g1', type: 'gold', amount: 9_000_000, currentValue: 9_000_000, interestRate: null, units: 1, notes: 'PNJ' },
+          ] } }
+        : _init?.method === 'POST' ? { error: 'Refused by the server' } : []
+      return Promise.resolve({ ok: _init?.method !== 'POST', json: () => Promise.resolve(body) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    await screen.findByRole('option', { name: /Fund One/ })
+
+    const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
+    const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
+    // The message is read out with the field it is about, and the field has the focus.
+    const refusedAt = (label: string, message: string) => {
+      const field = screen.getByLabelText(label)
+      expect(field).toHaveFocus()
+      expect(field).toBeInvalid()
+      expect(field).toHaveAccessibleDescription(message)
+      expect(screen.getAllByText(message)).toHaveLength(1)
+      return field
+    }
+
+    // Fund buy.
+    save()
+    type(refusedAt('amount', 'amountRequired'), '1000000')
+    expect(screen.queryByText('amountRequired')).not.toBeInTheDocument()
+
+    // A bank deposit: field by field, in the order they are on screen.
+    fireEvent.click(screen.getByText('Bank'))
+    await screen.findByTestId('bank-select')
+    save()
+    type(refusedAt('bank', 'bankRequired'), 'VCB')
+    save()
+    type(refusedAt('principal', 'amountRequired'), '1000000')
+    save()
+    type(refusedAt('rate', 'termRateRequired'), '6')
+    save()
+    type(refusedAt('maturity', 'maturityRequired'), '2020-01-01')
+    save()
+    refusedAt('maturity', 'maturityNotAfterDeposit')
+
+    // Gold: which of the two is missing.
+    fireEvent.click(screen.getByText('Gold'))
+    save()
+    type(refusedAt('qty', 'goldQtyRequired'), '1')
+    save()
+    type(refusedAt('pricePerChi', 'goldPriceRequired'), '9000000')
+    const day = (screen.getByLabelText('date') as HTMLInputElement).value
+    type(screen.getByLabelText('date'), '')
+    save()
+    type(refusedAt('date', 'dateRequired'), day)
+
+    // What only the server can refuse has no field: it is said by the button.
+    save()
+    expect(await screen.findByText('Refused by the server')).toHaveAttribute('role', 'alert')
+
+    // Selling: the button answers instead of staying silent.
+    fireEvent.click(screen.getByText('sell'))
+    await screen.findByLabelText('quantityToSell')
+    save()
+    refusedAt('quantityToSell', 'goldQtyRequired')
+    fireEvent.click(screen.getByText('Fund'))
+    fireEvent.click(screen.getByText('sell'))
+    save()
+    type(refusedAt('amountToSell', 'amountRequired'), '9000000')
+    save()
+    expect(screen.getByLabelText('amountToSell')).toHaveFocus()
+    expect(screen.getByLabelText('amountToSell')).toHaveAccessibleDescription(/exceedsBalance/)
+    fireEvent.click(screen.getByText('Bank'))
+    fireEvent.click(screen.getByText('withdraw'))
+    type(screen.getByLabelText('principalToWithdraw'), '1000000')
+    type(screen.getByLabelText('amountReceived'), '')
+    save()
+    const received = screen.getByLabelText('amountReceived')
+    expect(received).toHaveFocus()
+    expect(received).toHaveAccessibleDescription('amountRequired')
+
+    expect(fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1)
+  })
+})
+
+describe('AddTransactionSheet — Save stays in reach on a phone (#908)', () => {
+  it('transaction-form-mobile-footer', async () => {
+    const { container } = render(<AddTransactionSheet open onClose={vi.fn()} />)
+    const scroller = Array.from(container.querySelectorAll<HTMLElement>('div')).find((el) => el.style.overflowY === 'auto')!
+    expect(scroller).toContainElement(screen.getByLabelText('amount'))
+    expect(scroller).not.toContainElement(screen.getByTestId('addtx-submit'))
+    expect(scroller).not.toContainElement(screen.getByText('cancel'))
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByTestId('addtx-submit'))
+    // The amount has a row to itself; NAV and units share the next one.
+    expect(screen.getByLabelText('amount').parentElement!.style.gridColumn).toBe('1 / -1')
+  })
+
+  it('shrinks to the screen left above the on-screen keyboard', () => {
+    const vv = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, height: window.innerHeight })
+    vi.stubGlobal('visualViewport', vv)
+    try {
+      render(<AddTransactionSheet open onClose={vi.fn()} />)
+      const overlay = screen.getByTestId('dialog-overlay')
+      const resize = (height: number, offsetTop: number) => act(() => { Object.assign(vv, { height, offsetTop }); vv.dispatchEvent(new Event('resize')) })
+
+      resize(window.innerHeight - 300, 40)
+      expect(overlay.style.inset).toMatch(/^40px 0/)
+      expect(overlay.style.height).toBe(`${window.innerHeight - 300}px`)
+
+      resize(window.innerHeight, 0)
+      expect(overlay.style.height).toBe('')
+      expect(overlay.style.inset).toMatch(/^0(px)?$/)
+    } finally {
+      vi.stubGlobal('visualViewport', undefined)
+    }
+  })
+})
+
+describe('AddTransactionSheet — a flexible deposit can carry a rate (#870)', () => {
+  it('flexible-deposit-rate', async () => {
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve({ ok: true, json: () => Promise.resolve([]) }))
+    vi.stubGlobal('fetch', fetchMock)
+    const sent = (method: string) => fetchMock.mock.calls.filter((c) => c[1]?.method === method).map((c) => JSON.parse(String(c[1]!.body)))
+    const openFlex = () => {
+      const view = render(<AddTransactionSheet open onClose={vi.fn()} />)
+      fireEvent.click(screen.getByText('Bank'))
+      return view
+    }
+
+    // Without a rate, then with one.
+    for (const [typed, stored] of [['', null], ['0,5', 0.5]] as const) {
+      const { unmount } = openFlex()
+      fireEvent.click(await screen.findByTestId('deposit-type-flex'))
+      fireEvent.change(screen.getByLabelText('principal'), { target: { value: '10000000' } })
+      if (typed) fireEvent.change(screen.getByLabelText('rate'), { target: { value: typed } })
+      const before = sent('POST').length
+      fireEvent.click(screen.getByTestId('addtx-submit'))
+      await waitFor(() => expect(sent('POST')).toHaveLength(before + 1))
+      expect(sent('POST')[before]).toMatchObject({ asset_type: 'bank', interest_rate: stored, expiry_date: null })
+      unmount()
+    }
+
+    // Opened again: still flexible, with the rate, and saved as such.
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={{
+      transaction_id: 'tx1', asset_type: 'bank', investment_date: '2026-06-01', amount_vnd: 10_000_000, unit_price: null, units: null,
+      interest_rate: 0.5, expiry_date: null, notes: null, fund_id: null, goal_id: null, bank_code: null,
+    }} />)
+    await waitFor(() => expect(screen.getByLabelText('rate')).toHaveValue('0,5'))
+    expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(sent('PUT')).toHaveLength(1))
+    expect(sent('PUT')[0]).toMatchObject({ interest_rate: 0.5, expiry_date: null })
+  })
+})
+
 describe('AddTransactionSheet — prefill create mode (plan contribution)', () => {
   it('posts a new bank deposit carrying plan_id and goal_id', async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
@@ -1260,6 +1420,23 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(postTo(m as ReturnType<typeof fetchWith>)!.body).toMatchObject({
       bank_code: 'VCB', interest_rate: 5.2, investment_date: '2026-11-04', expiry_date: '2027-05-04', plan_id: 'plan-1',
     })
+  })
+
+  // A flexible deposit can carry a rate (#870), so only its maturity tells it apart.
+  it('repeats a flexible deposit as flexible, with its rate', async () => {
+    const m = vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }]) })
+      : fetchWith([
+        anchor('last', { deposit_group_id: null, amount_vnd: 3_000_000, bank_code: 'VCB', interest_rate: 0.5, investment_date: '2026-10-04', expiry_date: null }),
+      ])(url, init))
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, name: 'VCB', linkedBookId: null }} />)
+
+    await screen.findByTestId('record-prefilled')
+    await waitFor(() => expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m as ReturnType<typeof fetchWith>)).toBeTruthy())
+    expect(postTo(m as ReturnType<typeof fetchWith>)!.body).toMatchObject({ bank_code: 'VCB', interest_rate: 0.5, expiry_date: null })
   })
 
   it('will not file a tranche without its rate', async () => {

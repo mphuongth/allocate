@@ -27,6 +27,11 @@ describe('calcProjectedInterest', () => {
     const asOf = new Date('2026-04-29').getTime()
     expect(calcProjectedInterest(10_000_000, 8, '2025-04-29', null, asOf)).toBeCloseTo(800_000, 0)
   })
+  // A flexible deposit with a rate (#870): simple interest, day by day, up to now.
+  it('accrues to the valuation day when there is no maturity', () => {
+    expect(calcProjectedInterest(10_000_000, 0.5, '2026-01-01', null, Date.parse('2026-12-31'))).toBeCloseTo(49_863, 0)
+  })
+
   it('freezes accrual at maturity — an overdue deposit earns no more after expiry', () => {
     const atMaturity = calcProjectedInterest(10_000_000, 8, '2025-01-01', '2025-07-01', new Date('2025-07-01').getTime())
     const longOverdue = calcProjectedInterest(10_000_000, 8, '2025-01-01', '2025-07-01', new Date('2026-06-01').getTime())

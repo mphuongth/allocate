@@ -41,7 +41,7 @@ describe('Vietnamese wording for investment funds', () => {
     const { unmount } = renderVi(
       <NavigationProvider userName="A">
         <Sidebar email="" initials="A" />
-        <MobileBottomTabs onAdd={noop} />
+        <MobileBottomTabs onAdd={noop} onTransactions={noop} />
         <Breadcrumb />
       </NavigationProvider>,
     )
