@@ -1,4 +1,5 @@
 import { Document, Page, View, Text, StyleSheet, Font } from '@react-pdf/renderer'
+import { Fragment } from 'react'
 import path from 'path'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import { fmt, fmtPct } from '@/lib/formatters'
@@ -113,9 +114,30 @@ const styles = StyleSheet.create({
   indent: { paddingLeft: 8 },
   holdingsTitle: { fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
   holding: { marginBottom: 4 },
+  holdingName: { flex: 1, paddingRight: 12 },
   pageNumber: { textAlign: 'right' },
   footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', color: '#9ca3af', fontSize: 8 },
 })
+
+// Card heights in points, from the styles above. The PDF engine CLIPS a block that
+// may not wrap and is taller than the page, so a card is only kept whole when it
+// surely fits: the estimate errs high, and a card it calls too tall may break
+// between holdings instead.
+const PAGE_ROOM = 740
+const LINE = 12
+const ROW = LINE + 5
+// A name has some 370pt; 330 leaves room for lines that break early.
+const NAME_WIDTH = 330
+
+function nameHeight(name: string) {
+  const width = [...name].reduce((sum, char) => sum + (/[a-ln-vx-zà-ỹđ0-9 .,]/.test(char) ? 6 : 9), 0)
+  return Math.max(1, Math.ceil(width / NAME_WIDTH)) * LINE
+}
+
+function cardHeight(title: string, labelRows: number, holdingNames: string[]) {
+  const holdings = holdingNames.reduce((sum, name) => sum + nameHeight(name) + 5 + ROW + 4, 0)
+  return 28 + nameHeight(title) * 1.2 + 6 + labelRows * ROW + (holdingNames.length ? 22 : 0) + holdings
+}
 
 /** A percentage already written with a dot, as the report's language writes it. */
 function localizePct(text: string, locale: Locale) {
@@ -133,9 +155,9 @@ function ProfitText({ value, formatted }: { value: number; formatted: string }) 
 
 function HoldingRow({ name, value, profitLoss, formattedProfit }: { name: string; value: string; profitLoss: number; formattedProfit: string }) {
   return (
-    <View style={styles.holding}>
+    <View style={styles.holding} wrap={false}>
       <View style={styles.row}>
-        <Text>{name}</Text>
+        <Text style={styles.holdingName}>{name}</Text>
         <Text style={styles.value}>{value}</Text>
       </View>
       <View style={styles.row}>
@@ -258,8 +280,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
 
         {goals.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{l.goalsSection}</Text>
-            {goals.map((goal) => {
+            {goals.map((goal, i) => {
               // A finished goal was liquidated, so every live figure here reads
               // zero — the export would report a goal with years of history as
               // worth 0 and 0% complete. It reads its snapshot instead (#650),
@@ -268,8 +289,12 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
               // Every holding under the goal, plus what was spent for it, so the
               // printed figures reconcile with the goal card's value and bar.
               const held = goalHoldingsSummary(goal, locale === 'vi')
+              // 7 = the most label rows a goal prints, plus the recurring line.
+              const height = cardHeight(goal.goalName, 7, held.items.map((item) => item.name))
               return (
-              <View key={goal.goalId} style={styles.goalCard}>
+              <Fragment key={goal.goalId}>
+              {i === 0 && <Text style={styles.sectionTitle} minPresenceAhead={Math.min(height, PAGE_ROOM / 2)}>{l.goalsSection}</Text>}
+              <View style={styles.goalCard} wrap={height > PAGE_ROOM}>
                 <Text style={styles.goalName}>{goal.goalName}</Text>
                 <View style={styles.indent}>
                   {completion ? (
@@ -321,6 +346,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
                   )}
                 </View>
               </View>
+              </Fragment>
               )
             })}
           </View>
@@ -328,9 +354,9 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
 
         {unallocated.hasHoldings && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{l.unallocatedSection}</Text>
+            <Text style={styles.sectionTitle} minPresenceAhead={cardHeight(unallocated.items[0].name, 2, [])}>{l.unallocatedSection}</Text>
             {unallocated.items.map((item) => (
-              <View key={item.id} style={styles.goalCard}>
+              <View key={item.id} style={styles.goalCard} wrap={false}>
                 <Text style={styles.goalName}>{item.name}</Text>
                 <View style={styles.indent}>
                   <LabelRow label={l.currentValue} value={fmt(item.currentValue)} />

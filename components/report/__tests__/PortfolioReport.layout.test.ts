@@ -69,4 +69,47 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     expect(en[0]).toContain('Exported at: 23/12/2026, 00:30 (Vietnam time)')
     expect(en[0]).toContain('Page 1/1')
   })
+
+  /** The pages that carry any of a holding's or goal's text. */
+  const pagesWith = (pages: string[], text: string) => pages.flatMap((page, i) => (page.includes(text) ? [i] : []))
+
+  it('pdf-no-split-cards', async () => {
+    // Different sizes, so a page end falls inside a card unless something stops it.
+    const goals = Array.from({ length: 9 }, (_, i) => goal(`Goal${i + 1}`, 1 + (i % 4)))
+    const loose = Array.from({ length: 30 }, (_, i) => fund(`Lẻ${i + 1}.`))
+    // Fills most of a page on its own; long names take more than one line each.
+    const tall = goal('Cao', 12)
+    const wordy = goal('Dài', 6)
+    wordy.funds.forEach((f) => { f.fundName += ' tên rất dài'.repeat(20) })
+    const pages = await pagesOf({ data: dataWith([...goals, tall, wordy], loose), locale: 'vi' })
+
+    expect(pages.length).toBeGreaterThan(3)
+    for (const g of [...goals, tall, wordy]) {
+      const at = pagesWith(pages, `${g.goalName}\n`)
+      expect(at, g.goalName).toHaveLength(1)
+      for (const f of g.funds) expect(pagesWith(pages, f.fundName), f.fundName).toEqual(at)
+    }
+    // A loose holding is a card of four lines: name, value, profit/loss.
+    for (const f of loose) {
+      const [at] = pagesWith(pages, f.fundName)
+      const card = pages[at].split(f.fundName)[1]
+      expect(card, f.fundName).toMatch(/^\s*Giá trị hiện tại\s+₫ 120\.000\s+Lãi \/ Lỗ\s+\+₫ 20\.000/)
+    }
+    // No heading is left alone at the foot of a page.
+    for (const title of ['Mục tiêu tiết kiệm', 'Đầu tư chưa phân bổ']) {
+      const [at] = pagesWith(pages, title)
+      expect(pages[at].split(title)[1], title).toContain('Giá trị hiện tại')
+    }
+  })
+
+  it('still prints every holding of a goal taller than a page', async () => {
+    const big = goal('Lớn', 45)
+    const pages = await pagesOf({ data: dataWith([goal('Trước', 3), big]), locale: 'vi' })
+    for (const f of big.funds) {
+      const at = pagesWith(pages, f.fundName)
+      expect(at, f.fundName).toHaveLength(1)
+      // The name and its figures stay together even here.
+      expect(pages[at[0]].split(f.fundName)[1], f.fundName).toMatch(/^\s*₫ 120\.000\s+\+₫ 20\.000/)
+    }
+  })
 })
