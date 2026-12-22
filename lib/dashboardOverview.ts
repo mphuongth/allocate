@@ -130,7 +130,9 @@ export async function buildDashboardOverview(
       // Snapshot-free view — renewal history rows can't reach the net-worth /
       // goal / allocation totals (defence on top of the app-side filter below).
       .from('active_investment_transactions')
-      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, funds!fund_id(id, name, code, nav, updated_at, fund_type)')
+      // funds(*): a release is live a few minutes before its migration, and naming
+      // nav_updated_at then would fail the whole dashboard (#829).
+      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, funds!fund_id(*)')
       .eq('user_id', userId),
     supabase
       .from('insurance_members')
@@ -365,8 +367,8 @@ export async function buildDashboardOverview(
   for (const tx of investments) {
     if (tx.asset_type === 'fund' && tx.units) {
       const fund = Array.isArray(tx.funds)
-        ? tx.funds[0] as { id: string; name: string; code?: string | null; nav: number; updated_at: string; fund_type: string } | undefined
-        : tx.funds as { id: string; name: string; code?: string | null; nav: number; updated_at: string; fund_type: string } | null
+        ? tx.funds[0] as { id: string; name: string; code?: string | null; nav: number; updated_at: string; nav_updated_at?: string; fund_type: string } | undefined
+        : tx.funds as { id: string; name: string; code?: string | null; nav: number; updated_at: string; nav_updated_at?: string; fund_type: string } | null
       if (!fund) continue
 
       if (tx.units_estimated && isUnitEstimateDue(tx.investment_date)) {
@@ -377,8 +379,9 @@ export async function buildDashboardOverview(
         })
       }
 
-      if (isNavStale(fund.updated_at)) navStale = true
-      if (!latestNavUpdatedAt || fund.updated_at > latestNavUpdatedAt) latestNavUpdatedAt = fund.updated_at
+      const pricedAt = fund.nav_updated_at ?? fund.updated_at
+      if (isNavStale(pricedAt)) navStale = true
+      if (!latestNavUpdatedAt || pricedAt > latestNavUpdatedAt) latestNavUpdatedAt = pricedAt
 
       if (tx.goal_id && goalMap.has(tx.goal_id)) {
         goalMap.get(tx.goal_id)!.transactionCount += 1
@@ -399,7 +402,7 @@ export async function buildDashboardOverview(
           totalInvested: tx.amount_vnd,
           totalNavCost: tx.units * (tx.unit_price ?? 0),
           currentNAV: fund.nav,
-          navUpdatedAt: fund.updated_at,
+          navUpdatedAt: pricedAt,
           goalId: tx.goal_id ?? null,
         })
       }
