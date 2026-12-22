@@ -74,6 +74,23 @@ export function buildNavIndex(rows: unknown): NavIndex {
   return index
 }
 
+/** A fund a user can pick, by the code it is written with and its price today. */
+export interface SupportedFund { code: string; nav: number }
+
+// The same rows as a list to choose from. Only the fields the index reads are
+// relied on: nothing here has checked what else the feed calls a name or a type.
+export function buildSupportedFunds(rows: unknown): SupportedFund[] {
+  if (!Array.isArray(rows)) return []
+  const byCode = new Map<string, SupportedFund>()
+  for (const row of rows as FmarketRow[]) {
+    const code = [row?.shortName, row?.code].find((id): id is string => typeof id === 'string' && id.trim() !== '')?.trim()
+    const nav = row?.nav
+    if (!code || typeof nav !== 'number' || !isFinite(nav) || nav <= 0) continue
+    byCode.set(normalizeFundCode(code), { code: code.toUpperCase(), nav })
+  }
+  return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code))
+}
+
 // Short-lived reuse of the last good index, shared by every caller in a warm
 // instance. NAVs move once a business day, so the staleness this can introduce
 // is far below the resolution of the data — while the burst it absorbs is real:
@@ -84,14 +101,15 @@ export function buildNavIndex(rows: unknown): NavIndex {
 // routes still carry: this bounds what one warm instance costs the provider, not
 // what a fleet of cold ones does.
 const INDEX_TTL_MS = 60_000
-let cached: { at: number; index: NavIndex } | null = null
+interface Feed { index: NavIndex; funds: SupportedFund[] }
+let cached: ({ at: number } & Feed) | null = null
 
 // The request currently in flight, if any. Storing only the *resolved* index
 // leaves a stampede: concurrent callers all miss the cache before the first
 // response lands, and each starts its own full-feed fetch — the outbound
 // semaphore then paces them 6 at a time rather than preventing them. Sharing the
 // promise collapses any burst into one upstream request.
-let inFlight: Promise<NavIndex> | null = null
+let inFlight: Promise<Feed> | null = null
 
 // Exported for tests: module state outlives a single test file otherwise.
 export function clearFmarketNavCache(): void {
@@ -100,7 +118,16 @@ export function clearFmarketNavCache(): void {
 }
 
 export async function fetchFmarketNavIndex(now: number = Date.now()): Promise<NavIndex> {
-  if (cached && now - cached.at < INDEX_TTL_MS) return cached.index
+  return (await fetchFeed(now)).index
+}
+
+/** Every fund the feed prices, by code. Throws when the feed can't be read. */
+export async function fetchSupportedFunds(now: number = Date.now()): Promise<SupportedFund[]> {
+  return (await fetchFeed(now)).funds
+}
+
+async function fetchFeed(now: number): Promise<Feed> {
+  if (cached && now - cached.at < INDEX_TTL_MS) return cached
 
   // Join the request already running rather than starting a second one. A
   // rejection reaches every joiner, which is what they'd each have got anyway,
@@ -108,7 +135,7 @@ export async function fetchFmarketNavIndex(now: number = Date.now()): Promise<Na
   // inheriting a stale failure.
   if (inFlight) return inFlight
 
-  inFlight = fetchNavIndexUncached(now)
+  inFlight = fetchFeedUncached(now)
   try {
     return await inFlight
   } finally {
@@ -116,7 +143,7 @@ export async function fetchFmarketNavIndex(now: number = Date.now()): Promise<Na
   }
 }
 
-async function fetchNavIndexUncached(now: number): Promise<NavIndex> {
+async function fetchFeedUncached(now: number): Promise<Feed> {
   const body = await boundedFetchText(FMARKET_FILTER_URL, {
     method: 'POST',
     headers: {
@@ -136,9 +163,9 @@ async function fetchNavIndexUncached(now: number): Promise<NavIndex> {
 
   // Only a validated index is cached. Caching a throw would turn one bad
   // response into a minute of failures for every caller.
-  const index = buildNavIndex(rows)
-  cached = { at: now, index }
-  return index
+  const feed = { index: buildNavIndex(rows), funds: buildSupportedFunds(rows) }
+  cached = { at: now, ...feed }
+  return feed
 }
 
 // Exact match on the normalized code, then a unique-suffix fallback so a fund

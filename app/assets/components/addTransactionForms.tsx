@@ -15,11 +15,14 @@ import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
 import { bankReceivedPrefill, displayIsoDate } from './addTransactionModel'
 
+/** The fund select's value for "a fund I have not added yet". */
+export const NEW_FUND_ID = 'new'
+
 const GOLD_PROVIDERS = ['PNJ', 'DOJI', 'SJC', 'Bảo Tín']
 
 export function BuyFundFields({
   funds, selectedFund, fundId, setFundId, amount, setAmount, units, setUnits,
-  setNav, displayNav, navIsCurrent, autoUnits, navNum, compact = false, inputStyle, labelStyle,
+  setNav, displayNav, navIsCurrent, autoUnits, navNum, compact = false, inputStyle, labelStyle, newFundFields,
 }: {
   funds: Fund[]
   selectedFund: Fund | undefined
@@ -38,42 +41,49 @@ export function BuyFundFields({
   compact?: boolean
   inputStyle: React.CSSProperties
   labelStyle: React.CSSProperties
+  /** Given when a fund may be added here; shown while the choice is NEW_FUND_ID (#843). */
+  newFundFields?: React.ReactNode
 }) {
   const t = useTranslations('addTx')
+  const adding = newFundFields != null && fundId === NEW_FUND_ID
+  const navField = useFormField('nav')
   const fundField = useFormField('fund')
   const amountField = useFormField('amount')
   return (
     <>
-      <div>
+      {/* With no fund to choose from, the new fund is the only question. */}
+      {!(adding && funds.length === 0) && <div>
         <label htmlFor={fundField.id} style={labelStyle}>{t('fund')}</label>
         <select
           {...fundField.input}
-          value={selectedFund ? fundId : ''}
+          value={selectedFund || adding ? fundId : ''}
           onChange={(e) => {
             setFundId(e.target.value)
             // Another fund has another price. Naming the fund of a transaction that
             // lost its own keeps the units and price it was recorded with (#820).
-            if (selectedFund) { setUnits(''); setNav('') }
+            if (selectedFund || adding) { setUnits(''); setNav('') }
           }}
           style={{ ...inputStyle }}
         >
           {/* Without this the browser shows the first fund as if it were chosen. */}
-          {funds.length > 0 && !selectedFund && <option value="">{t('fundNone')}</option>}
+          {funds.length > 0 && !selectedFund && !adding && <option value="">{t('fundNone')}</option>}
           {funds.map(f => (
             <option key={f.id} value={f.id}>
               {f.code ? `${f.code} — ` : ''}{f.name}
             </option>
           ))}
           {funds.length === 0 && <option value="">{t('noFunds')}</option>}
+          {newFundFields != null && <option value={NEW_FUND_ID}>{t('fundAdd')}</option>}
         </select>
         {fundField.error}
-        {selectedFund && (
+        {selectedFund && !adding && (
           <div style={{ display: 'flex', gap: 12, margin: '5px 0 0', fontSize: 11, color: 'var(--c-muted)' }}>
             <span>NAV <strong style={{ color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedFund.nav.toLocaleString('vi-VN')} ₫</strong></span>
             {selectedFund.fund_type && <span style={{ textTransform: 'capitalize', color: 'var(--c-muted-2, var(--c-muted))' }}>{selectedFund.fund_type}</span>}
           </div>
         )}
-      </div>
+      </div>}
+      {adding && newFundFields}
       <div style={{ display: 'grid', gridTemplateColumns: compact ? 'minmax(0, 1fr) minmax(0, 1fr)' : '1.3fr 1fr 1fr', gap: 10 }}>
         <div style={compact ? { gridColumn: '1 / -1' } : undefined}>
           <label htmlFor={amountField.id} style={labelStyle}>{t('amount')}</label>
@@ -89,8 +99,9 @@ export function BuyFundFields({
           {amountField.error}
         </div>
         <div>
-          <label style={labelStyle}>{t('nav')}</label>
+          <label htmlFor={navField.id} style={labelStyle}>{t('nav')}</label>
           <DecimalInput
+            {...navField.input}
             data-testid="buy-fund-nav-input"
             value={displayNav}
             onChange={(v) => { setNav(v); setUnits('') }}
@@ -98,6 +109,7 @@ export function BuyFundFields({
             style={inputStyle}
           />
           {navIsCurrent && <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>{t('navCurrent')}</div>}
+          {navField.error}
         </div>
         <div>
           <label style={labelStyle}>{t('units')}</label>

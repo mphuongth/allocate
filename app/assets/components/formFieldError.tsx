@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react'
 
 /** Every input of the transaction form that a refused save can point at. */
 export type TxField =
-  | 'fund' | 'amount' | 'bank' | 'rate' | 'maturity' | 'goldQty' | 'goldPrice'
+  | 'fund' | 'fundCode' | 'fundType' | 'nav' | 'amount' | 'bank' | 'rate' | 'maturity' | 'goldQty' | 'goldPrice'
   | 'holding' | 'sellAmount' | 'received' | 'date'
 
 interface FormError { idPrefix: string; field: TxField | null; message: string }

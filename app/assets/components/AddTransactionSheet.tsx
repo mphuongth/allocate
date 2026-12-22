@@ -11,7 +11,8 @@ import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
-import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker } from './addTransactionForms'
+import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
+import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 
@@ -212,6 +213,9 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const [fundId, setFundId] = useState('')
   const [amount, setAmount] = useState('')
   const [units, setUnits] = useState('')
+  // A fund being added along with this purchase, while fundId is NEW_FUND_ID (#843).
+  const [newFund, setNewFund] = useState<NewFund>(EMPTY_NEW_FUND)
+  const [typingFund, setTypingFund] = useState(false)
   const [nav, setNav] = useState('')  // editable unit price; defaults to the fund's current NAV
 
   // bank fields
@@ -291,6 +295,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         setGoals(goalList)
         setBanks(Array.isArray(banksData) ? banksData : [])
         if (fundList.length > 0 && !fundId && !existing) setFundId(fundList[0].id)
+        // An empty library, not one that failed to load.
+        if (Array.isArray(fundsData?.funds) && fundList.length === 0 && !existing) setFundId(NEW_FUND_ID)
       }).catch(() => {})
     } else {
       const t = setTimeout(() => {
@@ -458,6 +464,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setDate(todayIso())
     setNote('')
     setFundId('')
+    setNewFund(EMPTY_NEW_FUND)
+    setTypingFund(false)
     setAmount('')
     setUnits('')
     setNav('')
@@ -512,7 +520,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
   // Fund buy pricing + all sell-side preview math live in addTransactionModel (#467);
   // destructured back into the same names the summary UI and handleSave read.
-  const selectedFund = funds.find(f => f.id === fundId)
+  const addingFund = fundId === NEW_FUND_ID
+  const selectedFund: Fund | undefined = addingFund && newFund.listedNav != null
+    ? { id: NEW_FUND_ID, name: newFund.code, code: newFund.code, nav: newFund.listedNav }
+    : funds.find(f => f.id === fundId)
   const { navNum, displayNav, navIsCurrent, autoUnits } = computeFundPricing({ nav, amount, units, currentNav: selectedFund?.nav })
 
   const sellHoldings = holdings.filter(h => h.type === assetType)
@@ -554,6 +565,38 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       onSaved?.(summary)
     } catch {
       setError(tc('error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** Creates the fund this purchase is the first of. Null when it was refused, with the reason on screen. */
+  async function createFund(): Promise<string | null> {
+    setSaving(true)
+    try {
+      const res = await fetch('/api/funds', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          // The price list has codes only; the name can be changed on the Funds page.
+          name: newFund.code.trim(), code: newFund.code.trim(), fund_type: newFund.type,
+          // The fund's price is today's; what was paid belongs to the purchase.
+          nav: newFund.listedNav ?? Number(nav), nav_auto_sync: newFund.listedNav != null,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (res.status === 409) setError(t('newFundExists'), 'fundCode')
+        else setError(data.error ?? tc('error'))
+        return null
+      }
+      // It exists from here on: should the purchase fail, a second try must use
+      // this fund instead of creating it again.
+      setFunds((list) => [...list, data])
+      setFundId(data.id)
+      return data.id
+    } catch {
+      setError(tc('error'))
+      return null
     } finally {
       setSaving(false)
     }
@@ -605,10 +648,22 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     // folded part is this month's saving (lib/recurringFold).
     const folds = !!record && asksTarget && recordFolds(record, bookChoice, bankAmount)
 
+    const createsFund = assetType === 'fund' && addingFund
+    if (createsFund) {
+      if (!newFund.code.trim()) { setError(t('fundRequired'), 'fundCode'); return }
+      if (!newFund.type) { setError(t('newFundTypeRequired'), 'fundType'); return }
+    }
+
     // Buy / create a new investment (POST).
     const r = buildBuyPayload(form, folds ? null : prefill?.plan_id ?? null)
     if (!r.ok) { refuse(r.errorKey); return }
+    if (createsFund && !(navNum > 0)) { setError(t('newFundNavRequired'), 'nav'); return }
     if (!date) { refuse('dateRequired'); return }
+    if (createsFund) {
+      const id = await createFund()
+      if (!id) return
+      r.payload.fund_id = id
+    }
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     const summary = assetType === 'bank'
       ? { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null }
@@ -750,6 +805,15 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               displayNav={displayNav} navIsCurrent={navIsCurrent}
               autoUnits={autoUnits} navNum={navNum} compact={!desktop}
               inputStyle={inputStyle} labelStyle={labelStyle}
+              newFundFields={existing ? undefined : (
+                <NewFundFields
+                  value={newFund}
+                  // Another fund has another price.
+                  onChange={(f) => { if (f.listedNav !== newFund.listedNav) { setNav(''); setUnits('') } setNewFund(f) }}
+                  typing={typingFund} setTyping={setTypingFund}
+                  inputStyle={inputStyle} labelStyle={labelStyle}
+                />
+              )}
             />
           )}
 

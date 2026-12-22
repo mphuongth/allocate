@@ -12,6 +12,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
 // the Plan feature today; reused here so Funds sheets behave the same.
 import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import SupportedFundSelect from '@/features/funds/SupportedFundSelect'
 import type { TypeFilter } from '@/features/funds/contracts'
 import { useCloseOnScroll, useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
@@ -249,6 +250,17 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
         <div style={{ padding: '10px 12px', background: 'var(--c-neg-tint)', color: 'var(--c-neg)', fontSize: 13, borderRadius: 8 }}>
           {formError}
         </div>
+      )}
+      {!existing && (
+        <SupportedFundSelect
+          code={code}
+          style={inputStyle}
+          labelStyle={labelStyle}
+          onPick={(f) => {
+            if (!name.trim() || name === code) setName(f.code)
+            setCode(f.code); setNav(String(f.nav)); setAutoSync(true)
+          }}
+        />
       )}
       <div style={{ display: 'grid', gap: 6 }}>
         <label style={labelStyle}>{t('nameLabel')}</label>

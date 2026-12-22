@@ -51,6 +51,9 @@ function Harness({ initial }: { initial: Fund[] }) {
   )
 }
 
+// What was saved. Opening the add form also reads the supported funds (#843).
+const writes = () => vi.mocked(fetch).mock.calls.flatMap(([, init]) => (init?.method ? [init] : []))
+
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) })))
 })
@@ -106,7 +109,7 @@ describe('DesktopFundLibraryView — ETFs', () => {
     await user.click(within(screen.getByTestId('fund-modal')).getByRole('button', { name: 'add' }))
 
     expect(screen.queryByText('priceRequired')).not.toBeInTheDocument()
-    const body = JSON.parse((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string)
+    const body = JSON.parse(writes()[0].body as string)
     expect(body.nav_auto_sync).toBe(true)
     expect(body.nav).toBeUndefined()
   })
@@ -122,7 +125,7 @@ describe('DesktopFundLibraryView — ETFs', () => {
     await user.click(within(screen.getByTestId('fund-modal')).getByRole('button', { name: 'add' }))
 
     expect(screen.getByText('priceRequired')).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(writes()).toEqual([])
   })
 
   it('filters the library down to ETFs', async () => {
@@ -142,7 +145,7 @@ describe('DesktopFundLibraryView — ETFs', () => {
 // The form opens on the price this page loaded, which the nightly refresh may
 // have replaced since. A rename must not put it back and date it as new (#829).
 describe('DesktopFundLibraryView — an edit sends the price only when it was changed', () => {
-  const sent = () => JSON.parse((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string)
+  const sent = () => JSON.parse(writes()[0].body as string)
 
   it('leaves the price out of a rename', async () => {
     render(<Harness initial={[makeFund()]} />)
