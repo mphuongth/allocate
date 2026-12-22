@@ -326,13 +326,12 @@ export function insurancePendingMonths({ plans, excludedPlanIds, overrides, reco
   excludedPlanIds: readonly string[]
   overrides: readonly { plan_id: string; monthly_amount_override_vnd: number }[]
   recorded: readonly InsuranceSavingRow[]
-  member: { annual_payment_vnd: number; last_payment_date: string | null; created_at: string | null }
+  member: { annual_payment_vnd: number; last_payment_date: string | null }
 }): InsurancePendingMonth[] {
-  const addedMonth = member.created_at ? todayIso(new Date(member.created_at)).slice(0, 7) : ''
   const pending: InsurancePendingMonth[] = []
   for (const plan of plans) {
     const month = `${plan.year}-${String(plan.month).padStart(2, '0')}`
-    if (month < addedMonth || !isPlanMonthRealized(plan.year, plan.month) || excludedPlanIds.includes(plan.id)) continue
+    if (!isPlanMonthRealized(plan.year, plan.month) || excludedPlanIds.includes(plan.id)) continue
     const planned = overrides.find((o) => o.plan_id === plan.id)?.monthly_amount_override_vnd
       ?? Math.round(member.annual_payment_vnd / 12)
     const missing = recorded.reduce((left, r) =>

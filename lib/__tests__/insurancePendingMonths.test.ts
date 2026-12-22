@@ -49,9 +49,10 @@ describe('insurancePendingMonths', () => {
     expect(pending({ member: { ...member, last_payment_date: '2026-02-15' } }).map((m) => m.closed)).toEqual([false, true, true])
   })
 
-  it('does not ask about months before the member was added', () => {
-    // Already February in Vietnam.
-    expect(pending({ member: { ...member, created_at: '2026-01-31T20:00:00Z' } }).map((m) => m.month)).toEqual(['2026-03', '2026-02'])
-    expect(pending({ member: { ...member, created_at: null } })).toHaveLength(3)
+  // These counted as saved before money had to be confirmed (#845). Leaving them
+  // out gave their owner no way back to the total they had.
+  it('asks about months planned before the member was added to the app', () => {
+    const addedLate = { ...member, created_at: '2026-03-01T00:00:00Z' }
+    expect(pending({ member: addedLate }).map((m) => m.month)).toEqual(['2026-03', '2026-02', '2026-01'])
   })
 })
