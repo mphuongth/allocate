@@ -4,10 +4,12 @@
 // so each asset's inputs live in a focused component; the sheet keeps the
 // orchestration (state, effects, dir/assetType gating, submit) and passes the
 // relevant state down. Business math stays in addTransactionModel.ts.
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
+import { TYPE_META } from '@/features/funds/fundListModel'
+import type { FundType } from '@/features/funds/contracts'
 import LoadError from './LoadError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
@@ -36,6 +38,7 @@ export function BuyFundFields({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const isVI = useLocale() === 'vi'
   return (
     <>
       <div>
@@ -62,7 +65,7 @@ export function BuyFundFields({
         {selectedFund && (
           <div style={{ display: 'flex', gap: 12, margin: '5px 0 0', fontSize: 11, color: 'var(--c-muted)' }}>
             <span>NAV <strong style={{ color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedFund.nav.toLocaleString('vi-VN')} ₫</strong></span>
-            {selectedFund.fund_type && <span style={{ textTransform: 'capitalize', color: 'var(--c-muted-2, var(--c-muted))' }}>{selectedFund.fund_type}</span>}
+            {selectedFund.fund_type && <span style={{ textTransform: 'capitalize', color: 'var(--c-muted-2, var(--c-muted))' }}>{isVI ? (TYPE_META[selectedFund.fund_type as FundType]?.labelVi ?? selectedFund.fund_type) : selectedFund.fund_type}</span>}
           </div>
         )}
       </div>
@@ -553,7 +556,7 @@ export function SellForm({
                         <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(sellMax).toLocaleString('vi-VN')} ₫</span></span>
                         {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedHolding.currentValue).toLocaleString('vi-VN')} ₫</span></span>}
                         {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t('unitsShort')}</span>}
-                        {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}%/yr</span>}
+                        {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                       </div>
                     </div>
                   </div>

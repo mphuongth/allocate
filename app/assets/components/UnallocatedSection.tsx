@@ -387,8 +387,8 @@ export default function UnallocatedSection({
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {typeLabel}
-                  {item.interestRate != null && ` · ${item.interestRate}%/yr`}
-                  {item.type === 'gold' && item.units != null && ` · ${item.units.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} chi`}
+                  {item.interestRate != null && ` · ${item.interestRate}${t('perYear')}`}
+                  {item.type === 'gold' && item.units != null && ` · ${item.units.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${isVI ? 'chỉ' : 'chi'}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>
               </div>

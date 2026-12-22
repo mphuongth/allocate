@@ -48,7 +48,7 @@ export function goalItemSublabel(item: GoalItem, isVI: boolean): string {
       ? (isVI ? 'Đã gửi tháng này' : 'Deposited this month')
       : (isVI ? 'Đã mua' : 'Recorded')
   }
-  if (item.type === 'fund') return 'Fund'
+  if (item.type === 'fund') return isVI ? 'Quỹ' : 'Fund'
   return item.isRecurring
     ? (isVI ? 'Tiết kiệm định kỳ' : 'Recurring saving')
     : (isVI ? 'Tiết kiệm' : 'Direct saving')

@@ -671,7 +671,7 @@ export default function DesktopPlanningView({
                 value={formatIntVN(incomeVal)}
                 onChange={e => setIncomeVal(parseIntVN(e.target.value))}
                 autoFocus
-                placeholder="e.g. 45.000.000"
+                placeholder={isVI ? 'VD: 45.000.000' : 'e.g. 45.000.000'}
                 className="cn-input tabular"
               />
             </label>

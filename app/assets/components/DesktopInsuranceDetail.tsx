@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
-import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import LogInsurancePaymentModal from './LogInsurancePaymentModal'
 import { TxRowsSkeleton } from './Skeletons'
@@ -302,7 +302,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                   {ins.insuranceName}
                 </div>
                 {ins.coverageType && (
-                  <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1 }}>{ins.coverageType}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1 }}>{relationshipLabel(ins.coverageType, isVi)}</div>
                 )}
                 {due && (
                   <div data-testid="insurance-due-date" style={{ fontSize: 12, marginTop: 1, color: insuranceDueColor(effectiveStatus), fontVariantNumeric: 'tabular-nums' }}>

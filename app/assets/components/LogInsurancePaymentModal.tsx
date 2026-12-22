@@ -9,6 +9,7 @@ import { splitAtPayment } from '@/lib/finance'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
 import PendingButton from '@/components/ui/PendingButton'
+import { relationshipLabel } from './insuranceShared'
 
 interface Props {
   open: boolean
@@ -182,11 +183,11 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ins.insuranceName}</div>
                   {ins.coverageType && (
-                    <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{ins.coverageType}</div>
+                    <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{relationshipLabel(ins.coverageType, isVi)}</div>
                   )}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                  {fmtCompact(ins.annualPremium)}/yr
+                  {fmtCompact(ins.annualPremium)}{isVi ? '/năm' : '/yr'}
                 </div>
               </div>
 

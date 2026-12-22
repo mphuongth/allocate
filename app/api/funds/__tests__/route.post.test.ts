@@ -102,7 +102,7 @@ describe('POST /api/funds — the price the source already knows', () => {
     const res = await POST(makeReq({ name: 'DC Stock', code: 'DCDS', fund_type: 'equity', nav_auto_sync: true }))
 
     expect(res.status).toBe(400)
-    expect((await res.json()).error).toMatch(/price/i)
+    expect(await res.json()).toEqual({ error: expect.stringMatching(/price/i), code: 'price_unavailable' })
     expect(h.captured).toBeNull()
   })
 
