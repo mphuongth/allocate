@@ -117,6 +117,20 @@ describe('PortfolioReport — brand and number format', () => {
   })
 })
 
+// The monthly plan and insurance are in the app but not in the file, so a reader
+// must not take the file for everything (#876).
+describe('PortfolioReport — scope', () => {
+  afterEach(cleanup)
+
+  it('pdf-scope-note', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
+    expect(screen.getByText('Báo cáo này chỉ gồm tài sản và nợ, không gồm bảo hiểm và kế hoạch tháng.')).toBeInTheDocument()
+    cleanup()
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'en' }))
+    expect(screen.getByText('This report covers assets and debts only. It does not include insurance or the monthly plan.')).toBeInTheDocument()
+  })
+})
+
 // A reader who adds the allocation rows up has to land on the current value
 // printed above them (#837). ETFs are funds, so they are in the fund row.
 describe('PortfolioReport — asset allocation', () => {

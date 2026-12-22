@@ -20,6 +20,7 @@ const labels = {
   vi: {
     title: 'Cairn — Báo cáo danh mục',
     generatedOn: 'Ngày tạo',
+    scopeNote: 'Báo cáo này chỉ gồm tài sản và nợ, không gồm bảo hiểm và kế hoạch tháng.',
     netWorthSection: 'Tổng quan tài sản',
     totalInvested: 'Tổng đầu tư',
     currentValue: 'Giá trị hiện tại',
@@ -51,6 +52,7 @@ const labels = {
   en: {
     title: 'Cairn — Portfolio Report',
     generatedOn: 'Generated on',
+    scopeNote: 'This report covers assets and debts only. It does not include insurance or the monthly plan.',
     netWorthSection: 'Net Worth Overview',
     totalInvested: 'Total Invested',
     currentValue: 'Current Value',
@@ -88,6 +90,7 @@ const styles = StyleSheet.create({
   header: { marginBottom: 24 },
   title: { fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
   subtitle: { fontSize: 10, color: '#6b7280' },
+  note: { marginTop: 3 },
   section: { marginBottom: 20 },
   sectionTitle: { fontSize: 12, fontWeight: 'bold', marginBottom: 8, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
@@ -191,6 +194,7 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
         <View style={styles.header}>
           <Text style={styles.title}>{l.title}</Text>
           <Text style={styles.subtitle}>{l.generatedOn}: {generatedDate}</Text>
+          <Text style={[styles.subtitle, styles.note]}>{l.scopeNote}</Text>
         </View>
 
         <View style={styles.section}>
