@@ -134,7 +134,7 @@ export function WithdrawSection({
                       <div style={{ fontSize: 11.5, color: 'var(--c-muted)', marginTop: 1, lineHeight: 1.4 }}>{c.sub}</div>
                     </div>
                     <div style={{ width: 18, height: 18, borderRadius: 9, border: `1.5px solid ${active ? accent : 'var(--c-line-strong)'}`, background: active ? accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {active && <Check size={11} strokeWidth={3} color="#fff" />}
+                      {active && <Check size={11} strokeWidth={3} color="var(--c-card)" />}
                     </div>
                   </button>
                 )

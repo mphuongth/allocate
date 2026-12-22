@@ -13,6 +13,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { DesktopPlanningSkeleton } from './PlanningSkeleton'
 import FixedExpenseManager from './FixedExpenseManager'
+import ChallengeSlot from '@/components/challenge/ChallengeSlot'
 import SavingsChallengeCard from '@/components/challenge/SavingsChallengeCard'
 import RecurringSavingManager from './RecurringSavingManager'
 import AddTransactionSheet, { type EditableTransaction, type PrefillTransaction } from '@/app/assets/components/AddTransactionSheet'
@@ -643,7 +644,10 @@ export default function DesktopPlanningView({
               rather than a line of the budget, so a month with no income entered
               still runs one. */}
           <div style={{ marginTop: 16 }}>
-            <SavingsChallengeCard year={year} month={month} state={challenge} />
+            {/* Below xl the allocation card sits under this one. */}
+            <ChallengeSlot key={`${year}-${month}`} year={year} month={month} state={challenge}>
+              {(state) => <SavingsChallengeCard year={year} month={month} state={state} />}
+            </ChallengeSlot>
           </div>
         </div>
 
@@ -711,7 +715,7 @@ export default function DesktopPlanningView({
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setShowDelete(false)} style={{ ...btnBase, flex: 1, padding: '10px 14px', background: 'transparent', color: 'var(--c-ink)', border: '1px solid var(--c-line)' }}>{isVI ? 'Huỷ' : 'Cancel'}</button>
-              <PendingButton pending={saving} pendingLabel={isVI ? 'Đang xoá...' : 'Deleting...'} icon={<TrashIcon size={14} />} onClick={handleDeletePlan} style={{ ...btnBase, flex: 2, padding: '10px 14px', background: 'var(--c-neg)', color: '#fff' }}>
+              <PendingButton pending={saving} pendingLabel={isVI ? 'Đang xoá...' : 'Deleting...'} icon={<TrashIcon size={14} />} onClick={handleDeletePlan} style={{ ...btnBase, flex: 2, padding: '10px 14px', background: 'var(--c-neg-fill)', color: '#fff' }}>
                 {isVI ? 'Xóa kế hoạch' : 'Delete plan'}
               </PendingButton>
             </div>

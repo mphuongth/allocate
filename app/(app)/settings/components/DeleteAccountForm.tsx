@@ -65,7 +65,7 @@ export default function DeleteAccountForm({ email, idPrefix, deleting, onDelete,
           className="cn-btn"
           style={{
             flex: 2, justifyContent: 'center', minHeight: 44, fontWeight: 600,
-            background: 'var(--c-neg)', borderColor: 'var(--c-neg)', color: '#fff',
+            background: 'var(--c-neg-fill)', borderColor: 'var(--c-neg-fill)', color: '#fff',
           }}
         >
           {t('deleteAccountConfirm')}

@@ -986,7 +986,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           disabled={submitBlocked}
           style={{
             flex: 2, padding: '12px 16px', borderRadius: 10,
-            background: dir === 'sell' ? 'var(--c-neg)' : 'var(--c-btn-primary)', border: 'none',
+            background: dir === 'sell' ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)', border: 'none',
             color: '#fff', fontSize: 14, fontWeight: 600,
             cursor: (saving || submitBlocked) ? 'not-allowed' : 'pointer',
             fontFamily: 'inherit', opacity: (submitBlocked || sellDisabled) ? 0.7 : 1,

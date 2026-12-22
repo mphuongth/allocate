@@ -334,7 +334,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                   borderRadius: 10, border: '1px solid rgba(5,150,105,0.15)',
                 }}>
                   <div style={{
-                    width: 20, height: 20, borderRadius: 10, background: 'var(--c-pos)', color: '#fff',
+                    width: 20, height: 20, borderRadius: 10, background: 'var(--c-pos-fill)', color: '#fff',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                   }}>
                     <Check size={12} strokeWidth={2.6} />
@@ -599,7 +599,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 onClick={handleDelete}
                 style={{
                   flex: 2, padding: '10px 0', fontSize: 13, fontWeight: 600,
-                  background: 'var(--c-neg)', color: '#fff', border: 'none',
+                  background: 'var(--c-neg-fill)', color: '#fff', border: 'none',
                   borderRadius: 10, cursor: deleting ? 'default' : 'pointer',
                   fontFamily: 'inherit',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
@@ -671,7 +671,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 onClick={handleDeleteSavings}
                 style={{
                   flex: 2, padding: '10px 0', fontSize: 13, fontWeight: 600,
-                  background: 'var(--c-neg)', color: '#fff', border: 'none',
+                  background: 'var(--c-neg-fill)', color: '#fff', border: 'none',
                   borderRadius: 10, cursor: deletingEntry ? 'default' : 'pointer',
                   fontFamily: 'inherit',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,

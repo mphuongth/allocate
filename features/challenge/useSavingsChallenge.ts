@@ -27,6 +27,7 @@
 // own request is still the newest one (`stepSeq`).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { rememberChallenge } from './lastSeenChallenge'
 import { challengeMonthState, type ChallengeMonthState } from '@/lib/savingsChallenge'
 
 // Not exported: consumers read it through SavingsChallengeState['challenge'],
@@ -106,6 +107,8 @@ export function useSavingsChallenge(
   // faster than the network answers would otherwise see an older month's
   // response land on top of a newer one.
   const wantedRef = useRef('')
+  // The month the row and days above were read for.
+  const settledRef = useRef('')
   // Which re-price is the newest. A refusal only rolls back while it is still
   // the one the user is waiting on.
   const stepSeq = useRef(0)
@@ -128,6 +131,7 @@ export function useSavingsChallenge(
         })
         .then((body: { challenge: ChallengeRow | null; days: number[] }) => {
           if (cancelled || wantedRef.current !== wanted) return
+          settledRef.current = wanted
           setChallenge(body.challenge ?? null)
           setPendingUnitVnd(null)
           setDays(Array.isArray(body.days) ? body.days : [])
@@ -290,12 +294,21 @@ export function useSavingsChallenge(
   const unitVnd = challenge?.unit_vnd ?? pendingUnitVnd
   // A start still in flight began now, as the row about to come back will say.
   const startedAt = challenge ? challenge.created_at : pendingUnitVnd === null ? null : new Date().toISOString()
+  const view = challengeMonthState({ year, month, unitVnd, checkedDays: days, startedAt })
+
+  // Not a start still in flight, a failed read, or — for the one render after a
+  // month change — the month before.
+  const settled = !loading && !error && pendingUnitVnd === null
+  useEffect(() => {
+    if (settled && settledRef.current === `${year}-${month}`) rememberChallenge(year, month, { challenge, days, view })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- view is rebuilt on every render from the rest
+  }, [settled, year, month, challenge, days])
 
   return {
     challenge,
     unitVnd,
     days,
-    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, startedAt }),
+    view,
     loading,
     error,
     busy,

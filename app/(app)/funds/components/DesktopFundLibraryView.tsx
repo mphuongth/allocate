@@ -138,7 +138,7 @@ function DeleteModal({ open, onClose, fundCode, onConfirm, deleting }: {
               pending={deleting}
               pendingLabel={tc('deleting')}
               onClick={onConfirm}
-              style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg)', color: '#fff', border: 'none', borderRadius: 'var(--r-control)', fontSize: 13, fontWeight: 600, cursor: deleting ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg-fill)', color: '#fff', border: 'none', borderRadius: 'var(--r-control)', fontSize: 13, fontWeight: 600, cursor: deleting ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
               {t('deleteBtn')}
             </PendingButton>
@@ -515,7 +515,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       {/* Toast notifications */}
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 300, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {toasts.map(t => (
-          <div key={t.id} style={{ padding: '8px 16px', borderRadius: 10, background: t.ok ? 'var(--c-pos)' : 'var(--c-neg)', color: '#fff', fontSize: 13, fontWeight: 500, boxShadow: '0 4px 12px rgba(0,0,0,0.15)', animation: 'pop-in 200ms ease' }}>
+          <div key={t.id} style={{ padding: '8px 16px', borderRadius: 10, background: t.ok ? 'var(--c-pos-fill)' : 'var(--c-neg-fill)', color: '#fff', fontSize: 13, fontWeight: 500, boxShadow: '0 4px 12px rgba(0,0,0,0.15)', animation: 'pop-in 200ms ease' }}>
             {t.msg}
           </div>
         ))}
