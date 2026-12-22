@@ -12,15 +12,16 @@ import { useLocale, useTranslations } from 'next-intl'
 const TITLE_ID = 'goal-detail-title'
 import { toast } from 'sonner'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
 import TransactionHistorySheet, { type PurchaseHistoryRow } from './TransactionHistorySheet'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { MaturityResolveSheet } from './MaturityResolveSheet'
-import { GD_COLORS, TypeIcon, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
+import { GD_COLORS, TypeIcon, OverdueBadge, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
-import { computeGoalCalculator, describeHistoryRow, mergedFromLabel } from './goalDetailModel'
+import { computeGoalCalculator, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
 import { fmtTxDate } from './transactionUtils'
@@ -216,8 +217,9 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   // Calculator (shared projection math — #467). `monthly` is parsed here (the
   // input is comma-formatted on this surface) and drives the shared derivation.
   const monthly = Math.max(0, parseFloat(monthlyContrib.replace(/,/g, '')) || 0)
-  const { remaining, monthsLeft, neededPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, monthly)
+  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, monthly)
   const projectedMonths = monthsToGoal ?? 0
+  const isOverdue = isGoalOverdue(goal)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
   // goal's own rate if it has one, else the user's, else the app default; null
@@ -310,6 +312,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 {isVI ? 'Hoàn thành' : 'Completed'} · {Math.round(completion.percentage)}%
               </div>
             )}
+            {isOverdue && <OverdueBadge isVi={isVI} style={{ marginBottom: 8 }} />}
             <p style={{ fontSize: 12, color: 'var(--c-muted)', marginBottom: 4 }}>
               {completion ? (isVI ? 'Giá trị khi hoàn thành' : 'Value at completion') : (isVI ? 'Giá trị hiện tại' : 'Current value')}
             </p>
@@ -360,7 +363,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               {[
                 { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(goal.totalInvested), color: 'var(--c-ink)' },
                 { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
-                { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage), color: goal.profitLossPercentage >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
                   <p style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</p>
@@ -562,7 +565,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
                       {inv.gainPct != null && (
-                        <div style={{ fontSize: 11, color: inv.gainPct >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                           {fmtPct(inv.gainPct)}
                         </div>
                       )}
@@ -611,7 +614,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                   </div>
                   {goal.targetAmount && neededPerMonth > 0 && (
                     <button
-                      onClick={() => setMonthlyContrib(String(Math.round(neededPerMonth)))}
+                      onClick={() => setMonthlyContrib(String(minPerMonth))}
                       style={{
                         flexShrink: 0, padding: '8px 10px',
                         background: 'var(--c-navy-tint)', color: 'var(--c-navy)',
@@ -667,7 +670,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                   </div>
                   <div style={{ fontSize: 12, color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginTop: 6, opacity: 0.85 }}>
                     {isVI ? `Sau ${projectedMonths} tháng` : `In ${projectedMonths} ${projectedMonths === 1 ? 'month' : 'months'}`}
-                    {goal.targetDate && (isOnTrack
+                    {goal.targetDate && !isOverdue && (isOnTrack
                       ? (isVI ? ` · ${monthsLeft - projectedMonths} tháng sớm hơn` : ` · ${monthsLeft - projectedMonths} ${monthsLeft - projectedMonths === 1 ? 'month' : 'months'} early`)
                       : (isVI ? ` · ${projectedMonths - monthsLeft} tháng trễ hạn` : ` · ${projectedMonths - monthsLeft} ${projectedMonths - monthsLeft === 1 ? 'month' : 'months'} late`)
                     )}
@@ -680,8 +683,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden' }}>
                   {[
                     { l: isVI ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining), c: 'var(--c-ink)' },
-                    { l: isVI ? 'Tháng còn lại' : 'Months left', v: String(monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: neededPerMonth > 0 ? fmtCompact(neededPerMonth) : '—', c: 'var(--c-muted)' },
+                    { l: isVI ? 'Tháng còn lại' : 'Months left', v: String(isOverdue ? 0 : monthsLeft), c: 'var(--c-ink)' },
+                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth) : '—', c: 'var(--c-muted)' },
                     { l: isOnTrack ? (isVI ? 'Dư/tháng' : 'Surplus/mo') : (isVI ? 'Thiếu/tháng' : 'Gap/month'), v: neededPerMonth > 0 ? fmtCompact(gap) : '—', c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
                     <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
@@ -804,6 +807,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
           open={finishOpen}
           goalId={goal.goalId}
           goalName={goal.goalName}
+          progressPercentage={goal.progressPercentage}
           rows={invRows}
           onClose={() => setFinishOpen(false)}
           onFinished={() => { onDataChanged(); onClose() }}

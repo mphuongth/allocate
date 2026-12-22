@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import DesktopFundLibraryView from '../DesktopFundLibraryView'
 import type { Fund, Goal } from '../useFundsData'
 import { useFundsBusy } from './helpers/fundsBusy'
+import viMessages from '@/messages/vi.json'
 
 // next-intl → return the key (and append params) so assertions stay language-agnostic.
 vi.mock('next-intl', () => ({
@@ -301,5 +302,50 @@ describe('DesktopFundLibraryView — DCA goal dropdown wiring', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ dca_goal_id: null })
+  })
+})
+
+describe('DesktopFundLibraryView — the DCA amount says what happened to it (#830)', () => {
+  // Leaving the editor blank used to switch DCA straight back off with no word
+  // of why, and a save that worked was just as silent.
+  it('dca-empty-amount-message', async () => {
+    render(<Harness initial={[makeFund({ is_dca: false })]} reload={reload} />)
+
+    // The amount's period is on screen before anything is typed.
+    expect(screen.getByText('colDca')).toBeInTheDocument()
+    expect(viMessages.funds.colDca).toContain('mỗi tháng')
+
+    await userEvent.click(screen.getByLabelText('enableDca'))
+    fireEvent.blur(screen.getByLabelText('dcaAmountLabel'))
+    expect(screen.getByText('toastDcaAmountRequired')).toBeInTheDocument()
+    expect(screen.getByLabelText('enableDca')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByLabelText('enableDca'))
+    await userEvent.type(screen.getByLabelText('dcaAmountLabel'), '3000000')
+    fireEvent.blur(screen.getByLabelText('dcaAmountLabel'))
+    expect(await screen.findByText('toastDcaSaved')).toBeInTheDocument()
+  })
+
+  it('pressing Escape on a just-enabled DCA is a choice, not a mistake to report', async () => {
+    render(<Harness initial={[makeFund({ is_dca: false })]} reload={reload} />)
+
+    await userEvent.click(screen.getByLabelText('enableDca'))
+    fireEvent.keyDown(screen.getByTestId('dca-amount-input-f1'), { key: 'Escape' })
+
+    expect(screen.getByLabelText('enableDca')).toBeInTheDocument()
+    expect(screen.queryByText('toastDcaAmountRequired')).not.toBeInTheDocument()
+  })
+
+  it('does not claim the amount was saved when the save failed', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) })
+    render(<Harness initial={[makeFund({ is_dca: false })]} reload={reload} />)
+
+    await userEvent.click(screen.getByLabelText('enableDca'))
+    await userEvent.type(screen.getByTestId('dca-amount-input-f1'), '3000000')
+    fireEvent.blur(screen.getByTestId('dca-amount-input-f1'))
+
+    expect(await screen.findByText('toastDcaFailed')).toBeInTheDocument()
+    expect(screen.queryByText('toastDcaSaved')).not.toBeInTheDocument()
   })
 })

@@ -84,6 +84,14 @@ export function monthsUntilYm(ym: string, now: Date = new Date()): number {
   return Math.max(1, (y - year) * 12 + (m - month))
 }
 
+// Whether a `YYYY-MM` deadline lies before the business month. The deadline month
+// itself is not past: there is still time in it. `monthsUntilYm` cannot answer
+// this — it floors at 1 — which is how a goal due last January read as having a
+// month left (#825).
+export function isPastYm(ym: string, now: Date = new Date()): boolean {
+  return ym.slice(0, 7) < todayIso(now).slice(0, 7)
+}
+
 // The business day as a Date at *local* midnight, for the date arithmetic that
 // still runs on Date objects (e.g. stepping a premium anniversary forward a
 // year). Only the date parts are meaningful — never read a time off it.

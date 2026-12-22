@@ -39,6 +39,14 @@ function renderPanel(over: Partial<React.ComponentProps<typeof DesktopNetWorthPa
   )
 }
 
+describe('DesktopNetWorthPanel — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral chip', () => {
+    const flat = { netWorth: { ...data.netWorth, overallProfitLoss: -90, overallProfitLossPercentage: -0.001 } } as unknown as DashboardData
+    renderPanel({ data: flat })
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})
+
 describe('DesktopNetWorthPanel', () => {
   it('renders the Net worth label', () => {
     renderPanel()

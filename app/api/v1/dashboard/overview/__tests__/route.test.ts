@@ -280,6 +280,39 @@ describe('GET /api/v1/dashboard/overview — moving a deposit to its fund keeps 
   })
 })
 
+// The price's age comes from when the price was set: a DCA or name edit moves the
+// fund's updated_at without touching its price (#829).
+describe('GET /api/v1/dashboard/overview — fund price age', () => {
+  const PRICED = '2026-01-05T03:00:00.000Z'
+  const EDITED = new Date().toISOString()
+  async function netWorth(fund: Record<string, unknown>) {
+    h.tables.active_investment_transactions = {
+      data: [{
+        transaction_id: 'buy-1', goal_id: null, asset_type: 'fund', transaction_type: 'investment',
+        fund_id: 'f1', funds: { id: 'f1', name: 'Fund One', code: 'F1', nav: 25_000, fund_type: 'equity', ...fund },
+        amount_vnd: 1_000_000, units: 40, unit_price: 25_000, investment_date: '2026-01-05',
+      }],
+      error: null,
+    }
+    const res = await GET()
+    expect(res.status).toBe(200)
+    return (await res.json()).netWorth as { navUpdatedAt: string; navStale: boolean }
+  }
+
+  it('overview-nav-age-ignores-dca-edits', async () => {
+    const d = await netWorth({ updated_at: EDITED, nav_updated_at: PRICED })
+    expect(d.navUpdatedAt).toBe(PRICED)
+    expect(d.navStale).toBe(true)
+  })
+
+  it('uses updated_at while the release is live ahead of its migration', async () => {
+    const d = await netWorth({ updated_at: EDITED })
+    expect(d.navUpdatedAt).toBe(EDITED)
+    // Naming the missing column would fail the whole dashboard.
+    expect(h.selects.active_investment_transactions).not.toContain('nav_updated_at')
+  })
+})
+
 // A purchase made by moving a deposit is priced at the NAV the app knew, flagged
 // units_estimated until the user corrects it. For the week the order takes to
 // fill, the dashboard's "needs attention" card asks for that correction — so
@@ -305,7 +338,7 @@ describe('GET /api/v1/dashboard/overview — purchases whose units are an estima
     const res = await GET()
     expect(res.status).toBe(200)
     expect(h.selects.active_investment_transactions).toContain('units_estimated')
-    expect(h.selects.active_investment_transactions).toMatch(/funds!fund_id\([^)]*code/)
+    expect(h.selects.active_investment_transactions).toMatch(/funds!fund_id\((\*|[^)]*code)/)
     const d = await res.json() as { estimatedPurchases?: unknown[] }
     expect(d.estimatedPurchases).toEqual([{
       transactionId: 'recent', fundId: 'f-e1', fundName: 'VFMVN30 ETF', fundCode: 'E1VFVN30', goalId: 'g1',

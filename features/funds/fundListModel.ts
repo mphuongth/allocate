@@ -53,6 +53,11 @@ export function priceTerm(fundType: string | null | undefined): 'marketPrice' | 
   return fundType === 'etf' ? 'marketPrice' : 'nav'
 }
 
+/** When the fund's price was set; the row's own timestamp where that is unknown. */
+export function priceUpdatedAt(fund: Fund): string {
+  return fund.nav_updated_at ?? fund.updated_at
+}
+
 export interface FundListControls {
   query: string
   typeFilter: TypeFilter

@@ -33,6 +33,8 @@ interface Props {
   open: boolean
   goalId: string
   goalName: string
+  /** How far the goal got; null when it has no target amount. */
+  progressPercentage: number | null
   /** The goal's live holdings, exactly as the holdings tab built them. */
   rows: InvRow[]
   onClose: () => void
@@ -77,7 +79,7 @@ function blockerCopy(code: string, isVI: boolean): string {
   return isVI ? 'Còn một liên kết đang chảy vào mục tiêu này.' : 'Something still feeds this goal.'
 }
 
-export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinished, desktop }: Props) {
+export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, rows, onClose, onFinished, desktop }: Props) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
 
@@ -95,6 +97,7 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState<number | null>(null)
+  const [confirmingBelow, setConfirmingBelow] = useState(false)
   const schedule = useManagedTimeout()
 
   // Closing the success screen early finalizes there and then, instead of
@@ -155,6 +158,7 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
     setSaving(false)
     setError('')
     setDone(null)
+    setConfirmingBelow(false)
   })
 
   useEffect(() => {
@@ -168,6 +172,11 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
   const complete = isFinishPlanComplete(holdings, values)
   const total = totalRealized(holdings, values)
   const blocked = (blockers?.length ?? 0) > 0
+  // The archive says 100% whatever the goal really reached (#650), so a goal
+  // short of its target states the real figure and asks once more (#826).
+  // Capped at 99: 99.7% must not read "only 100%".
+  const belowTarget = progressPercentage !== null && progressPercentage < 100
+  const reachedPct = Math.min(99, Math.round(progressPercentage ?? 0))
 
   async function handleConfirm() {
     if (!complete || blocked || saving) return
@@ -226,6 +235,12 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
     nothing: isVI
       ? 'Mục tiêu này không còn khoản nào — tất toán chỉ lưu trữ mục tiêu.'
       : 'This goal holds nothing left — finishing only archives it.',
+    below: isVI
+      ? `Mục tiêu mới đạt ${reachedPct}% số tiền đặt ra.`
+      : `This goal has reached only ${reachedPct}% of its target.`,
+    belowAsk: isVI ? 'Vẫn tất toán và lưu trữ mục tiêu?' : 'Finish and archive it anyway?',
+    belowSubmit: isVI ? 'Vẫn tất toán' : 'Finish anyway',
+    back: isVI ? 'Quay lại' : 'Back',
     success: isVI ? 'Đã hoàn thành mục tiêu' : 'Goal completed',
   }
 
@@ -346,6 +361,13 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
 
               <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t.archived}</p>
 
+              {belowTarget && (
+                <div data-testid="finish-goal-below-target" role={confirmingBelow ? 'alert' : undefined} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-warn-tint)', color: 'var(--c-warn)', borderRadius: 12, fontSize: 12, lineHeight: 1.5 }}>
+                  <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>{t.below}{confirmingBelow && <strong> {t.belowAsk}</strong>}</span>
+                </div>
+              )}
+
               {!complete && (
                 <div style={{ fontSize: 11, color: 'var(--c-neg)' }}>{t.incomplete}</div>
               )}
@@ -356,8 +378,14 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
               <PendingButton
                 pending={saving}
                 pendingLabel={t.confirming}
-                data-testid="finish-goal-confirm"
-                onClick={handleConfirm}
+                data-testid={confirmingBelow ? 'finish-goal-below-target-submit' : 'finish-goal-confirm'}
+                onClick={(e) => {
+                  if (!belowTarget) { void handleConfirm(); return }
+                  if (!confirmingBelow) { setConfirmingBelow(true); return }
+                  // The second half of a double-click on the first press is not
+                  // an answer to the question it just raised.
+                  if (e.detail < 2) void handleConfirm()
+                }}
                 disabled={!complete}
                 style={{
                   width: '100%', padding: '14px 16px', borderRadius: 12, border: 'none',
@@ -368,8 +396,23 @@ export function FinishGoalSheet({ open, goalId, goalName, rows, onClose, onFinis
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 }}
               >
-                {t.confirm}
+                {confirmingBelow ? t.belowSubmit : t.confirm}
               </PendingButton>
+              {confirmingBelow && (
+                <button
+                  data-testid="finish-goal-below-target-back"
+                  onClick={() => setConfirmingBelow(false)}
+                  disabled={saving}
+                  style={{
+                    width: '100%', padding: '12px 16px', borderRadius: 12,
+                    border: '1px solid var(--c-line)', background: 'var(--c-card)',
+                    color: 'var(--c-ink)', fontSize: 14, fontFamily: 'inherit',
+                    cursor: saving ? 'default' : 'pointer',
+                  }}
+                >
+                  {t.back}
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -862,7 +862,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <Field label={t('pasteFromExcel')}>
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 6 }}>Tháng | Tiền chuyển | (skip) | NAV | CCQ</div>
             <textarea value={importRaw} onChange={(e) => handleImportPaste(e.target.value)} rows={5} className="cn-input tabular" style={{ resize: 'vertical', fontFamily: 'monospace' }}
-              placeholder={'7/2023\t10,000,000\t9,876,543\t23,375.28\t42.78\n8/2023\t10,000,000\t9,876,543\t24,100.00\t40.98'} />
+              placeholder={'7/2023\t10,000,000\t9,876,543\t23,375.28\t422.52\n8/2023\t10,000,000\t9,876,543\t24,100.00\t409.81'} />
           </Field>
 
           {importRows.length > 0 && (
@@ -881,12 +881,20 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                   </thead>
                   <tbody>
                     {importRows.map((r, i) => (
-                      <tr key={i} style={{ borderTop: '1px solid var(--c-line)', background: r.error ? 'var(--c-neg-tint)' : 'var(--c-card)' }}>
-                        <td style={{ padding: '7px 10px', color: 'var(--c-ink)' }}>{r.investment_date || '—'}</td>
-                        <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.amount_vnd) ? '—' : Math.round(r.amount_vnd).toLocaleString('vi-VN')}</td>
-                        <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.unit_price) ? '—' : fmtNav(r.unit_price)}</td>
-                        <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.units) ? '—' : fmtUnits(r.units)}</td>
-                        <td style={{ padding: '7px 10px', textAlign: 'right' }}>{r.error ? <span style={{ color: 'var(--c-neg)', fontSize: 11 }}>{r.error}</span> : <span style={{ color: 'var(--c-pos)' }}>✓</span>}</td>
+                      <tr key={i} data-testid="import-preview-row" style={{ borderTop: '1px solid var(--c-line)', background: r.error === 'header' ? 'var(--c-card-2)' : r.error ? 'var(--c-neg-tint)' : 'var(--c-card)' }}>
+                        {/* A value that could not be read shows what was pasted instead. A row whose
+                            columns can't be told apart shows as one line. */}
+                        {r.error === 'header' || r.error === 'tooFewColumns' ? (
+                          <td colSpan={4} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}</td>
+                        ) : (
+                          <>
+                            <td style={{ padding: '7px 10px', color: 'var(--c-ink)' }}>{r.investment_date || r.cells[0] || '—'}</td>
+                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.amount_vnd) ? r.cells[1] || '—' : Math.round(r.amount_vnd).toLocaleString('vi-VN')}</td>
+                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.unit_price) ? r.cells[3] || '—' : fmtNav(r.unit_price)}</td>
+                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.units) ? r.cells[4] || '—' : fmtUnits(r.units)}</td>
+                          </>
+                        )}
+                        <td style={{ padding: '7px 10px', textAlign: 'right' }}>{r.error ? <span style={{ color: r.error === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11 }}>{t(`importError_${r.error}`)}</span> : <span style={{ color: 'var(--c-pos)' }}>✓</span>}</td>
                       </tr>
                     ))}
                   </tbody>

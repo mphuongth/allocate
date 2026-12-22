@@ -1,3 +1,5 @@
+import { isZeroPct } from './gainTone'
+
 export const fmt = (n: number) => '₫ ' + Math.round(n).toLocaleString('vi-VN')
 
 export const fmtNav = (n: number) =>
@@ -13,7 +15,8 @@ export const fmtGoldUnits = (units: number, isVi: boolean) => {
   return `${u} ${units === 1 ? 'unit' : 'units'}`
 }
 
-export const fmtPct =(n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
+// Signed, except that anything rounding to zero is plain "0.00%".
+export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`
 
 /**
  * Coarse "N ago" for the NAV-updated label under the net-worth figure. Reports

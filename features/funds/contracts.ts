@@ -19,6 +19,12 @@ export type Fund = {
   dca_goal_id: string | null
   created_at: string
   updated_at: string
+  /**
+   * When the price was set, as opposed to when the row was edited (#829). Absent
+   * while a release is live ahead of its migration, and in a list cached before
+   * it — read it through `priceUpdatedAt`.
+   */
+  nav_updated_at?: string
 }
 
 export type Goal = { goal_id: string; goal_name: string }

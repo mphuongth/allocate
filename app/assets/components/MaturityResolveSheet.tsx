@@ -112,7 +112,10 @@ export function MaturityResolveBody({
   // For a book the rate is the blended average (often a long decimal) — round the
   // suggested new rate to 1dp so the field starts clean; a term deposit keeps its
   // exact stored rate.
-  const [rate, setRate] = useState(inv.interestRate != null ? String(isBook ? Math.round(inv.interestRate * 10) / 10 : inv.interestRate) : '')
+  const storedRate = inv.interestRate != null ? String(isBook ? Math.round(inv.interestRate * 10) / 10 : inv.interestRate) : ''
+  // null until the user edits the new-cycle rate by hand; `rate` below derives
+  // the suggestion until then, and their figure stands afterwards.
+  const [rateOverride, setRate] = useState<string | null>(null)
   // The editable lump (change mode). For a book, seed it with the plan TOTAL
   // (Σ principal + Σ interest) — the full payout the collapse would otherwise
   // re-deposit — so a hand-edit starts from the book's real figure, not bare
@@ -310,6 +313,9 @@ export function MaturityResolveBody({
 
   const threshold = resolveRenewThreshold(storedThreshold)
   const currentRateNum = currentRate.trim() === '' ? NaN : Number(currentRate)
+  // The new cycle starts from the rate the user just entered, not the one the
+  // closed cycle earned (#823).
+  const rate = rateOverride ?? (currentRateNum > 0 ? currentRate : storedRate)
   const suggestion = canMoveToFund && currentRateNum > 0 ? suggestMaturityAction(currentRateNum, threshold) : null
   // Preselect what the suggestion says, each time it changes. Choosing another
   // option afterwards is the user's call and sticks until the rate is retyped.
@@ -986,7 +992,7 @@ export function MaturityResolveBody({
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <input type="text" inputMode="decimal" value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} style={moneyInput} />
+                <input data-testid="maturity-rate-input" type="text" inputMode="decimal" value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>
