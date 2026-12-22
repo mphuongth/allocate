@@ -475,7 +475,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         </div>
 
         {/* Tab content */}
-        <div style={{ padding: '12px 16px 80px' }}>
+        <div style={{ padding: '12px 16px calc(112px + var(--tab-lift))' }}>
 
           {/* Investments tab */}
           {activeTab === 'investments' && (

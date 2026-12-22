@@ -66,7 +66,7 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
             />
           </div>
         )}
-        <main className={`flex-1 overflow-y-auto px-4 py-4 pb-[calc(5rem+var(--tab-lift))] md:pb-4${isFullHeightDesktop ? ' md:p-0 md:overflow-hidden md:flex md:flex-col' : ' md:px-6'}`}>
+        <main className={`flex-1 overflow-y-auto px-4 py-4 pb-[calc(112px+var(--tab-lift))] md:pb-4${isFullHeightDesktop ? ' md:p-0 md:overflow-hidden md:flex md:flex-col' : ' md:px-6'}`}>
           {children}
         </main>
       </div>
