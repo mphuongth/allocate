@@ -148,6 +148,29 @@ describe('DownloadReportSheet — actions', () => {
   })
 })
 
+// ─── Stale figures (#814) ───────────────────────────────────────────────────────
+
+describe('DownloadReportSheet — figures being reloaded', () => {
+  it('locks the export while the overview is refreshing', async () => {
+    const onExport = vi.fn().mockResolvedValue(undefined)
+    render(<DownloadReportSheet open data={sampleData} onClose={noop} onExport={onExport} refreshing stale />)
+    const btn = screen.getByTestId('export-report-btn')
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAccessibleName(/updating figures/i)
+    await userEvent.click(btn)
+    expect(onExport).not.toHaveBeenCalled()
+  })
+
+  it('stays locked when the refresh failed, and offers to try again', async () => {
+    const onRefresh = vi.fn()
+    render(<DownloadReportSheet open data={sampleData} onClose={noop} onExport={noop} stale onRefresh={onRefresh} />)
+    expect(screen.getByTestId('export-report-btn')).toBeDisabled()
+    expect(screen.getByText(/out of date/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /try again/i }))
+    expect(onRefresh).toHaveBeenCalled()
+  })
+})
+
 // ─── Success state ─────────────────────────────────────────────────────────────
 
 describe('DownloadReportSheet — success state', () => {

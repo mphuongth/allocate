@@ -9,6 +9,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const h = vi.hoisted(() => ({
   selected: [] as string[],
   updates: [] as { nav: number; ids: string[] }[],
+  patches: [] as Record<string, unknown>[],
+  hasNavUpdatedAt: true,
   funds: [] as unknown[],
   navError: null as Error | null,
   etfPrices: {} as Record<string, number | null>,
@@ -19,13 +21,19 @@ vi.mock('@supabase/supabase-js', () => ({
     from: () => {
       let op = 'select'
       let nav = 0
+      let updateError: unknown = null
       const chain: Record<string, unknown> = {
         select: (cols: string) => { h.selected.push(cols); return chain },
-        update: (patch: { nav: number }) => { op = 'update'; nav = patch.nav; return chain },
+        update: (patch: { nav: number; nav_updated_at?: string }) => {
+          op = 'update'; nav = patch.nav
+          h.patches.push(patch)
+          updateError = patch.nav_updated_at && !h.hasNavUpdatedAt ? { code: 'PGRST204' } : null
+          return chain
+        },
         eq: () => chain,
         in: (_col: string, ids: string[]) => { h.updates.push({ nav, ids }); return chain },
         then: (resolve: (v: unknown) => void) =>
-          resolve(op === 'update' ? { error: null } : { data: h.funds, error: null }),
+          resolve(op === 'update' ? { error: updateError } : { data: h.funds, error: null }),
       }
       return chain
     },
@@ -70,6 +78,8 @@ beforeEach(() => {
   }
   h.selected = []
   h.updates = []
+  h.patches = []
+  h.hasNavUpdatedAt = true
   h.navError = null
   h.etfPrices = { FUEVFVND: 34_380 }
   h.funds = [
@@ -118,5 +128,19 @@ describe('GET /api/cron/refresh-navs — two sources', () => {
     h.funds = []
     expect((await call()).body).toEqual({ updated: 0, failed: 0 })
     expect(h.updates).toEqual([])
+  })
+})
+
+describe('GET /api/cron/refresh-navs — the price age (#829)', () => {
+  it('stamps when the prices were fetched', async () => {
+    await call()
+    expect(h.patches).toHaveLength(2)
+    for (const patch of h.patches) expect(patch.nav_updated_at).toEqual(expect.any(String))
+  })
+
+  it('still updates every price while the database has no nav_updated_at yet', async () => {
+    h.hasNavUpdatedAt = false
+    const { body } = await call()
+    expect(body).toEqual({ updated: 2, failed: 0 })
   })
 })

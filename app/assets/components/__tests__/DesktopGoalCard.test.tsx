@@ -71,3 +71,20 @@ describe('DesktopGoalCard — a finished goal (#650)', () => {
     expect(screen.getByText('50%')).toBeInTheDocument()
   })
 })
+
+describe('DesktopGoalCard — goal-deadline-in-past (#825)', () => {
+  it('marks an unreached goal overdue, but not a finished one', () => {
+    const goal = { ...baseProps.goal, targetDate: '2020-01' }
+    const { rerender } = render(<DesktopGoalCard {...baseProps} goal={goal} />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
+    rerender(<DesktopGoalCard {...baseProps} goal={{ ...goal, completedAt: '2026-08-13T02:00:00Z', completionValue: 1, completionPercentage: 40 }} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+  })
+})
+
+describe('DesktopGoalCard — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral colour', () => {
+    render(<DesktopGoalCard {...baseProps} goal={{ ...baseProps.goal, profitLoss: -90, profitLossPercentage: -0.001 }} />)
+    expect(screen.getByText(/· 0\.00%/)).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

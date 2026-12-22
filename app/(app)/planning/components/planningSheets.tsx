@@ -63,11 +63,12 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 // ─── Salary sheet ─────────────────────────────────────────────────────────────
 
 export function SalarySheet({
-  open, onClose, plan, month, year, onPlanCreated, onRefresh, onToast,
+  open, onClose, plan, suggestedIncome = null, month, year, onPlanCreated, onRefresh, onToast,
 }: {
   open: boolean
   onClose: () => void
   plan: MonthlyPlan | null
+  suggestedIncome?: number | null
   month: number
   year: number
   onPlanCreated: (p: MonthlyPlan) => void
@@ -75,7 +76,11 @@ export function SalarySheet({
   onToast: (msg: string) => void
 }) {
   const isVI = useLocale() === 'vi'
-  const [value, setValue] = useState(plan ? String(plan.salary_vnd) : '')
+  // null = not touched yet: the field shows the plan's income, or for a month
+  // with no plan the last one entered, including one that arrives while open.
+  const [typed, setValue] = useState<string | null>(null)
+  const seed = plan?.salary_vnd ?? suggestedIncome
+  const value = typed ?? (seed ? String(seed) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -83,7 +88,7 @@ export function SalarySheet({
   // from cache and refetches in the background, so the sheet can be opened on a
   // cached salary and have the server's land underneath it. Re-seeding then is
   // what stops a save writing the stale number back.
-  useResetOnOpen(open, () => setValue(plan ? String(plan.salary_vnd) : ''), plan)
+  useResetOnOpen(open, () => setValue(null), plan)
 
   async function handleSave() {
     const num = Number(value)

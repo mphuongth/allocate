@@ -117,8 +117,9 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
       }
       onToast?.(editing ? (isVI ? 'Đã cập nhật chi phí' : 'Expense updated') : (isVI ? 'Đã thêm chi phí' : 'Expense added'))
       setMode('list')
-      await fetchList()
+      // Before the reload: the write has landed even if re-reading the list fails.
       onChange()
+      await fetchList()
     } catch {
       setFormError(tc('error'))
     } finally {
@@ -133,8 +134,8 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
       if (res?.ok) {
         setConfirmDelete(null)
         onToast?.(t('deleted'))
-        await fetchList()
         onChange()
+        await fetchList()
       } else {
         toast.error(isVI ? 'Không thể xoá, vui lòng thử lại' : "Couldn't delete — please try again")
       }

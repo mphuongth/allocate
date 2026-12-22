@@ -54,6 +54,7 @@ vi.mock('@/lib/supabase-server', () => {
       // not a destination next month's savings can be planned into.
       is: () => chain,
       order: () => chain,
+      limit: () => chain,
       in: () => chain,
       maybeSingle: async () => ({ data: h.plan, error: h.planError }),
       then: (resolve: (v: unknown) => void) => resolve(resolveList()),

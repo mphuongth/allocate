@@ -9,8 +9,8 @@ import { useTranslations } from 'next-intl'
 //     relDate() called it in the render body → lint error + non-deterministic).
 //   • the label stays steady across parent re-renders: previously every render
 //     recomputed the bucket with a newer Date.now(), so the "Updated Xm ago"
-//     line drifted even though updated_at was unchanged.
-// `isoStr` is required (callers gate on `fund.updated_at` before rendering).
+//     line drifted even though the timestamp was unchanged.
+// `isoStr` is required (callers gate on `priceUpdatedAt(fund)` before rendering).
 // Translation (t) is applied in render from the stored bucket, so the effect's
 // only dependency is `isoStr` — `t`'s identity is NOT in the dep list (next-intl
 // and the test mock both return a fresh function per render, which would otherwise

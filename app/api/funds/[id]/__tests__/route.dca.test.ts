@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   // The fund as stored, read before the write so the fund-code check can tell a
   // real pricing change from a DCA edit that merely echoes the current flag.
-  previous: { code: 'VFMVF1', nav_auto_sync: false } as { code: string; nav_auto_sync: boolean } | null,
+  previous: { code: 'VFMVF1', nav_auto_sync: false } as { code: string; nav_auto_sync: boolean; nav?: number } | null,
   priceable: true as boolean | null,
 }))
 
@@ -166,5 +166,23 @@ describe('PUT /api/funds/[id] — the fund-code check guards a transition, not a
     expect(res.status).toBe(400)
     expect((await res.json()).error).toMatch(/MYSTERY/)
     expect(h.captured).toBeNull()
+  })
+})
+
+describe('PUT /api/funds/[id] — a DCA edit without a price keeps the stored one (#829)', () => {
+  const { nav: _nav, ...noNav } = baseBody
+
+  it('does not write nav on a regular update', async () => {
+    const res = await PUT(makeReq({ ...noNav, is_dca: true, dca_monthly_amount_vnd: 2_000_000 }), ctx)
+    expect(res.status).toBe(200)
+    expect(h.captured).not.toHaveProperty('nav')
+  })
+
+  // The RPC has no "unchanged" for the price, so the route supplies the stored one.
+  it('passes the stored price to the disable RPC', async () => {
+    h.previous = { code: 'VFMVF1', nav_auto_sync: true, nav: 40_000 }
+    const res = await PUT(makeReq({ ...noNav, is_dca: false }), ctx)
+    expect(res.status).toBe(200)
+    expect(h.rpcCalls[0].args.p_nav).toBe(40_000)
   })
 })

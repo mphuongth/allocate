@@ -55,7 +55,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // update below already scopes by id + user_id and reports a missing row.
   const { data: previous } = await supabase
     .from('funds')
-    .select('code, nav_auto_sync')
+    .select('code, nav_auto_sync, nav')
     .eq('id', id)
     .eq('user_id', user.id)
     .maybeSingle()
@@ -84,7 +84,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           p_name: update.name,
           p_code: update.code,
           p_fund_type: update.fund_type,
-          p_nav: update.nav,
+          // The RPC always writes a price, so "not sent" has to be spelled out as
+          // the stored one.
+          p_nav: update.nav ?? previous?.nav ?? null,
           // undefined when the caller didn't send the flag; the RPC coalesces a
           // null back to the stored value rather than switching sync off.
           p_nav_auto_sync: update.nav_auto_sync ?? null,

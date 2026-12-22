@@ -138,3 +138,29 @@ describe('DesktopFundLibraryView — ETFs', () => {
     expect(screen.queryByText('VFMVF1')).not.toBeInTheDocument()
   })
 })
+
+// The form opens on the price this page loaded, which the nightly refresh may
+// have replaced since. A rename must not put it back and date it as new (#829).
+describe('DesktopFundLibraryView — an edit sends the price only when it was changed', () => {
+  const sent = () => JSON.parse((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string)
+
+  it('leaves the price out of a rename', async () => {
+    render(<Harness initial={[makeFund()]} />)
+    await userEvent.click(screen.getByTestId('fund-edit-btn'))
+    await userEvent.type(screen.getByPlaceholderText('namePlaceholder'), ' renamed')
+    await userEvent.click(screen.getByRole('button', { name: 'saveBtn' }))
+
+    expect(sent()).not.toHaveProperty('nav')
+  })
+
+  it('sends a price the user typed', async () => {
+    render(<Harness initial={[makeFund()]} />)
+    await userEvent.click(screen.getByTestId('fund-edit-btn'))
+    const price = screen.getByPlaceholderText('navPlaceholder')
+    await userEvent.clear(price)
+    await userEvent.type(price, '40000')
+    await userEvent.click(screen.getByRole('button', { name: 'saveBtn' }))
+
+    expect(sent().nav).toBe(40000)
+  })
+})

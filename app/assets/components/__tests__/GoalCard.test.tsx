@@ -122,3 +122,23 @@ describe('GoalCard — a finished goal (#650)', () => {
     expect(screen.queryByTestId('goal-completed-badge')).not.toBeInTheDocument()
   })
 })
+
+describe('GoalCard — goal-deadline-in-past (#825)', () => {
+  it('marks an unreached goal overdue, and only that', () => {
+    const { rerender } = render(<GoalCard {...baseProps} targetDate="2020-01" />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
+    rerender(<GoalCard {...baseProps} targetDate="2020-01" locale="vi" />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Quá hạn')
+    rerender(<GoalCard {...baseProps} targetDate="2020-01" progressPercentage={100} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+    rerender(<GoalCard {...baseProps} targetDate={null} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+  })
+})
+
+describe('GoalCard — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral colour', () => {
+    render(<GoalCard {...baseProps} profitLoss={-90} profitLossPercentage={-0.001} />)
+    expect(screen.getByText(/· 0\.00%/)).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

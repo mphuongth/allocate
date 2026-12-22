@@ -2,6 +2,7 @@
 
 import { ArrowDownToLine } from 'lucide-react'
 import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
@@ -33,6 +34,8 @@ interface Props {
   // History + range owned by the parent so the range persists across the
   // desktop↔mobile breakpoint switch (#5).
   history?: ChartPoint[]
+  /** The history has not answered yet, so too few points is not "no data". */
+  historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
 }
@@ -54,7 +57,7 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
   )
 }
 
-export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], timeRange = '1Y', onRangeChange }: Props) {
+export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], historyLoading = false, timeRange = '1Y', onRangeChange }: Props) {
   const { netWorth } = data
   const isPos = netWorth.overallProfitLoss >= 0
   const isVi = locale === 'vi'
@@ -107,8 +110,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           <span style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
             padding: '3px 7px', borderRadius: 999, fontSize: 11, fontWeight: 600,
-            background: isPos ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-            color: isPos ? 'var(--c-pos)' : 'var(--c-neg)',
+            ...gainTone(netWorth.overallProfitLossPercentage),
           }}>
             {fmtPct(netWorth.overallProfitLossPercentage)}
           </span>
@@ -125,7 +127,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           {history.length > 1
             ? <Sparkline data={history} positive={isPos} height={SPARKLINE_HEIGHT} />
             : <div style={{ height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{isVi ? 'Không có dữ liệu' : 'No history yet'}</span>
+                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{historyLoading ? (isVi ? 'Đang tải…' : 'Loading…') : (isVi ? 'Không có dữ liệu' : 'No history yet')}</span>
               </div>
           }
         </div>

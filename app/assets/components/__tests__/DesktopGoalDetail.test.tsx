@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DesktopGoalDetail from '../DesktopGoalDetail'
+import { DeleteGoalConfirmSheet } from '../goalDetailDialogs'
 import type { GoalData } from '@/features/dashboard/contracts'
 import { businessYearMonth } from '@/lib/dates'
 
@@ -9,7 +10,8 @@ const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: toastErrorMock, success: vi.fn() } }))
 // The desktop sell/withdraw flow now renders the shared SellWithdrawSheet, which
 // reads useLocale() — provide the same intl mock its own tests use (#467).
-vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }))
+const { localeRef } = vi.hoisted(() => ({ localeRef: { current: 'en' } }))
+vi.mock('next-intl', () => ({ useLocale: () => localeRef.current, useTranslations: () => (key: string) => key }))
 
 const mockGoal: GoalData = {
   goalId: 'goal-1',
@@ -730,5 +732,110 @@ describe('DesktopGoalDetail — History names the fund', () => {
 
     await waitFor(() => expect(screen.getByText('DCDS')).toBeInTheDocument())
     expect(screen.queryByText('Investment')).not.toBeInTheDocument()
+  })
+})
+
+describe('DesktopGoalDetail — the Min button (#816)', () => {
+  it('goal-minimum-rounds-up: paying exactly the minimum reaches the goal on time', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    // 42,639,014₫ short over 12 months = 3,553,251.17₫ a month. Rounded to the
+    // nearest đồng that is 2₫ short of the target, i.e. a 13th month.
+    const { year, month } = businessYearMonth()
+    const goal: GoalData = {
+      ...mockGoal, targetAmount: 60_000_000, currentValue: 17_360_986,
+      targetDate: `${year + 1}-${String(month).padStart(2, '0')}`,
+    }
+    render(<DesktopGoalDetail {...baseProps} goal={goal} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+
+    expect(screen.getByPlaceholderText('0')).toHaveValue('3.554.000')
+    expect(await screen.findByText(/In 12 months/)).toBeInTheDocument()
+    expect(screen.queryByText(/late/)).not.toBeInTheDocument()
+  })
+})
+
+describe('DesktopGoalDetail — goal-deadline-in-past (#825)', () => {
+  const overdue: GoalData = { ...mockGoal, targetDate: '2020-01' }
+  let patches: Record<string, unknown>[]
+  beforeEach(() => {
+    patches = []
+    global.fetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') patches.push(JSON.parse(init.body as string))
+      return Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) })
+    })
+  })
+
+  async function openEdit() {
+    const { container } = render(<DesktopGoalDetail {...baseProps} goal={overdue} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Goal options' }))
+    await userEvent.click(await screen.findByText('Edit goal'))
+    return waitFor(() => {
+      const el = container.querySelector('input[type="month"]')
+      if (!el) throw new Error('date input not mounted yet')
+      return el as HTMLInputElement
+    })
+  }
+
+  it('marks an unreached goal overdue', () => {
+    render(<DesktopGoalDetail {...baseProps} goal={overdue} />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
+  })
+
+  it('refuses a new deadline in the past without sending it', async () => {
+    fireEvent.change(await openEdit(), { target: { value: '2020-02' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByText("Target date can't be in the past")).toBeInTheDocument()
+    expect(patches).toEqual([])
+  })
+
+  it('still renames an overdue goal whose deadline is left alone', async () => {
+    await openEdit()
+    const name = screen.getByDisplayValue('House Fund')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Renamed')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0]).toMatchObject({ goal_name: 'Renamed', target_date: '2020-01-01' })
+  })
+})
+
+describe('DesktopGoalDetail — what deleting a goal does to its assets (#828)', () => {
+  it('goal-delete-keeps-assets-copy: says the assets are kept, in both languages and on both surfaces', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    const copy = {
+      vi: 'Mục tiêu "House Fund" sẽ bị xoá vĩnh viễn. Tài sản trong mục tiêu được giữ lại và chuyển về “Chưa phân bổ”.',
+      en: '"House Fund" will be permanently deleted. Its assets are kept and move to “Unallocated”.',
+    }
+    for (const locale of ['vi', 'en'] as const) {
+      localeRef.current = locale
+      const desktop = render(<DesktopGoalDetail {...baseProps} locale={locale} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Goal options' }))
+      await userEvent.click(await screen.findByTestId('goal-delete-action'))
+      expect(await screen.findByText(copy[locale])).toBeInTheDocument()
+      expect(screen.queryByText(/liên kết đầu tư|linked investments/)).not.toBeInTheDocument()
+      desktop.unmount()
+
+      const mobile = render(
+        <DeleteGoalConfirmSheet open goalName="House Fund" isDeleting={false} onCancel={vi.fn()} onConfirm={vi.fn()} />,
+      )
+      expect(screen.getByText(copy[locale])).toBeInTheDocument()
+      mobile.unmount()
+    }
+    localeRef.current = 'en'
+  })
+})
+
+describe('DesktopGoalDetail — a return that rounds to zero (#833)', () => {
+  it('zero-percent-has-no-sign: reads 0.00% in a neutral colour', () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    render(<DesktopGoalDetail {...baseProps} goal={{ ...mockGoal, funds: [], profitLoss: -90, profitLossPercentage: -0.001 }} />)
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
   })
 })
