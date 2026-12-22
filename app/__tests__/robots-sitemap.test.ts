@@ -4,9 +4,9 @@ import sitemap from '../sitemap'
 import { SITE_URL } from '@/lib/seo'
 
 // The app had neither file, and the two URLs answered 307 → /auth/login (see the matcher
-// tests in lib/__tests__/seo.test.ts). Only the landing page is publicly reachable —
-// everything else redirects to login — so the crawl surface is deliberately tiny, and
-// saying so explicitly keeps crawlers off routes that can only ever answer a redirect.
+// tests in lib/__tests__/seo.test.ts). Only the landing page and the legal
+// pages are publicly reachable — everything else redirects to login — so the crawl surface
+// is deliberately tiny, and saying so explicitly keeps crawlers off routes that can only ever answer a redirect.
 
 describe('robots.txt', () => {
   const rules = Array.isArray(robots().rules) ? robots().rules as Array<{ userAgent?: string; allow?: string | string[]; disallow?: string | string[] }> : [robots().rules as { allow?: string | string[]; disallow?: string | string[] }]
@@ -41,7 +41,7 @@ describe('sitemap.xml', () => {
   it('lists only what a crawler can actually fetch', () => {
     // Every other route redirects to /auth/login, so advertising them would just feed
     // Search Console a pile of redirect warnings.
-    expect(sitemap()).toHaveLength(1)
+    expect(sitemap().map(e => e.url)).toEqual(['/', '/privacy', '/terms'].map(path => `${SITE_URL}${path}`))
   })
 
   it('offers both language variants of the landing page', () => {

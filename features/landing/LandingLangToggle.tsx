@@ -16,7 +16,7 @@ export function LandingLangToggle() {
   }
 
   return (
-    <div style={{
+    <div className="lp-lang-toggle" style={{
       display: 'flex', alignItems: 'center',
       background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)',
       borderRadius: 8, overflow: 'hidden', marginRight: 4,

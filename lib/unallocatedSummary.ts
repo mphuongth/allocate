@@ -1,4 +1,5 @@
 import type { DashboardData, FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
+import { assetTypeName } from '@/lib/assetTypeName'
 
 /** One unallocated holding, already valued — a fund position or a non-fund tranche. */
 export interface UnallocatedHolding {
@@ -8,6 +9,10 @@ export interface UnallocatedHolding {
   currentValue: number
   profitLoss: number
   profitLossPercentage: number
+  /** A fund position's size and price. */
+  fund?: { units: number; nav: number }
+  /** A bank deposit's terms, as far as the user entered them. */
+  deposit?: { interestRate: number | null; expiryDate: string | null }
 }
 
 export interface UnallocatedSummary {
@@ -33,17 +38,14 @@ export function fundHolding(f: FundBreakdownItem): UnallocatedHolding {
     currentValue: f.currentValue,
     profitLoss,
     profitLossPercentage: pct(profitLoss, f.costBasis),
+    fund: { units: f.quantity, nav: f.currentNAV },
   }
 }
 
-// Same naming rule the dashboard's sell sheet uses (nonFundToSellItem): the
-// user's own note if there is one, otherwise a localised type name — without
-// the locale a Vietnamese report printed the raw English "Bank deposit".
+// The rule the transaction list uses: the user's own note if there is one,
+// otherwise the app's name for the type.
 function nonFundName(it: NonFundUnallocatedItem, isVi: boolean): string {
-  if (it.notes) return it.notes
-  if (it.type === 'bank') return isVi ? 'Tiền gửi' : 'Bank deposit'
-  if (it.type === 'gold') return isVi ? 'Vàng' : 'Gold'
-  return it.type
+  return it.notes || assetTypeName(it.type, isVi)
 }
 
 export function nonFundHolding(it: NonFundUnallocatedItem, isVi: boolean): UnallocatedHolding {
@@ -55,6 +57,7 @@ export function nonFundHolding(it: NonFundUnallocatedItem, isVi: boolean): Unall
     currentValue: it.currentValue,
     profitLoss,
     profitLossPercentage: pct(profitLoss, it.amount),
+    ...(it.type === 'bank' && { deposit: { interestRate: it.interestRate, expiryDate: it.expiryDate } }),
   }
 }
 

@@ -22,12 +22,17 @@
 // here instead, so the user meets the rule as a shape on screen rather than as
 // an error toast.
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Check, Lock } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeTotalVnd } from '@/lib/savingsChallenge'
+import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeSchedule, challengeTotalVnd } from '@/lib/savingsChallenge'
+import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
+
+// The ₫ and its number stay on one line.
+const money = (n: number) => fmt(n).replace(' ', '\u00a0')
+const moneyShort = (n: number) => fmtCompact(n).replace(' ', '\u00a0')
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--c-card)',
@@ -80,8 +85,9 @@ export default function SavingsChallengeCard({
       <section style={cardStyle}>
         <Header title={t('title')} subtitle={view.isCurrentMonth ? t('pickPrompt') : t('monthClosedEmpty')} />
         {view.isCurrentMonth && (
-          <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} t={t} />
+          <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} fromDay={view.today ?? 1} t={t} />
         )}
+        {view.isCurrentMonth && <TrackerNote t={t} />}
       </section>
     )
   }
@@ -94,38 +100,39 @@ export default function SavingsChallengeCard({
 
   return (
     <section style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 12px' }}>
         <Header
           title={t('title')}
-          subtitle={t('stepOf', {
-            step: fmt(unitVnd),
-            total: fmt(challengeTotalVnd(year, month, unitVnd)),
-          })}
+          subtitle={view.startDay > 1
+            ? t('stepOfFrom', { step: money(unitVnd), day: view.startDay })
+            : t('stepOf', { step: money(unitVnd), total: money(view.targetVnd) })}
         />
-        {canEditStep ? (
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-            <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
-              {t('changeStep')}
-            </button>
+        {confirmed && view.isCurrentMonth && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {canEditStep ? (
+              <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
+                {t('changeStep')}
+              </button>
+            ) : (
+              // The lock is the feature, so it is stated rather than implied by a
+              // missing button.
+              <span
+                data-testid="challenge-lock"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
+                  fontSize: 11.5, color: 'var(--c-muted)', border: '1px solid var(--c-line)',
+                  borderRadius: 999, padding: '4px 9px',
+                }}
+              >
+                <Lock size={11} strokeWidth={2.2} />
+                {t('locked')}
+              </span>
+            )}
             <button onClick={() => setConfirmingCancel(true)} disabled={busy} style={ghost}>
               {t('cancelChallenge')}
             </button>
           </div>
-        ) : confirmed && view.isCurrentMonth ? (
-          // The lock is the feature, so it is stated rather than implied by two
-          // missing buttons.
-          <span
-            data-testid="challenge-lock"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
-              fontSize: 11.5, color: 'var(--c-muted)', border: '1px solid var(--c-line)',
-              borderRadius: 999, padding: '4px 9px',
-            }}
-          >
-            <Lock size={11} strokeWidth={2.2} />
-            {t('locked')}
-          </span>
-        ) : null}
+        )}
       </div>
 
       {picking && canEditStep && (
@@ -134,6 +141,7 @@ export default function SavingsChallengeCard({
           current={unitVnd}
           year={year}
           month={month}
+          fromDay={view.startDay}
           t={t}
           // Closed on the press, not on the answer: the new step is already on
           // screen by then, and holding the picker open over a round trip is
@@ -142,23 +150,32 @@ export default function SavingsChallengeCard({
         />
       )}
 
-      {confirmingCancel && canEditStep && (
-        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: 'var(--c-card-2)' }}>
-          <p style={{ margin: '0 0 10px', fontSize: 13 }}>{t('confirmCancel')}</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setConfirmingCancel(false)} style={ghost}>{t('keep')}</button>
-            <button
-              onClick={async () => { if (await state.abandon()) setConfirmingCancel(false) }}
-              disabled={busy}
-              style={{ ...ghost, color: 'var(--c-danger, #c0392b)' }}
-            >
-              {t('cancelChallenge')}
-            </button>
-          </div>
-        </div>
+      {confirmingCancel && confirmed && view.isCurrentMonth && (
+        <DeleteConfirm
+          variant="modal"
+          testIdPrefix="challenge"
+          title={t('confirmCancelTitle')}
+          description={view.checkedCount > 0
+            ? t('confirmCancelTicked', { count: view.checkedCount, amount: money(view.savedVnd) })
+            : t('confirmCancel')}
+          cancelLabel={t('keep')}
+          confirmLabel={t('cancelChallenge')}
+          deletingLabel={t('cancelling')}
+          deleting={busy}
+          onCancel={() => setConfirmingCancel(false)}
+          // Closed on a failure too: the hook reports it and reads the month again.
+          onConfirm={async () => { await state.abandon(); setConfirmingCancel(false); setPicking(false) }}
+        />
       )}
 
       <Progress view={view} t={t} />
+      <TrackerNote t={t} />
+
+      {view.startDay > 1 && (
+        <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
+          {t('startNote', { day: view.startDay })}
+        </p>
+      )}
 
       {/* Last month, still open for a few days: say until when, so the grace
           reads as a deadline to catch up by rather than as the month never
@@ -210,7 +227,7 @@ export default function SavingsChallengeCard({
               }}
             >
               <span style={{ fontSize: 10.5, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
-              <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{fmtCompact(amountVnd)}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{moneyShort(amountVnd)}</span>
               {ticked && (
                 <Check
                   size={11}
@@ -236,6 +253,11 @@ function Header({ title, subtitle }: { title: string; subtitle: string }) {
   )
 }
 
+// Said on the card because the total looks like a balance, and is not one.
+function TrackerNote({ t }: { t: ReturnType<typeof useTranslations<'challenge'>> }) {
+  return <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('trackerNote')}</p>
+}
+
 function Progress({
   view, t,
 }: {
@@ -245,9 +267,9 @@ function Progress({
   return (
     <div style={{ marginTop: 14 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ fontSize: 17, fontWeight: 700 }}>{fmt(view.savedVnd)}</strong>
+        <strong style={{ fontSize: 17, fontWeight: 700 }}>{money(view.savedVnd)}</strong>
         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>
-          {t('ofTarget', { target: fmt(view.targetVnd), done: view.checkedCount, days: view.totalDays })}
+          {t('ofTarget', { target: money(view.targetVnd), done: view.checkedCount, days: view.totalDays })}
         </span>
       </div>
       <div
@@ -268,67 +290,83 @@ function Progress({
           challengeMonthState. Telling someone on the 2nd that they are 400k
           behind is both untrue and the fastest way to make them stop. */}
       <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn, #b7791f)' : 'var(--c-muted)' }}>
-        {view.behindVnd > 0 ? t('behind', { amount: fmt(view.behindVnd) }) : t('onTrack')}
+        {view.behindVnd > 0 ? t('behind', { amount: money(view.behindVnd) }) : t('onTrack')}
       </p>
     </div>
   )
 }
 
 function StepChoices({
-  busy, current, year, month, t, onPick,
+  busy, current, year, month, fromDay, t, onPick,
 }: {
   busy: boolean
   current?: number
   year: number
   month: number
+  /** The first day the pick counts from — a month joined late is worth less. */
+  fromDay: number
   t: ReturnType<typeof useTranslations<'challenge'>>
   onPick: (unitVnd: number) => void
 }) {
+  const id = useId()
   return (
-    <div
-      role="group"
-      aria-label={t('pickPrompt')}
-      style={{
-        marginTop: 12,
-        display: 'grid',
-        // Ten options rather than three, so they size themselves the way the day
-        // grid does — four or five to a row on a phone, all ten across on a
-        // desktop panel — instead of a fixed column count that would squeeze the
-        // month total out of the narrow case.
-        gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))',
-        gap: 8,
-      }}
-    >
-      {CHALLENGE_UNITS_VND.map(unitVnd => {
-        // The month's real total, not a generic one: it is what actually differs
-        // between a 28-day February and a 31-day October, and it is the figure
-        // the choice really turns on — 1,000 a step and 10,000 a step are two
-        // orders of magnitude apart by the end of the month.
-        const total = challengeTotalVnd(year, month, unitVnd)
-        const chosen = unitVnd === current
-        return (
-          <button
-            key={unitVnd}
-            type="button"
-            disabled={busy || chosen}
-            aria-current={chosen}
-            aria-label={t('stepLabel', { step: fmt(unitVnd), total: fmt(total) })}
-            onClick={() => onPick(unitVnd)}
-            style={{
-              padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
-              border: `1px solid ${chosen ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-              background: chosen ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
-              color: 'var(--c-ink)', fontFamily: 'inherit',
-            }}
-          >
-            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fmt(unitVnd)}</span>
-            <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
-              {t('stepTotal', { total: fmtCompact(total) })}
-            </span>
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('stepExplain')}</p>
+      <div
+        role="group"
+        aria-label={t('pickPrompt')}
+        style={{
+          marginTop: 12,
+          display: 'grid',
+          // Ten options rather than three, so they size themselves the way the day
+          // grid does — two or three to a row on a phone, more on a desktop panel —
+          // instead of a fixed column count that would squeeze the month total out
+          // of the narrow case.
+          gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))',
+          gap: 8,
+        }}
+      >
+        {CHALLENGE_UNITS_VND.map(unitVnd => {
+          // The month's real total, not a generic one: it is what actually differs
+          // between a 28-day February and a 31-day October, and it is the figure
+          // the choice really turns on — 1,000 a step and 10,000 a step are two
+          // orders of magnitude apart by the end of the month.
+          const total = challengeTotalVnd(year, month, unitVnd, fromDay)
+          const chosen = unitVnd === current
+          const firstDays = challengeSchedule(year, month, unitVnd).slice(fromDay - 1, fromDay + 2)
+          const lastDay = firstDays[firstDays.length - 1].day
+          const firstDaysText = t('stepFirstDays', {
+            days: lastDay > fromDay ? `${fromDay}–${lastDay}` : fromDay,
+            amounts: firstDays.map(d => fmtCompact(d.amountVnd).replace(' ₫', '')).join(',\u00a0'),
+          })
+          return (
+            <button
+              key={unitVnd}
+              type="button"
+              disabled={busy || chosen}
+              aria-current={chosen}
+              aria-describedby={`${id}-${unitVnd}`}
+              aria-label={t(fromDay > 1 ? 'stepLabelFrom' : 'stepLabel', { step: fmt(unitVnd), total: fmt(total), day: fromDay })}
+              onClick={() => onPick(unitVnd)}
+              style={{
+                padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
+                border: `1px solid ${chosen ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
+                background: chosen ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
+                color: 'var(--c-ink)', fontFamily: 'inherit',
+              }}
+            >
+              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{money(unitVnd)}</span>
+              <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
+                {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: moneyShort(total), day: fromDay })}
+              </span>
+              <span id={`${id}-${unitVnd}`} style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
+                {firstDaysText}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }
 

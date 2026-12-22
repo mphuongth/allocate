@@ -49,10 +49,10 @@ describe('ChallengeSlot around the month view', () => {
   it('holds the step picker’s height for a month last seen without a challenge', () => {
     rememberChallenge(YEAR, MONTH, none())
     const { rerender, container } = render(slot(loading()))
-    const held = reserved()!.firstElementChild!.innerHTML
+    const held = reserved()!.firstElementChild!.textContent
     rerender(slot(none()))
     expect(reserved()).not.toBeInTheDocument()
-    expect(container.innerHTML).toBe(held)
+    expect(container.textContent).toBe(held)
   })
 
   it('hydrates without a mismatch when the browser remembers a month the server cannot', async () => {

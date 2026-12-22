@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { monthRangeLabel, toMonthInput } from '../planningManagerShell'
 import EffectiveMonthFields from '../EffectiveMonthFields'
-import PlanningDeleteConfirm from '../PlanningDeleteConfirm'
+import DeleteConfirm from '@/components/ui/DeleteConfirm'
 
 // Guard for #689. FixedExpenseManager and RecurringSavingManager each carried
 // their own copy of the same shell — the month range fields, the delete
@@ -85,7 +85,7 @@ describe('EffectiveMonthFields (#689)', () => {
   })
 })
 
-describe('PlanningDeleteConfirm (#689)', () => {
+describe('DeleteConfirm (#689)', () => {
   const props = {
     variant: 'modal' as const,
     testIdPrefix: 'fe',
@@ -101,14 +101,14 @@ describe('PlanningDeleteConfirm (#689)', () => {
 
   for (const variant of ['modal', 'sheet'] as const) {
     it(`is a named modal dialog in the ${variant} variant`, () => {
-      render(<PlanningDeleteConfirm {...props} variant={variant} />)
+      render(<DeleteConfirm {...props} variant={variant} />)
 
       const dialog = screen.getByRole('dialog', { name: 'Delete this expense?' })
       expect(dialog).toHaveAttribute('aria-modal', 'true')
     })
 
     it(`keeps the feature's overlay and confirm test ids in the ${variant} variant`, () => {
-      render(<PlanningDeleteConfirm {...props} variant={variant} testIdPrefix="rs" />)
+      render(<DeleteConfirm {...props} variant={variant} testIdPrefix="rs" />)
 
       expect(screen.getByTestId('rs-delete-overlay')).toBeInTheDocument()
       expect(screen.getByTestId('rs-delete-confirm')).toBeInTheDocument()
@@ -116,7 +116,7 @@ describe('PlanningDeleteConfirm (#689)', () => {
   }
 
   it('names what is about to be destroyed', () => {
-    render(<PlanningDeleteConfirm {...props} />)
+    render(<DeleteConfirm {...props} />)
 
     expect(screen.getByText('Rent — ₫ 8500000')).toBeInTheDocument()
   })
@@ -124,7 +124,7 @@ describe('PlanningDeleteConfirm (#689)', () => {
   it('confirms and cancels through the callbacks it was given', async () => {
     const onConfirm = vi.fn()
     const onCancel = vi.fn()
-    render(<PlanningDeleteConfirm {...props} onConfirm={onConfirm} onCancel={onCancel} />)
+    render(<DeleteConfirm {...props} onConfirm={onConfirm} onCancel={onCancel} />)
 
     await userEvent.click(screen.getByTestId('fe-delete-confirm'))
     expect(onConfirm).toHaveBeenCalledTimes(1)
@@ -137,7 +137,7 @@ describe('PlanningDeleteConfirm (#689)', () => {
     // Clicking away mid-request would hide the confirmation while the row is
     // still going.
     const onCancel = vi.fn()
-    render(<PlanningDeleteConfirm {...props} deleting onCancel={onCancel} />)
+    render(<DeleteConfirm {...props} deleting onCancel={onCancel} />)
 
     await userEvent.click(screen.getByTestId('fe-delete-overlay'))
 
@@ -148,7 +148,7 @@ describe('PlanningDeleteConfirm (#689)', () => {
   it('says the delete is happening — loader and label, not just a dimmer button', () => {
     // The destructive confirm used to keep its resting label at 0.7 opacity for
     // the whole request, which reads as "nothing happened, press it again".
-    const { container } = render(<PlanningDeleteConfirm {...props} deleting />)
+    const { container } = render(<DeleteConfirm {...props} deleting />)
 
     const confirm = screen.getByTestId('fe-delete-confirm')
     expect(confirm).toHaveAttribute('aria-busy', 'true')
@@ -158,7 +158,7 @@ describe('PlanningDeleteConfirm (#689)', () => {
 
   it('closes on Escape and traps focus — the contract, inherited once', async () => {
     const onCancel = vi.fn()
-    render(<PlanningDeleteConfirm {...props} onCancel={onCancel} />)
+    render(<DeleteConfirm {...props} onCancel={onCancel} />)
     const dialog = screen.getByRole('dialog')
     expect(dialog).toContainElement(document.activeElement as HTMLElement)
 
@@ -171,7 +171,7 @@ describe('PlanningDeleteConfirm (#689)', () => {
     // Neither manager needs this today; it is the seam that keeps the shared
     // shell from becoming the reason a feature cannot say something extra
     // before destroying a row.
-    render(<PlanningDeleteConfirm {...props} extra={<p>this unlinks 2 plan months</p>} />)
+    render(<DeleteConfirm {...props} extra={<p>this unlinks 2 plan months</p>} />)
 
     expect(screen.getByText('this unlinks 2 plan months')).toBeInTheDocument()
   })

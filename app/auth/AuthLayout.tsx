@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 // Shared layout for auth pages (login / signup).
 // Mobile (issue #243): full-bleed screen — brand pinned top-left, large hero
 // heading, form flush to the top. Desktop: centered single-column card with the
@@ -23,7 +25,9 @@ const authStyles = `
 .cn-auth-brand {
   display: flex;
   align-items: center;
+  align-self: flex-start;
   gap: 10px;
+  text-decoration: none;
 }
 .cn-auth-wordmark {
   font-size: 17px;
@@ -77,6 +81,7 @@ const authStyles = `
     flex: none;
   }
   .cn-auth-brand {
+    align-self: center;
     margin-bottom: 8px;
   }
   .cn-auth-wordmark {
@@ -130,11 +135,11 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
     <div className="cn-auth-root">
       <style dangerouslySetInnerHTML={{ __html: authStyles }} />
       <div className="cn-auth-col">
-        {/* Cairn logo */}
-        <div className="cn-auth-brand">
+        {/* Cairn logo — the way back to the landing page */}
+        <Link href="/" className="cn-auth-brand">
           <CairnMark size={32} testId="brand-mark" />
           <span className="cn-auth-wordmark">Cairn</span>
-        </div>
+        </Link>
 
         {children}
       </div>
