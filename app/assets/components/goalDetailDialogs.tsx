@@ -4,7 +4,7 @@
 // delete/edit-goal sheets, and the per-investment action + unassign-confirm sheets.
 // Prop-driven — GoalDetailSheet owns the data + orchestration and passes handlers
 // down. The edit-goal write goes through goalActions.updateGoal.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { ChevronRight, RefreshCw, Trash2, Edit2, Download, Calendar, ArrowDownRight, CheckCircle2, RotateCcw } from 'lucide-react'
 import { fmtCompact, fmtPct } from '@/lib/formatters'
@@ -19,6 +19,7 @@ import { deleteGoalWarning } from './goalDetailModel'
 import { updateGoal } from './goalActions'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 
 export function GoalActionsSheet({
   open,
@@ -45,6 +46,8 @@ export function GoalActionsSheet({
 }) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!isDeleting && !isReopening) onClose() })
   if (!mounted) return null
 
   const t = isVI ? {
@@ -82,6 +85,10 @@ export function GoalActionsSheet({
       {...clickAway(onClose)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.title}
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
@@ -224,6 +231,8 @@ export function DeleteGoalConfirmSheet({
 }) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!isDeleting) onCancel() })
   if (!mounted) return null
 
   return (
@@ -237,6 +246,7 @@ export function DeleteGoalConfirmSheet({
       {...clickAway(() => { if (!isDeleting) onCancel() })}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={isVI ? 'Xoá mục tiêu?' : 'Delete goal?'}
@@ -312,6 +322,8 @@ export function EditGoalSheet({
   const [name, setName] = useState(goal.goalName)
   const [target, setTarget] = useState(goal.targetAmount ? String(goal.targetAmount) : '')
   const [saving, setSaving] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
   const [error, setError] = useState('')
 
   // Reloading the goal's values during render means reopening on a different
@@ -346,6 +358,10 @@ export function EditGoalSheet({
       {...clickAway(onClose)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isVI ? 'Chỉnh sửa mục tiêu' : 'Edit goal'}
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
@@ -441,6 +457,7 @@ export function InvestmentActionSheet({
   onUnassign,
   onResolve,
   onChanged,
+  onEdit,
 }: {
   open: boolean
   onClose: () => void
@@ -451,9 +468,12 @@ export function InvestmentActionSheet({
   onUnassign: () => void
   onResolve: () => void
   onChanged: () => void
+  onEdit?: () => void
 }) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, onClose)
   if (!mounted || !inv) return null
 
   const typeColor = GD_COLORS[inv.type] ?? 'var(--c-muted)'
@@ -468,6 +488,8 @@ export function InvestmentActionSheet({
     handleSub: inv.depositGroupId ? 'Tất toán cả sổ & gửi lại' : 'Tái tục hoặc chuyển sang chờ rút',
     history: 'Lịch sử giao dịch',
     historySub: 'Xem các lần mua / bán trước đây',
+    edit: 'Sửa',
+    editSub: 'Sửa số tiền, ngày hoặc ghi chú',
     sell: isBank ? 'Rút tiền' : 'Bán',
     sellSub: inv.depositGroupId ? 'Tất toán toàn bộ sổ' : isBank ? 'Rút tiền gửi khỏi mục tiêu' : 'Bán khoản đầu tư',
     unassign: 'Bỏ gán mục tiêu',
@@ -478,6 +500,8 @@ export function InvestmentActionSheet({
     handleSub: inv.depositGroupId ? 'Settle the book & re-deposit' : 'Renew or mark for withdrawal',
     history: 'Transaction history',
     historySub: 'View past buys & sells',
+    edit: 'Edit',
+    editSub: 'Change the amount, date or note',
     sell: isBank ? 'Withdraw' : 'Sell',
     sellSub: inv.depositGroupId ? 'Close the whole book' : isBank ? 'Withdraw deposit from goal' : 'Liquidate this investment',
     unassign: 'Unassign from goal',
@@ -495,6 +519,10 @@ export function InvestmentActionSheet({
       {...clickAway(onClose)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.title}
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
@@ -591,6 +619,29 @@ export function InvestmentActionSheet({
             <ChevronRight size={16} color="var(--c-muted)" />
           </button>
 
+          {onEdit && (
+            <button
+              onClick={() => { onClose(); setTimeout(onEdit, 60) }}
+              style={{
+                width: '100%', textAlign: 'left', padding: '14px 16px',
+                background: 'var(--c-card)', border: '1px solid var(--c-line)',
+                borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
+                display: 'flex', alignItems: 'center', gap: 14,
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
+              onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--c-card)')}
+            >
+              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Edit2 size={20} color="var(--c-muted)" />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{t.edit}</div>
+                <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2 }}>{t.editSub}</div>
+              </div>
+              <ChevronRight size={16} color="var(--c-muted)" />
+            </button>
+          )}
+
           {/* Unassign from goal */}
           <button
             onClick={() => { onClose(); setTimeout(onUnassign, 60) }}
@@ -657,6 +708,8 @@ export function UnassignConfirmSheet({
 }) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!unassigning) onClose() })
   if (!mounted || !inv) return null
 
   const t = isVI ? {
@@ -684,6 +737,10 @@ export function UnassignConfirmSheet({
       {...clickAway(onClose)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.title}
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',

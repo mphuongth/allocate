@@ -534,7 +534,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
     expect(screen.queryByText(/months early/)).not.toBeInTheDocument()
   })
 
-  it('shows "1 unit" (not "1 units") for a holding of a single unit', async () => {
+  it('shows a gold holding in chỉ, with the source and age of its price', async () => {
     const oneUnitGold = {
       transaction_id: 'tx-gold-1',
       transaction_type: 'investment',
@@ -554,16 +554,23 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
         return Promise.resolve({ ok: true, json: async () => ({ transactions: [oneUnitGold] }) })
       }
       if (url.includes('gold-price')) {
-        return Promise.resolve({ ok: true, json: async () => ({ price_per_chi: 9_200_000 }) })
+        return Promise.resolve({ ok: true, json: async () => ({ price_per_chi: 9_200_000, updated_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }) })
       }
       return Promise.resolve({ ok: true, json: async () => ({}) })
     })
 
-    render(<DesktopGoalDetail {...baseProps} />)
+    const onEditHolding = vi.fn()
+    render(<DesktopGoalDetail {...baseProps} onEditHolding={onEditHolding} />)
     await waitFor(() => screen.getByText('PNJ Gold'))
 
-    expect(screen.getByText('1 unit')).toBeInTheDocument()
-    expect(screen.queryByText('1 units')).not.toBeInTheDocument()
+    expect(await screen.findByText('DOJI price · 2h ago')).toBeInTheDocument()
+    expect(screen.getByText('1 chỉ')).toBeInTheDocument()
+    expect(screen.queryByText(/units?$/)).not.toBeInTheDocument()
+
+    // Its menu opens the edit form of the transaction behind it (#858).
+    fireEvent.click(screen.getByLabelText('Options'))
+    fireEvent.click(await screen.findByText('Edit'))
+    await waitFor(() => expect(onEditHolding).toHaveBeenCalledWith({ transactionIds: ['tx-gold-1'] }))
   })
 
   it('shows "1 month" (not "1 months") on the edit-sheet target badge', async () => {

@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownRight, Target, CalendarDays, RefreshCw, PiggyBank, Plus, CheckCircle2, RotateCcw } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
@@ -31,6 +31,8 @@ import { invToSellItem } from './invToSellItem'
 import { useTranslations } from 'next-intl'
 import { useResetOnOpen, useResetOnChange } from '@/components/ui/useDialogMount'
 import { isPastYm, monthsUntilYm } from '@/lib/dates'
+import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
 interface Props {
@@ -56,9 +58,11 @@ interface Props {
    *  contribution is logged straight to it (the goal detail was otherwise a
    *  dead end — no way to add money from here). */
   onAddToGoal?: () => void
+  /** Opens the edit form of a holding's own transaction (#858). */
+  onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal }: Props) {
+export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal, onEditHolding }: Props) {
   const isVi = locale === 'vi'
   const td = useTranslations('deleteTransaction')
   const [tab, setTab] = useState<'investments' | 'calculator' | 'history'>('investments')
@@ -86,7 +90,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // Transactions + gold price load (shared with GoalDetailSheet, #467). The
   // panel is always mounted, so it always loads; each load clears the optimistic
   // unassign filter.
-  const { transactions, bookNames, txLoading, txError, goldPricePerChi, userInflationRatePct } = useGoalDetailData({
+  const { transactions, bookNames, txLoading, txError, goldPricePerChi, goldPriceUpdatedAt, userInflationRatePct } = useGoalDetailData({
     goalId: goal.goalId,
     enabled: true,
     refreshKey,
@@ -144,7 +148,8 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   const creditedWithdrawn = progressCredit(goal.currentValue, goal.progressValue)
 
   // Build investment rows (shared with the mobile sheet's valuation logic).
-  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVi, bookNames)
+  const editTarget = actionInv && editTargetFor(actionInv, goal.goalId)
+  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVi, bookNames, goal.nonFunds)
 
   // Composition segments — held-for-merge cash is folded back in (see helper) so the
   // bar reconciles with the headline instead of summing short.
@@ -417,13 +422,16 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                       {inv.units != null
-                        ? `${inv.units.toLocaleString('vi-VN')} ${isVi ? 'phần' : inv.units === 1 ? 'unit' : 'units'}`
+                        ? fmtHoldingUnits(inv.units, inv.type, isVi)
                         : inv.isRecurring
                           ? (isVi ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                           : inv.principal != null
                             ? `${isVi ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal)}`
                             : ''}
                     </div>
+                    {inv.type === 'gold' && goldPriceUpdatedAt !== undefined && (
+                      <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVi)}</div>
+                    )}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
@@ -677,6 +685,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           onSell={() => { setShowInvOptions(false); setTimeout(() => setShowSell(true), 80) }}
           onUnassign={() => { setShowInvOptions(false); setTimeout(() => setShowUnassignConfirm(true), 80) }}
           onChanged={onDataChanged}
+          onEdit={editTarget && onEditHolding ? () => { setShowInvOptions(false); onEditHolding(editTarget) } : undefined}
         />
       )}
 
@@ -729,9 +738,9 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
 }
 
 // ─── Investment options modal ──────────────────────────────────────────────
-function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onResolve, onSell, onUnassign, onChanged }: {
+function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onResolve, onSell, onUnassign, onChanged, onEdit }: {
   inv: InvRow; isVi: boolean; renewalSummary: ReturnType<typeof buildRenewalSummary>
-  onClose: () => void; onHistory: () => void; onResolve: () => void; onSell: () => void; onUnassign: () => void; onChanged: () => void
+  onClose: () => void; onHistory: () => void; onResolve: () => void; onSell: () => void; onUnassign: () => void; onChanged: () => void; onEdit?: () => void
 }) {
   const isBank = inv.type === 'bank'
   const typeColor = GD_COLORS[inv.type] ?? 'var(--c-muted)'
@@ -756,6 +765,13 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
       sub: isVi ? 'Xem các lần mua / bán trước đây' : 'View past buys & sells',
       onClick: onHistory,
     },
+    ...(onEdit ? [{
+      icon: <Edit2 size={18} color="var(--c-muted)" />,
+      bg: 'var(--c-card-2)',
+      label: isVi ? 'Sửa' : 'Edit',
+      sub: isVi ? 'Sửa số tiền, ngày hoặc ghi chú' : 'Change the amount, date or note',
+      onClick: onEdit,
+    }] : []),
     // A book withdraws as a FULL close (the sell sheet routes it through the book
     // endpoint); a single holding withdraws/sells normally.
     {
@@ -842,7 +858,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
   inv: InvRow; unassigning: boolean; isVi: boolean; onCancel: () => void; onConfirm: () => void
 }) {
   return (
-    <DModal onClose={onCancel} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
+    <DModal onClose={onCancel} busy={unassigning} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 10 }}>
           <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-warn-tint,#fef3c7)', color: 'var(--c-warn,#b45309)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -884,9 +900,11 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
 
 
 // ─── Shared DModal ─────────────────────────────────────────────────────────
-function DModal({ onClose, title, width = 380, children }: {
-  onClose: () => void; title: string; width?: number; children: React.ReactNode
+function DModal({ onClose, busy = false, title, width = 380, children }: {
+  onClose: () => void; busy?: boolean; title: string; width?: number; children: React.ReactNode
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, true, () => { if (!busy) onClose() })
   return (
     <div
       // A selection dragged out of the panel releases here; that is not a
@@ -899,8 +917,10 @@ function DModal({ onClose, title, width = 380, children }: {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-label={title}
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%', maxWidth: width, maxHeight: 'calc(100vh - 48px)',
@@ -957,7 +977,7 @@ function DeleteGoalModal({ goalName, isDeleting, onCancel, onConfirm, isVi }: {
   goalName: string; isDeleting: boolean; onCancel: () => void; onConfirm: () => void; isVi: boolean
 }) {
   return (
-    <DModal onClose={onCancel} title={isVi ? 'Xoá mục tiêu?' : 'Delete goal?'}>
+    <DModal onClose={onCancel} busy={isDeleting} title={isVi ? 'Xoá mục tiêu?' : 'Delete goal?'}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
           <Trash2 size={15} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -1016,7 +1036,7 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
 
   if (!open) return null
   return (
-    <DModal onClose={onClose} title={isVi ? 'Chỉnh sửa mục tiêu' : 'Edit goal'} width={460}>
+    <DModal onClose={onClose} busy={saving} title={isVi ? 'Chỉnh sửa mục tiêu' : 'Edit goal'} width={460}>
       <div style={{ display: 'grid', gap: 16 }}>
         {error && <p style={{ margin: 0, color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <div>

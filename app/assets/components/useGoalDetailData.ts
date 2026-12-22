@@ -47,6 +47,8 @@ export interface UseGoalDetailData {
   txLoading: boolean
   txError: boolean
   goldPricePerChi: number | null
+  // undefined until the price read answers; null when there is no price.
+  goldPriceUpdatedAt: string | null | undefined
   // The user's inflation assumption, or null when they have never set one — the
   // caller resolves that against a per-goal override and the app default (see
   // lib/inflation resolveInflationRate). Null is "not chosen", never 0.
@@ -71,6 +73,7 @@ export function useGoalDetailData(opts: {
   const [transactions, setTransactions] = useState<InvestmentTx[]>([])
   const [bookNames, setBookNames] = useState<Record<string, string>>({})
   const [goldPricePerChi, setGoldPricePerChi] = useState<number | null>(null)
+  const [goldPriceUpdatedAt, setGoldPriceUpdatedAt] = useState<string | null | undefined>(undefined)
   const [userInflationRatePct, setUserInflationRatePct] = useState<number | null>(null)
   const [txLoading, setTxLoading] = useState(false)
   const [txError, setTxError] = useState(false)
@@ -190,8 +193,11 @@ export function useGoalDetailData(opts: {
     // without this the sell UI would prefill the stale buy price (issue #251).
     fetch('/api/v1/gold-price', { cache: 'no-store' })
       .then((r) => r.ok ? r.json() : null)
-      .then((res) => setGoldPricePerChi(res?.price_per_chi ?? null))
-      .catch(() => setGoldPricePerChi(null))
+      .then((res) => {
+        setGoldPricePerChi(res?.price_per_chi ?? null)
+        setGoldPriceUpdatedAt(res?.price_per_chi ? res.updated_at : null)
+      })
+      .catch(() => { setGoldPricePerChi(null); setGoldPriceUpdatedAt(null) })
     // The inflation assumption is commentary on the goal, not part of its
     // valuation, so a failed read degrades to "not chosen" — the card then
     // speaks with the app default rather than disappearing or blocking the page.
@@ -201,5 +207,5 @@ export function useGoalDetailData(opts: {
       .catch(() => setUserInflationRatePct(null))
   }, [enabled, goalId, refreshKey, txReload])
 
-  return { transactions, bookNames, txLoading, txError, goldPricePerChi, userInflationRatePct }
+  return { transactions, bookNames, txLoading, txError, goldPricePerChi, goldPriceUpdatedAt, userInflationRatePct }
 }

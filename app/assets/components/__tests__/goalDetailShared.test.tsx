@@ -64,6 +64,21 @@ describe('buildInvRows', () => {
     expect(rows[0].value).toBe(9_000_000)
   })
 
+  it('takes sold gold off the quantity when there is no gold price (#902)', () => {
+    const sold = (units: number, principal: number) => baseTx({ transaction_id: `w${units}`, transaction_type: 'withdrawal', asset_type: 'gold', parent_transaction_id: 'g1', units_withdrawn: units, principal_withdrawn: principal })
+    const gold = baseTx({ transaction_id: 'g1', asset_type: 'gold', amount_vnd: 9_200_000, units: 1 })
+    const [row] = buildInvRows([gold, sold(0.1, 920_000)], [], null, false)
+    expect(row).toMatchObject({ units: 0.9, value: 8_280_000 })
+    expect(buildInvRows([gold, sold(1, 9_200_000)], [], null, false)).toEqual([])
+  })
+
+  it('counts interest renewed into a deposit as gain, not as money put in (#855)', () => {
+    const renewed = baseTx({ transaction_id: 'b1', asset_type: 'bank', amount_vnd: 10_500_000, interest_rate: 5, investment_date: todayIso(), expiry_date: addDaysIso(todayIso(), 365) })
+    const [row] = buildInvRows([renewed], [], null, false, {}, [{ transactionId: 'b1', rolledInterest: 500_000 }])
+    expect(row.principal).toBe(10_500_000)
+    expect(row.gainPct).toBeCloseTo(5, 1)
+  })
+
   it('values a bank deposit at principal + accrued interest and reports principal', () => {
     const rows = buildInvRows(
       [baseTx({ transaction_id: 'b1', asset_type: 'bank', amount_vnd: 5_000_000, interest_rate: 6 })],

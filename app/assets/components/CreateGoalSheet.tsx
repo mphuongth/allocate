@@ -13,6 +13,7 @@ import { addMonths, isPastYm, monthsUntilYm, todayIso } from '@/lib/dates'
 import { bustPlanCaches } from '@/features/planning/planCache'
 import { newRecurringSaving, postRecurringSaving } from '@/features/planning/recurringSaving'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 
 interface Props {
   open: boolean
@@ -45,6 +46,8 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   const openRef = useRef(open)
   useEffect(() => { openRef.current = open }, [open])
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
 
   // The form used to be wiped after the exit animation finished; clearing it on
   // the way back in is equivalent to the user and doesn't need its own timer.
@@ -320,6 +323,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
         }}
       >
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           onClick={(e) => e.stopPropagation()}
@@ -358,6 +362,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

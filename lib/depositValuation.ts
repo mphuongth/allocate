@@ -43,20 +43,74 @@ export function valueNonFundHolding(
   const withdrawnPrincipal = wd?.principal ?? 0
   const withdrawnUnits = wd?.units ?? 0
 
-  let effectiveUnits: number | null = tx.units ?? null
+  const effectiveAmount = tx.amount_vnd - withdrawnPrincipal
+  // What is left after sales, whether or not there is a price to value it at (#902).
+  const effectiveUnits = tx.units == null ? null : tx.units - withdrawnUnits
 
-  if (tx.asset_type === 'gold' && goldPricePerChi && tx.units) {
-    effectiveUnits = tx.units - withdrawnUnits
+  if (tx.asset_type === 'gold' && tx.units && effectiveUnits != null) {
     if (effectiveUnits <= 0) return null // fully sold
-    return {
-      effectiveAmount: tx.amount_vnd - withdrawnPrincipal,
-      currentValue: effectiveUnits * goldPricePerChi,
-      effectiveUnits,
+    if (goldPricePerChi) {
+      return { effectiveAmount, currentValue: effectiveUnits * goldPricePerChi, effectiveUnits }
     }
   }
 
-  const effectiveAmount = tx.amount_vnd - withdrawnPrincipal
   if (effectiveAmount <= 0) return null // fully withdrawn
   const interest = calcProjectedInterest(effectiveAmount, tx.interest_rate, tx.investment_date, tx.expiry_date, asOf)
   return { effectiveAmount, currentValue: effectiveAmount + interest, effectiveUnits }
+}
+
+/** A closed cycle of a renewed deposit: the snapshot row the renewal leaves behind. */
+export interface ClosedCycleRow {
+  transaction_id: string
+  renewed_from_transaction_id: string | null
+  amount_vnd: number
+  interest_earned_vnd: number | null
+  created_at: string
+}
+
+/**
+ * How much of each renewed deposit's principal is interest it earned in earlier
+ * cycles, keyed by the live row's id. A renewal that rolls the interest in grows
+ * amount_vnd, but nobody put that money in: counted as invested, it would erase
+ * the profit it came from (#855).
+ *
+ * What was put in is followed cycle by cycle. A withdrawal, or a renewal for
+ * less, takes it out in proportion; a renewal for more adds only the part the
+ * cycle's own interest does not cover. A cycle with no recorded interest adds
+ * none. Several snapshots written at once are an accumulating book collapsed
+ * into one deposit, whose whole amount counts as put in.
+ */
+export function rolledInterestByDeposit(
+  cycles: ClosedCycleRow[],
+  live: { transaction_id: string; amount_vnd: number }[],
+  parentWdMap: ParentWdMap,
+): Map<string, number> {
+  const byDeposit = new Map<string, ClosedCycleRow[]>()
+  for (const c of cycles) {
+    if (!c.renewed_from_transaction_id) continue
+    byDeposit.set(c.renewed_from_transaction_id, [...(byDeposit.get(c.renewed_from_transaction_id) ?? []), c])
+  }
+
+  const rolled = new Map<string, number>()
+  for (const tx of live) {
+    const own = byDeposit.get(tx.transaction_id)
+    if (!own) continue
+    own.sort((a, b) => a.created_at.localeCompare(b.created_at))
+    let putIn = own[0].amount_vnd
+    own.forEach((c, i) => {
+      const renewedTo = own[i + 1]?.amount_vnd ?? tx.amount_vnd
+      const left = c.amount_vnd - (parentWdMap.get(c.transaction_id)?.principal ?? 0)
+      const collapsed = own.some((o) => o !== c && o.created_at === c.created_at)
+      if (collapsed || left <= 0) {
+        putIn = renewedTo
+        return
+      }
+      const kept = Math.min(1, renewedTo / left)
+      const added = Math.max(0, renewedTo - left - (c.interest_earned_vnd ?? 0))
+      putIn = putIn * (left / c.amount_vnd) * kept + added
+    })
+    const amount = Math.round(tx.amount_vnd - putIn)
+    if (amount > 0) rolled.set(tx.transaction_id, amount)
+  }
+  return rolled
 }

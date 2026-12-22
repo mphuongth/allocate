@@ -55,3 +55,20 @@ async function assignNonFund(transactionId: string, goalId: string): Promise<voi
   const { error } = await res.json().catch(() => ({ error: null })) as { error?: string | null }
   throw new Error(error ?? 'Failed to assign')
 }
+
+/** Assign several Unallocated holdings at once: all of them, or none (#863). */
+export async function assignHoldingsToGoal(
+  holdings: { kind: AssignKind; id: string }[],
+  goalId: string,
+): Promise<void> {
+  const idsOf = (kind: AssignKind) => holdings.filter((h) => h.kind === kind).map((h) => h.id)
+  const res = await fetch('/api/v1/investment-transactions/assign', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ goal_id: goalId, fund_ids: idsOf('fund'), transaction_ids: idsOf('nonFund') }),
+  })
+  if (res.ok) return
+
+  const { error } = await res.json().catch(() => ({ error: null })) as { error?: string | null }
+  throw new Error(error ?? 'Failed to assign')
+}

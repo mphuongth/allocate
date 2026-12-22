@@ -2,7 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FinishGoalSheet } from '../FinishGoalSheet'
-import type { InvRow } from '@/features/dashboard/contracts'
+import type { GoalData, InsuranceData, InvRow } from '@/features/dashboard/contracts'
+import { SellWithdrawSheet } from '../SellWithdrawSheet'
+import AssignGoalSheet from '../AssignGoalSheet'
+import { CreateGoalSheet } from '../CreateGoalSheet'
+import UnallocatedSection from '../UnallocatedSection'
+import DesktopGoalDetail from '../DesktopGoalDetail'
+import DesktopInsuranceDetail from '../DesktopInsuranceDetail'
+import LogInsurancePaymentModal from '../LogInsurancePaymentModal'
+import AddInsuranceMemberModal from '../AddInsuranceMemberModal'
+import { MaturityResolveModal, MaturityResolveSheet } from '../MaturityResolveSheet'
+import { DeleteGoalConfirmSheet, EditGoalSheet, GoalActionsSheet, InvestmentActionSheet, UnassignConfirmSheet } from '../goalDetailDialogs'
 
 // The "Liquidate & finish" sheet (#650). Everything money-shaped is asserted in
 // lib/__tests__/finishGoal.test.ts; what matters here is that the user can never
@@ -11,7 +21,7 @@ import type { InvRow } from '@/features/dashboard/contracts'
 // generic failure.
 
 const { localeRef } = vi.hoisted(() => ({ localeRef: { current: 'en' } }))
-vi.mock('next-intl', () => ({ useLocale: () => localeRef.current }))
+vi.mock('next-intl', () => ({ useLocale: () => localeRef.current, useTranslations: () => (key: string) => key }))
 
 const row = (over: Partial<InvRow>): InvRow => ({
   id: 'tx-1', name: 'ACB deposit', type: 'bank', value: 10_000_000, gainPct: null,
@@ -335,6 +345,96 @@ describe('FinishGoalSheet — finishing short of the target (#826)', () => {
       await user.click(screen.getByTestId('finish-goal-confirm'))
       await waitFor(() => expect(posts()).toHaveLength(1))
       view.unmount()
+    }
+  })
+})
+
+// Escape closed some asset dialogs and not others (#831). One contract for all:
+// it closes the dialog on top, and never one that is saving.
+describe('asset dialogs and the Escape key', () => {
+  const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  const goal = { goalId: 'g1', goalName: 'New kitchen', targetAmount: null, targetDate: null, status: 'active', currentValue: 0, totalInvested: 0, profitLoss: 0, profitLossPercentage: 0, progressPercentage: null, funds: [], nonFunds: [] } as unknown as GoalData
+  const ins = { insuranceId: 'i1', insuranceName: 'An', coverageType: 'Self', annualPremium: 12_000_000, savingsProgressPercentage: 0, status: 'pending', nextPaymentDate: '2027-01-01', lastPaymentDate: null } as unknown as InsuranceData
+  const inv = row({ expiryDate: '2026-06-01' })
+  const sellItem = { type: 'bank' as const, name: 'ACB', currentValue: 5_000_000, transactionId: 't1', purchasePrice: 5_000_000 }
+  const noop = () => {}
+
+  it('escape-closes-asset-dialogs: only the top one, and never while saving', async () => {
+    const dialogs: Record<string, (onClose: () => void) => React.ReactElement> = {
+      finish: (onClose) => <FinishGoalSheet open goalId="g1" goalName="G" progressPercentage={null} rows={ROWS} onClose={onClose} onFinished={noop} />,
+      sell: (onClose) => <SellWithdrawSheet open item={sellItem} context="unallocated" onClose={onClose} onSuccess={noop} />,
+      assign: (onClose) => <AssignGoalSheet open onClose={onClose} onConfirm={async () => {}} />,
+      'assign, desktop': (onClose) => <AssignGoalSheet open desktop onClose={onClose} onConfirm={async () => {}} />,
+      'create goal': (onClose) => <CreateGoalSheet open onClose={onClose} onSuccess={noop} />,
+      'create goal, desktop': (onClose) => <CreateGoalSheet open desktop onClose={onClose} onSuccess={noop} />,
+      'goal options': (onClose) => <GoalActionsSheet open onClose={onClose} onEdit={noop} onDelete={noop} isDeleting={false} />,
+      'delete goal': (onClose) => <DeleteGoalConfirmSheet open goalName="G" onCancel={onClose} onConfirm={noop} isDeleting={false} />,
+      'edit goal': (onClose) => <EditGoalSheet open goal={goal} onClose={onClose} onSaved={noop} />,
+      'holding options': (onClose) => <InvestmentActionSheet open inv={inv} renewalSummary={null} onClose={onClose} onViewHistory={noop} onSell={noop} onUnassign={noop} onResolve={noop} onChanged={noop} />,
+      unassign: (onClose) => <UnassignConfirmSheet open inv={inv} onClose={onClose} onConfirm={noop} unassigning={false} />,
+      maturity: (onClose) => <MaturityResolveSheet open inv={inv} isVi={false} onClose={onClose} onRenewed={noop} onWithdraw={noop} />,
+      'maturity, desktop': (onClose) => <MaturityResolveModal inv={inv} isVi={false} onClose={onClose} onRenewed={noop} onWithdraw={noop} />,
+      'insurance payment': (onClose) => <LogInsurancePaymentModal open ins={ins} locale="en" onClose={onClose} />,
+      'add insurance': (onClose) => <AddInsuranceMemberModal open locale="en" onClose={onClose} />,
+    }
+    for (const [name, dialog] of Object.entries(dialogs)) {
+      const onClose = vi.fn()
+      const view = render(dialog(onClose))
+      await waitFor(() => expect(screen.getByRole('dialog'), name).toBeInTheDocument())
+      escape()
+      expect(onClose, name).toHaveBeenCalledTimes(1)
+      view.unmount()
+    }
+
+    // The ones that own their open state: gone from the page after Escape.
+    const list = { unallocatedAmount: 1, funds: [], nonFunds: [{ transactionId: 't1', type: 'bank', amount: 1, currentValue: 1, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes: 'ACB', units: null }], onFundClick: noop, onAssignToGoal: noop, onSellFund: noop, onAssignNonFundToGoal: noop, onSellNonFund: noop }
+    const owned: [React.ReactElement, () => void][] = [
+      [<UnallocatedSection key="m" {...list} />, () => fireEvent.click(screen.getByTestId('unallocated-row'))],
+      [<UnallocatedSection key="d" {...list} desktopCard />, () => fireEvent.click(screen.getByTestId('unallocated-row'))],
+      [<DesktopGoalDetail key="g" goal={goal} locale="en" onClose={noop} onDataChanged={noop} />, () => fireEvent.click(screen.getByLabelText('Goal options'))],
+      [<DesktopInsuranceDetail key="i" ins={ins} locale="en" onClose={noop} />, () => fireEvent.click(screen.getByTestId('insurance-remove-btn'))],
+    ]
+    for (const [element, openIt] of owned) {
+      const view = render(element)
+      openIt()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      escape()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      view.unmount()
+    }
+
+    // Two at once: the one opened last answers, alone.
+    const under = vi.fn()
+    const top = vi.fn()
+    const stacked = render(<>{dialogs.sell(under)}</>)
+    stacked.rerender(<>{dialogs.sell(under)}{dialogs.finish(top)}</>)
+    escape()
+    expect(top).toHaveBeenCalledTimes(1)
+    expect(under).not.toHaveBeenCalled()
+    stacked.unmount()
+
+    // Saving: the finish is on its way to the server, so the sheet stays.
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => init?.method === 'POST'
+      ? new Promise(() => {})
+      : { ok: true, json: async () => ({ blockers: [], holdings: SERVER_HOLDINGS, completed: false }) })
+    const onClose = vi.fn()
+    const view = render(dialogs.finish(onClose))
+    await waitFor(() => expect(screen.getByTestId('finish-goal-confirm')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('finish-goal-confirm'))
+    await waitFor(() => expect(screen.getByTestId('finish-goal-confirm')).toHaveAttribute('aria-busy', 'true'))
+    escape()
+    expect(onClose).not.toHaveBeenCalled()
+    view.unmount()
+
+    for (const saving of [
+      <GoalActionsSheet key="o" open onClose={onClose} onEdit={noop} onDelete={noop} isDeleting />,
+      <DeleteGoalConfirmSheet key="d" open goalName="G" onCancel={onClose} onConfirm={noop} isDeleting />,
+      <UnassignConfirmSheet key="u" open inv={inv} onClose={onClose} onConfirm={noop} unassigning />,
+    ]) {
+      const { unmount } = render(saving)
+      escape()
+      expect(onClose).not.toHaveBeenCalled()
+      unmount()
     }
   })
 })

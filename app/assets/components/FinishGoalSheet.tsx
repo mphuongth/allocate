@@ -9,11 +9,11 @@
 // out — plus refusing to submit until every holding has a figure, and naming
 // whatever still feeds the goal instead of letting the user fill in a form that
 // was always going to be refused.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
-import { fmt } from '@/lib/formatters'
+import { fmt, fmtGoldUnits } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import PendingButton from '@/components/ui/PendingButton'
@@ -22,6 +22,7 @@ import { useManagedTimeout } from '@/components/ui/useManagedTimeout'
 import { TypeIcon } from './goalDetailShared'
 import type { InvRow } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import {
   buildFinishHoldings, finishPlanFrom, isFinishPlanComplete, realizedFor, totalRealized,
   type FinishHolding, type FinishInput, type ServerHolding,
@@ -107,6 +108,8 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
     if (done !== null) onFinished()
     onClose()
   }
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!saving) handleClose() })
 
   const holdings = useMemo(
     () => (server ? buildFinishHoldings(rows, server) : []),
@@ -261,6 +264,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.title}
@@ -441,7 +445,7 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
             {holding.unpriced
               ? (isVI ? 'Chưa có giá vàng — nhập giá bán thực tế' : 'No gold price set — enter what you sold at')
               : `${isVI ? 'Giá trị hiện tại' : 'Worth today'}: ${fmt(holding.value)}`}
-            {holding.units != null && ` · ${holding.units} ${isVI ? 'chỉ' : 'chỉ'}`}
+            {holding.units != null && ` · ${fmtGoldUnits(holding.units, isVI)}`}
           </div>
         </div>
       </div>
