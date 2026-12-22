@@ -460,7 +460,7 @@
     "namePlaceholder": "e.g., Rent",
     "nameRequired": "Expense name is required.",
     "categoryLabel": "Category",
-    "categoryPlaceholder": "e.g., Housing",
+    "categoryPlaceholder": "Select a category",
     "categoryRequired": "Category is required.",
     "amountLabel": "Amount (VND)",
     "amountPlaceholder": "e.g., 5000000",

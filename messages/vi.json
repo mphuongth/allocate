@@ -460,7 +460,7 @@
     "namePlaceholder": "VD: Tiền thuê nhà",
     "nameRequired": "Tên chi phí là bắt buộc.",
     "categoryLabel": "Danh mục",
-    "categoryPlaceholder": "VD: Nhà ở",
+    "categoryPlaceholder": "Chọn danh mục",
     "categoryRequired": "Danh mục là bắt buộc.",
     "amountLabel": "Số tiền (VND)",
     "amountPlaceholder": "VD: 5000000",
