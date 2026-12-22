@@ -40,6 +40,7 @@ function FieldError({ id, children }: { id: string; children: string | null }) {
 
 export default function SignupPage() {
   const t = useTranslations('auth')
+  const tLegal = useTranslations('legal')
   const router = useRouter()
 
   const [name, setName] = useState('')
@@ -239,6 +240,12 @@ export default function SignupPage() {
         <Link href="/auth/login" style={{ color: 'var(--c-navy)', fontWeight: 600, textDecoration: 'none' }}>
           {t('loginLink')}
         </Link>
+      </p>
+      {/* A new tab: leaving the form would lose what was typed. */}
+      <p style={{ margin: 0, textAlign: 'center', fontSize: 12.5, color: 'var(--c-muted)' }}>
+        <Link href="/privacy" target="_blank" style={{ color: 'inherit', textDecoration: 'underline' }}>{tLegal('privacyTitle')}</Link>
+        {' · '}
+        <Link href="/terms" target="_blank" style={{ color: 'inherit', textDecoration: 'underline' }}>{tLegal('termsTitle')}</Link>
       </p>
     </AuthLayout>
   )

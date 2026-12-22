@@ -201,6 +201,9 @@ html, body { overflow-x: clip; }
   .lp-footer { padding: 22px 0 !important; }
   .lp-footer-inner {
     padding: 0 20px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
   }
 }
 
@@ -242,6 +245,7 @@ export default async function HomePage() {
   if (user) redirect('/dashboard')
 
   const t = await getTranslations('landing')
+  const tLegal = await getTranslations('legal')
 
   const features = [
     {
@@ -473,6 +477,10 @@ export default async function HomePage() {
               <span style={{ opacity: 0.45 }}><CairnLogo width={22} height={19} /></span>
               <span className="lp-footer-copy" style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.35)' }}>{t('footerCopy')}</span>
             </div>
+            <nav aria-label={tLegal('linksLabel')} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <Link href="/privacy" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{tLegal('privacyTitle')}</Link>
+              <Link href="/terms" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{tLegal('termsTitle')}</Link>
+            </nav>
           </div>
         </footer>
 
