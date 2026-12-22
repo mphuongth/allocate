@@ -10,6 +10,7 @@ import PendingButton from '@/components/ui/PendingButton'
 import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
+import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
@@ -186,6 +187,7 @@ const TITLE_ID = 'add-transaction-title'
 
 export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record }: Props) {
   const t = useTranslations('addTx')
+  const tFunds = useTranslations('funds')
   const tc = useTranslations('common')
   const isVI = useLocale() === 'vi'
 
@@ -587,7 +589,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       const data = await res.json()
       if (!res.ok) {
         if (res.status === 409) setError(t('newFundExists'), 'fundCode')
-        else setError(data.error ?? tc('error'))
+        else setError(tFunds(fundSaveErrorKey(res.status, data.code), { code: newFund.code.trim() }))
         return null
       }
       // It exists from here on: should the purchase fail, a second try must use
