@@ -549,7 +549,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
     // Edit an existing investment (PUT).
     if (existing) {
-      const r = buildEditPayload(form)
+      const r = buildEditPayload(form, existing)
       if (!r.ok) { setError(t(r.errorKey)); return }
       await submitTransaction(`/api/v1/investment-transactions/${existing.transaction_id}`, 'PUT', r.payload)
       return

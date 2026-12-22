@@ -8,6 +8,12 @@ vi.mock('next-intl', () => ({
   useLocale: () => mockLocale,
 }))
 
+// The rate and maturity a term deposit cannot be saved without (#815).
+function fillTerm(rate: string, maturity: string) {
+  fireEvent.change(screen.getByPlaceholderText('5,5'), { target: { value: rate } })
+  fireEvent.change(screen.getByText('maturity').parentElement!.querySelector('input')!, { target: { value: maturity } })
+}
+
 beforeEach(() => {
   mockLocale = 'en'
   document.body.style.overflow = ''
@@ -518,6 +524,7 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
     await screen.findByRole('option', { name: 'MB Bank' })           // bank list loaded
     fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'MB' } })
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '10000000' } })
+    fillTerm('6', '2099-01-01')
     fireEvent.click(screen.getByText('save'))
 
     await waitFor(() => {
@@ -578,6 +585,72 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
   })
 })
 
+describe('AddTransactionSheet — a term deposit is saved whole (#815)', () => {
+  const setup = () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      if (String(url).includes('/api/v1/banks')) return Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }]) })
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const sent = (method: string) => fetchMock.mock.calls
+      .filter((c) => (c[1] as RequestInit)?.method === method)
+      .map((c) => JSON.parse(String((c[1] as RequestInit).body)))
+    return { sent }
+  }
+  const setMaturity = (value: string) =>
+    fireEvent.change(screen.getByText('maturity').parentElement!.querySelector('input')!, { target: { value } })
+  const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
+  const prefill = { asset_type: 'bank' as const, goal_id: 'g1', amount_vnd: 2_000_000, investment_date: '2025-12-01' }
+
+  it('term-deposit-required-fields', async () => {
+    const { sent } = setup()
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} />)
+    await screen.findByRole('option', { name: 'Vietcombank' })
+
+    save()
+    expect(screen.getByText('bankRequired')).toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'VCB' } })
+    save()
+    expect(screen.getByText('termRateRequired')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('5,5'), { target: { value: '6' } })
+    save()
+    expect(screen.getByText('maturityRequired')).toBeInTheDocument()
+
+    // The day it was opened, or before: not a maturity.
+    for (const notAfter of ['2025-12-01', '2025-06-01']) {
+      setMaturity(notAfter)
+      save()
+      expect(screen.getByText('maturityNotAfterDeposit')).toBeInTheDocument()
+    }
+    expect(sent('POST')).toHaveLength(0)
+
+    setMaturity('2026-06-01')
+    save()
+    await waitFor(() => expect(sent('POST')).toHaveLength(1))
+    expect(sent('POST')[0]).toMatchObject({ bank_code: 'VCB', interest_rate: 6, expiry_date: '2026-06-01' })
+  })
+
+  it('a deposit saved before without a bank can still be edited, but not stripped of its rate', async () => {
+    const { sent } = setup()
+    render(<AddTransactionSheet open onClose={vi.fn()}
+      existing={{
+        transaction_id: 'tx1', asset_type: 'bank', investment_date: '2026-06-01',
+        amount_vnd: 10_000_000, unit_price: null, units: null, interest_rate: 6,
+        expiry_date: '2026-12-01', notes: 'Sổ A', fund_id: null, goal_id: null, bank_code: null,
+      }} />)
+    const rate = await screen.findByPlaceholderText('5,5')
+    fireEvent.change(rate, { target: { value: '' } })
+    save()
+    expect(screen.getByText('termRateRequired')).toBeInTheDocument()
+    expect(sent('PUT')).toHaveLength(0)
+
+    fireEvent.change(rate, { target: { value: '5' } })
+    save()
+    await waitFor(() => expect(sent('PUT')).toHaveLength(1))
+    expect(sent('PUT')[0]).toMatchObject({ interest_rate: 5, notes: 'Sổ A' })
+  })
+})
+
 describe('AddTransactionSheet — prefill create mode (plan contribution)', () => {
   it('posts a new bank deposit carrying plan_id and goal_id', async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
@@ -597,6 +670,7 @@ describe('AddTransactionSheet — prefill create mode (plan contribution)', () =
 
     // The goal has no book, so once its books load the sheet opens a new deposit.
     await screen.findByTestId('bank-select')
+    fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(await screen.findByText('save'))
 
     await waitFor(() => {
@@ -840,6 +914,7 @@ describe('AddTransactionSheet — a term deposit\'s target fund', () => {
     { id: 'f-other', name: 'DCDS', code: 'DCDS', nav: 90_000, is_dca: false, dca_goal_id: null },
   ]
   const fetchWith = () => vi.fn((url: string, _init?: RequestInit) => {
+    if (String(url).includes('/api/v1/banks')) return Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }]) })
     if (String(url).includes('/api/funds')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ funds }) })
     if (String(url).includes('/savings-goals')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ goals: [{ goal_id: 'g1', goal_name: 'Wealth Max' }] }) })
     return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
@@ -874,8 +949,8 @@ describe('AddTransactionSheet — a term deposit\'s target fund', () => {
     const sel = await screen.findByTestId('target-fund-select') as HTMLSelectElement
     await waitFor(() => expect(sel.value).toBe('f-e1'))
     // A term deposit: a rate and a maturity, without which there is no "at maturity".
-    fireEvent.change(screen.getByPlaceholderText('5,5'), { target: { value: '6' } })
-    fireEvent.change(screen.getByText('maturity').parentElement!.querySelector('input')!, { target: { value: '2027-04-01' } })
+    fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'VCB' } })
+    fillTerm('6', '2027-04-01')
     fireEvent.click(screen.getByText('save'))
     await waitFor(() => expect(sent(fetchMock, 'POST')?.target_fund_id).toBe('f-e1'))
   })
@@ -891,6 +966,8 @@ describe('AddTransactionSheet — a term deposit\'s target fund', () => {
     const sel = await screen.findByTestId('target-fund-select') as HTMLSelectElement
     await waitFor(() => expect(sel.value).toBe('f-e1'))
     fireEvent.change(sel, { target: { value: '' } })
+    fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'VCB' } })
+    fillTerm('6', '2027-04-01')
     fireEvent.click(screen.getByText('save'))
     await waitFor(() => expect(sent(fetchMock, 'POST')).toBeTruthy())
     expect(sent(fetchMock, 'POST').target_fund_id).toBeNull()
@@ -975,6 +1052,7 @@ describe('AddTransactionSheet — "Deposit into": an existing book or a new one 
     expect(screen.getByTestId('addtx-submit')).not.toBeDisabled()
     // A new deposit asks the questions a new deposit needs.
     expect(screen.getByTestId('deposit-type-accumulating')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(posted(m)).toBeTruthy())
     expect(posted(m)).not.toHaveProperty('tops_up_deposit_id')
@@ -1106,6 +1184,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(screen.getByTestId('record-folds')).toBeInTheDocument()
     expect(screen.queryByTestId('record-wont-count')).not.toBeInTheDocument()
 
+    fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
     expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')
@@ -1119,6 +1198,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
 
     await waitFor(() => expect(screen.getByTestId('record-counts')).toBeInTheDocument())
     expect(screen.queryByTestId('record-folds')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
     expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1' })

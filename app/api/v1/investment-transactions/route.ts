@@ -181,6 +181,11 @@ export async function POST(request: NextRequest) {
     if (fund_id) cleanFundId = validateUUID(fund_id, 'fund_id')
     if (plan_id) cleanPlanId = validateUUID(plan_id, 'plan_id')
     if (expiry_date) cleanExpiryDate = validateDate(expiry_date, 'expiry_date')
+    // A top-up takes its book's maturity, checked against the anchor below.
+    if (!isWithdrawal && cleanAssetType === 'bank' && !tops_up_deposit_id
+        && cleanExpiryDate && cleanExpiryDate <= cleanInvestmentDate) {
+      throw new ValidationError('expiry_date must be after investment_date')
+    }
     if (parent_transaction_id) cleanParentTxId = validateUUID(parent_transaction_id, 'parent_transaction_id')
     if (principal_withdrawn != null && principal_withdrawn !== '') cleanPrincipalWithdrawn = validateAmount(principal_withdrawn, 'principal_withdrawn')
     if (units_withdrawn != null && units_withdrawn !== '') cleanUnitsWithdrawn = validateAmount(units_withdrawn, 'units_withdrawn')

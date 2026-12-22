@@ -194,25 +194,32 @@ describe('buildBuyPayload', () => {
   it('bank: accumulating flag only for an accumulating book; bank name becomes notes', () => {
     const p = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5.000.000', bankCode: 'VCB', selectedBankName: 'Vietcombank', depositType: 'accumulating', rate: '6', maturity: '2027-01-01' }), null))
     expect(p).toMatchObject({ asset_type: 'bank', amount_vnd: 5_000_000, bank_code: 'VCB', notes: 'Vietcombank', interest_rate: 6, expiry_date: '2027-01-01', accumulating: true })
-    const term = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term' }), null))
+    const term = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01' }), null))
     expect(term).not.toHaveProperty('accumulating')
   })
 
   it('bank: a term deposit carries the fund it moves to at maturity', () => {
-    const p = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '6', maturity: '2027-04-01', targetFundId: 'fund-e1' }), null))
+    const p = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01', targetFundId: 'fund-e1' }), null))
     expect(p).toMatchObject({ target_fund_id: 'fund-e1' })
-    const none = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', targetFundId: '' }), null))
+    const none = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01', targetFundId: '' }), null))
     expect(none).toMatchObject({ target_fund_id: null })
   })
 
-  it('bank: a "term" deposit still missing its rate or maturity sends no target fund', () => {
-    // The server only takes a target on a deposit that will actually mature, so
-    // sending one here would refuse the whole save over an optional field. The
-    // deposit saves as it always did; the target is chosen once it has a term.
-    const noMaturity = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '6', maturity: '', targetFundId: 'fund-e1' }), null))
-    expect(noMaturity).toMatchObject({ target_fund_id: null })
-    const noRate = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '', maturity: '2027-04-01', targetFundId: 'fund-e1' }), null))
-    expect(noRate).toMatchObject({ target_fund_id: null })
+  it('bank: a term deposit is refused without its bank, rate or maturity, or with a maturity not after it opens', () => {
+    const whole = { assetType: 'bank' as const, bankAmount: '5000000', depositType: 'term' as const, date: '2025-12-01', bankCode: 'VCB', rate: '6', maturity: '2026-06-01' }
+    const refusal = (over: Partial<TxForm>) => buildBuyPayload(form({ ...whole, ...over }), null)
+    expect(refusal({ bankCode: '' })).toEqual({ ok: false, errorKey: 'bankRequired' })
+    expect(refusal({ rate: '' })).toEqual({ ok: false, errorKey: 'termRateRequired' })
+    expect(refusal({ maturity: '' })).toEqual({ ok: false, errorKey: 'maturityRequired' })
+    expect(refusal({ maturity: '2025-12-01' })).toEqual({ ok: false, errorKey: 'maturityNotAfterDeposit' })
+    // A book is held to the date order only.
+    expect(refusal({ depositType: 'accumulating', bankCode: '', maturity: '2025-06-01' })).toEqual({ ok: false, errorKey: 'maturityNotAfterDeposit' })
+    expect(refusal({ depositType: 'accumulating', bankCode: '', maturity: '' }).ok).toBe(true)
+  })
+
+  it('bank: a flex deposit does not send a rate or maturity left over from another type', () => {
+    expect(ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'flex', date: '2025-12-01', rate: '6', maturity: '2025-06-01' }), null)))
+      .toMatchObject({ interest_rate: null, expiry_date: null })
   })
 
   it('bank: only a term deposit has a target fund — a book or a flex deposit never sends one', () => {
@@ -246,7 +253,7 @@ describe('buildEditPayload', () => {
   })
 
   it('does not ask for a book when the deposit stays term or flex', () => {
-    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term' })))).not.toHaveProperty('accumulating')
+    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01' })))).not.toHaveProperty('accumulating')
     expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'flex' })))).not.toHaveProperty('accumulating')
   })
 
@@ -260,8 +267,15 @@ describe('buildEditPayload', () => {
   })
 
   it('bank: editing a term deposit sets or clears its target fund', () => {
-    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '6', maturity: '2027-04-01', targetFundId: 'fund-e1' })))).toMatchObject({ target_fund_id: 'fund-e1' })
-    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', targetFundId: '' })))).toMatchObject({ target_fund_id: null })
+    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01', targetFundId: 'fund-e1' })))).toMatchObject({ target_fund_id: 'fund-e1' })
+    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01', targetFundId: '' })))).toMatchObject({ target_fund_id: null })
+  })
+
+  it('bank: an old gap does not block an edit, but a flex deposit made term is asked for everything', () => {
+    const f = form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '6', targetFundId: 'fund-e1' })
+    // Without a maturity the server would refuse the target, so it is not sent.
+    expect(ok(buildEditPayload(f, { bank_code: null, interest_rate: 6, expiry_date: null }))).toMatchObject({ interest_rate: 6, target_fund_id: null })
+    expect(buildEditPayload(f, { bank_code: null, interest_rate: null, expiry_date: null })).toEqual({ ok: false, errorKey: 'bankRequired' })
   })
 
   it('bank: editing a flex deposit clears any target fund; editing a book leaves the field alone', () => {
@@ -271,7 +285,7 @@ describe('buildEditPayload', () => {
   })
 
   it('bank/gold carry explicit fund_id: null', () => {
-    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000' })))).toMatchObject({ asset_type: 'bank', fund_id: null })
+    expect(ok(buildEditPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'flex' })))).toMatchObject({ asset_type: 'bank', fund_id: null })
     expect(ok(buildEditPayload(form({ assetType: 'gold', goldQty: '2', goldPrice: '9000000' })))).toMatchObject({ asset_type: 'gold', fund_id: null, units: 2 })
   })
 })
