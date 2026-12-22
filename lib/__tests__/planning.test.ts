@@ -332,6 +332,30 @@ describe('buildByGoal — fulfillment-based recording', () => {
     expect(row.contributed).toBe(4_000_000) // combine fulfillment 2M + deposit 2M
   })
 
+  it('keeps a month recorded after the recurring is edited, counting the deposit once (#899)', () => {
+    const recurring = resolveRecurringSavings([
+      saving({ saving_id: 's-2', goal_id: 'g-1', amount_vnd: 2_000_000 }),
+      saving({ saving_id: 's-1', goal_id: 'g-1', amount_vnd: 2_500_000 }), // was 2M when it was logged
+    ], [])
+    const directSavings: GoalDirectSaving[] = [
+      { transaction_id: 'd1', goal_id: 'g-1', amount_vnd: 2_000_000, savings_goals: { goal_name: 'Retirement' } },
+    ]
+    const [row] = buildByGoal([], directSavings, recurring, goalsById, undefined,
+      new Map([['s-1', { amount: 2_000_000, countedAsDeposit: false, depositTxId: 'd1' }]]))
+    expect(row.contributed).toBe(2_000_000)
+    expect(row.items.find(i => i.recurringId === 's-1')!.recorded).toBe(true)
+    // The deposit is s-1's: it must not also tick the other line of that amount.
+    expect(row.items.find(i => i.recurringId === 's-2')!.recorded).toBe(false)
+  })
+
+  it('counts the fulfilled amount when its deposit is not one of the plan\'s', () => {
+    // Logged from the Overview: a real deposit, but with no plan on it.
+    const recurring = resolveRecurringSavings([saving({ saving_id: 's-1', goal_id: 'g-1', amount_vnd: 2_500_000 })], [])
+    const [row] = buildByGoal([], [], recurring, goalsById, undefined,
+      new Map([['s-1', { amount: 2_000_000, countedAsDeposit: false, depositTxId: 'd1' }]]))
+    expect(row.contributed).toBe(2_000_000)
+  })
+
   it('never marks a skipped recurring recorded even if a fulfillment exists', () => {
     const recurring = resolveRecurringSavings(
       [saving({ saving_id: 's-1', goal_id: 'g-1', amount_vnd: 2_000_000 })],

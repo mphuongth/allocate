@@ -4,6 +4,7 @@ import {
   parseIntVN,
   formatDecimalVN,
   parseDecimalVN,
+  hasTwoReadings,
 } from '../numberFormat'
 
 // Canonical (state) strings always use '.' as the decimal separator and carry
@@ -67,9 +68,22 @@ describe('parseDecimalVN', () => {
   it('accepts the raw keypad comma (no grouping typed yet)', () => {
     expect(parseDecimalVN('20000,5')).toBe('20000.5')
   })
-  it('always treats dots as grouping (VN convention), never as a decimal', () => {
-    // committed rule: only the comma is a decimal separator; dots are grouping
-    expect(parseDecimalVN('20.5')).toBe('205')
+  // #898 replaced "every dot is grouping", which turned 20.5 into 205.
+  it('reads a single dot as the decimal', () => {
+    expect(parseDecimalVN('20.5')).toBe('20.5')
+    expect(parseDecimalVN('0.125')).toBe('0.125')
+    expect(parseDecimalVN('450.2512')).toBe('450.2512')
+  })
+  it('reads a dot before exactly three digits as grouping: 25.219 is 25219', () => {
+    expect(parseDecimalVN('25.219')).toBe('25219')
+    expect(hasTwoReadings('25.219 ₫')).toBe(true)
+    for (const sure of ['25,219', '0.125', '1.234.567', '25.21', '25.219,5']) expect(hasTwoReadings(sure)).toBe(false)
+  })
+  it('never groups in a rate', () => {
+    expect(parseDecimalVN('5.125', { rate: true })).toBe('5.125')
+  })
+  it('reads the English form when it can be nothing else', () => {
+    expect(parseDecimalVN('22,215.12')).toBe('22215.12')
   })
   it('collapses multiple commas to a single decimal point', () => {
     expect(parseDecimalVN('20,5,6')).toBe('20.56')

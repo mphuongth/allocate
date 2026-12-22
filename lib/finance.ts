@@ -151,6 +151,7 @@ export interface RealizedRecurringContribution {
 // amount, it *is* that contribution — so the synthesized row is suppressed to
 // avoid double-counting it against the goal and net worth.
 export interface LoggedRecurringDeposit {
+  id?: string
   month: string // 'YYYY-MM'
   goalId: string | null
   amount: number
@@ -165,6 +166,17 @@ export interface LoggedRecurringDeposit {
 export interface RecurringFulfillmentRow {
   recurring_saving_id: string
   ym: string // 'YYYY-MM'
+  /** What was actually paid; the saving's own amount may have been edited since. */
+  amount_vnd?: number
+  /** The deposit that settled the month, when one is named. */
+  deposit_tx_id?: string | null
+}
+
+/** A month a logged deposit settles for a recurring saving. */
+interface RecurringDepositMatch<D extends LoggedRecurringDeposit = LoggedRecurringDeposit> {
+  savingId: string
+  ym: string
+  deposit: D
 }
 
 export function realizedRecurringContributions(
@@ -182,56 +194,69 @@ export function realizedRecurringContributions(
    */
   completedGoalIds: ReadonlySet<string> = new Set(),
 ): RealizedRecurringContribution[] {
-  // (saving, month) pairs already settled via a maturity-combine renewal.
-  const fulfilledSet = new Set<string>()
-  for (const f of fulfillments) fulfilledSet.add(`${f.recurring_saving_id}::${f.ym}`)
+  const arrived = plans.filter((p) => isPlanMonthRealized(p.year, p.month))
+  return matchRecurringDeposits(savings, arrived, overrides, loggedDeposits, fulfillments, completedGoalIds).contributions
+}
 
-  const ovMap = new Map<string, number>()
-  for (const o of overrides) {
-    ovMap.set(`${o.plan_id}::${o.recurring_saving_id}`, o.monthly_amount_override_vnd)
-  }
+/**
+ * Settle each recurring saving's month against the deposits logged for it. What a
+ * deposit covers comes back in `matched`; what nothing covers, in `contributions`.
+ *
+ * The match is by month + goal + amount, so it only holds until one of those is
+ * edited. Whoever edits them reads `matched` first and pins it as a fulfillment
+ * (pinRecordedMonths), or the month is counted twice (#899).
+ */
+export function matchRecurringDeposits<D extends LoggedRecurringDeposit>(
+  savings: RecurringSavingDef[],
+  plans: RecurringPlanMonth[],
+  overrides: RecurringSavingOverrideRow[],
+  deposits: D[],
+  fulfillments: RecurringFulfillmentRow[] = [],
+  completedGoalIds: ReadonlySet<string> = new Set(),
+): { contributions: RealizedRecurringContribution[]; matched: RecurringDepositMatch<D>[] } {
+  const fulfilled = new Map(fulfillments.map((f) => [`${f.recurring_saving_id}::${f.ym}`, f]))
+  const overrideOf = new Map(overrides.map((o) => [`${o.plan_id}::${o.recurring_saving_id}`, o.monthly_amount_override_vnd]))
+  // A deposit named by a fulfillment is spoken for, whatever its amount.
+  const named = new Set(fulfillments.map((f) => f.deposit_tx_id).filter(Boolean))
 
   // Consumable pool of logged deposits keyed by month::goal::amount. Each logged
-  // deposit cancels one synthesized contribution (greedy, one-for-one).
-  const depositPool = new Map<string, number>()
-  for (const d of loggedDeposits) {
-    const k = `${d.month}::${d.goalId ?? ''}::${d.amount}`
-    depositPool.set(k, (depositPool.get(k) ?? 0) + 1)
+  // deposit settles one saving (greedy, one-for-one).
+  const pool = new Map<string, D[]>()
+  const poolKey = (ym: string, goalId: string | null, amount: number) => `${ym}::${goalId ?? ''}::${amount}`
+  for (const d of deposits) {
+    if (d.id && named.has(d.id)) continue
+    const k = poolKey(d.month, d.goalId, d.amount)
+    pool.set(k, [...(pool.get(k) ?? []), d])
   }
 
-  const out: RealizedRecurringContribution[] = []
+  const contributions: RealizedRecurringContribution[] = []
+  const matched: RecurringDepositMatch<D>[] = []
   for (const p of plans) {
-    if (!isPlanMonthRealized(p.year, p.month)) continue
     const ym = `${p.year}-${String(p.month).padStart(2, '0')}`
+    const open: { saving: RecurringSavingDef; amount: number }[] = []
     for (const s of savings) {
       // The goal this feeds is finished and archived — see completedGoalIds.
       if (s.goal_id && completedGoalIds.has(s.goal_id)) continue
       // Effective window is inclusive and compared at month (YYYY-MM) granularity.
       if (s.effective_from && s.effective_from.slice(0, 7) > ym) continue
       if (s.effective_to && s.effective_to.slice(0, 7) < ym) continue
-      const ov = ovMap.get(`${p.id}::${s.saving_id}`)
       // override 0 = skip this month; any other positive override replaces the base.
-      const amount = ov === 0 ? 0 : ov != null ? ov : s.amount_vnd
+      const amount = overrideOf.get(`${p.id}::${s.saving_id}`) ?? s.amount_vnd
       if (amount <= 0) continue
-      // Explicitly fulfilled this month (folded into a renewed term deposit, or
-      // materialized as a book top-up) — the amount already lives in that
-      // deposit's principal, so skip the synthesized duplicate. If a logged
-      // deposit backs this fulfillment (a book top-up is a real bank row that also
-      // lands in the pool by month+goal+amount), consume it here so it can't ALSO
-      // amount-suppress a different recurring. Combine re-deposits don't match (a
-      // folded re-deposit's amount differs), so this is a no-op for them.
-      if (fulfilledSet.has(`${s.saving_id}::${ym}`)) {
-        const fk = `${ym}::${s.goal_id ?? ''}::${amount}`
-        const backing = depositPool.get(fk)
-        if (backing) depositPool.set(fk, backing - 1)
-        continue
-      }
+      const f = fulfilled.get(`${s.saving_id}::${ym}`)
+      if (!f) { open.push({ saving: s, amount }); continue }
+      // Explicitly fulfilled this month — the money already lives in a deposit, so
+      // nothing is synthesized. A book top-up is a real bank row that also lands in
+      // the pool, unnamed: take it out before any other saving can match it. A
+      // combine's re-deposit has another amount, so this is a no-op for it.
+      if (!f.deposit_tx_id) pool.get(poolKey(ym, s.goal_id, f.amount_vnd ?? amount))?.shift()
+    }
+    for (const { saving: s, amount } of open) {
       // A logged deposit for the same month + goal + amount already represents
       // this contribution — consume it and skip the synthesized duplicate.
-      const k = `${ym}::${s.goal_id ?? ''}::${amount}`
-      const pooled = depositPool.get(k)
-      if (pooled) { depositPool.set(k, pooled - 1); continue }
-      out.push({
+      const deposit = pool.get(poolKey(ym, s.goal_id, amount))?.shift()
+      if (deposit) { matched.push({ savingId: s.saving_id, ym, deposit }); continue }
+      contributions.push({
         savingId: s.saving_id,
         goalId: s.goal_id,
         name: s.name,
@@ -241,7 +266,7 @@ export function realizedRecurringContributions(
       })
     }
   }
-  return out
+  return { contributions, matched }
 }
 
 // A contribution counts toward the CURRENT premium cycle when it was made on or

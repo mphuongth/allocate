@@ -103,6 +103,8 @@ export interface RecurringFulfillment {
   recurring_saving_id: string
   amount_vnd: number
   source: string
+  /** The deposit that settled the month, when one is named. */
+  deposit_tx_id?: string | null
 }
 
 export interface Fund {

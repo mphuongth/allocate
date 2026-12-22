@@ -35,18 +35,37 @@ export function formatDecimalVN(raw: string): string {
   return `${groupDigits(intDigits)},${decDigits}`
 }
 
+// One dot before exactly three digits: "25.219" is 25219 in Vietnamese and
+// 25 point 219 in English. A leading zero settles it — nobody groups "0.125".
+const TWO_READINGS = /^[1-9]\d{0,2}\.\d{3}$/
+// Commas grouping thousands before a dot can only be the English form.
+const ENGLISH = /^\d{1,3}(,\d{3})+\.\d+$/
+
+/** The text of a number, without ₫ and spaces. */
+const numberChars = (text: string) => text.replace(/[^0-9.,]/g, '')
+
+/** Whether a dot in this text could be read as grouping or as the decimal. */
+export function hasTwoReadings(text: string): boolean {
+  return TWO_READINGS.test(numberChars(text))
+}
+
 /**
- * VN display → canonical decimal. The comma is the one and only decimal
- * separator; every '.' is grouping and is dropped. A stray currency symbol or
- * spaces are ignored. Multiple commas collapse onto the first one.
- * "25.219,5" → "25219.5", raw keypad "20000,5" → "20000.5".
+ * A decimal as a person writes it → canonical. A comma is the decimal separator
+ * and the dots beside it are grouping: "25.219,5" → "25219.5". Without a comma, a
+ * single dot is the decimal ("5.5" → "5.5"), except before exactly three digits,
+ * where it groups thousands like every number the app writes ("25.219" → "25219").
+ * Several dots are always grouping.
+ *
+ * `rate`: the number has no thousands, so a dot is always its decimal.
  */
-export function parseDecimalVN(display: string): string {
-  const cleaned = display.replace(/[^0-9,]/g, '') // drop grouping dots, ₫, spaces
-  const comma = cleaned.indexOf(',')
-  if (comma === -1) return cleaned
-  const intPart = cleaned.slice(0, comma)
-  const decPart = cleaned.slice(comma + 1).replace(/,/g, '')
+export function parseDecimalVN(text: string, { rate = false }: { rate?: boolean } = {}): string {
+  const chars = numberChars(text)
+  if (ENGLISH.test(chars)) return chars.replace(/,/g, '')
+  let comma = chars.indexOf(',')
+  if (comma === -1 && chars.split('.').length === 2 && (rate || !TWO_READINGS.test(chars))) comma = chars.indexOf('.')
+  if (comma === -1) return chars.replace(/\./g, '')
+  const intPart = chars.slice(0, comma).replace(/\D/g, '')
+  const decPart = chars.slice(comma + 1).replace(/\D/g, '')
   if (intPart === '' && decPart === '') return '' // a lone separator isn't a number
   return `${intPart}.${decPart}`
 }

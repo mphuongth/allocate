@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { ChevronDown, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { fmtCompact, fmtNav } from '@/lib/formatters'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { SyncPill } from '@/components/ui/SyncPill'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
@@ -801,11 +802,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               </FormField>
             </div>
             <FormField label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={formatDecimalVN(formNav)}
-                onChange={e => setFormNav(parseDecimalVN(e.target.value))}
+              <DecimalInput
+                value={formNav}
+                onChange={setFormNav}
                 className="cn-input"
                 style={{ fontVariantNumeric: 'tabular-nums' }}
                 placeholder={formAutoSync ? t('pricePlaceholderAuto') : t('navPlaceholder')}
