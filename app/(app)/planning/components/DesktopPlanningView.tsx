@@ -20,6 +20,7 @@ import { useParkDca } from './useParkDca'
 import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
+import PlanMenu from './PlanMenu'
 import { DPlanRow, DGoalItemRow } from './desktopPlanningRows'
 import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards'
 import { type GoalItem, type GoalRow } from '@/lib/planning'
@@ -392,9 +393,7 @@ export default function DesktopPlanningView({
                         <button onClick={() => { setIncomeVal(String(plan.salary_vnd)); setShowIncome(true) }} aria-label="Edit income" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
                           <EditIcon size={15} />
                         </button>
-                        <button onClick={() => setShowDelete(true)} aria-label="Delete plan" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}>
-                          <TrashIcon size={15} />
-                        </button>
+                        <PlanMenu isVI={isVI} onDelete={() => setShowDelete(true)} />
                       </div>
                     ),
                   },
@@ -692,7 +691,7 @@ export default function DesktopPlanningView({
       )}
 
       {showDelete && (
-        <DModal onClose={() => setShowDelete(false)} title={isVI ? 'Xoá kế hoạch tháng?' : 'Delete monthly plan?'} width={400}>
+        <DModal onClose={() => setShowDelete(false)} title={isVI ? 'Xóa kế hoạch tháng?' : 'Delete monthly plan?'} width={400}>
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ padding: '12px 14px', background: 'var(--c-neg-tint,#fef2f2)', borderRadius: 10, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
               <X size={16} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -703,7 +702,7 @@ export default function DesktopPlanningView({
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setShowDelete(false)} style={{ ...btnBase, flex: 1, padding: '10px 14px', background: 'transparent', color: 'var(--c-ink)', border: '1px solid var(--c-line)' }}>{isVI ? 'Huỷ' : 'Cancel'}</button>
               <PendingButton pending={saving} pendingLabel={isVI ? 'Đang xoá...' : 'Deleting...'} icon={<TrashIcon size={14} />} onClick={handleDeletePlan} style={{ ...btnBase, flex: 2, padding: '10px 14px', background: 'var(--c-neg)', color: '#fff' }}>
-                {isVI ? 'Xoá kế hoạch' : 'Delete plan'}
+                {isVI ? 'Xóa kế hoạch' : 'Delete plan'}
               </PendingButton>
             </div>
           </div>

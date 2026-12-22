@@ -7,7 +7,8 @@
 import { useState } from 'react'
 import { Wallet, RefreshCw, Plus, ChevronUp, ChevronDown, Calendar } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { EditIcon, TrashIcon } from './planningIcons'
+import { EditIcon } from './planningIcons'
+import PlanMenu from './PlanMenu'
 import { planRemaining } from '@/features/planning/planModel'
 
 function StackedBar({ segments, total, height = 8 }: {
@@ -133,15 +134,7 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
         >
           <EditIcon size={16} color="var(--c-muted)" />
         </button>
-        <button
-          onClick={onDelete}
-          aria-label="Delete plan"
-          style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-        >
-          <TrashIcon size={16} color="var(--c-neg)" />
-        </button>
+        <PlanMenu isVI={isVI} touch onDelete={onDelete} />
       </div>
     </div>
   )

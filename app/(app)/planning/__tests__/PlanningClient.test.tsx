@@ -13,10 +13,11 @@ const { toastMock } = vi.hoisted(() => {
 })
 vi.mock('sonner', () => ({ toast: toastMock }))
 
+const i18n = vi.hoisted(() => ({ locale: 'en' }))
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
-  useLocale: () => 'en',
+  useLocale: () => i18n.locale,
 }))
 
 vi.mock('@/components/navigation/NavigationContext', () => ({
@@ -274,7 +275,8 @@ describe('PlanningClient — the Overview snapshot', () => {
       expect(localStorage.getItem(cached)).toBeNull()
 
       localStorage.setItem(cached, '{}')
-      await userEvent.click(within(desktop).getByRole('button', { name: 'Delete plan' }))
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Plan options' }))
+      await userEvent.click(within(desktop).getByRole('menuitem', { name: 'Delete plan' }))
       await userEvent.click(within(within(desktop).getByRole('dialog')).getByRole('button', { name: 'Delete plan' }))
       await waitFor(() => expect(localStorage.getItem(cached)).toBeNull())
     } finally {
@@ -349,7 +351,8 @@ describe('PlanningClient — income of a month with no plan', () => {
     try {
       render(<PlanningClient />)
       const desktop = screen.getByTestId('desktop-planning')
-      await userEvent.click(await within(desktop).findByRole('button', { name: 'Delete plan' }))
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Plan options' }))
+      await userEvent.click(within(desktop).getByRole('menuitem', { name: 'Delete plan' }))
       await userEvent.click(within(within(desktop).getByRole('dialog')).getByRole('button', { name: 'Delete plan' }))
       await userEvent.click(await within(desktop).findByRole('button', { name: 'Set income' }))
       await waitFor(() => expect(within(desktop).getByPlaceholderText('e.g. 45.000.000')).toHaveValue('30.000.000'))
@@ -548,6 +551,35 @@ describe('PlanningClient — what was just saved shows at once', () => {
       expect(await screen.findByText(/51[.,]000[.,]000/)).toBeInTheDocument()
       expect(screen.queryByTestId('planning-error-state')).not.toBeInTheDocument()
     } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('PlanningClient — deleting the plan (#866)', () => {
+  it('delete-plan-button-label', async () => {
+    localStorage.clear()
+    i18n.locale = 'vi'
+    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(init || !url ? {} : FULL_PLAN) }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      render(<PlanningClient />)
+      const menus = await screen.findAllByRole('button', { name: 'Tuỳ chọn kế hoạch' })
+      expect(menus).toHaveLength(2) // desktop strip and phone card
+      for (const menu of menus) {
+        // No bare delete button beside the income; the menu names what it deletes.
+        expect(screen.queryByRole('button', { name: /delete|x[oó][aá]/i })).not.toBeInTheDocument()
+        await userEvent.click(menu)
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Xóa kế hoạch' }))
+        // Still asks first.
+        const dialog = screen.getByRole('dialog', { name: 'Xóa kế hoạch tháng?' })
+        expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }))
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      }
+    } finally {
+      i18n.locale = 'en'
       vi.unstubAllGlobals()
     }
   })

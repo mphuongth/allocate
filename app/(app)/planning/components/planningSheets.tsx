@@ -189,7 +189,7 @@ export function DeletePlanSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={isVI ? 'Xoá kế hoạch tháng?' : 'Delete monthly plan?'}>
+    <Sheet open={open} onClose={onClose} title={isVI ? 'Xóa kế hoạch tháng?' : 'Delete monthly plan?'}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', lineHeight: 1.5 }}>
@@ -221,7 +221,7 @@ export function DeletePlanSheet({
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}
           >
-            {isVI ? 'Xoá kế hoạch' : 'Delete plan'}
+            {isVI ? 'Xóa kế hoạch' : 'Delete plan'}
           </PendingButton>
         </div>
       </div>
