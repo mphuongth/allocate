@@ -81,6 +81,7 @@ export function usePlanningDerivations(input: PlanningDerivationsInput) {
     () => new Map(recurringFulfillments.map(f => [f.recurring_saving_id, {
       amount: f.amount_vnd,
       countedAsDeposit: DEPOSIT_BACKED_FULFILLMENT_SOURCES.has(f.source),
+      depositTxId: f.deposit_tx_id,
     }])),
     [recurringFulfillments],
   )

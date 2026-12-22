@@ -29,7 +29,8 @@ import { CombineNewCycleSection } from './maturityResolveNewCycle'
 import { RenewOrMoveAdvisor, MoveToFundSection, MultiMoveToFundSection, fundLabel, type MoveFund, type MoveLeg } from './maturityResolveMoveToFund'
 import { interestAtMaturity, fundUnitsFor, splitByShares } from '@/lib/depositMove'
 import { resolveRenewThreshold, suggestMaturityAction } from '@/lib/renewThreshold'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { iconHit } from './iconHit'
 import { SUCCESS_FLASH_MS } from '../successFlash'
 import { type InvRow } from './goalDetailShared'
@@ -992,7 +993,7 @@ export function MaturityResolveBody({
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <input data-testid="maturity-rate-input" type="text" inputMode="decimal" value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} style={moneyInput} />
+                <DecimalInput data-testid="maturity-rate-input" rate value={rate} onChange={setRate} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>

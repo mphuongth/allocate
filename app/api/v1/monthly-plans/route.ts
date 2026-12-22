@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
       // (keyed by saving id, with the amount actually fulfilled this month).
       supabase
         .from('recurring_saving_fulfillments')
-        .select('recurring_saving_id, amount_vnd, source').eq('user_id', user.id).eq('ym', ym),
+        .select('recurring_saving_id, amount_vnd, source, deposit_tx_id').eq('user_id', user.id).eq('ym', ym),
       // Open debts' installments come out of the month like a fixed expense.
       // Read with their payments: whether a debt is paid off is derived from
       // them (lib/debts), never stored.

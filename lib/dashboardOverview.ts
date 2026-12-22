@@ -180,7 +180,7 @@ export async function buildDashboardOverview(
       : Promise.resolve({ data: [], error: null }),
     // Months a recurring saving was settled by a maturity-combine renewal — used
     // to suppress its synthesized contribution (the amount lives in the deposit).
-    supabase.from('recurring_saving_fulfillments').select('recurring_saving_id, ym').eq('user_id', userId),
+    supabase.from('recurring_saving_fulfillments').select('recurring_saving_id, ym, amount_vnd, deposit_tx_id').eq('user_id', userId),
   ]))
 
   // Every source below feeds the net-worth / contribution totals. A silent
@@ -505,6 +505,7 @@ export async function buildDashboardOverview(
   const loggedRecurringDeposits = investments
     .filter((tx) => tx.asset_type === 'bank')
     .map((tx) => ({
+      id: tx.transaction_id,
       month: String(tx.investment_date).slice(0, 7),
       goalId: tx.goal_id,
       amount: tx.amount_vnd,
