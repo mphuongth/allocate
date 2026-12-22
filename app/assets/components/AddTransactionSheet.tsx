@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
+import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
@@ -261,6 +262,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const [error, setErrorState] = useState<{ field: TxField | null; message: string } | null>(null)
   const setError = (message: string, field: TxField | null = null) => setErrorState(message ? { field, message } : null)
   const idPrefix = useId()
+  const keyboard = useKeyboardViewport(open && !desktop)
 
   // A bank deposit's name is the selected bank (there's no separate name field).
   // Falls back to the general note, then null, when no bank is chosen.
@@ -435,6 +437,12 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     el?.scrollIntoView?.({ block: 'center' })
     el?.focus({ preventScroll: true })
   }, [error, idPrefix])
+
+  // The keyboard has just taken half the form: bring the field being typed in back.
+  const keyboardHeight = keyboard?.height
+  useEffect(() => {
+    if (keyboardHeight != null) document.activeElement?.scrollIntoView?.({ block: 'nearest' })
+  }, [keyboardHeight])
 
   // Lock background scroll while the sheet is open so the page behind it can't move.
   useEffect(() => {
@@ -740,7 +748,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               amount={amount} setAmount={setAmount}
               units={units} setUnits={setUnits} setNav={setNav}
               displayNav={displayNav} navIsCurrent={navIsCurrent}
-              autoUnits={autoUnits} navNum={navNum}
+              autoUnits={autoUnits} navNum={navNum} compact={!desktop}
               inputStyle={inputStyle} labelStyle={labelStyle}
             />
           )}
@@ -842,45 +850,6 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             />
           </div>
 
-          {error && !error.field && <p role="alert" data-testid="form-error" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error.message}</p>}
-
-          {/* Actions */}
-          <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                flex: 1, padding: '12px 16px', borderRadius: 10,
-                background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
-                color: 'var(--c-ink)', fontSize: 14, fontWeight: 600,
-                cursor: 'pointer', fontFamily: 'inherit',
-              }}
-            >
-              {tc('cancel')}
-            </button>
-            <PendingButton
-              pending={saving}
-              pendingLabel={tc('saving')}
-              onClick={handleSave}
-              data-testid="addtx-submit"
-              disabled={submitBlocked}
-              style={{
-                flex: 2, padding: '12px 16px', borderRadius: 10,
-                background: dir === 'sell' ? 'var(--c-neg)' : 'var(--c-btn-primary)', border: 'none',
-                color: '#fff', fontSize: 14, fontWeight: 600,
-                cursor: (saving || submitBlocked) ? 'not-allowed' : 'pointer',
-                fontFamily: 'inherit', opacity: (submitBlocked || sellDisabled) ? 0.7 : 1,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}
-            >
-              {dir === 'sell'
-                ? (assetType === 'bank' ? t('confirmWithdrawal') : t('confirmSale'))
-                : existing ? t('saveChanges')
-                : asksTarget && bookChoice === '' && !booksLoading && !booksError ? t('chooseBook')
-                : asksTarget && chosenBook ? t('depositIntoBook', { name: chosenBook.name || t('topUpBookUnnamed') })
-                : tc('save')}
-            </PendingButton>
-          </div>
           <SuccessorBookSheet
             target={successor} isVi={isVI}
             onClose={() => setSuccessor(null)}
@@ -888,6 +857,53 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           />
         </div>
         </FormErrorProvider>
+  )
+
+  // Outside the scrolling body, so Save is in reach however long the form is (#908).
+  const footer = (
+    <div data-testid="addtx-footer" style={{
+      flexShrink: 0, display: 'grid', gap: 8, borderTop: '1px solid var(--c-line)',
+      padding: desktop ? '12px 20px 16px' : '12px 16px calc(12px + env(safe-area-inset-bottom, 0px))',
+    }}>
+      {error && !error.field && <p role="alert" data-testid="form-error" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error.message}</p>}
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            flex: 1, padding: '12px 16px', borderRadius: 10,
+            background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+            color: 'var(--c-ink)', fontSize: 14, fontWeight: 600,
+            cursor: 'pointer', fontFamily: 'inherit',
+          }}
+        >
+          {tc('cancel')}
+        </button>
+        <PendingButton
+          pending={saving}
+          pendingLabel={tc('saving')}
+          onClick={handleSave}
+          data-testid="addtx-submit"
+          disabled={submitBlocked}
+          style={{
+            flex: 2, padding: '12px 16px', borderRadius: 10,
+            background: dir === 'sell' ? 'var(--c-neg)' : 'var(--c-btn-primary)', border: 'none',
+            color: '#fff', fontSize: 14, fontWeight: 600,
+            cursor: (saving || submitBlocked) ? 'not-allowed' : 'pointer',
+            fontFamily: 'inherit', opacity: (submitBlocked || sellDisabled) ? 0.7 : 1,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+          }}
+        >
+          {dir === 'sell'
+            ? (assetType === 'bank' ? t('confirmWithdrawal') : t('confirmSale'))
+            : existing ? t('saveChanges')
+            : asksTarget && bookChoice === '' && !booksLoading && !booksError ? t('chooseBook')
+            : asksTarget && chosenBook ? t('depositIntoBook', { name: chosenBook.name || t('topUpBookUnnamed') })
+            : tc('save')}
+        </PendingButton>
+      </div>
+    </div>
   )
 
   if (desktop) {
@@ -914,6 +930,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>
             {formBody}
           </div>
+          {footer}
       </DialogShell>
     )
   }
@@ -928,9 +945,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         alignItems: 'flex-end',
         animation: open ? 'fade-in 180ms ease' : 'fade-out 180ms ease forwards',
         pointerEvents: open ? 'auto' : 'none',
+        ...(keyboard ? { inset: `${keyboard.top}px 0 auto 0`, height: keyboard.height } : null),
       }}
       panelStyle={{
-          width: '100%', maxWidth: 480, maxHeight: '90dvh',
+          width: '100%', maxWidth: 480, maxHeight: keyboard ? '100%' : '90dvh',
           background: 'var(--c-card)',
           borderTopLeftRadius: 20, borderTopRightRadius: 20,
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
@@ -956,9 +974,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         </div>
 
         {/* Scrollable form body */}
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', touchAction: 'pan-y', padding: '0 16px 32px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', touchAction: 'pan-y', padding: '0 16px 20px' }}>
           {formBody}
         </div>
+        {footer}
     </DialogShell>
   )
 }

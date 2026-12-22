@@ -18,7 +18,7 @@ const GOLD_PROVIDERS = ['PNJ', 'DOJI', 'SJC', 'Bảo Tín']
 
 export function BuyFundFields({
   funds, selectedFund, fundId, setFundId, amount, setAmount, units, setUnits,
-  setNav, displayNav, navIsCurrent, autoUnits, navNum, inputStyle, labelStyle,
+  setNav, displayNav, navIsCurrent, autoUnits, navNum, compact = false, inputStyle, labelStyle,
 }: {
   funds: Fund[]
   selectedFund: Fund | undefined
@@ -33,6 +33,8 @@ export function BuyFundFields({
   navIsCurrent: boolean
   autoUnits: string
   navNum: number
+  /** Phone width: the amount gets a row of its own (#908). */
+  compact?: boolean
   inputStyle: React.CSSProperties
   labelStyle: React.CSSProperties
 }) {
@@ -71,8 +73,8 @@ export function BuyFundFields({
           </div>
         )}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr', gap: 10 }}>
-        <div>
+      <div style={{ display: 'grid', gridTemplateColumns: compact ? 'minmax(0, 1fr) minmax(0, 1fr)' : '1.3fr 1fr 1fr', gap: 10 }}>
+        <div style={compact ? { gridColumn: '1 / -1' } : undefined}>
           <label htmlFor={amountField.id} style={labelStyle}>{t('amount')}</label>
           <input
             {...amountField.input}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import AddTransactionSheet from '../AddTransactionSheet'
 
 let mockLocale = 'en'
@@ -741,6 +741,39 @@ describe('AddTransactionSheet — a refused save points at the field (#880)', ()
     expect(received).toHaveAccessibleDescription('amountRequired')
 
     expect(fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1)
+  })
+})
+
+describe('AddTransactionSheet — Save stays in reach on a phone (#908)', () => {
+  it('transaction-form-mobile-footer', async () => {
+    const { container } = render(<AddTransactionSheet open onClose={vi.fn()} />)
+    const scroller = Array.from(container.querySelectorAll<HTMLElement>('div')).find((el) => el.style.overflowY === 'auto')!
+    expect(scroller).toContainElement(screen.getByLabelText('amount'))
+    expect(scroller).not.toContainElement(screen.getByTestId('addtx-submit'))
+    expect(scroller).not.toContainElement(screen.getByText('cancel'))
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByTestId('addtx-submit'))
+    // The amount has a row to itself; NAV and units share the next one.
+    expect(screen.getByLabelText('amount').parentElement!.style.gridColumn).toBe('1 / -1')
+  })
+
+  it('shrinks to the screen left above the on-screen keyboard', () => {
+    const vv = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, height: window.innerHeight })
+    vi.stubGlobal('visualViewport', vv)
+    try {
+      render(<AddTransactionSheet open onClose={vi.fn()} />)
+      const overlay = screen.getByTestId('dialog-overlay')
+      const resize = (height: number, offsetTop: number) => act(() => { Object.assign(vv, { height, offsetTop }); vv.dispatchEvent(new Event('resize')) })
+
+      resize(window.innerHeight - 300, 40)
+      expect(overlay.style.inset).toMatch(/^40px 0/)
+      expect(overlay.style.height).toBe(`${window.innerHeight - 300}px`)
+
+      resize(window.innerHeight, 0)
+      expect(overlay.style.height).toBe('')
+      expect(overlay.style.inset).toMatch(/^0(px)?$/)
+    } finally {
+      vi.stubGlobal('visualViewport', undefined)
+    }
   })
 })
 
