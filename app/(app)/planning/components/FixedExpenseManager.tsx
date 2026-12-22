@@ -7,7 +7,7 @@ import { Plus, ChevronLeft } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import EffectiveMonthFields from './EffectiveMonthFields'
-import PlanningDeleteConfirm from './PlanningDeleteConfirm'
+import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
 import { ghostBtn, inputStyle, labelStyle, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
 
@@ -293,7 +293,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
       </button>
 
       {confirmDelete && (
-        <PlanningDeleteConfirm
+        <DeleteConfirm
           deletingLabel={tc('deleting')}
           variant={variant}
           testIdPrefix="fe"

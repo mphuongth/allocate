@@ -11,7 +11,7 @@ import {
   txDir,
   txPrimaryName,
   fmtTxDate,
-} from './transactionUtils'
+} from '@/features/dashboard/transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
 
 // Asset-type badge colors for investment rows. Withdrawals use the negative

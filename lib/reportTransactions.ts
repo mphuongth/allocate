@@ -1,5 +1,5 @@
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
-import { txKind, txPrimaryName, type LedgerTransaction, type TxKind } from '@/app/assets/components/transactionUtils'
+import { txKind, txPrimaryName, type LedgerTransaction, type TxKind } from '@/features/dashboard/transactionUtils'
 
 /** How many transactions the PDF prints. The report says so when there are more. */
 export const REPORT_TRANSACTION_LIMIT = 500

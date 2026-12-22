@@ -1,20 +1,25 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useId } from 'react'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
-import { ghostBtn, type PlanningVariant } from './planningManagerShell'
 
-// The delete confirmation both planning managers show (#689) — the one overlay
-// on this screen where a misfire destroys data.
+const cancelBtn: CSSProperties = {
+  flex: 1, padding: '10px 0', borderRadius: 10, border: '1px solid var(--c-line)',
+  background: 'var(--c-card)', color: 'var(--c-ink)', fontSize: 14, fontWeight: 500,
+  cursor: 'pointer', fontFamily: 'inherit',
+}
+
+// The delete confirmation of both planning managers (#689) and the savings
+// challenge (#869) — the one overlay there where a misfire destroys data.
 //
 // It was ~62 duplicated lines per manager, differing only in the title, the
 // description and the test-id prefix. Keeping one copy is also what makes the
 // #688 dialog contract hold for both: focus, Escape, the trap and the semantics
 // are inherited from DialogShell here, once, instead of being wired twice and
 // remembered twice.
-export default function PlanningDeleteConfirm({
+export default function DeleteConfirm({
   variant,
   testIdPrefix,
   title,
@@ -27,7 +32,7 @@ export default function PlanningDeleteConfirm({
   onCancel,
   onConfirm,
 }: {
-  variant: PlanningVariant
+  variant: 'modal' | 'sheet'
   /** 'fe' or 'rs' — keeps each feature's existing test ids. */
   testIdPrefix: string
   title: string
@@ -51,7 +56,7 @@ export default function PlanningDeleteConfirm({
       <div style={{ fontSize: 13, color: 'var(--c-muted)' }}>{description}</div>
       {extra}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={onCancel} style={ghostBtn}>{cancelLabel}</button>
+        <button type="button" onClick={onCancel} style={cancelBtn}>{cancelLabel}</button>
         {/* Keeps its red while deleting so the loader stays legible — a destructive
             action in flight has to look like it is happening, not like it went
             nowhere and wants pressing again. */}

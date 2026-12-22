@@ -27,7 +27,7 @@ import { useTranslations } from 'next-intl'
 import { Check, Lock } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeSchedule, challengeTotalVnd } from '@/lib/savingsChallenge'
-import PlanningDeleteConfirm from '@/app/(app)/planning/components/PlanningDeleteConfirm'
+import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
 // The ₫ and its number stay on one line.
@@ -151,7 +151,7 @@ export default function SavingsChallengeCard({
       )}
 
       {confirmingCancel && confirmed && view.isCurrentMonth && (
-        <PlanningDeleteConfirm
+        <DeleteConfirm
           variant="modal"
           testIdPrefix="challenge"
           title={t('confirmCancelTitle')}

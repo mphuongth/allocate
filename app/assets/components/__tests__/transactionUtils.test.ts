@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { txKind, txDir, txPrimaryName } from '../transactionUtils'
+import { txKind, txDir, txPrimaryName } from '@/features/dashboard/transactionUtils'
 
 // A held-for-merge settlement is a withdrawal whose cash was PARKED for a future
 // merge, not spent — so across the History tab, Recent activity, and the ledger it

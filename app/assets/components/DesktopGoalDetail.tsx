@@ -17,7 +17,7 @@ import { computeGoalCalculator, deleteGoalWarning, describeHistoryRow, isGoalOve
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
 import { MaturityResolveModal } from './MaturityResolveSheet'
-import { fmtTxDate } from './transactionUtils'
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
