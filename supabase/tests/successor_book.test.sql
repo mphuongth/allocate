@@ -42,20 +42,20 @@ begin
     deposit_group_id, top_up_lock_days, bank_code, notes
   ) values (
     v_book, v_user, v_goal, 'bank', 'investment',
-    current_date - 200, current_date + 24, 10000000, 4,
+    public.business_today() - 200, public.business_today() + 24, 10000000, 4,
     v_book, 30, null, 'PVcomBank tích luỹ'
   );
 
   -- ── The successor carries the book's terms, and the link records it ───────
   select * into v_b from public.open_successor_book(
-    v_book, 2000000, 4.2, current_date - 6, current_date + 359, 30, null, null, null, null);
+    v_book, 2000000, 4.2, public.business_today() - 6, public.business_today() + 359, 30, null, null, null, null);
 
   if v_b.deposit_group_id is distinct from v_b.transaction_id then
     raise exception 'the successor must be an accumulating book anchor';
   end if;
   if v_b.goal_id is distinct from v_goal then raise exception 'the successor must keep the goal'; end if;
   if v_b.amount_vnd <> 2000000 then raise exception 'the successor must hold the contribution'; end if;
-  if v_b.expiry_date <> current_date + 359 then raise exception 'the successor takes the entered maturity'; end if;
+  if v_b.expiry_date <> public.business_today() + 359 then raise exception 'the successor takes the entered maturity'; end if;
   if v_b.interest_rate <> 4.2 then raise exception 'the successor takes the entered rate'; end if;
   if v_b.top_up_lock_days is distinct from 30 then raise exception 'the policy carries over as the default'; end if;
 
@@ -68,7 +68,7 @@ begin
   -- ── One successor per book ────────────────────────────────────────────────
   begin
     perform public.open_successor_book(
-      v_book, 1000000, 4, current_date - 5, current_date + 360, 30, null, null, null, null);
+      v_book, 1000000, 4, public.business_today() - 5, public.business_today() + 360, 30, null, null, null, null);
     raise exception 'a second successor must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -99,7 +99,7 @@ begin
     investment_date, expiry_date, amount_vnd, interest_rate, deposit_group_id
   ) values (
     v_foreign_book, v_other, v_other_goal, 'bank', 'investment',
-    current_date - 200, current_date + 150, 10000000, 4, v_foreign_book
+    public.business_today() - 200, public.business_today() + 150, 10000000, 4, v_foreign_book
   );
   begin
     update public.investment_transactions set successor_deposit_tx_id = v_foreign_book
@@ -121,7 +121,7 @@ begin
     deposit_group_id, top_up_lock_days
   ) values (
     v_rec_book, v_user, v_goal, 'bank', 'investment',
-    current_date - 200, current_date + 20, 10000000, 4, v_rec_book, 30
+    public.business_today() - 200, public.business_today() + 20, 10000000, 4, v_rec_book, 30
   );
   insert into public.recurring_savings (
     saving_id, user_id, goal_id, name, amount_vnd, linked_deposit_tx_id
@@ -130,8 +130,8 @@ begin
   );
 
   select * into v_c from public.open_successor_book(
-    v_rec_book, 2000000, 4.5, current_date - 4, current_date + 361, 30, null,
-    v_saving, to_char(current_date, 'YYYY-MM'), null);
+    v_rec_book, 2000000, 4.5, public.business_today() - 4, public.business_today() + 361, 30, null,
+    v_saving, to_char(public.business_today(), 'YYYY-MM'), null);
 
   select linked_deposit_tx_id into v_linked
     from public.recurring_savings where saving_id = v_saving;
@@ -141,7 +141,7 @@ begin
 
   select amount_vnd into v_fulfilled
     from public.recurring_saving_fulfillments
-   where recurring_saving_id = v_saving and ym = to_char(current_date, 'YYYY-MM');
+   where recurring_saving_id = v_saving and ym = to_char(public.business_today(), 'YYYY-MM');
   if v_fulfilled is distinct from 2000000 then
     raise exception 'the month must be fulfilled by the successor, found %', v_fulfilled;
   end if;
@@ -154,8 +154,8 @@ begin
    where saving_id = v_saving;
   begin
     perform public.open_successor_book(
-      v_c.transaction_id, 1000000, 4, current_date - 3, current_date + 362, 30, null,
-      v_saving, to_char(current_date + 31, 'YYYY-MM'), null);
+      v_c.transaction_id, 1000000, 4, public.business_today() - 3, public.business_today() + 362, 30, null,
+      v_saving, to_char(public.business_today() + 31, 'YYYY-MM'), null);
     raise exception 'a recurring linked elsewhere must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -167,8 +167,8 @@ begin
     insert into public.investment_transactions (
       user_id, goal_id, asset_type, transaction_type, investment_date,
       expiry_date, amount_vnd, interest_rate, deposit_group_id
-    ) values (v_user, v_goal, 'bank', 'investment', current_date - 100,
-      current_date + 24, 1000000, 4, v_book);
+    ) values (v_user, v_goal, 'bank', 'investment', public.business_today() - 100,
+      public.business_today() + 24, 1000000, 4, v_book);
     raise exception 'a top-up into a handed-over book must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -192,11 +192,11 @@ begin
     deposit_group_id, top_up_lock_days
   ) values (
     v_open_book, v_user, v_goal, 'bank', 'investment',
-    current_date - 200, current_date + 100, 10000000, 4, v_open_book, 30
+    public.business_today() - 200, public.business_today() + 100, 10000000, 4, v_open_book, 30
   );
   begin
     perform public.open_successor_book(
-      v_open_book, 1000000, 4, current_date - 5, current_date + 400, 30, null, null, null, null);
+      v_open_book, 1000000, 4, public.business_today() - 5, public.business_today() + 400, 30, null, null, null, null);
     raise exception 'a book that still accepts the contribution must not hand over';
   exception when sqlstate '23514' then null;
   end;
@@ -207,7 +207,7 @@ begin
     deposit_group_id, top_up_lock_days
   ) values (
     v_short_book, v_user, v_goal, 'bank', 'investment',
-    current_date - 200, current_date + 20, 10000000, 4, v_short_book, 30
+    public.business_today() - 200, public.business_today() + 20, 10000000, 4, v_short_book, 30
   );
 
   -- ── The successor has to outlive the book it takes over from ─────────────
@@ -215,17 +215,17 @@ begin
   -- is a plan that can never be carried out — refused when it is opened...
   begin
     perform public.open_successor_book(
-      v_short_book, 1000000, 4, current_date - 5, current_date + 10, 30, null, null, null, null);
+      v_short_book, 1000000, 4, public.business_today() - 5, public.business_today() + 10, 30, null, null, null, null);
     raise exception 'a successor maturing before its source must be refused';
   exception when sqlstate '23514' then null;
   end;
   -- ...and refused later, when either book's maturity is edited into that shape.
   begin
     perform public.update_deposit_book(
-      v_b.transaction_id, false, null, true, (current_date + 500)::date, false, null,
+      v_b.transaction_id, false, null, true, (public.business_today() + 500)::date, false, null,
       false, null, false, null, false, null, false, null);
     perform public.update_deposit_book(
-      v_book, false, null, true, (current_date + 600)::date, false, null,
+      v_book, false, null, true, (public.business_today() + 600)::date, false, null,
       false, null, false, null, false, null, false, null);
     set constraints all immediate;
     raise exception 'pushing the source past its successor must be refused';
@@ -235,7 +235,7 @@ begin
   -- ── A book opens with real money, so it needs a rate ─────────────────────
   begin
     perform public.open_successor_book(
-      v_short_book, 1000000, null, current_date - 5, current_date + 400, 30, null, null, null, null);
+      v_short_book, 1000000, null, public.business_today() - 5, public.business_today() + 400, 30, null, null, null, null);
     raise exception 'a successor without a rate must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -290,7 +290,7 @@ begin
 
   -- v_short_book is still locked and unpromised, so it can open one now.
   select * into v_tail from public.open_successor_book(
-    v_short_book, 1000000, 4, current_date - 2, current_date + 400, 30, null, null, null, null);
+    v_short_book, 1000000, 4, public.business_today() - 2, public.business_today() + 400, 30, null, null, null, null);
   select linked_deposit_tx_id into v_linked
     from public.recurring_savings where saving_id = v_extra_saving;
   if v_linked is distinct from v_tail.transaction_id then
@@ -308,12 +308,12 @@ begin
   -- ── Pledged collateral is frozen, so it cannot be promised away ──────────
   update public.investment_transactions set is_pledged = true
    where transaction_id = v_open_book;
-  update public.investment_transactions set expiry_date = current_date + 10
+  update public.investment_transactions set expiry_date = public.business_today() + 10
    where deposit_group_id = v_open_book;
   set constraints all immediate;
   begin
     perform public.open_successor_book(
-      v_open_book, 1000000, 4, current_date - 2, current_date + 400, 30, null, null, null, null);
+      v_open_book, 1000000, 4, public.business_today() - 2, public.business_today() + 400, 30, null, null, null, null);
     raise exception 'a pledged book must not hand over';
   exception when sqlstate '23514' then null;
   end;
@@ -332,14 +332,14 @@ begin
     investment_date, expiry_date, amount_vnd, interest_rate, deposit_group_id
   ) values (
     v_dated_book, v_user, v_goal, 'bank', 'investment',
-    current_date - 400, current_date - 60, 10000000, 4, v_dated_book
+    public.business_today() - 400, public.business_today() - 60, 10000000, 4, v_dated_book
   );
 
   -- ── A successor that has already matured cannot take the next month ─────
   -- A contribution may be historical; the book it opens may not be.
   begin
     perform public.open_successor_book(
-      v_dated_book, 1000000, 4, current_date - 200, current_date - 10, 30, null, null, null, null);
+      v_dated_book, 1000000, 4, public.business_today() - 200, public.business_today() - 10, 30, null, null, null, null);
     raise exception 'a successor that already matured must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -365,7 +365,7 @@ begin
   -- ── Not even tomorrow: the money has not moved yet ──────────────────────
   begin
     perform public.open_successor_book(
-      v_dated_book, 1000000, 4, current_date + 1, current_date + 400, 30, null, null, null, null);
+      v_dated_book, 1000000, 4, public.business_today() + 1, public.business_today() + 400, 30, null, null, null, null);
     raise exception 'a contribution dated tomorrow must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -377,7 +377,7 @@ begin
     deposit_group_id, top_up_lock_days
   ) values (
     v_lockable, v_user, v_goal, 'bank', 'investment',
-    current_date - 200, current_date + 20, 10000000, 4, v_lockable, 30
+    public.business_today() - 200, public.business_today() + 20, 10000000, 4, v_lockable, 30
   );
 
   -- ── A handover written straight to the column still needs a reason ──────
@@ -408,18 +408,18 @@ begin
   -- on the very day the old book matures.
   begin
     perform public.open_successor_book(
-      v_lockable, 1000000, 4, current_date - 2, current_date + 25, 30, null, null, null, null);
+      v_lockable, 1000000, 4, public.business_today() - 2, public.business_today() + 25, 30, null, null, null, null);
     raise exception 'a successor born inside its own lock window must be refused';
   exception when sqlstate '23514' then null;
   end;
   -- Far enough past the source's maturity, it is fine.
   select * into v_tail3 from public.open_successor_book(
-    v_lockable, 1000000, 4, current_date - 2, current_date + 400, 30, null, null, null, null);
+    v_lockable, 1000000, 4, public.business_today() - 2, public.business_today() + 400, 30, null, null, null, null);
   -- ...nor may its maturity be pulled into its own lock window: comparing the
   -- two maturities says nothing about whether it can take money TODAY, which is
   -- what the savings moved onto it need.
   begin
-    update public.investment_transactions set expiry_date = current_date + 10
+    update public.investment_transactions set expiry_date = public.business_today() + 10
      where transaction_id = v_tail3.transaction_id;
     set constraints all immediate;
     raise exception 'a successor left inside its own lock window must be refused';
@@ -445,14 +445,14 @@ begin
   -- terms that leave a successor unable to take money today — so the test ages
   -- the rows with the pairing trigger off, the way time would have.
   alter table public.investment_transactions disable trigger investment_transactions_successor_pairing_upd;
-  update public.investment_transactions set expiry_date = current_date - 15
+  update public.investment_transactions set expiry_date = public.business_today() - 15
    where deposit_group_id = v_lockable;
-  update public.investment_transactions set expiry_date = current_date + 20
+  update public.investment_transactions set expiry_date = public.business_today() + 20
    where deposit_group_id = v_tail3.transaction_id;
   alter table public.investment_transactions enable trigger investment_transactions_successor_pairing_upd;
   begin
     perform public.open_successor_book(
-      v_tail3.transaction_id, 1000000, 4, current_date - 1, current_date + 500, 30, null, null, null, null);
+      v_tail3.transaction_id, 1000000, 4, public.business_today() - 1, public.business_today() + 500, 30, null, null, null, null);
     raise exception 'a book already promised a merge must not hand over again';
   exception when sqlstate '23514' then null;
   end;
@@ -472,7 +472,7 @@ begin
   -- maturity into the past strands every saving transferred onto it.
   begin
     perform public.update_deposit_book(
-      v_tail.transaction_id, false, null, true, (current_date - 1)::date, false, null,
+      v_tail.transaction_id, false, null, true, (public.business_today() - 1)::date, false, null,
       false, null, false, null, false, null, false, null);
     set constraints all immediate;
     raise exception 'moving a successor maturity into the past must be refused';
@@ -494,10 +494,10 @@ begin
   insert into public.investment_transactions (
     user_id, goal_id, asset_type, transaction_type, investment_date,
     expiry_date, amount_vnd, interest_rate, deposit_group_id
-  ) values (v_user, v_goal, 'bank', 'investment', current_date - 300,
-    current_date - 60, 1000000, 4, v_dated_book);
+  ) values (v_user, v_goal, 'bank', 'investment', public.business_today() - 300,
+    public.business_today() - 60, 1000000, 4, v_dated_book);
   select * into v_tail2 from public.open_successor_book(
-    v_dated_book, 1000000, 4, current_date - 2, current_date + 400, 30, null, null, null, null);
+    v_dated_book, 1000000, 4, public.business_today() - 2, public.business_today() + 400, 30, null, null, null, null);
   begin
     delete from public.investment_transactions
      where transaction_id in (v_dated_book, v_tail2.transaction_id);
@@ -566,7 +566,7 @@ begin
     deposit_group_id, top_up_lock_days
   ) values (
     v_lockable2, v_user, v_goal, 'bank', 'investment',
-    current_date - 200, current_date + 15, 8000000, 4, v_lockable2, 30
+    public.business_today() - 200, public.business_today() + 15, 8000000, 4, v_lockable2, 30
   );
   insert into public.recurring_savings (
     saving_id, user_id, goal_id, name, amount_vnd, linked_deposit_tx_id
@@ -576,12 +576,12 @@ begin
 
   -- ── The plan and the contribution must name the same month ──────────────
   insert into public.monthly_plans (id, user_id, month, year, salary_vnd)
-  values (v_plan, v_user, extract(month from current_date - 40)::int,
-          extract(year from current_date - 40)::int, 30000000);
+  values (v_plan, v_user, extract(month from public.business_today() - 40)::int,
+          extract(year from public.business_today() - 40)::int, 30000000);
   begin
     perform public.open_successor_book(
-      v_lockable2, 1000000, 4, current_date - 1, current_date + 400, 30, null,
-      v_plan_saving, to_char(current_date, 'YYYY-MM'), v_plan);
+      v_lockable2, 1000000, 4, public.business_today() - 1, public.business_today() + 400, 30, null,
+      v_plan_saving, to_char(public.business_today(), 'YYYY-MM'), v_plan);
     raise exception 'a plan from another month must be refused';
   exception when sqlstate '23514' then null;
   end;
@@ -596,7 +596,7 @@ begin
     deposit_group_id, top_up_lock_days
   ) values (
     v_closed, v_user, v_goal, 'bank', 'investment',
-    current_date - 300, current_date + 10, 5000000, 4, v_closed, 30
+    public.business_today() - 300, public.business_today() + 10, 5000000, 4, v_closed, 30
   );
   begin
     update public.investment_transactions set successor_deposit_tx_id = v_closed
