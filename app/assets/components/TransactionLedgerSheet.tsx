@@ -7,9 +7,9 @@ import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
-import { parseExcelPaste, type ParsedRow } from '@/lib/parseExcelPaste'
 import AddTransactionSheet from './AddTransactionSheet'
 import LoadError from './LoadError'
+import ImportForm from './ImportForm'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txKind, txPrimaryName, fmtTxDate } from './transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
@@ -257,10 +257,6 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }, [])
 
   const [showImport, setShowImport] = useState(false)
-  const [importFundId, setImportFundId] = useState('')
-  const [importRaw, setImportRaw] = useState('')
-  const [importRows, setImportRows] = useState<ParsedRow[]>([])
-  const [importing, setImporting] = useState(false)
 
   const assetLabelOf = useCallback((a?: string | null): string => {
     if (!a) return '—'
@@ -450,39 +446,6 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setSaving(false)
   }
 
-  function handleImportPaste(raw: string) {
-    setImportRaw(raw)
-    setImportRows(raw.trim() ? parseExcelPaste(raw) : [])
-  }
-
-  async function handleImport() {
-    const validRows = importRows.filter((r) => !r.error)
-    if (!importFundId || validRows.length === 0) return
-    setImporting(true)
-    const res = await fetch('/api/v1/investment-transactions/batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        transactions: validRows.map((r) => ({
-          fund_id: importFundId,
-          investment_date: r.investment_date,
-          amount_vnd: r.amount_vnd,
-          unit_price: r.unit_price,
-          units: r.units,
-        })),
-      }),
-    })
-    setImporting(false)
-    if (res.ok) {
-      setShowImport(false)
-      setImportRaw('')
-      setImportRows([])
-      setImportFundId('')
-      await fetchTransactions()
-      notifyChanged()
-    }
-  }
-
   async function handleDelete(tx: LedgerTransaction) {
     setDeletingId(tx.transaction_id)
     const result = await deleteTransaction(tx.transaction_id)
@@ -626,7 +589,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 <button onClick={resetFilters} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>{tc('reset')}</button>
               )}
               <div style={{ flex: 1 }} />
-              <button data-testid="tx-ledger-import" onClick={() => { setShowImport(true); setImportRaw(''); setImportRows([]); setImportFundId('') }} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>
+              <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>
                 <Download size={14} />{t('import')}
               </button>
               <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ padding: '8px 14px', fontSize: 12 }}>
@@ -637,7 +600,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             /* Mobile: actions on top, filters below */
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button data-testid="tx-ledger-import" onClick={() => { setShowImport(true); setImportRaw(''); setImportRows([]); setImportFundId('') }} className="cn-btn" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
+                <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
                   <Download size={14} />{t('import')}
                 </button>
                 <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
@@ -700,7 +663,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               </div>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('empty')}</h3>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
-                <button onClick={() => { setShowImport(true); setImportRaw(''); setImportRows([]); setImportFundId('') }} className="cn-btn"><Download size={15} />{t('importModalTitle')}</button>
+                <button onClick={() => setShowImport(true)} className="cn-btn"><Download size={15} />{t('importModalTitle')}</button>
                 <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
               </div>
             </div>
@@ -928,64 +891,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
       {/* Import from Excel */}
       <Shell open={showImport} onClose={() => setShowImport(false)} title={t('importModalTitle')} desktop={desktop} width={640}>
-        <div style={{ display: 'grid', gap: 14 }}>
-          <Field label={t('assetFund')}>
-            <select value={importFundId} onChange={(e) => setImportFundId(e.target.value)} className="cn-input" style={{ cursor: 'pointer' }}>
-              <option value="">{t('selectFund')}</option>
-              {funds.map((f) => <option key={f.id} value={f.id}>{f.code} - {f.name}</option>)}
-            </select>
-          </Field>
-          <Field label={t('pasteFromExcel')}>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 6 }}>Tháng | Tiền chuyển | (skip) | NAV | CCQ</div>
-            <textarea value={importRaw} onChange={(e) => handleImportPaste(e.target.value)} rows={5} className="cn-input tabular" style={{ resize: 'vertical', fontFamily: 'monospace' }}
-              placeholder={'7/2023\t10,000,000\t9,876,543\t23,375.28\t422.52\n8/2023\t10,000,000\t9,876,543\t24,100.00\t409.81'} />
-          </Field>
-
-          {importRows.length > 0 && (
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', marginBottom: 6 }}>
-                {t('importPreview', { valid: importRows.filter((r) => !r.error).length, total: importRows.length })}
-              </div>
-              <div className="cn-card" style={{ overflow: 'hidden', maxHeight: 220, overflowY: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                  <thead>
-                    <tr style={{ background: 'var(--c-card-2)' }}>
-                      {[t('colImportDate'), t('colImportAmount'), t('colImportNav'), t('colImportUnits'), ''].map((h, i) => (
-                        <th key={i} style={{ padding: '7px 10px', textAlign: i === 0 ? 'left' : 'right', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', color: 'var(--c-muted)', letterSpacing: '0.05em' }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {importRows.map((r, i) => (
-                      <tr key={i} data-testid="import-preview-row" style={{ borderTop: '1px solid var(--c-line)', background: r.error === 'header' ? 'var(--c-card-2)' : r.error ? 'var(--c-neg-tint)' : 'var(--c-card)' }}>
-                        {/* A value that could not be read shows what was pasted instead. A row whose
-                            columns can't be told apart shows as one line. */}
-                        {r.error === 'header' || r.error === 'tooFewColumns' ? (
-                          <td colSpan={4} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}</td>
-                        ) : (
-                          <>
-                            <td style={{ padding: '7px 10px', color: 'var(--c-ink)' }}>{r.investment_date || r.cells[0] || '—'}</td>
-                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.amount_vnd) ? r.cells[1] || '—' : Math.round(r.amount_vnd).toLocaleString('vi-VN')}</td>
-                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.unit_price) ? r.cells[3] || '—' : fmtNav(r.unit_price)}</td>
-                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.units) ? r.cells[4] || '—' : fmtUnits(r.units)}</td>
-                          </>
-                        )}
-                        <td style={{ padding: '7px 10px', textAlign: 'right' }}>{r.error ? <span style={{ color: r.error === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11 }}>{t(`importError_${r.error}`)}</span> : <span style={{ color: 'var(--c-pos)' }}>✓</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setShowImport(false)} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
-            <PendingButton onClick={handleImport} pending={importing} pendingLabel={t('importing')} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }} disabled={!importFundId || importRows.filter((r) => !r.error).length === 0}>
-              {t('importCount', { count: importRows.filter((r) => !r.error).length })}
-            </PendingButton>
-          </div>
-        </div>
+        <ImportForm
+          funds={funds}
+          goals={goals.filter((g) => !g.completed_at)}
+          locale={locale}
+          onCancel={() => setShowImport(false)}
+          onImported={() => { setShowImport(false); fetchTransactions(); notifyChanged() }}
+        />
       </Shell>
 
       {/* Add / edit — reuses the app's standard transaction modal. Stock rows

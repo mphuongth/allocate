@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateDate, validateUUID } from '@/lib/validation'
 import { BULK_MAX_BODY_BYTES, readJsonBody } from '@/lib/apiBody'
+import { archivedGoalError, completedGoalError, ownershipError } from '@/lib/assertOwned'
 
 interface BatchTransaction {
   fund_id: string
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request, { maxBytes: BULK_MAX_BODY_BYTES })
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { transactions } = body as { transactions: BatchTransaction[] }
+  const { transactions, goal_id } = body as { transactions: BatchTransaction[]; goal_id?: string | null }
 
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return NextResponse.json({ error: 'transactions must be a non-empty array.' }, { status: 400 })
@@ -30,9 +31,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Cannot import more than 500 transactions at once.' }, { status: 400 })
   }
 
+  // One goal for the whole import (#906), checked as a single create checks it.
+  let goalId: string | null = null
+  if (goal_id) {
+    try {
+      goalId = validateUUID(goal_id, 'goal_id')
+    } catch (e) {
+      if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
+      throw e
+    }
+    const refused = await ownershipError(supabase, 'savings_goals', 'goal_id', goalId, user.id, 'goal')
+      ?? await archivedGoalError(supabase, goalId, user.id)
+    if (refused) return refused
+  }
+
   // Validate each row and collect errors
   const errors: { index: number; message: string }[] = []
-  const validRows: { user_id: string; asset_type: string; fund_id: string; investment_date: string; amount_vnd: number; unit_price: number; units: number }[] = []
+  const validRows: { user_id: string; goal_id: string | null; asset_type: string; fund_id: string; investment_date: string; amount_vnd: number; unit_price: number; units: number }[] = []
 
   transactions.forEach((tx, i) => {
     try {
@@ -47,6 +62,7 @@ export async function POST(request: NextRequest) {
 
       validRows.push({
         user_id: user.id,
+        goal_id: goalId,
         asset_type: 'fund',
         fund_id: fundId,
         investment_date: investmentDate,
@@ -84,6 +100,8 @@ export async function POST(request: NextRequest) {
   }
 
   const { error } = await supabase.from('investment_transactions').insert(validRows)
+  const finished = completedGoalError(error)
+  if (finished) return finished
   if (error) return NextResponse.json({ error: 'Failed to insert transactions' }, { status: 500 })
 
   return NextResponse.json({ inserted: validRows.length, errors }, { status: 201 })
