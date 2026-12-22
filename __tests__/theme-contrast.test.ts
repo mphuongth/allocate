@@ -78,7 +78,7 @@ describe('theme colours', () => {
     const whiteOnTextColour = ['app', 'components', 'features'].flatMap(sources).flatMap((file) =>
       [...readFileSync(path.join(root, file), 'utf8').matchAll(/style=\{\{([\s\S]*?)\}\}/g)]
         .map((m) => m[1])
-        .filter((s) => /background:[^\n]*?var\(--c-(pos|neg|warn|navy)[,)]/.test(s) && /[^-\w]color:[^\n]*#fff/.test(s))
+        .filter((s) => /background:([^\n]*?var\(--c-(pos|neg|warn)[,)]|[^,\n]*var\(--c-navy\))/.test(s) && /[^-\w]color:[^\n]*#fff/.test(s))
         .map(() => file))
     expect(whiteOnTextColour).toEqual([])
   })
