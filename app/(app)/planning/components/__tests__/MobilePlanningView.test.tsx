@@ -124,7 +124,7 @@ const defaultProps = {
   funds: [],
   goals: [],
   onPlanCreated: vi.fn(),
-  onPlanDeleted: vi.fn(),
+  onPlanDeleted: vi.fn(), onIncomeSaved: vi.fn(), onOtherExpenseSaved: vi.fn(),
   onRefresh: vi.fn(),
   onToast: vi.fn(),
 }
@@ -212,16 +212,24 @@ describe('MobilePlanningView — with plan', () => {
     expect(screen.getAllByText('34.1M ₫').length).toBeGreaterThan(0)
   })
 
-  it('shows edit (pencil) and delete (trash) buttons on salary card', () => {
+  it('shows an edit (pencil) button and a plan menu on the salary card', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
     expect(screen.getByLabelText(/edit/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/delete/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plan options' })).toBeInTheDocument()
   })
 
-  it('gives the salary-card edit/delete buttons a ≥44px touch target', () => {
+  it('income-currency-no-wrap', () => {
+    render(<MobilePlanningView {...defaultProps} plan={{ ...basePlan, salary_vnd: 123_456_789 }} />)
+    // One element holds both the number and its ₫, and may not break between them.
+    const income = screen.getByText(/123[.,]?456[.,]?789/)
+    expect(income).toHaveTextContent('₫')
+    expect(income).toHaveStyle({ whiteSpace: 'nowrap' })
+  })
+
+  it('gives the salary-card edit/menu buttons a ≥44px touch target', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
     expect(screen.getByLabelText('Edit income')).toHaveStyle({ minWidth: '44px', minHeight: '44px' })
-    expect(screen.getByLabelText('Delete plan')).toHaveStyle({ minWidth: '44px', minHeight: '44px' })
+    expect(screen.getByLabelText('Plan options')).toHaveStyle({ minWidth: '44px', minHeight: '44px' })
   })
 
   it('opens salary edit sheet when edit button is clicked', async () => {
@@ -232,7 +240,8 @@ describe('MobilePlanningView — with plan', () => {
 
   it('opens delete confirmation when delete button is clicked', async () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
-    await userEvent.click(screen.getByLabelText(/delete/i))
+    await userEvent.click(screen.getByRole('button', { name: 'Plan options' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
     expect(screen.getByText(/Delete monthly plan/i)).toBeInTheDocument()
   })
 })

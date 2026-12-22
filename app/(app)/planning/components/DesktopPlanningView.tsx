@@ -20,12 +20,14 @@ import { useParkDca } from './useParkDca'
 import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
+import PlanMenu from './PlanMenu'
+import DebtInstallmentNote from './DebtInstallmentNote'
 import { DPlanRow, DGoalItemRow } from './desktopPlanningRows'
 import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards'
 import { type GoalItem, type GoalRow } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, debtInstallmentNote } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import InsuranceShortfallNotice from './InsuranceShortfallNotice'
@@ -79,6 +81,9 @@ interface Props {
   onToday: () => void
   onPlanCreated: (p: MonthlyPlan) => void
   onPlanDeleted: () => void
+  // The server took the save: show the new figure without waiting for a reload.
+  onIncomeSaved: (salaryVnd: number) => void
+  onOtherExpenseSaved: (row: OtherExpense) => void
   onRefresh: () => void
   onToast: (msg: string) => void
   challenge: SavingsChallengeState
@@ -89,7 +94,7 @@ interface Props {
 export default function DesktopPlanningView({
   month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
+  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -106,6 +111,8 @@ export default function DesktopPlanningView({
   const incomeVal = typedIncome ?? (suggestedIncome ? String(suggestedIncome) : '')
   const [saving, setSaving] = useState(false)
   const [otherModal, setOtherModal] = useState<OtherExpense | Record<string, never> | null>(null)
+  // The line just saved, tinted so it is easy to find in the list.
+  const [savedOtherId, setSavedOtherId] = useState<string | null>(null)
   const [otherDesc, setOtherDesc] = useState('')
   const [otherAmt, setOtherAmt] = useState('')
   const [showFEManage, setShowFEManage] = useState(false)
@@ -136,7 +143,8 @@ export default function DesktopPlanningView({
     ym: `${year}-${String(month).padStart(2, '0')}`,
     challengeSavedVnd: challenge.view.savedVnd,
   })
-  const savedPct = (plan && savedPercent({ goals: totalGoalAmount, insurance: insTotal, challenge: challenge.view.savedVnd }, plan.salary_vnd)) ?? 0
+  const saved = { goals: totalGoalAmount, insurance: insTotal, challenge: challenge.view.savedVnd }
+  const savedPct = (plan && savedPercent(saved, plan.salary_vnd)) ?? 0
 
   const monthLabel = formatMonthLabel(month, year, isVI)
   const shortLabel = formatMonthLabel(month, year, isVI, { short: true })
@@ -160,7 +168,7 @@ export default function DesktopPlanningView({
       const r = await saveIncome({ planId: plan?.id, month, year, salaryVnd: num })
       if (!r.ok) { toast.error(failMsg); return }
       if (plan) {
-        setShowIncome(false); onRefresh(); onToast(isVI ? 'Đã cập nhật thu nhập' : 'Income updated')
+        setShowIncome(false); onIncomeSaved(num); onToast(isVI ? 'Đã cập nhật thu nhập' : 'Income updated')
       } else {
         const p = r.data as MonthlyPlan
         setShowIncome(false)
@@ -241,7 +249,8 @@ export default function DesktopPlanningView({
       })
       if (!r.ok) { toast.error(failMsg); return }
       setOtherModal(null)
-      onRefresh()
+      if (r.data) { setSavedOtherId(r.data.id); onOtherExpenseSaved(r.data) }
+      else onRefresh()
       onToast(isVI ? 'Đã lưu' : 'Saved')
     } finally { setSaving(false) }
   }
@@ -318,7 +327,7 @@ export default function DesktopPlanningView({
         <div className="xl:flex-1 xl:overflow-y-auto" style={{ padding: '20px 24px 40px', minWidth: 0 }}>
           {loading ? (
             <div data-testid="planning-loading">
-              <DesktopPlanningSkeleton />
+              <DesktopPlanningSkeleton income={plan?.salary_vnd} isVI={isVI} />
             </div>
           ) : error ? (
             /* Error state — distinct from the "no plan yet" empty state */
@@ -387,9 +396,7 @@ export default function DesktopPlanningView({
                         <button onClick={() => { setIncomeVal(String(plan.salary_vnd)); setShowIncome(true) }} aria-label="Edit income" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
                           <EditIcon size={15} />
                         </button>
-                        <button onClick={() => setShowDelete(true)} aria-label="Delete plan" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}>
-                          <TrashIcon size={15} />
-                        </button>
+                        <PlanMenu isVI={isVI} onDelete={() => setShowDelete(true)} />
                       </div>
                     ),
                   },
@@ -407,6 +414,9 @@ export default function DesktopPlanningView({
                     {k.extra}
                   </div>
                 ))}
+                <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '8px 18px', fontSize: 11, color: 'var(--c-muted)' }}>
+                  {savedPercentNote(saved, isVI)}
+                </div>
               </div>
 
               <div className="empty:hidden" style={{ marginBottom: 20 }}>
@@ -542,7 +552,7 @@ export default function DesktopPlanningView({
                     <DPlanRow
                       key={`debt-${d.debt_id}`}
                       primary={d.debt_name}
-                      secondary={debtInstallmentNote(isVI)}
+                      secondary={<DebtInstallmentNote paid={d.paid} isVI={isVI} />}
                       amount={d.amount_vnd}
                       last={i === debtInstallments.length - 1}
                       isVI={isVI}
@@ -604,7 +614,7 @@ export default function DesktopPlanningView({
               <PlanTable icon={<ShoppingCart size={15} />} iconColor="var(--c-accent-other,#475569)" title={isVI ? 'Khoản khác' : 'Other'} total={otherTotal} defaultOpen={false}>
                 <tbody>
                   {otherExpenses.map((o, i) => (
-                    <tr key={o.id} style={{ borderBottom: i < otherExpenses.length - 1 ? '1px solid var(--c-line)' : 'none', background: 'var(--c-card)' }}>
+                    <tr key={o.id} style={{ borderBottom: i < otherExpenses.length - 1 ? '1px solid var(--c-line)' : 'none', background: o.id === savedOtherId ? 'var(--c-pos-tint)' : 'var(--c-card)' }}>
                       <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 500 }}>{o.description}</td>
                       <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(o.amount_vnd)}</span>
@@ -691,7 +701,7 @@ export default function DesktopPlanningView({
       )}
 
       {showDelete && (
-        <DModal onClose={() => setShowDelete(false)} title={isVI ? 'Xoá kế hoạch tháng?' : 'Delete monthly plan?'} width={400}>
+        <DModal onClose={() => setShowDelete(false)} title={isVI ? 'Xóa kế hoạch tháng?' : 'Delete monthly plan?'} width={400}>
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ padding: '12px 14px', background: 'var(--c-neg-tint,#fef2f2)', borderRadius: 10, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
               <X size={16} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -702,7 +712,7 @@ export default function DesktopPlanningView({
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => setShowDelete(false)} style={{ ...btnBase, flex: 1, padding: '10px 14px', background: 'transparent', color: 'var(--c-ink)', border: '1px solid var(--c-line)' }}>{isVI ? 'Huỷ' : 'Cancel'}</button>
               <PendingButton pending={saving} pendingLabel={isVI ? 'Đang xoá...' : 'Deleting...'} icon={<TrashIcon size={14} />} onClick={handleDeletePlan} style={{ ...btnBase, flex: 2, padding: '10px 14px', background: 'var(--c-neg)', color: '#fff' }}>
-                {isVI ? 'Xoá kế hoạch' : 'Delete plan'}
+                {isVI ? 'Xóa kế hoạch' : 'Delete plan'}
               </PendingButton>
             </div>
           </div>
@@ -781,7 +791,7 @@ export default function DesktopPlanningView({
 
       {showRSManage && (
         <DModal onClose={() => setShowRSManage(false)} title={isVI ? 'Tiết kiệm định kỳ' : 'Recurring savings'} width={460}>
-          <RecurringSavingManager goals={goals} onChange={onRefresh} onToast={onToast} editSavingId={rsEditId} />
+          <RecurringSavingManager goals={goals} viewedMonth={`${year}-${String(month).padStart(2, '0')}`} onChange={onRefresh} onToast={onToast} editSavingId={rsEditId} />
         </DModal>
       )}
 

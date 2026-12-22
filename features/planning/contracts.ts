@@ -53,6 +53,8 @@ export interface DebtInstallment {
   debt_id: string
   debt_name: string
   amount_vnd: number
+  /** This month's installment has been recorded as paid. */
+  paid?: boolean
 }
 
 export interface InsuranceMember {

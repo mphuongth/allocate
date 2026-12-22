@@ -281,3 +281,19 @@ describe('MobileFundLibraryView — localization', () => {
     expect(within(screen.getByTestId('fund-card-f1')).getByText('Cổ phiếu')).toBeInTheDocument()
   })
 })
+
+describe('MobileFundLibraryView — the count before the list is read (#903)', () => {
+  function Pending(state: { loading: boolean; error: boolean }) {
+    return <MobileFundLibraryView {...useFundsBusy()} funds={[]} setFunds={vi.fn()} goals={[]} reload={() => Promise.resolve()} {...state} />
+  }
+
+  it('says no number while loading or after a failed load', () => {
+    const { rerender } = render(<Pending loading error={false} />)
+    expect(screen.queryByText(/fundsCount/)).not.toBeInTheDocument()
+    rerender(<Pending loading={false} error />)
+    expect(screen.queryByText(/fundsCount/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'tryAgain' })).toBeInTheDocument()
+    rerender(<Pending loading={false} error={false} />)
+    expect(screen.getByText('fundsCount:{"count":0}')).toBeInTheDocument()
+  })
+})

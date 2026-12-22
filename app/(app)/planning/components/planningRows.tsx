@@ -253,7 +253,7 @@ export function PlanLineItem({
   onSkip, onRestore, onOverride,
 }: {
   primary: string
-  secondary?: string | null
+  secondary?: React.ReactNode
   amount: number
   muted?: boolean
   overridden?: boolean

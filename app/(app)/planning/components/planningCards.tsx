@@ -7,7 +7,8 @@
 import { useState } from 'react'
 import { Wallet, RefreshCw, Plus, ChevronUp, ChevronDown, Calendar } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { EditIcon, TrashIcon } from './planningIcons'
+import { EditIcon } from './planningIcons'
+import PlanMenu from './PlanMenu'
 import { planRemaining } from '@/features/planning/planModel'
 
 function StackedBar({ segments, total, height = 8 }: {
@@ -119,11 +120,14 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
         <div style={{ fontSize: 11, color: 'var(--c-muted)', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 600 }}>
           {isVI ? 'Thu nhập tháng' : 'Monthly income'}
         </div>
-        <div style={{ fontSize: 20, fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+        {/* fmt() puts a breakable space after the ₫. */}
+        <div style={{ fontSize: 'clamp(16px, 5.3vw, 20px)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2, whiteSpace: 'nowrap' }}>
           {fmt(amount)}
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 4 }}>
+      {/* The 44px targets are mostly padding: pulled into the card's own, they
+          leave a nine-digit income its line on a 375px phone. */}
+      <div style={{ display: 'flex', marginRight: -10 }}>
         <button
           onClick={onEdit}
           aria-label="Edit income"
@@ -133,15 +137,7 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
         >
           <EditIcon size={16} color="var(--c-muted)" />
         </button>
-        <button
-          onClick={onDelete}
-          aria-label="Delete plan"
-          style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-        >
-          <TrashIcon size={16} color="var(--c-neg)" />
-        </button>
+        <PlanMenu isVI={isVI} touch onDelete={onDelete} />
       </div>
     </div>
   )

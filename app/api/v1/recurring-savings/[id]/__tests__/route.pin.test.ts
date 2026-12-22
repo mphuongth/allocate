@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { NextRequest } from 'next/server'
+import { matchRecurringDeposits } from '@/lib/finance'
 
 // #899: editing a recurring saving after logging its month counted the month
 // twice. The route must tie logged months to their deposits BEFORE the edit.
@@ -99,4 +100,46 @@ describe('PUT /api/v1/recurring-savings/[id] — logged months (#899)', () => {
       expect((await put({ amount_vnd: 2_500_000 })).status).toBe(500)
       expect(h.writes).toEqual([])
     })
+})
+
+describe('PUT /api/v1/recurring-savings/[id] — a new amount from one month on (#905)', () => {
+  const payloads = (table: string, op: string) =>
+    h.writes.filter((w) => w.table === table && w.op === op).flatMap((w) => w.payload as Row[])
+
+  beforeEach(() => {
+    h.tables.recurring_savings = [saving(SAVING)]
+    h.tables.monthly_plans = [10, 11, 12].map((month) => ({ id: `p${month}`, year: 2026, month })).concat({ id: 'p13', year: 2027, month: 1 })
+    // October was given its own amount; December is recorded.
+    h.tables.recurring_saving_overrides = [{ plan_id: 'p10', recurring_saving_id: SAVING, monthly_amount_override_vnd: 1_000_000 }]
+  })
+
+  it('keeps every earlier month, recorded or not, at what it counted before', async () => {
+    const count = (amount: number, overrides: Row[], fulfillments: Row[]) => matchRecurringDeposits(
+      [{ ...saving(SAVING), amount_vnd: amount }],
+      h.tables.monthly_plans as never, overrides as never,
+      [{ id: 'd12', month: '2026-12', goalId: GOAL, amount: 2_000_000 }], fulfillments as never,
+    ).contributions.map((c) => [c.date.slice(0, 7), c.amount])
+    const overrides = h.tables.recurring_saving_overrides
+    expect(count(2_000_000, overrides, [])).toEqual([['2026-10', 1_000_000], ['2026-11', 2_000_000], ['2027-01', 2_000_000]])
+
+    expect((await put({ amount_vnd: 2_500_000, amount_from: '2027-01' })).status).toBe(200)
+    const kept = h.writes.find((w) => w.table === 'recurring_saving_overrides')!
+    expect(kept.opts).toEqual({ onConflict: 'plan_id,recurring_saving_id', ignoreDuplicates: true })
+    // Kept before the amount changes, so a failure in between moves no figure.
+    expect(h.writes.at(-1)).toMatchObject({ table: 'recurring_savings', op: 'update', payload: { amount_vnd: 2_500_000 } })
+
+    const added = payloads('recurring_saving_overrides', 'upsert').filter((o) => o.plan_id !== 'p10')
+    expect(count(2_500_000, [...overrides, ...added], payloads('recurring_saving_fulfillments', 'upsert')))
+      .toEqual([['2026-10', 1_000_000], ['2026-11', 2_000_000], ['2027-01', 2_500_000]])
+  })
+
+  it('writes no month amounts when the edit is for every month', async () => {
+    await put({ amount_vnd: 2_500_000 })
+    expect(payloads('recurring_saving_overrides', 'upsert')).toEqual([])
+  })
+
+  it('refuses a malformed month and leaves the saving alone', async () => {
+    expect((await put({ amount_vnd: 2_500_000, amount_from: 'soon' })).status).toBe(400)
+    expect(h.writes).toEqual([])
+  })
 })
