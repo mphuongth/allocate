@@ -172,6 +172,8 @@ describe('AddTransactionSheet — sell flow (issue #232)', () => {
     // By testid, not by placeholder: a fund sale now also has a "cash received"
     // field, and both are empty-with-a-zero-placeholder.
     fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '1000000' } })
+    // The same gain the holding's own sell form shows: cash received less basis (#824).
+    expect(screen.getByText('estGainLoss').parentElement).toHaveTextContent('+99.000 ₫')
     fireEvent.click(screen.getByText('confirmSale'))
 
     await waitFor(() => {
@@ -181,7 +183,7 @@ describe('AddTransactionSheet — sell flow (issue #232)', () => {
       expect(body.transaction_type).toBe('withdrawal')
       expect(body.asset_type).toBe('fund')
       expect(body.fund_id).toBe('f1')
-      expect(body.amount_vnd).toBe(1_000_000)
+      expect(body.amount_vnd).toBe(999_000)         // less the 0.1% tax, as the holding's own sell form
       expect(body.units_withdrawn).toBe(50)         // 1,000,000 / 20,000 NAV
       expect(body.principal_withdrawn).toBe(900_000) // 50% of cost basis (18,000 × 100)
       // The sell draws down the bucket it was picked from. Posting null here sent
@@ -216,7 +218,7 @@ describe('AddTransactionSheet — fund sell units field (two-way linked)', () =>
       expect(post).toBeTruthy()
       const body = JSON.parse(String((post![1] as RequestInit).body))
       expect(body.asset_type).toBe('fund')
-      expect(body.amount_vnd).toBe(1_000_000)        // 50 × 20,000 NAV
+      expect(body.amount_vnd).toBe(999_000)          // 50 × 20,000 NAV, less the 0.1% tax
       expect(body.units_withdrawn).toBe(50)
       expect(body.principal_withdrawn).toBe(900_000)  // 50% of cost basis
     })

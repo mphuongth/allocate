@@ -7,6 +7,7 @@
 import { useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import LoadError from './LoadError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
@@ -579,11 +580,11 @@ export function SellForm({
                               // The amount is principal, so the prefill adds the
                               // interest accrued on that slice back on top (#578).
                               if (assetType === 'bank') setReceived(n ? String(bankReceivedPrefill(selectedHolding, n)) : '')
-                              // Fund: the cash starts equal to the sale value and
+                              // Fund: the cash starts at the sale value less tax and
                               // is edited down to what the broker paid. Its own
                               // field, because the amount is what decides how
                               // many units go (lib/fundWithdrawal).
-                              if (assetType === 'fund') setReceived(v)
+                              if (assetType === 'fund') setReceived(n ? String(fundReceivedPrefill(n)) : '')
                             }}
                             data-testid="sell-amount-input"
                             placeholder="0"
@@ -594,7 +595,7 @@ export function SellForm({
                           setSellAmount(String(Math.round(sellMax)))
                           if (assetType === 'fund') setFundSellUnits(selectedHolding?.units != null ? selectedHolding.units.toFixed(2) : '')
                           if (assetType === 'bank') setReceived(String(bankReceivedPrefill(selectedHolding, sellMax)))
-                          if (assetType === 'fund') setReceived(String(Math.round(sellMax)))
+                          if (assetType === 'fund') setReceived(String(fundReceivedPrefill(sellMax)))
                         }} style={{ padding: '8px 12px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>{t('all')}</button>
                       </div>
                       {sellOverMax && (
@@ -618,11 +619,9 @@ export function SellForm({
                               const v = parseDecimalVN(e.target.value)
                               setFundSellUnits(v)
                               const u = Number(v) || 0
-                              {
-                                const gross = sellNav && u ? String(Math.round(u * sellNav)) : ''
-                                setSellAmount(gross)
-                                setReceived(gross)
-                              }
+                              const gross = sellNav && u ? Math.round(u * sellNav) : 0
+                              setSellAmount(gross ? String(gross) : '')
+                              setReceived(gross ? String(fundReceivedPrefill(gross)) : '')
                             }}
                             placeholder="0,00"
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}

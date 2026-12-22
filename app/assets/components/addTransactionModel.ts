@@ -8,7 +8,7 @@
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankWithdrawal'
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
-import { fundSaleFigures } from '@/lib/fundWithdrawal'
+import { fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 
 export type AssetType = 'fund' | 'bank' | 'gold'
 
@@ -21,6 +21,8 @@ export interface PreviewHolding {
   gainPct: number | null
   purchasePrice?: number | null
   units?: number | null
+  /** Fund only: the bucket's remaining cost basis, which the gain is measured from. */
+  costBasis?: number | null
 }
 
 export interface FundPricing {
@@ -103,13 +105,17 @@ export function computeSellPreview(input: {
   const sellOverMax = numSell > sellMax && sellMax > 0
   const sellRemaining = Math.max(0, sellMax - numSell)
   const sellNav = h?.navPerUnit ?? null
-  const sellGainLoss = (numSell && assetType === 'fund' && h?.gainPct != null)
-    ? numSell * h.gainPct / (100 + h.gainPct) : null
-  const sellTax = assetType === 'fund' && numSell > 0 ? Math.round(numSell * 0.001) : null
+  const numReceived = Number(received) || 0
+  // Cash received less the basis sold, as SellWithdrawSheet shows it; the average
+  // percentage only stands in when the basis is unknown.
+  const fundGain = h?.costBasis != null
+    ? fundSaleFigures({ gross: numSell, navPerUnit: sellNav, heldUnits: h.units, totalBasis: h.costBasis, received: numReceived }).gain
+    : h?.gainPct != null ? numSell * h.gainPct / (100 + h.gainPct) : null
+  const sellGainLoss = numSell && assetType === 'fund' ? fundGain : null
+  const sellTax = assetType === 'fund' && numSell > 0 ? fundSaleTax(numSell) : null
 
   // Bank withdrawal: received cash is editable (early withdrawal can cut
   // interest), and the gain is simply what the bank paid above the principal.
-  const numReceived = Number(received) || 0
   const bankView = previewBankWithdrawal({ currentPrincipal: bankPrincipal, amount: numSell, received: numReceived })
   const bankWithdrawPrincipal = bankView.principal
   const bankPctOfPrincipal = bankPrincipal > 0 ? Math.min(1, numSell / bankPrincipal) : 0
