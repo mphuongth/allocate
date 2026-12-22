@@ -234,6 +234,23 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   const openPending = pendingMonths.filter((m) => !m.closed)
   const closedPending = pendingMonths.filter((m) => m.closed)
 
+  const recordedRow = (p: HistoryEntry) => (
+    <RecordedRow key={p.id} entry={p} isVi={isVi}>
+      <button
+        data-testid={`insurance-delete-savings-${p.id}`}
+        onClick={() => setDeleteEntryId(p.id)}
+        aria-label={isVi ? 'Xoá khoản này' : 'Delete this payment'}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          width: 26, height: 26, borderRadius: 6, flexShrink: 0,
+          background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--c-muted)',
+        }}
+      >
+        <Trash2 size={13} />
+      </button>
+    </RecordedRow>
+  )
+
   return (
     <div data-testid="insurance-detail-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Back + Edit toggle */}
@@ -486,22 +503,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                   )
                 ) : (
                   <>
-                    {history.map((p) => (
-                      <RecordedRow key={p.id} entry={p} isVi={isVi}>
-                        <button
-                          data-testid={`insurance-delete-savings-${p.id}`}
-                          onClick={() => setDeleteEntryId(p.id)}
-                          aria-label={isVi ? 'Xoá khoản này' : 'Delete this payment'}
-                          style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 26, height: 26, borderRadius: 6, flexShrink: 0,
-                            background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--c-muted)',
-                          }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </RecordedRow>
-                    ))}
+                    {history.map(recordedRow)}
                     {/* Total — reconciles with the "Saved" KPI above */}
                     <div data-testid="insurance-history-total" style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -533,7 +535,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               </summary>
               <div style={{ borderTop: '1px solid var(--c-line)' }}>
                 <PendingMonthRows months={closedPending} isVi={isVi} confirming={confirming} onConfirm={handleConfirmMonths} />
-                {past.map((p) => <RecordedRow key={p.id} entry={p} isVi={isVi} />)}
+                {past.map(recordedRow)}
               </div>
             </details>
           )}

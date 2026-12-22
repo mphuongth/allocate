@@ -500,6 +500,9 @@ describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycl
     expect(past).toHaveTextContent('Lần đóng gần nhất: 20/12/2025')
     expect(past).toHaveTextContent(/900\.000\s?₫/)
     expect(within(past).getByTestId('insurance-pending-2025-10')).toBeInTheDocument()
+    // A month confirmed here by mistake can be taken back.
+    fireEvent.click(within(past).getByTestId('insurance-delete-savings-old1'))
+    expect(screen.getByTestId('insurance-delete-savings-confirm')).toBeInTheDocument()
     expect(screen.getByTestId('insurance-history-total')).not.toHaveTextContent('900')
   })
 })
