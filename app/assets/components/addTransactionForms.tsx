@@ -9,6 +9,7 @@ import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from
 import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import LoadError from './LoadError'
+import { useFormField } from './formFieldError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
 import { bankReceivedPrefill, displayIsoDate } from './addTransactionModel'
@@ -36,11 +37,14 @@ export function BuyFundFields({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const fundField = useFormField('fund')
+  const amountField = useFormField('amount')
   return (
     <>
       <div>
-        <label style={labelStyle}>{t('fund')}</label>
+        <label htmlFor={fundField.id} style={labelStyle}>{t('fund')}</label>
         <select
+          {...fundField.input}
           value={selectedFund ? fundId : ''}
           onChange={(e) => {
             setFundId(e.target.value)
@@ -59,6 +63,7 @@ export function BuyFundFields({
           ))}
           {funds.length === 0 && <option value="">{t('noFunds')}</option>}
         </select>
+        {fundField.error}
         {selectedFund && (
           <div style={{ display: 'flex', gap: 12, margin: '5px 0 0', fontSize: 11, color: 'var(--c-muted)' }}>
             <span>NAV <strong style={{ color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedFund.nav.toLocaleString('vi-VN')} ₫</strong></span>
@@ -68,8 +73,9 @@ export function BuyFundFields({
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr', gap: 10 }}>
         <div>
-          <label style={labelStyle}>{t('amount')}</label>
+          <label htmlFor={amountField.id} style={labelStyle}>{t('amount')}</label>
           <input
+            {...amountField.input}
             type="text"
             inputMode="numeric"
             value={formatIntVN(amount)}
@@ -77,6 +83,7 @@ export function BuyFundFields({
             placeholder="5.000.000"
             style={inputStyle}
           />
+          {amountField.error}
         </div>
         <div>
           <label style={labelStyle}>{t('nav')}</label>
@@ -209,6 +216,10 @@ export function BuyBankFields({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const bankField = useFormField('bank')
+  const amountField = useFormField('amount')
+  const rateField = useFormField('rate')
+  const maturityField = useFormField('maturity')
   // A tranche of a book always carries its own rate, whatever type the form last showed.
   const asksRate = joining || depositType !== 'flex'
   return (
@@ -218,8 +229,9 @@ export function BuyBankFields({
           A general "note" further down covers any extra memo. */}
       {!joining && (
       <div>
-        <label style={labelStyle}>{t('bank')}</label>
+        <label htmlFor={bankField.id} style={labelStyle}>{t('bank')}</label>
         <select
+          {...bankField.input}
           data-testid="bank-select"
           value={bankCode}
           onChange={(e) => setBankCode(e.target.value)}
@@ -230,6 +242,7 @@ export function BuyBankFields({
             <option key={b.code} value={b.code}>{b.name}</option>
           ))}
         </select>
+        {bankField.error}
       </div>
       )}
       {!joining && (
@@ -265,8 +278,9 @@ export function BuyBankFields({
       )}
       <div style={{ display: 'grid', gridTemplateColumns: asksRate ? '1.2fr 1fr' : '1fr', gap: 10 }}>
         <div>
-          <label style={labelStyle}>{t('principal')}</label>
+          <label htmlFor={amountField.id} style={labelStyle}>{t('principal')}</label>
           <input
+            {...amountField.input}
             type="text"
             inputMode="numeric"
             value={formatIntVN(bankAmount)}
@@ -274,11 +288,13 @@ export function BuyBankFields({
             placeholder="10.000.000"
             style={inputStyle}
           />
+          {amountField.error}
         </div>
         {asksRate && (
           <div>
-            <label style={labelStyle}>{t('rate')}</label>
+            <label htmlFor={rateField.id} style={labelStyle}>{t('rate')}</label>
             <input
+              {...rateField.input}
               type="text"
               inputMode="decimal"
               value={formatDecimalVN(rate)}
@@ -286,18 +302,21 @@ export function BuyBankFields({
               placeholder="5,5"
               style={inputStyle}
             />
+            {rateField.error}
           </div>
         )}
       </div>
       {depositType !== 'flex' && !joining && (
         <div>
-          <label style={labelStyle}>{t('maturity')}</label>
+          <label htmlFor={maturityField.id} style={labelStyle}>{t('maturity')}</label>
           <input
+            {...maturityField.input}
             type="date"
             value={maturity}
             onChange={(e) => setMaturity(e.target.value)}
             style={inputStyle}
           />
+          {maturityField.error}
         </div>
       )}
       {depositType === 'term' && !joining && setTargetFundId && (
@@ -363,6 +382,8 @@ export function BuyGoldFields({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const qtyField = useFormField('goldQty')
+  const priceField = useFormField('goldPrice')
   return (
     <>
       <div>
@@ -424,8 +445,9 @@ export function BuyGoldFields({
           </div>
         </div>
         <div>
-          <label style={labelStyle}>{t('qty')}</label>
+          <label htmlFor={qtyField.id} style={labelStyle}>{t('qty')}</label>
           <input
+            {...qtyField.input}
             type="text"
             inputMode="decimal"
             value={formatDecimalVN(goldQty)}
@@ -433,11 +455,13 @@ export function BuyGoldFields({
             placeholder="1"
             style={inputStyle}
           />
+          {qtyField.error}
         </div>
       </div>
       <div>
-        <label style={labelStyle}>{goldUnit === 'chi' ? t('pricePerChi') : t('pricePerLuong')}</label>
+        <label htmlFor={priceField.id} style={labelStyle}>{goldUnit === 'chi' ? t('pricePerChi') : t('pricePerLuong')}</label>
         <input
+          {...priceField.input}
           type="text"
           inputMode="numeric"
           value={formatIntVN(goldPrice)}
@@ -445,6 +469,7 @@ export function BuyGoldFields({
           placeholder="9.200.000"
           style={inputStyle}
         />
+        {priceField.error}
       </div>
       {goldQty && goldPrice && (
         <div style={{
@@ -498,6 +523,13 @@ export function SellForm({
 }) {
   const t = useTranslations('addTx')
   const tc = useTranslations('common')
+  const holdingField = useFormField('holding')
+  const amountField = useFormField('sellAmount')
+  const receivedField = useFormField('received')
+  const qtyField = useFormField('goldQty')
+  const priceField = useFormField('goldPrice')
+  // Over the max is said as it is typed, not only after a refused save.
+  const over = (id: string) => ({ 'aria-invalid': true, 'aria-describedby': `${id}-error` })
   const {
     sellMax, numSell, sellOverMax, sellRemaining, sellNav, sellGainLoss, sellTax,
     numReceived, bankPctOfPrincipal, bankWithdrawPrincipal, bankGain,
@@ -524,8 +556,9 @@ export function SellForm({
             ) : (
               <>
                 <div>
-                  <label style={labelStyle}>{t('pickHolding')}</label>
+                  <label htmlFor={holdingField.id} style={labelStyle}>{t('pickHolding')}</label>
                   <select
+                    {...holdingField.input}
                     value={selectedHolding?.key ?? ''}
                     onChange={(e) => { setHoldingKey(e.target.value); setSellAmount(''); setFundSellUnits(''); setReceived('') }}
                     style={inputStyle}
@@ -536,6 +569,7 @@ export function SellForm({
                       </option>
                     ))}
                   </select>
+                  {holdingField.error}
                 </div>
 
                 {selectedHolding && (
@@ -564,11 +598,13 @@ export function SellForm({
                     <div>
                       {/* "Principal", explicitly: the field is the principal
                           leaving the book, not a share of its value (#578). */}
-                      <label style={labelStyle}>{assetType === 'bank' ? t('principalToWithdraw') : t('amountToSell')}</label>
+                      <label htmlFor={amountField.id} style={labelStyle}>{assetType === 'bank' ? t('principalToWithdraw') : t('amountToSell')}</label>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${sellOverMax ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
                           <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                           <input
+                            {...amountField.input}
+                            {...(sellOverMax ? over(amountField.id) : null)}
                             type="text"
                             inputMode="numeric"
                             value={formatIntVN(sellAmount)}
@@ -598,11 +634,11 @@ export function SellForm({
                           if (assetType === 'fund') setReceived(String(fundReceivedPrefill(sellMax)))
                         }} style={{ padding: '8px 12px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>{t('all')}</button>
                       </div>
-                      {sellOverMax && (
-                        <div style={{ fontSize: 11, color: 'var(--c-neg)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {sellOverMax ? (
+                        <div id={`${amountField.id}-error`} style={{ fontSize: 11, color: 'var(--c-neg)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
                           <X size={12} strokeWidth={2.5} /> {assetType === 'bank' ? t('exceedsPrincipal') : t('exceedsBalance')} · {t('max')} {Math.round(sellMax).toLocaleString('vi-VN')} ₫
                         </div>
-                      )}
+                      ) : amountField.error}
                     </div>
 
                     {/* Fund: units to sell, two-way linked with the amount above */}
@@ -638,10 +674,11 @@ export function SellForm({
                         confirmation knows the real figure. */}
                     {(assetType === 'bank' || assetType === 'fund') && (
                       <div>
-                        <label style={labelStyle}>{t('amountReceived')}</label>
+                        <label htmlFor={receivedField.id} style={labelStyle}>{t('amountReceived')}</label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
                           <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                           <input
+                            {...receivedField.input}
                             data-testid="sell-bank-received-input"
                             type="text"
                             inputMode="numeric"
@@ -651,6 +688,7 @@ export function SellForm({
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                           />
                         </div>
+                        {receivedField.error}
                         <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
                           {t(assetType === 'bank' ? 'receivedHint' : 'receivedFundHint')}
                         </div>
@@ -707,10 +745,12 @@ export function SellForm({
                   <>
                     {/* Gold: quantity (chỉ) to sell */}
                     <div>
-                      <label style={labelStyle}>{t('quantityToSell')}</label>
+                      <label htmlFor={qtyField.id} style={labelStyle}>{t('quantityToSell')}</label>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
                           <input
+                            {...qtyField.input}
+                            {...(isOverUnits ? over(qtyField.id) : null)}
                             type="text"
                             inputMode="decimal"
                             value={formatDecimalVN(goldSellQty)}
@@ -722,19 +762,20 @@ export function SellForm({
                         </div>
                         <button type="button" onClick={() => setGoldSellQty(String(goldMaxUnits))} style={{ padding: '8px 12px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>{t('all')}</button>
                       </div>
-                      {isOverUnits && (
-                        <div style={{ fontSize: 11, color: 'var(--c-neg)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {isOverUnits ? (
+                        <div id={`${qtyField.id}-error`} style={{ fontSize: 11, color: 'var(--c-neg)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
                           <X size={12} strokeWidth={2.5} /> {t('exceedsQty')} · {t('max')} {goldMaxUnits} {t('chiShort')}
                         </div>
-                      )}
+                      ) : qtyField.error}
                     </div>
 
                     {/* Gold: sale price per chỉ (prefilled with current price) */}
                     <div>
-                      <label style={labelStyle}>{t('salePricePerChi')}</label>
+                      <label htmlFor={priceField.id} style={labelStyle}>{t('salePricePerChi')}</label>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
                         <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                         <input
+                          {...priceField.input}
                           type="text"
                           inputMode="numeric"
                           value={formatIntVN(goldSellPrice)}
@@ -744,6 +785,7 @@ export function SellForm({
                         />
                         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>/{t('chiShort')}</span>
                       </div>
+                      {priceField.error}
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>{t('salePriceHint')}</div>
                     </div>
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useId } from 'react'
 import { X, TrendingUp, Building2, Coins, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
@@ -9,8 +9,9 @@ import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
-import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker } from './addTransactionForms'
+import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 
 export interface Fund { id: string; name: string; nav: number; code: string | null; fund_type?: string; is_dca?: boolean; dca_goal_id?: string | null }
@@ -255,7 +256,11 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const [goldSellPrice, setGoldSellPrice] = useState('')  // gold sale price per chỉ (₫)
 
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  // `field` names the input a refused save is about; without one it is the
+  // server's answer to the whole form, shown above the buttons (#880).
+  const [error, setErrorState] = useState<{ field: TxField | null; message: string } | null>(null)
+  const setError = (message: string, field: TxField | null = null) => setErrorState(message ? { field, message } : null)
+  const idPrefix = useId()
 
   // A bank deposit's name is the selected bank (there's no separate name field).
   // Falls back to the general note, then null, when no bank is chosen.
@@ -423,6 +428,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       .catch(() => setHoldingsError(true))
   }, [open, dir, holdingsLoaded, holdingsReload])
 
+  // Take the user to the field that stopped the save: it can be a screen away.
+  useEffect(() => {
+    if (!error?.field) return
+    const el = document.getElementById(`${idPrefix}-${error.field}`)
+    el?.scrollIntoView?.({ block: 'center' })
+    el?.focus({ preventScroll: true })
+  }, [error, idPrefix])
+
   // Lock background scroll while the sheet is open so the page behind it can't move.
   useEffect(() => {
     if (!open) return
@@ -540,6 +553,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
   async function handleSave() {
     setError('')
+    const refuse = (errorKey: string) => setError(t(errorKey), errorField(errorKey, { dir, assetType, sellOverMax, numSell }))
     const form: TxForm = {
       assetType, date, goalId, note,
       fundId, amount, units, nav, selectedFundNav: selectedFund?.nav,
@@ -550,7 +564,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     // Edit an existing investment (PUT).
     if (existing) {
       const r = buildEditPayload(form, existing)
-      if (!r.ok) { setError(t(r.errorKey)); return }
+      if (!r.ok) { refuse(r.errorKey); return }
+      if (!date) { refuse('dateRequired'); return }
       await submitTransaction(`/api/v1/investment-transactions/${existing.transaction_id}`, 'PUT', r.payload)
       return
     }
@@ -560,7 +575,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       const r = buildSellPayload(selectedHolding, {
         numSell, sellOverMax, sellNav, numGoldSellQty, isOverUnits, goldProceeds, goldCost, numReceived, bankWithdrawPrincipal,
       }, { date, note })
-      if (!r.ok) { setError(t(r.errorKey)); return }
+      if (!r.ok) { refuse(r.errorKey); return }
+      if (!date) { refuse('dateRequired'); return }
       await submitTransaction('/api/v1/investment-transactions', 'POST', r.payload)
       return
     }
@@ -569,7 +585,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     if (record && asksTarget) {
       const rt = buildRecordTopUp(record, bookChoice, { bankAmount, rate: effectiveRate, date })
       if (rt) {
-        if (!rt.ok) { setError(t(rt.errorKey)); return }
+        if (!rt.ok) { refuse(rt.errorKey); return }
+        if (!date) { refuse('dateRequired'); return }
         await submitTransaction(rt.url, 'POST', rt.payload, { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null })
         return
       }
@@ -582,7 +599,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
     // Buy / create a new investment (POST).
     const r = buildBuyPayload(form, folds ? null : prefill?.plan_id ?? null)
-    if (!r.ok) { setError(t(r.errorKey)); return }
+    if (!r.ok) { refuse(r.errorKey); return }
+    if (!date) { refuse('dateRequired'); return }
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     const summary = assetType === 'bank'
       ? { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null }
@@ -609,10 +627,15 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const recordWillFold = record && asksTarget && bankFormReady ? recordFolds(record, bookChoice, bankAmount) : false
   const title = existing ? t('editTitle') : record ? t('recordTitle') : t('title')
 
-  const formBody = (
-        <div style={{ display: 'grid', gap: 16 }}>
-          {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg, #dc2626)' }}>{error}</p>}
+  // Nothing to sell: there is no form to point at, so the button stays off.
+  const submitBlocked = targetBlocked || (dir === 'sell' && !selectedHolding)
+  const dateId = `${idPrefix}-date`
+  const dateError = error?.field === 'date' ? error.message : ''
 
+  const formBody = (
+        <FormErrorProvider value={{ idPrefix, field: error?.field ?? null, message: error?.message ?? '' }}>
+        {/* Any edit answers the complaint; the next save checks again. */}
+        <div style={{ display: 'grid', gap: 16 }} onChange={() => { if (error) setError('') }}>
           {record && (
             <div data-testid="record-context" style={{ background: 'var(--c-card-2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, color: 'var(--c-ink)' }}>
               {t('recordContext', { name: record.name, amount: formatIntVN(String(record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
@@ -734,7 +757,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {dir === 'buy' && assetType === 'bank' && (!asksTarget || bankFormReady) && (
             <BuyBankFields
               banks={banks} bankCode={bankCode} setBankCode={setBankCode}
-              depositType={depositType} setDepositType={setDepositType}
+              depositType={depositType} setDepositType={(v) => { setDepositType(v); setError('') }}
               bankAmount={bankAmount} setBankAmount={setBankAmount}
               rate={effectiveRate} setRate={setRate}
               maturity={maturity} setMaturity={setMaturity} date={date}
@@ -784,10 +807,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               sell={sell} assetType={assetType} isVI={isVI}
               holdingsLoading={!holdingsLoaded} holdingsError={holdingsError} setHoldingsError={setHoldingsError} setHoldingsReload={setHoldingsReload}
               sellHoldings={sellHoldings} selectedHolding={selectedHolding} setHoldingKey={setHoldingKey}
-              sellAmount={sellAmount} setSellAmount={setSellAmount}
+              sellAmount={sellAmount} setSellAmount={(v) => { setSellAmount(v); setError('') }}
               fundSellUnits={fundSellUnits} setFundSellUnits={setFundSellUnits}
               received={received} setReceived={setReceived}
-              goldSellQty={goldSellQty} setGoldSellQty={setGoldSellQty}
+              goldSellQty={goldSellQty} setGoldSellQty={(v) => { setGoldSellQty(v); setError('') }}
               goldSellPrice={goldSellPrice} setGoldSellPrice={setGoldSellPrice}
               inputStyle={inputStyle} labelStyle={labelStyle}
             />
@@ -796,13 +819,16 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
           {/* Common: date + note */}
           <div>
-            <label style={labelStyle}>{t('date')}</label>
+            <label htmlFor={dateId} style={labelStyle}>{t('date')}</label>
             <input
+              id={dateId}
+              {...(dateError ? { 'aria-invalid': true, 'aria-describedby': `${dateId}-error` } : null)}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               style={inputStyle}
             />
+            {dateError && <div id={`${dateId}-error`} role="alert" data-testid="field-error-date" style={{ fontSize: 12, color: 'var(--c-neg)', marginTop: 5 }}>{dateError}</div>}
           </div>
 
           <div>
@@ -815,6 +841,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               style={{ ...inputStyle, resize: 'none' }}
             />
           </div>
+
+          {error && !error.field && <p role="alert" data-testid="form-error" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error.message}</p>}
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
@@ -835,13 +863,13 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               pendingLabel={tc('saving')}
               onClick={handleSave}
               data-testid="addtx-submit"
-              disabled={sellDisabled || targetBlocked}
+              disabled={submitBlocked}
               style={{
                 flex: 2, padding: '12px 16px', borderRadius: 10,
                 background: dir === 'sell' ? 'var(--c-neg)' : 'var(--c-btn-primary)', border: 'none',
                 color: '#fff', fontSize: 14, fontWeight: 600,
-                cursor: (saving || sellDisabled || targetBlocked) ? 'not-allowed' : 'pointer',
-                fontFamily: 'inherit', opacity: (sellDisabled || targetBlocked) ? 0.7 : 1,
+                cursor: (saving || submitBlocked) ? 'not-allowed' : 'pointer',
+                fontFamily: 'inherit', opacity: (submitBlocked || sellDisabled) ? 0.7 : 1,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}
             >
@@ -859,6 +887,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             onDone={() => { setSuccessor(null); onClose(); onSaved?.() }}
           />
         </div>
+        </FormErrorProvider>
   )
 
   if (desktop) {

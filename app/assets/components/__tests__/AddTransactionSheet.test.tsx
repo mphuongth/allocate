@@ -654,6 +654,96 @@ describe('AddTransactionSheet — a term deposit is saved whole (#815)', () => {
   })
 })
 
+describe('AddTransactionSheet — a refused save points at the field (#880)', () => {
+  it('form-error-next-to-field', async () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      const u = String(url)
+      const body = u.includes('/api/funds') ? { funds: [{ id: 'f1', name: 'Fund One', nav: 20000, code: 'F1' }] }
+        : u.includes('/api/v1/banks') ? [{ code: 'VCB', name: 'Vietcombank' }]
+        : u.includes('/dashboard/overview') ? { goals: [], unallocated: {
+          funds: [{ fundId: 'f1', fundName: 'Fund One', quantity: 100, currentNAV: 20000, currentValue: 2_000_000, purchasePrice: 20000, costBasis: 2_000_000, profitLossPercentage: 0 }],
+          nonFunds: [
+            { transactionId: 'b1', type: 'bank', amount: 5_000_000, currentValue: 5_000_000, interestRate: 6, units: null, notes: 'Book' },
+            { transactionId: 'g1', type: 'gold', amount: 9_000_000, currentValue: 9_000_000, interestRate: null, units: 1, notes: 'PNJ' },
+          ] } }
+        : _init?.method === 'POST' ? { error: 'Refused by the server' } : []
+      return Promise.resolve({ ok: _init?.method !== 'POST', json: () => Promise.resolve(body) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    await screen.findByRole('option', { name: /Fund One/ })
+
+    const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
+    const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
+    // The message is read out with the field it is about, and the field has the focus.
+    const refusedAt = (label: string, message: string) => {
+      const field = screen.getByLabelText(label)
+      expect(field).toHaveFocus()
+      expect(field).toBeInvalid()
+      expect(field).toHaveAccessibleDescription(message)
+      expect(screen.getAllByText(message)).toHaveLength(1)
+      return field
+    }
+
+    // Fund buy.
+    save()
+    type(refusedAt('amount', 'amountRequired'), '1000000')
+    expect(screen.queryByText('amountRequired')).not.toBeInTheDocument()
+
+    // A bank deposit: field by field, in the order they are on screen.
+    fireEvent.click(screen.getByText('Bank'))
+    await screen.findByTestId('bank-select')
+    save()
+    type(refusedAt('bank', 'bankRequired'), 'VCB')
+    save()
+    type(refusedAt('principal', 'amountRequired'), '1000000')
+    save()
+    type(refusedAt('rate', 'termRateRequired'), '6')
+    save()
+    type(refusedAt('maturity', 'maturityRequired'), '2020-01-01')
+    save()
+    refusedAt('maturity', 'maturityNotAfterDeposit')
+
+    // Gold: which of the two is missing.
+    fireEvent.click(screen.getByText('Gold'))
+    save()
+    type(refusedAt('qty', 'goldQtyRequired'), '1')
+    save()
+    type(refusedAt('pricePerChi', 'goldPriceRequired'), '9000000')
+    const day = (screen.getByLabelText('date') as HTMLInputElement).value
+    type(screen.getByLabelText('date'), '')
+    save()
+    type(refusedAt('date', 'dateRequired'), day)
+
+    // What only the server can refuse has no field: it is said by the button.
+    save()
+    expect(await screen.findByText('Refused by the server')).toHaveAttribute('role', 'alert')
+
+    // Selling: the button answers instead of staying silent.
+    fireEvent.click(screen.getByText('sell'))
+    await screen.findByLabelText('quantityToSell')
+    save()
+    refusedAt('quantityToSell', 'goldQtyRequired')
+    fireEvent.click(screen.getByText('Fund'))
+    fireEvent.click(screen.getByText('sell'))
+    save()
+    type(refusedAt('amountToSell', 'amountRequired'), '9000000')
+    save()
+    expect(screen.getByLabelText('amountToSell')).toHaveFocus()
+    expect(screen.getByLabelText('amountToSell')).toHaveAccessibleDescription(/exceedsBalance/)
+    fireEvent.click(screen.getByText('Bank'))
+    fireEvent.click(screen.getByText('withdraw'))
+    type(screen.getByLabelText('principalToWithdraw'), '1000000')
+    type(screen.getByLabelText('amountReceived'), '')
+    save()
+    const received = screen.getByLabelText('amountReceived')
+    expect(received).toHaveFocus()
+    expect(received).toHaveAccessibleDescription('amountRequired')
+
+    expect(fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1)
+  })
+})
+
 describe('AddTransactionSheet — prefill create mode (plan contribution)', () => {
   it('posts a new bank deposit carrying plan_id and goal_id', async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
