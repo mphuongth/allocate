@@ -5,6 +5,7 @@ import {
   goalProgress,
   fixedExpenseRow,
   insuranceRow,
+  insuranceShortfall,
   savedPercent,
   planRemaining,
 } from '../planModel'
@@ -81,7 +82,8 @@ describe('goalItemSublabel', () => {
   })
 
   it('falls back to the item kind', () => {
-    expect(goalItemSublabel(item({ type: 'fund' }), true)).toBe('Fund')
+    expect(goalItemSublabel(item({ type: 'fund' }), true)).toBe('Quỹ')
+    expect(goalItemSublabel(item({ type: 'fund' }), false)).toBe('Fund')
     expect(goalItemSublabel(item({ type: 'bank', isRecurring: true }), false)).toBe('Recurring saving')
     expect(goalItemSublabel(item({ type: 'bank', isRecurring: true }), true)).toBe('Tiết kiệm định kỳ')
     expect(goalItemSublabel(item({ type: 'bank' }), false)).toBe('Direct saving')
@@ -234,5 +236,50 @@ describe('planRemaining', () => {
 
   it('goes negative when the month is over-committed', () => {
     expect(planRemaining(5_000_000, 4_500_000, 1_000_000)).toBe(-500_000)
+  })
+})
+
+describe('insuranceShortfall (#846)', () => {
+  const now = { year: 2026, month: 12 }
+  const member = (over: Partial<InsuranceMember> = {}): InsuranceMember => ({
+    member_id: 'i1', member_name: 'Minh', relationship: 'Self', annual_payment_vnd: 12_000_000,
+    payment_date: '2026-12-22', last_payment_date: null,
+    cycle_saved_vnd: 0, cycle_saved_this_month_vnd: 0, ...over,
+  })
+
+  it('takes this month and every month up to the due one off the fee', () => {
+    expect(insuranceShortfall(member(), now)).toEqual({ missing: 11_000_000, planned: 1_000_000, due: '2026-12-22' })
+    expect(insuranceShortfall(member({ payment_date: '2027-03-01', cycle_saved_vnd: 5_000_000 }), now))
+      .toEqual({ missing: 3_000_000, planned: 4_000_000, due: '2027-03-01' })
+  })
+
+  it('does not count this month twice once it is recorded', () => {
+    expect(insuranceShortfall(member({ cycle_saved_vnd: 1_000_000, cycle_saved_this_month_vnd: 1_000_000 }), now))
+      .toMatchObject({ missing: 11_000_000, planned: 0 })
+    expect(insuranceShortfall(member({ cycle_saved_vnd: 3_000_000, cycle_saved_this_month_vnd: 3_000_000 }), now))
+      .toMatchObject({ missing: 9_000_000, planned: 0 })
+  })
+
+  it('follows a skip or an override of this month', () => {
+    expect(insuranceShortfall(member({ excluded: true }), now)).toMatchObject({ missing: 12_000_000 })
+    expect(insuranceShortfall(member({ monthlyOverride: 4_000_000 }), now)).toMatchObject({ missing: 8_000_000 })
+  })
+
+  it('plans nothing before a due date in a month already gone', () => {
+    expect(insuranceShortfall(member({ payment_date: '2026-11-30' }), now)).toMatchObject({ missing: 12_000_000, planned: 0 })
+  })
+
+  it('judges the next due date once the premium is paid', () => {
+    expect(insuranceShortfall(member({ last_payment_date: '2026-12-22', payment_date: '2027-12-22' }), now)).toBeNull()
+  })
+
+  it('is quiet when covered, give or take the rounding of a twelfth', () => {
+    expect(insuranceShortfall(member({ cycle_saved_vnd: 11_000_000 }), now)).toBeNull()
+    expect(insuranceShortfall(member({ annual_payment_vnd: 12_345_678, cycle_saved_vnd: 11 * 1_028_806 }), now)).toBeNull()
+  })
+
+  it('is quiet without a due date, or without a saved amount to judge by', () => {
+    expect(insuranceShortfall(member({ payment_date: null }), now)).toBeNull()
+    expect(insuranceShortfall(member({ cycle_saved_vnd: undefined }), now)).toBeNull()
   })
 })

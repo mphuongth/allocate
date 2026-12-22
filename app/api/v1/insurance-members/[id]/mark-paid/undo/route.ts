@@ -26,7 +26,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   const { data: member, error: fetchError } = await supabase
     .from('insurance_members')
-    .select('member_id, user_id, member_name, payment_date, last_payment_date, prev_payment_date, prev_last_payment_date')
+    .select('*')
     .eq('member_id', memberId)
     .single()
 
@@ -54,6 +54,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       last_payment_date: member.prev_last_payment_date,
       prev_payment_date: null,
       prev_last_payment_date: null,
+      // Absent until the migration adding them has run (#907).
+      ...('last_payment_marked_at' in member
+        ? { last_payment_marked_at: member.prev_last_payment_marked_at, prev_last_payment_marked_at: null }
+        : {}),
       updated_at: new Date().toISOString(),
     })
     .eq('member_id', memberId)

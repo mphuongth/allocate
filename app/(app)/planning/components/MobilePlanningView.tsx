@@ -21,6 +21,7 @@ import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
 import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
+import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { MobilePlanningSkeleton } from './PlanningSkeleton'
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense,
@@ -223,6 +224,8 @@ export default function MobilePlanningView({
                 {savedPercentNote(saved, isVI)}
               </div>
             </div>
+
+            <InsuranceShortfallNotice members={insuranceMembers} month={month} year={year} isVI={isVI} />
 
             {/* Allocation summary card */}
             <AllocationSummaryCard

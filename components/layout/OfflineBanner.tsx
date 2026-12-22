@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { WifiOff } from 'lucide-react'
+import { useLocale } from 'next-intl'
 
 const RECONNECTED_MS = 3000
 
@@ -25,6 +26,7 @@ const getSnapshot = () => navigator.onLine
 const getServerSnapshot = () => true
 
 export default function OfflineBanner() {
+  const isVi = useLocale() === 'vi'
   const isOnline = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   const [showReconnected, setShowReconnected] = useState(false)
   const [wasOffline, setWasOffline] = useState(false)
@@ -57,11 +59,11 @@ export default function OfflineBanner() {
       }`}
     >
       {isOnline ? (
-        <span>Back online</span>
+        <span>{isVi ? 'Đã có mạng trở lại' : 'Back online'}</span>
       ) : (
         <>
           <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>You&apos;re offline — viewing cached data</span>
+          <span>{isVi ? 'Bạn đang ngoại tuyến — đang xem dữ liệu đã lưu' : 'You’re offline — viewing cached data'}</span>
         </>
       )}
     </div>

@@ -45,13 +45,14 @@ export interface Holding {
 function collectHoldings(d: {
   goals?: { goalId?: string; goalName: string; funds?: FundLike[]; nonFunds?: NonFundLike[] }[]
   unallocated?: { funds?: FundLike[]; nonFunds?: NonFundLike[] }
-}): Holding[] {
+}, isVI: boolean): Holding[] {
+  const unallocated = isVI ? 'Chưa phân bổ' : 'Unallocated'
   const out: Holding[] = []
   // Funds: allocated to goals or unallocated. Each position keeps the goal's id
   // as well as its name — the sell posts the id (#587).
   const fundSources: { f: FundLike; source: string; goalId: string | null }[] = [
     ...(d.goals ?? []).flatMap((g) => (g.funds ?? []).map((f) => ({ f, source: g.goalName, goalId: g.goalId ?? null }))),
-    ...((d.unallocated?.funds) ?? []).map((f) => ({ f, source: 'Unallocated', goalId: null })),
+    ...((d.unallocated?.funds) ?? []).map((f) => ({ f, source: unallocated, goalId: null })),
   ]
   fundSources.forEach(({ f, source, goalId }, i) => {
     out.push({
@@ -64,12 +65,12 @@ function collectHoldings(d: {
   // Bank / gold: also allocated to goals or unallocated.
   const nonFundSources: { it: NonFundLike; source: string; goalId: string | null }[] = [
     ...(d.goals ?? []).flatMap((g) => (g.nonFunds ?? []).map((it) => ({ it, source: g.goalName, goalId: g.goalId ?? null }))),
-    ...((d.unallocated?.nonFunds) ?? []).map((it) => ({ it, source: 'Unallocated', goalId: null })),
+    ...((d.unallocated?.nonFunds) ?? []).map((it) => ({ it, source: unallocated, goalId: null })),
   ]
   nonFundSources.forEach(({ it, source, goalId }, i) => {
     if (it.type !== 'bank' && it.type !== 'gold') return
     out.push({
-      key: `nf-${it.transactionId}-${i}`, name: it.notes || it.type, source, goalId,
+      key: `nf-${it.transactionId}-${i}`, name: it.notes || (it.type === 'bank' ? (isVI ? 'Tiền gửi' : 'Bank deposit') : (isVI ? 'Vàng' : 'Gold')), source, goalId,
       type: it.type as AssetType,
       currentValue: it.currentValue, units: it.units,
       navPerUnit: it.units && it.units > 0 ? it.currentValue / it.units : null,
@@ -442,11 +443,11 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setHoldingsError(false)
     fetch('/api/v1/dashboard/overview')
       .then(r => { if (!r.ok) throw new Error('load failed'); return r.json() })
-      .then((d) => { setHoldings(collectHoldings(d ?? {})); setHoldingsLoaded(true) })
+      .then((d) => { setHoldings(collectHoldings(d ?? {}, isVI)); setHoldingsLoaded(true) })
       // A failed load must show a retry — not the "no holdings" empty state,
       // which would falsely tell a user with holdings they have nothing to sell.
       .catch(() => setHoldingsError(true))
-  }, [open, dir, holdingsLoaded, holdingsReload])
+  }, [open, dir, holdingsLoaded, holdingsReload, isVI])
 
   // Lock background scroll while the sheet is open so the page behind it can't move.
   useEffect(() => {

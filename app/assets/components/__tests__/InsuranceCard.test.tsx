@@ -2,8 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import InsuranceCard from '../InsuranceCard'
+import DesktopInsuranceList from '../DesktopInsuranceList'
+import DesktopInsuranceDetail from '../DesktopInsuranceDetail'
+import LogInsurancePaymentModal from '../LogInsurancePaymentModal'
 
+let mockLocale = 'en'
 vi.mock('next-intl', () => ({
+  useLocale: () => mockLocale,
   useTranslations: () => (key: string, vars?: Record<string, unknown>) =>
     vars && 'year' in vars ? `${key}:${vars.year}`
       : vars && 'date' in vars ? `${key}:${vars.date}` : key,
@@ -76,5 +81,28 @@ describe('InsuranceCard — due date', () => {
   it('shows no due line when there is no date at all', () => {
     render(<InsuranceCard {...baseProps} />)
     expect(screen.queryByTestId('insurance-due-date')).not.toBeInTheDocument()
+  })
+})
+
+// The relationship is stored in English and used to be printed as stored (#834).
+describe('insurance views — Vietnamese', () => {
+  afterEach(() => { mockLocale = 'en' })
+
+  it('no-english-in-vietnamese-ui', async () => {
+    mockLocale = 'vi'
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [] }) })))
+    const ins = { ...baseProps, insuranceId: 'i1', nextPaymentDate: null, lastPaymentDate: null }
+    const noop = () => {}
+    for (const view of [
+      <InsuranceCard key="card" {...baseProps} />,
+      <DesktopInsuranceList key="list" insurance={[ins]} locale="vi" goalCount={1} onOpen={noop} onAdd={noop} />,
+      <DesktopInsuranceDetail key="detail" ins={ins} locale="vi" onClose={noop} />,
+      <LogInsurancePaymentModal key="form" open ins={ins} locale="vi" onClose={noop} />,
+    ]) {
+      const { container, unmount } = render(view)
+      expect(await screen.findByText(/Bản thân/)).toBeInTheDocument()
+      expect(container).not.toHaveTextContent(/Self|\/yr/)
+      unmount()
+    }
   })
 })
