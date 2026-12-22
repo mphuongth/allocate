@@ -114,7 +114,10 @@ export async function writeRefreshedPrice<R extends { error: { code?: string } |
   write: (stamp: { nav_updated_at?: string }) => PromiseLike<R>,
 ): Promise<R> {
   const result = await write({ nav_updated_at: new Date().toISOString() })
-  // PGRST204: PostgREST's schema cache has no such column. 42703: Postgres says so.
-  const columnMissing = result.error?.code === 'PGRST204' || result.error?.code === '42703'
-  return columnMissing ? write({}) : result
+  return isMissingColumn(result.error) ? write({}) : result
+}
+
+/** PGRST204: PostgREST's schema cache has no such column. 42703: Postgres says so. */
+export function isMissingColumn(error: { code?: string } | null): boolean {
+  return error?.code === 'PGRST204' || error?.code === '42703'
 }
