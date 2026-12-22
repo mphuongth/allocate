@@ -194,3 +194,39 @@ describe('landing page — closing CTA', () => {
     expect(cta.getByRole('link', { name: 'See the product tour' })).toHaveAttribute('href', '#tour')
   })
 })
+
+// The page used to promise features nobody had built (#838). A visitor signs up
+// on these sentences, so each one has to be something the app does today.
+describe('landing page — claims', () => {
+  it('landing-claims-match-app', async () => {
+    const notBuilt = {
+      vi: [
+        /CSV/i, /lịch sử giao dịch/i, /toàn bộ dữ liệu/i, // the export is one PDF, with no transactions
+        /lợi nhuận/i, /phí quản lý/i, /so sánh/i, // the library stores a price, not returns or fees
+        /quỹ nào/i, /cần đầu tư/i, // the user picks the fund and the amount
+        /tính chính xác số tiền phân bổ/i, /phân bổ lương/i, /chia về từng mục tiêu/i,
+      ],
+      en: [
+        /CSV/i, /transaction history/i, /full export/i,
+        /\breturns\b/i, /management fee/i, /compare|side by side/i,
+        /which funds|into which/i, /what to invest/i,
+        /calculates exactly how much/i, /salary → goals/i, /split across your goals/i,
+      ],
+    }
+    for (const [locale, messages] of [['vi', viMessages], ['en', enMessages]] as const) {
+      const { container, unmount } = await renderLanding(locale)
+      // The rendered page, plus the copy it only shows on a click (the tour's
+      // other tabs) or never shows (search results and link previews).
+      const copy = [container.textContent, ...Object.values(messages.landing), ...Object.values(messages.meta)].join('\n')
+      for (const claim of notBuilt[locale]) expect(copy, `${locale} ${claim}`).not.toMatch(claim)
+      unmount()
+    }
+
+    // What replaced them: the app reminds, the user's own plan decides.
+    const vi = await renderLanding('vi')
+    expect(vi.container).toHaveTextContent(/nhắc bạn .*theo kế hoạch bạn đã đặt/)
+    vi.unmount()
+    const en = await renderLanding('en')
+    expect(en.container).toHaveTextContent(/reminds you .*the plan you set/)
+  })
+})

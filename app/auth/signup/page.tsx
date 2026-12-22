@@ -174,6 +174,7 @@ export default function SignupPage() {
                 name="password"
                 required
                 minLength={8}
+                aria-describedby="password-hint"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onBlur={handlePasswordBlur}
@@ -194,6 +195,7 @@ export default function SignupPage() {
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            <p id="password-hint" style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('passwordHint')}</p>
             {passwordError && (
               <p style={{ margin: '4px 0 0', fontSize: 12, color: '#dc2626' }}>{passwordError}</p>
             )}

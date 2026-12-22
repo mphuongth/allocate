@@ -64,7 +64,7 @@ describe('proxy — a signed-in visitor to the auth entry pages', () => {
   // signed-in visitor off it would break re-authentication. The error page has
   // to stay reachable for the same reason.
   it('leaves the rest of the auth flow alone', async () => {
-    for (const path of ['/auth/callback?code=abc', '/auth/complete', '/auth/auth-code-error']) {
+    for (const path of ['/auth/callback?code=abc', '/auth/complete', '/auth/auth-code-error', '/auth/forgot-password', '/auth/reset-password']) {
       expect((await get(path)).headers.get('location'), path).toBeNull()
     }
   })
@@ -80,6 +80,7 @@ describe('proxy — a signed-out visitor', () => {
   it('can still reach the login and sign-up pages', async () => {
     expect((await get('/auth/login')).headers.get('location')).toBeNull()
     expect((await get('/auth/signup')).headers.get('location')).toBeNull()
+    expect((await get('/auth/forgot-password')).headers.get('location')).toBeNull()
   })
 
   it('is still redirected away from the app', async () => {

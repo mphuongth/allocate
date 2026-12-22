@@ -35,7 +35,7 @@ export default async function SettingsPage() {
     <SettingsClient
       email={email}
       initials={getInitials(email)}
-      displayName={getDisplayName(email, user?.user_metadata?.display_name)}
+      displayName={getDisplayName(email, user?.user_metadata?.display_name || user?.user_metadata?.full_name)}
     />
   )
 }
