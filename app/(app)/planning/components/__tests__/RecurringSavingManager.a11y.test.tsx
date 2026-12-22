@@ -78,3 +78,46 @@ for (const variant of ['modal', 'sheet'] as const) {
     })
   })
 }
+
+describe('RecurringSavingManager — loading, empty, failed and listed are four states (#903)', () => {
+  const row = savings[0]
+
+  it('says the list failed, with a retry, instead of "nothing yet"', async () => {
+    let ok = false
+    const read = vi.fn(async () => ok ? { ok: true, json: async () => ({ savings: [row] }) } : { ok: false, status: 500, json: async () => ({}) })
+    vi.stubGlobal('fetch', read)
+    try {
+      render(<RecurringSavingManager goals={[]} onChange={vi.fn()} />)
+      const retry = await screen.findByRole('button', { name: 'tryAgain' })
+      expect(screen.queryByText('No recurring savings yet.')).not.toBeInTheDocument()
+      ok = true
+      await userEvent.click(retry)
+      expect(await screen.findByText(row.name)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows the first item as soon as it is saved, before the list reloads', async () => {
+    let reads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return { ok: true, status: 201, json: async () => row }
+      if (!String(url).includes('recurring-savings')) return { ok: true, json: async () => ({}) }
+      reads += 1
+      if (reads > 1) return new Promise(() => {}) // the reload is still on its way
+      return { ok: true, json: async () => ({ savings: [] }) }
+    }))
+    try {
+      render(<RecurringSavingManager goals={[]} onChange={vi.fn()} />)
+      await screen.findByText('No recurring savings yet.')
+      await userEvent.click(screen.getByTestId('rs-add'))
+      await userEvent.type(screen.getByTestId('rs-name'), row.name)
+      await userEvent.type(screen.getByTestId('rs-amount'), '100000')
+      await userEvent.click(screen.getByTestId('rs-save'))
+      expect(await screen.findByText(row.name)).toBeInTheDocument()
+      expect(screen.queryByText('No recurring savings yet.')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

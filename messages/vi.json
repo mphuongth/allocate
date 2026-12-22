@@ -549,6 +549,7 @@
     "recentActivity": "Hoạt động gần đây",
     "viewAll": "Xem tất cả",
     "recentActivityEmpty": "Chưa có giao dịch",
+    "recentActivityError": "Không tải được giao dịch.",
     "sectionInsurance": "Bảo hiểm",
     "manageInsurance": "Quản lý",
     "downloadReport": "Tải báo cáo PDF",

@@ -602,7 +602,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
 
         {/* Fund count */}
         <div style={{ fontSize: 12, color: 'var(--c-muted)', marginBottom: 10 }}>
-          {t('fundsCount', { count: displayFunds.length })}
+          {loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: displayFunds.length })}
         </div>
 
         {/* Table or states */}

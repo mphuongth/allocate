@@ -283,3 +283,47 @@ describe('FixedExpenseManager — category not chosen yet', () => {
     }
   })
 })
+
+describe('FixedExpenseManager — loading, empty, failed and listed are four states (#903)', () => {
+  const row = expenses[0]
+
+  it('says the list failed, with a retry, instead of "nothing yet"', async () => {
+    let ok = false
+    const read = vi.fn(async () => ok ? { ok: true, json: async () => ({ expenses: [row] }) } : { ok: false, status: 500, json: async () => ({}) })
+    vi.stubGlobal('fetch', read)
+    try {
+      render(<FixedExpenseManager onChange={vi.fn()} />)
+      const retry = await screen.findByRole('button', { name: 'tryAgain' })
+      expect(screen.queryByText('empty')).not.toBeInTheDocument()
+      ok = true
+      await userEvent.click(retry)
+      expect(await screen.findByText(row.expense_name)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows the first item as soon as it is saved, before the list reloads', async () => {
+    let reads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return { ok: true, status: 201, json: async () => row }
+      if (!String(url).includes('fixed-expenses')) return { ok: true, json: async () => ({}) }
+      reads += 1
+      if (reads > 1) return new Promise(() => {}) // the reload is still on its way
+      return { ok: true, json: async () => ({ expenses: [] }) }
+    }))
+    try {
+      render(<FixedExpenseManager onChange={vi.fn()} />)
+      await screen.findByText('empty')
+      await userEvent.click(screen.getByTestId('fe-add'))
+      await userEvent.type(screen.getByTestId('fe-name'), row.expense_name)
+      await userEvent.selectOptions(screen.getByTestId('fe-category'), 'Housing')
+      await userEvent.type(screen.getByTestId('fe-amount'), '100000')
+      await userEvent.click(screen.getByTestId('fe-save'))
+      expect(await screen.findByText(row.expense_name)).toBeInTheDocument()
+      expect(screen.queryByText('empty')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

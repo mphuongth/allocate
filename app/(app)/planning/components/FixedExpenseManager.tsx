@@ -9,7 +9,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import EffectiveMonthFields from './EffectiveMonthFields'
 import PlanningDeleteConfirm from './PlanningDeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
-import { ghostBtn, inputStyle, labelStyle, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
+import { ghostBtn, inputStyle, labelStyle, ListLoadError, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
 
 // Master fixed-expense definitions. Categories mirror the Settings tab and the
 // API's accepted values; labels are localised for display only.
@@ -53,6 +53,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
 
   const [items, setItems] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [mode, setMode] = useState<'list' | 'form'>('list')
   const [editing, setEditing] = useState<Expense | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -62,9 +63,9 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
   const [deleting, setDeleting] = useState(false)
 
   const fetchList = useCallback(async () => {
-    const res = await fetch('/api/v1/fixed-expenses')
-    const data = res.ok ? await res.json() : { expenses: [] }
-    setItems(data.expenses ?? [])
+    const data = await fetch('/api/v1/fixed-expenses').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    if (data) setItems(data.expenses ?? [])
+    setLoadError(!data)
     setLoading(false)
   }, [])
 
@@ -116,6 +117,11 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
         return
       }
       onToast?.(editing ? (isVI ? 'Đã cập nhật chi phí' : 'Expense updated') : (isVI ? 'Đã thêm chi phí' : 'Expense added'))
+      // Show the saved row now: the list on hand predates it, so a first item
+      // would come back to "nothing here yet" until the reload lands.
+      const saved = await res.json().catch(() => null)
+      if (saved?.expense_id) setItems((prev) => [...prev.filter((x) => x.expense_id !== saved.expense_id), saved])
+      else setLoading(true)
       setMode('list')
       // Before the reload: the write has landed even if re-reading the list fails.
       onChange()
@@ -229,7 +235,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
 
   return (
     <div data-testid="fixed-expense-manager" style={{ display: 'grid', gap: 12 }}>
-      {!loading && items.length > 0 && (
+      {!loading && !loadError && items.length > 0 && (
         <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>
           {items.length} {isVI ? 'khoản' : items.length === 1 ? 'item' : 'items'} · {fmt(total)}/{isVI ? 'tháng' : 'mo'}
         </div>
@@ -238,6 +244,8 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
       <div style={{ display: 'grid', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
         {loading ? (
           <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</div>
+        ) : loadError ? (
+          <ListLoadError isVI={isVI} retryLabel={tc('tryAgain')} onRetry={() => { setLoading(true); fetchList() }} />
         ) : items.length === 0 ? (
           <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)', border: '1px dashed var(--c-line-strong)', borderRadius: 10 }}>
             {t('empty')}

@@ -9,7 +9,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import EffectiveMonthFields from './EffectiveMonthFields'
 import PlanningDeleteConfirm from './PlanningDeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
-import { ghostBtn, inputStyle, labelStyle, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
+import { ghostBtn, inputStyle, labelStyle, ListLoadError, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
 import type { Goal } from '@/features/planning/contracts'
 
 interface Saving {
@@ -57,6 +57,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
 
   const [items, setItems] = useState<Saving[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [mode, setMode] = useState<'list' | 'form'>('list')
   const [editing, setEditing] = useState<Saving | null>(null)
   const [form, setForm] = useState(emptyForm)
@@ -68,34 +69,24 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
 
   const unallocatedLabel = isVI ? 'Chưa phân bổ (đầu tư chung)' : 'Unallocated (general)'
 
-  const fetchList = useCallback(async () => {
-    const res = await fetch('/api/v1/recurring-savings')
-    const data = res.ok ? await res.json() : { savings: [] }
-    const list: Saving[] = data.savings ?? []
-    setItems(list)
+  const fetchList = useCallback(async (): Promise<Saving[]> => {
+    const data = await fetch('/api/v1/recurring-savings').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    const list: Saving[] = data?.savings ?? []
+    if (data) setItems(list)
+    setLoadError(!data)
     setLoading(false)
-    // Deep-link: open straight into the edit form for the requested saving once
-    // its data has loaded. (setState here runs after the await, not synchronously
-    // in an effect, so it doesn't cascade-render the list first.)
-    if (editSavingId) {
-      const item = list.find((s) => s.saving_id === editSavingId)
-      if (item) {
-        setEditing(item)
-        setForm({
-          name: item.name,
-          goal_id: item.goal_id ?? '',
-          amount_vnd: String(item.amount_vnd),
-          effective_from: toMonthInput(item.effective_from),
-          effective_to: toMonthInput(item.effective_to),
-          linked_deposit_tx_id: item.linked_deposit_tx_id ?? '',
-        })
-        setFormError('')
-        setMode('form')
-      }
-    }
-  }, [editSavingId])
+    return list
+  }, [])
 
-  useEffect(() => { fetchList() }, [fetchList])
+  // Deep-link: open straight into the edit form for the requested saving once
+  // the first load lands. (setState here runs after the await, not synchronously
+  // in the effect, so it doesn't cascade-render the list first.)
+  useEffect(() => {
+    fetchList().then((list) => {
+      const item = editSavingId ? list.find((s) => s.saving_id === editSavingId) : undefined
+      if (item) openEdit(item)
+    })
+  }, [fetchList, editSavingId])
 
   // Deposits available to link to — bank holdings with a rate + maturity. A
   // single term deposit (combine at maturity) or an accumulating book's ANCHOR
@@ -164,6 +155,11 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
         return
       }
       onToast?.(editing ? (isVI ? 'Đã cập nhật' : 'Updated') : (isVI ? 'Đã thêm khoản định kỳ' : 'Recurring saving added'))
+      // Show the saved row now: the list on hand predates it, so a first item
+      // would come back to "nothing here yet" until the reload lands.
+      const saved = await res.json().catch(() => null)
+      if (saved?.saving_id) setItems((prev) => [...prev.filter((x) => x.saving_id !== saved.saving_id), saved])
+      else setLoading(true)
       setMode('list')
       // Before the reload: the write has landed even if re-reading the list fails.
       onChange()
@@ -320,7 +316,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
 
   return (
     <div data-testid="recurring-saving-manager" style={{ display: 'grid', gap: 12 }}>
-      {!loading && items.length > 0 && (
+      {!loading && !loadError && items.length > 0 && (
         <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>
           {items.length} {isVI ? 'khoản' : items.length === 1 ? 'item' : 'items'} · {fmt(total)}/{isVI ? 'tháng' : 'mo'}
         </div>
@@ -329,6 +325,8 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
       <div style={{ display: 'grid', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
         {loading ? (
           <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</div>
+        ) : loadError ? (
+          <ListLoadError isVI={isVI} retryLabel={tc('tryAgain')} onRetry={() => { setLoading(true); fetchList() }} />
         ) : items.length === 0 ? (
           <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)', border: '1px dashed var(--c-line-strong)', borderRadius: 10 }}>
             {isVI ? 'Chưa có khoản tiết kiệm định kỳ.' : 'No recurring savings yet.'}

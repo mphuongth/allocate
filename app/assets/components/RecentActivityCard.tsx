@@ -13,6 +13,7 @@ import {
   fmtTxDate,
 } from './transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 // Asset-type badge colors for investment rows. Withdrawals use the negative
 // color regardless of asset.
@@ -36,9 +37,11 @@ interface Props {
 export default function RecentActivityCard({ locale, desktop, refreshKey, onChanged }: Props) {
   const t = useTranslations('dashboard')
   const tt = useTranslations('transactions')
+  const tc = useTranslations('common')
   const [txs, setTxs] = useState<LedgerTransaction[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [showLedger, setShowLedger] = useState(false)
   const [localKey, setLocalKey] = useState(0)
 
@@ -51,16 +54,26 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
   useEffect(() => {
     let cancelled = false
     fetch('/api/v1/investment-transactions?limit=5')
-      .then((r) => (r.ok ? r.json() : { transactions: [], total: 0 }))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
       .then((data) => {
         if (cancelled) return
         setTxs(data.transactions ?? [])
         setTotal(data.total ?? 0)
+        setFailed(false)
       })
-      .catch(() => { if (!cancelled) { setTxs([]); setTotal(0) } })
+      .catch(() => { if (!cancelled) setFailed(true) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [refreshKey, localKey])
+
+  const retry = () => { setFailed(false); setLoading(true); setLocalKey((k) => k + 1) }
+
+  // Only a count that has been read: "0 transactions" while the list is on its
+  // way, or after it failed, reads as lost data.
+  const count = loading ? <Skeleton width={72} height={10} /> : failed ? null : t('transactions', { count: total })
 
   const viewAll = (
     <button
@@ -76,6 +89,11 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
 
   const rows = loading ? (
     <TxRowsSkeleton rows={3} />
+  ) : failed ? (
+    <div role="alert" style={{ padding: '20px 16px', fontSize: 13, color: 'var(--c-muted)', display: 'grid', justifyItems: 'center', gap: 10 }}>
+      {t('recentActivityError')}
+      <button onClick={retry} className="cn-btn" style={{ padding: '7px 14px', fontSize: 12 }}>{tc('tryAgain')}</button>
+    </div>
   ) : total === 0 ? (
     <div style={{ padding: '20px 16px', fontSize: 13, color: 'var(--c-muted)', textAlign: 'center' }}>
       {t('recentActivityEmpty')}
@@ -136,7 +154,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' }}>{t('recentActivity')}</h2>
-            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('transactions', { count: total })}</p>
+            <div style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{count}</div>
           </div>
           {viewAll}
         </div>
@@ -155,14 +173,14 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
       boxShadow: 'var(--shadow-card)',
       overflow: 'hidden',
     }}>
-      <div style={{ padding: '13px 16px', borderBottom: (loading || total > 0) ? '1px solid var(--c-line)' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ padding: '13px 16px', borderBottom: (loading || failed || total > 0) ? '1px solid var(--c-line)' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-card-2)', color: 'var(--c-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Calendar size={15} />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 600 }}>{t('recentActivity')}</div>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{t('transactions', { count: total })}</div>
+            <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{count}</div>
           </div>
         </div>
         {viewAll}
