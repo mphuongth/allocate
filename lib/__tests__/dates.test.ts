@@ -4,6 +4,7 @@ import {
   todayIso,
   businessYearMonth,
   businessTodayDate,
+  isPastYm,
   monthsUntilYm,
   formatBusinessDate,
   addDaysIso,
@@ -71,6 +72,17 @@ describe('businessYearMonth', () => {
   it('defaults to the current instant', () => {
     vi.setSystemTime(VN_0030)
     expect(businessYearMonth()).toEqual({ year: 2026, month: 6 })
+  })
+})
+
+describe('isPastYm', () => {
+  it('is true only for months before the business month', () => {
+    // 00:30 on 1 June in Vietnam, still 31 May in UTC.
+    const now = new Date('2026-05-31T17:30:00Z')
+    expect(isPastYm('2026-05', now)).toBe(true)
+    expect(isPastYm('2026-05-31', now)).toBe(true)
+    expect(isPastYm('2026-06', now)).toBe(false)
+    expect(isPastYm('2027-01', now)).toBe(false)
   })
 })
 

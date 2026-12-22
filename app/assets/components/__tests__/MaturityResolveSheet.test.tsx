@@ -1295,3 +1295,40 @@ describe('MaturityResolveBody — a renewed book can stay a book', () => {
     expect(screen.queryByRole('checkbox', { name: /Keep it an accumulating book/i })).toBeNull()
   })
 })
+
+describe('MaturityResolveBody — the new-cycle rate follows the rate just entered (#823)', () => {
+  it('renew-uses-entered-rate: prefills today\'s rate, but never over the user\'s own', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MaturityResolveBody inv={{ ...maturedDeposit, interestRate: 6 }} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
+    )
+    const today = screen.getByRole('textbox', { name: /today's 12-month rate/i })
+    const renew = () => user.click(screen.getByRole('button', { name: /renew principal \+ interest/i }))
+
+    // Nothing entered: the old cycle's rate stands.
+    expect(screen.getByTestId('maturity-rate-input')).toHaveValue('6')
+
+    // 5% is below the threshold, so the sheet preselects the move; renew anyway.
+    await user.type(today, '5')
+    await renew()
+    expect(screen.getByTestId('maturity-rate-input')).toHaveValue('5')
+
+    // Cleared again: back to the old rate.
+    await user.clear(today)
+    expect(screen.getByTestId('maturity-rate-input')).toHaveValue('6')
+
+    // Typed by hand: later edits to today's rate leave it alone.
+    await user.clear(screen.getByTestId('maturity-rate-input'))
+    await user.type(screen.getByTestId('maturity-rate-input'), '5,3')
+    await user.type(today, '5')
+    await renew()
+    expect(screen.getByTestId('maturity-rate-input')).toHaveValue('5,3')
+
+    await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
+    await waitFor(() => expect(writeCalls(fetchMock)).toHaveLength(1))
+    const [, opts] = writeCalls(fetchMock)[0] as [string, { body: string }]
+    expect(JSON.parse(opts.body)).toMatchObject({ interest_rate: 5.3 })
+  })
+})

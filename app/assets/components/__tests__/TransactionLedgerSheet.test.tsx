@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import TransactionLedgerSheet from '../TransactionLedgerSheet'
+import enMessages from '../../../../messages/en.json'
+import viMessages from '../../../../messages/vi.json'
 
 // Keys pass through, but interpolated values come with them — a message whose
 // whole job is to name something (the savings a delete would unlink, #655) is
@@ -531,5 +533,65 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
 
     await screen.findByTestId('tx-ledger-row')
     expect(screen.queryByTestId('tx-ledger-withdraw-edit')).toBeNull()
+  })
+})
+
+// The preview used to call any row it could read valid, and drop the ones it
+// could not without a word (#822).
+describe('TransactionLedgerSheet — the Excel preview accounts for every pasted row', () => {
+  it('excel-report-bad-rows', async () => {
+    const posted: { transactions: { investment_date: string }[] }[] = []
+    global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posted.push(JSON.parse(init.body as string))
+        return Promise.resolve({ ok: true, json: async () => ({ inserted: 1, errors: [] }) })
+      }
+      if (url.includes('savings-goals')) return Promise.resolve({ ok: true, json: async () => ({ goals: [] }) })
+      if (url.includes('/api/funds')) return Promise.resolve({ ok: true, json: async () => ({ funds: [{ id: 'f1', name: 'Fund', code: 'F' }] }) })
+      return Promise.resolve({ ok: true, json: async () => ({ transactions: [], total: 0 }) })
+    })
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={() => {}} />)
+
+    fireEvent.click(await screen.findByTestId('tx-ledger-import'))
+    fireEvent.change(screen.getByPlaceholderText(/7\/2023/), {
+      target: {
+        value: [
+          'Tháng\tTiền chuyển\tTiền khớp\tNAV\tCCQ',
+          '7/2023\t1.000.000\t\t86.000,00\t11,51', // 1% off: a fee
+          '8/2023\t1.000.000\t\t86.000,00\t10,00', // 16% off
+          '9/2023\t1.000.000\t11,51', // two columns short
+          '10/2023\t1000000\t\t86000\t1.151', // could be either style
+        ].join('\n'),
+      },
+    })
+
+    // Every pasted line is counted and shown, in the order it was pasted.
+    expect(screen.getByText('importPreview:{"valid":1,"total":5}')).toBeInTheDocument()
+    const rows = screen.getAllByTestId('import-preview-row')
+    expect(rows).toHaveLength(5)
+    const reasons = ['importError_header', '✓', 'importError_mismatch', 'importError_tooFewColumns', 'importError_ambiguousNumber']
+    reasons.forEach((reason, i) => expect(within(rows[i]).getByText(reason)).toBeInTheDocument())
+    for (const key of reasons.filter((r) => r !== '✓')) {
+      expect(viMessages.transactions).toHaveProperty(key)
+      expect(enMessages.transactions).toHaveProperty(key)
+    }
+    // What was pasted stays visible, so the row can be found in the sheet.
+    expect(rows[3]).toHaveTextContent('9/2023')
+    expect(rows[4]).toHaveTextContent('1.151')
+
+    // Only the good row is sent.
+    fireEvent.change(screen.getByDisplayValue('selectFund'), { target: { value: 'f1' } })
+    fireEvent.click(screen.getByText('importCount:{"count":1}'))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0].transactions.map((tx) => tx.investment_date)).toEqual(['2023-07-01'])
+  })
+
+  it('offers an example that itself passes the check', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ goals: [], funds: [], transactions: [], total: 0 }) })
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={() => {}} />)
+    fireEvent.click(await screen.findByTestId('tx-ledger-import'))
+    const box = screen.getByPlaceholderText(/7\/2023/) as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: box.placeholder } })
+    expect(screen.getByText('importPreview:{"valid":2,"total":2}')).toBeInTheDocument()
   })
 })

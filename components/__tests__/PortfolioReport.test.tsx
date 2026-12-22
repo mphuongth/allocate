@@ -150,7 +150,7 @@ describe('PortfolioReport — unallocated holdings', () => {
     expect(screen.getByText('Tổng cộng')).toBeInTheDocument()
     // 1.200.000 + 800.000 against 2.000.000 invested = flat.
     expect(screen.getByText('₫ 2.000.000')).toBeInTheDocument()
-    expect(screen.getByText('+₫ 0 (+0.00%)')).toBeInTheDocument()
+    expect(screen.getByText(/^\+₫ 0 \(\+?0[.,]00%\)$/)).toBeInTheDocument()
   })
 
   it('names a note-less deposit rather than leaving the row blank', () => {

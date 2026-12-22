@@ -168,3 +168,10 @@ describe('TransactionHistorySheet — dialog contract (#688)', () => {
     expect(dialog).toContainElement(document.activeElement as HTMLElement)
   })
 })
+
+describe('TransactionHistorySheet — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral chip', () => {
+    render(<TransactionHistorySheet {...baseProps} profitLoss={-90} profitLossPercentage={-0.001} />)
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

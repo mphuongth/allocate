@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { fmtCompact, fmtNav, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { clickAway } from '@/components/ui/clickAway'
 
 function DesktopAssignPicker({
@@ -296,7 +297,6 @@ export default function UnallocatedSection({
     return (
       <>
         {funds.map((fund, i) => {
-          const plPositive = fund.profitLoss >= 0
           const isLast = i === funds.length - 1 && nonFunds.length === 0
           return (
             <button
@@ -340,7 +340,7 @@ export default function UnallocatedSection({
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(fund.currentValue)}</div>
-                <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)' }}>
+                <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(fund.profitLossPercentage).color }}>
                   {fmtPct(fund.profitLossPercentage)}
                 </div>
               </div>
@@ -352,7 +352,6 @@ export default function UnallocatedSection({
         {nonFunds.map((item, i) => {
           const pl = item.currentValue - item.amount
           const plPct = item.amount > 0 ? (pl / item.amount) * 100 : 0
-          const plPositive = pl >= 0
           const Icon = TYPE_ICON[item.type] ?? Building
           const color = TYPE_COLOR[item.type] ?? 'var(--c-muted)'
           const typeLabel = typeLabelMap[item.type] ?? item.type
@@ -395,7 +394,7 @@ export default function UnallocatedSection({
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue)}</div>
-                <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)' }}>
+                <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(plPct).color }}>
                   {fmtPct(plPct)}
                 </div>
               </div>
@@ -433,8 +432,7 @@ export default function UnallocatedSection({
             {actionGainPct != null && (
               <span style={{
                 fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 500,
-                background: actionGainPct >= 0 ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-                color: actionGainPct >= 0 ? 'var(--c-pos)' : 'var(--c-neg)',
+                ...gainTone(actionGainPct),
                 fontVariantNumeric: 'tabular-nums',
               }}>
                 {fmtPct(actionGainPct)}
