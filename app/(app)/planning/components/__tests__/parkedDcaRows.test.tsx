@@ -5,6 +5,8 @@ import { GoalAllocationRow } from '../planningRows'
 import { DGoalItemRow } from '../desktopPlanningRows'
 import type { GoalItem, GoalRow } from '@/lib/planning'
 
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
+
 // A month's fund DCA can be parked in a term deposit instead (20261002000002).
 // The pending DCA line offers it beside Buy and Skip; a parked line says where
 // the money went and offers the undo — deleting the deposit — instead of a

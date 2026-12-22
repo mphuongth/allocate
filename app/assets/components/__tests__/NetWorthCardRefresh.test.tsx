@@ -7,8 +7,8 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }))
 vi.mock('@/lib/formatters', () => ({
-  fmt: (n: number) => `₫${n}`,
-  fmtCompact: (n: number) => `₫${n}`,
+  fmt: (n: number) => `${n} ₫`,
+  fmtCompact: (n: number) => `${n} ₫`,
   fmtPct: (n: number) => `${n}%`,
 }))
 

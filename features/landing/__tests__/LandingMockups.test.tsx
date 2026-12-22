@@ -26,7 +26,7 @@ describe('LandingAppMockup — mirrors the real dashboard shell', () => {
   it('draws the sidebar the app actually has: four labelled nav items', () => {
     renderVi(<LandingAppMockup />)
     // The real Sidebar renders nav.* labels next to icons — not an icon-only rail.
-    for (const label of ['Tổng quan', 'Kế hoạch', 'Quỹ', 'Cài đặt']) {
+    for (const label of ['Tổng quan', 'Kế hoạch', 'Quỹ đầu tư', 'Cài đặt']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
   })

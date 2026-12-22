@@ -470,7 +470,8 @@ export function InvestmentActionSheet({
   onChanged: () => void
   onEdit?: () => void
 }) {
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
   const mounted = useDialogMount(open)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open, onClose)
@@ -550,10 +551,10 @@ export function InvestmentActionSheet({
                 {inv.name}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</span>
                 {inv.gainPct != null && (
                   <span style={{
-                    fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 600,
+                    fontSize: 11, padding: '1px 6px', borderRadius: 999, fontWeight: 600,
                     ...gainTone(inv.gainPct),
                     fontVariantNumeric: 'tabular-nums',
                   }}>
@@ -706,7 +707,8 @@ export function UnassignConfirmSheet({
   onConfirm: () => void
   unassigning: boolean
 }) {
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
   const mounted = useDialogMount(open)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open, () => { if (!unassigning) onClose() })
@@ -767,7 +769,7 @@ export function UnassignConfirmSheet({
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
-              <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
+              <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
             </div>
           </div>
 

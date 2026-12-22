@@ -1,8 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Wallet } from 'lucide-react'
 import { BudgetSection } from '../planningCards'
+
+vi.mock('next-intl', () => ({ useLocale: () => 'vi' }))
 
 describe('BudgetSection', () => {
   // The chevron is a bare 16px icon with no padding; its tap area must still be

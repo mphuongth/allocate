@@ -10,7 +10,7 @@ test.afterEach(() => cleanup.run())
 // type/search filter, add/edit/delete modals, gold-excluded type dropdown,
 // localized chrome, DCA reveal) lives in the fast component + lib tests:
 //   app/(app)/funds/components/__tests__/DesktopFundLibraryView.render.test.tsx
-//   lib/__tests__/formatters.test.ts (fmtNav "₫ 55.000,00")
+//   lib/__tests__/formatters.test.ts (fmtNav "55.000,00 ₫")
 // Only what a mocked component test can't prove stays here: the in-flight DCA
 // disable (real network timing) and the two cross-viewport state hand-offs.
 

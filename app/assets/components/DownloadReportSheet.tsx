@@ -134,7 +134,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
                     { label: t.goals,      value: String(data.goalCount) },
                   ].map(({ label, value, color }) => (
                     <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-                      <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{label}</div>
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{label}</div>
                       <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2, color: color ?? 'var(--c-ink)' }}>{value}</div>
                     </div>
                   ))}

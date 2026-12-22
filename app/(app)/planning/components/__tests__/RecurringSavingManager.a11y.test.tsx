@@ -12,7 +12,7 @@ vi.mock('next-intl', () => ({
     params ? `${key}:${JSON.stringify(params)}` : key,
   useLocale: () => 'en',
 }))
-vi.mock('@/lib/formatters', () => ({ fmt: (n: number) => `₫ ${n}`, fmtCompact: (n: number) => `₫ ${n}` }))
+vi.mock('@/lib/formatters', () => ({ fmt: (n: number) => `${n} ₫`, fmtCompact: (n: number) => `${n} ₫` }))
 
 const savings = [
   {
@@ -145,7 +145,7 @@ describe('RecurringSavingManager — which months a new amount applies to (#905)
       // From the month on screen, unless told otherwise — and it says so first.
       await editTo('2500000')
       expect(screen.getByRole('radio', { name: 'From 01/2027' })).toBeChecked()
-      expect(screen.getByRole('status')).toHaveTextContent('Changes from 01/2027 onwards. Plans of earlier months keep ₫ 2000000.')
+      expect(screen.getByRole('status')).toHaveTextContent('Changes from 01/2027 onwards. Plans of earlier months keep 2000000 ₫.')
       await userEvent.click(screen.getByTestId('rs-save'))
       await waitFor(() => expect(puts).toHaveLength(1))
       // The same saving, still linked to its deposit: nothing is split off it.

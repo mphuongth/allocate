@@ -15,13 +15,14 @@ vi.mock('next-intl', () => ({
 }))
 
 vi.mock('@/lib/formatters', () => ({
-  fmt: (n: number) => `₫ ${n}`,
+  fmt: (n: number) => `${n} ₫`,
+  fmtCompactNumber: (n: number) => `${n}`,
   fmtCompact: (n: number) => {
     const abs = Math.abs(n)
     const sign = n < 0 ? '-' : ''
     if (abs >= 1_000_000_000) return sign + (abs / 1_000_000_000).toFixed(1) + 'B ₫'
     if (abs >= 1_000_000) return sign + (abs / 1_000_000).toFixed(1) + 'M ₫'
-    return `₫ ${n}`
+    return `${n} ₫`
   },
 }))
 
@@ -318,9 +319,9 @@ describe('DesktopPlanningView — recurring bank "Saved" deposit', () => {
     )
     expect(screen.queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()
     expect(screen.getByText('100%')).toBeInTheDocument()
-    // Counted once (₫ 2000000), not doubled to ₫ 4000000.
-    expect(screen.getByText(/₫ 2000000 in/)).toBeInTheDocument()
-    expect(screen.queryByText(/₫ 4000000/)).not.toBeInTheDocument()
+    // Counted once (2000000 ₫), not doubled to 4000000 ₫.
+    expect(screen.getByText(/2000000 ₫ in/)).toBeInTheDocument()
+    expect(screen.queryByText(/4000000 ₫/)).not.toBeInTheDocument()
   })
 
   // "Record" opens the same deposit sheet as "Add more", told which recurring it
@@ -522,7 +523,7 @@ describe('DesktopPlanningView — insurance Relationship + Default columns', () 
   it('shows the default monthly amount (annual ÷ 12) alongside this month', () => {
     render(<DesktopPlanningView {...defaultProps} plan={basePlan} insuranceMembers={insuranceMembers} />)
     // Default column + This-month column both show 1,166,667 when not overridden.
-    expect(screen.getAllByText('₫ 1166667').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1166667 ₫').length).toBeGreaterThan(0)
   })
 })
 
@@ -604,10 +605,10 @@ describe('DesktopPlanningView — summary strip & sections', () => {
         fixedExpenses={[{ expense_id: 'fe1', expense_name: 'E2E Full Amount Rent', amount_vnd: 7_250_000 }]}
       />,
     )
-    // The line item uses fmt → "₫ 7250000" (full). (The dense alloc card
+    // The line item uses fmt → "7250000 ₫" (full). (The dense alloc card
     // legitimately shows the same total compact, so we don't assert "7.3M ₫"
     // is absent page-wide — only that the full line-item amount is rendered.)
-    expect(screen.getAllByText('₫ 7250000').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('7250000 ₫').length).toBeGreaterThan(0)
   })
 
   it('shows the By goal / Fixed expenses / Insurance section headers when a plan exists', () => {
@@ -658,7 +659,7 @@ describe('DesktopPlanningView — debt installments', () => {
     render(<DesktopPlanningView {...defaultProps} plan={basePlan} fixedExpenses={rent} debtInstallments={installments} />)
     const row = screen.getByText('iPhone 16').closest('tr') as HTMLElement
     expect(within(row).getByText('Installment · edit on the Dashboard')).toBeInTheDocument()
-    expect(within(row).getByText('₫ 2000000')).toBeInTheDocument()
+    expect(within(row).getByText('2000000 ₫')).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: 'More options' })).toBeNull()
     // Rent keeps its menu.
     expect(screen.getAllByRole('button', { name: 'More options' })).toHaveLength(1)

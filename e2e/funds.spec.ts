@@ -12,7 +12,7 @@ test.afterEach(() => cleanup.run())
 // localized labels, DCA toggle reveals input/goal, NAV format) lives in the fast
 // component + lib tests:
 //   app/(app)/funds/components/__tests__/MobileFundLibraryView.render.test.tsx
-//   lib/__tests__/formatters.test.ts (fmtNav "₫ 45.000,00")
+//   lib/__tests__/formatters.test.ts (fmtNav "45.000,00 ₫")
 // Only what a mocked component test can't prove stays here: the top-bar actions
 // (pushed via NavigationContext, not rendered by the view in isolation), the two
 // real-layout checks (≥44px touch targets, long-goal overflow), and the DCA

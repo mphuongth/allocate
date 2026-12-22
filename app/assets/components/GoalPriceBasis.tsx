@@ -35,7 +35,7 @@ export default function GoalPriceBasis({ targetAmount, outlook, value, onChange,
         {choices.map((c) => (
           <label key={c.v} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36, fontSize: 13, color: 'var(--c-ink)', cursor: 'pointer', fontVariantNumeric: 'tabular-nums' }}>
             <input type="radio" name="goal-price-basis" checked={value === c.v} onChange={() => onChange(c.v)} />
-            <span>{c.l} <span style={{ color: 'var(--c-muted)' }}>· {fmtCompact(c.amount)}</span></span>
+            <span>{c.l} <span style={{ color: 'var(--c-muted)' }}>· {fmtCompact(c.amount, isVi ? 'vi' : 'en')}</span></span>
           </label>
         ))}
       </div>

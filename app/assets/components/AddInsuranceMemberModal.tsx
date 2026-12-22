@@ -168,7 +168,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
           {t.monthly}
         </div>
         <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-          {fmtCompact(monthly)}
+          {fmtCompact(monthly, locale)}
         </div>
       </div>
 

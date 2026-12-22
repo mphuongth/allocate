@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Calendar, TrendingUp, Settings } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
 import { CANVAS, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, POS_TINT } from './landingSample'
@@ -41,6 +41,7 @@ function MountainsIcon({ size = 12 }: { size?: number }) {
 }
 
 export function LandingAppMockup() {
+  const locale = useLocale()
   const t = useTranslations('landing')
   const tNav = useTranslations('nav')
   const tDash = useTranslations('dashboard')
@@ -114,10 +115,10 @@ export function LandingAppMockup() {
           {/* Net-worth card — label, value, P&L chip, sparkline, range pills, 2×2 KPI grid */}
           <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 10, padding: '11px 12px', marginBottom: 12 }}>
             <div style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED, marginBottom: 4 }}>{tDash('netWorth')}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH)}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH, locale)}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}>
               <span style={{ padding: '2px 6px', borderRadius: 999, fontSize: 9, fontWeight: 600, background: POS_TINT, color: POS }}>+9.3%</span>
-              <span style={{ fontSize: 9.5, color: POS, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(41_300_000)}</span>
+              <span style={{ fontSize: 9.5, color: POS, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(41_300_000, locale)}</span>
               <span style={{ fontSize: 9, color: MUTED }}>{tDash('overall')}</span>
             </div>
             {/* Sparkline */}
@@ -141,7 +142,7 @@ export function LandingAppMockup() {
               {kpis.map(k => (
                 <div key={k.l} style={{ background: '#fff', padding: '7px 9px' }}>
                   <div style={{ fontSize: 8, color: MUTED, whiteSpace: 'nowrap' }}>{k.l}</div>
-                  <div style={{ fontSize: 10.5, fontWeight: 600, color: INK, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(k.v)}</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 600, color: INK, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(k.v, locale)}</div>
                 </div>
               ))}
             </div>
@@ -154,14 +155,14 @@ export function LandingAppMockup() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
                 <div style={{ fontSize: 10.5, fontWeight: 600, color: INK }}>{t(g.key)}</div>
                 <div style={{ fontSize: 9, color: MUTED, fontVariantNumeric: 'tabular-nums' }}>
-                  {t('mockGoalTarget', { amount: fmtCompact(g.target) })}
+                  {t('mockGoalTarget', { amount: fmtCompact(g.target, locale) })}
                 </div>
               </div>
               <div style={{ height: 4, background: LINE, borderRadius: 99, overflow: 'hidden' }}>
                 <div style={{ height: '100%', borderRadius: 99, background: g.pct >= 100 ? POS : NAVY, width: `${g.pct}%` }}/>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
-                <span style={{ fontSize: 9, color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(g.value)}</span>
+                <span style={{ fontSize: 9, color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(g.value, locale)}</span>
                 <span style={{ fontSize: 9, color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{g.pct.toFixed(0)}%</span>
               </div>
             </div>

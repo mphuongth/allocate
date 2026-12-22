@@ -13,7 +13,7 @@ import Sparkline from './Sparkline'
 const SPARKLINE_HEIGHT = 40
 
 const ALLOC_COLORS: Record<string, { color: string; label: string; labelVi: string }> = {
-  fund:  { color: '#2563eb', label: 'Funds',   labelVi: 'Quỹ' },
+  fund:  { color: '#2563eb', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
   bank:  { color: '#047857', label: 'Savings', labelVi: 'Tiết kiệm' },
   gold:  { color: 'var(--c-fund-gold)', label: 'Gold',    labelVi: 'Vàng' },
   stock: { color: '#7c3aed', label: 'Stock',   labelVi: 'Cổ phiếu' },
@@ -45,9 +45,9 @@ interface Props {
 // column stacks full width (#806) and the compact figures sat in a mostly empty
 // card, each up to ±50,000 ₫ off. The card is a size container: narrower than
 // @md (28rem) the compact form shows, wider the exact one the goal cards use.
-function Amount({ value, signed = false }: { value: number; signed?: boolean }) {
+function Amount({ value, locale, signed = false }: { value: number; locale: string; signed?: boolean }) {
   const plus = signed && value >= 0 ? '+' : ''
-  const compact = plus + fmtCompact(value)
+  const compact = plus + fmtCompact(value, locale)
   const full = (value < 0 ? '-' : plus) + fmt(Math.abs(value))
   return (
     <>
@@ -83,11 +83,20 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
       }))
   })() : []
 
+  // The API reports one figure under both names, so the grid says it once (#852).
+  const sameValue = Math.round(netWorth.currentValue) === Math.round(netWorth.totalAssets)
+  const liabilities = { l: isVi ? 'Nợ' : 'Liabilities', v: netWorth.totalLiabilities }
+  const totalLent = netWorth.totalLent ?? 0
   const kpis = [
     { l: isVi ? 'Đã đầu tư'       : 'Invested',     v: netWorth.totalInvested },
-    { l: isVi ? 'Giá trị hiện tại' : 'Current value', v: netWorth.currentValue },
+    ...(sameValue ? [] : [{ l: isVi ? 'Giá trị hiện tại' : 'Current value', v: netWorth.currentValue }]),
     { l: isVi ? 'Tổng tài sản'     : 'Total Assets',  v: netWorth.totalAssets },
-    { l: isVi ? 'Nợ'               : 'Liabilities',  v: netWorth.totalLiabilities },
+    ...(sameValue ? [] : [liabilities]),
+  ]
+  // Full-width rows under the grid.
+  const rows = [
+    ...(sameValue ? [liabilities] : []),
+    ...(totalLent > 0 ? [{ l: isVi ? 'Đang cho vay' : 'Lent out', v: totalLent }] : []),
   ]
 
   return (
@@ -101,7 +110,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         {/* Value — pulses + shows an XS Cairn while re-fetching (value stays visible).
             The `num-refresh` wrapper is what scopes the `.num` pulse animation. */}
         <div className={refreshing ? 'num-refresh' : undefined} style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={refreshing ? 'num' : undefined}><Amount value={netWorth.netWorth} /></span>
+          <span className={refreshing ? 'num' : undefined}><Amount locale={locale} value={netWorth.netWorth} /></span>
           {refreshing && <CairnLoader size={14} variant="muted" />}
         </div>
 
@@ -115,7 +124,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             {fmtPct(netWorth.overallProfitLossPercentage)}
           </span>
           <span style={{ fontSize: 12, color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
-            <Amount value={netWorth.overallProfitLoss} signed />
+            <Amount locale={locale} value={netWorth.overallProfitLoss} signed />
           </span>
           <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>
             {isVi ? 'tổng thể' : 'overall'}
@@ -154,20 +163,20 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           ))}
         </div>
 
-        {/* KPI 2×2 grid */}
+        {/* KPI grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 16, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
           {kpis.map((k, i) => (
             <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount value={k.v} /></div>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount locale={locale} value={k.v} /></div>
             </div>
           ))}
-          {(netWorth.totalLent ?? 0) > 0 && (
-            <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{isVi ? 'Đang cho vay' : 'Lent out'}</div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount value={netWorth.totalLent ?? 0} /></div>
+          {rows.map((r) => (
+            <div key={r.l} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{r.l}</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount locale={locale} value={r.v} /></div>
             </div>
-          )}
+          ))}
         </div>
 
         {/* Allocation bar + breakdown */}
@@ -220,7 +229,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
                     {seg.pct.toFixed(seg.pct < 10 ? 1 : 0)}%
                   </span>
                   <span data-testid={`allocation-value-${seg.type}`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
-                    <Amount value={seg.value} />
+                    <Amount locale={locale} value={seg.value} />
                   </span>
                 </div>
               ))}

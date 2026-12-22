@@ -520,7 +520,7 @@ describe('SellWithdrawSheet — a fund sale records the cash separately from the
     expect(received()).toBe('999.000')
     expect(screen.getByTestId('sell-tax-row')).toHaveTextContent('1.000')
     // 999,000 received on 900,000 of basis: the tax comes off once.
-    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('+₫ 99.000')
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('+99.000 ₫')
 
     // Still the user's to correct.
     fireEvent.change(screen.getByTestId('sell-received-input'), { target: { value: '990000' } })
@@ -618,5 +618,33 @@ describe('SellWithdrawSheet — a holding worth a fraction of a đồng', () => 
     expect(screen.getByTestId('sell-confirm-btn')).toBeEnabled()
     fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '44644089' } })
     expect(screen.getByTestId('sell-confirm-btn')).toBeDisabled()
+  })
+})
+
+describe('SellWithdrawSheet — the name of a fund unit (#860)', () => {
+  it('fund-unit-one-name', () => {
+    const sheet = (item: React.ComponentProps<typeof SellWithdrawSheet>['item']) => {
+      const { unmount } = render(<SellWithdrawSheet item={item} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+      const text = document.body.textContent ?? ''
+      unmount()
+      return text
+    }
+    mockLocale = 'vi'
+    const fund = sheet({ type: 'fund', name: 'DCDS', currentValue: 5_000_000, units: 50, navPerUnit: 100_000, fundId: 'f1', purchasePrice: 90_000, costBasis: 4_500_000 })
+    const gold = sheet({ type: 'gold', name: 'PNJ', currentValue: 5_000_000, units: 0.5, navPerUnit: 10_000_000, transactionId: 't1', purchasePrice: 4_500_000 })
+    mockLocale = 'en'
+
+    expect(fund).toContain('50 CCQ')
+    expect(fund).toContain('Số CCQ')
+    expect(fund).not.toMatch(/phần|đơn vị/i)
+    // Gold keeps its own unit.
+    expect(gold).toContain('0,5 chỉ')
+    expect(gold).not.toMatch(/phần|CCQ/)
+
+    // The labels the other screens read from the messages.
+    const { addTx, transactions, goals, terms, ...rest } = viMessages
+    for (const label of [addTx.units, addTx.unitsShort, addTx.unitsToSell, addTx.navLinkHint, transactions.unitsFund,
+      transactions.unitsDefault, goals.unitsShort, goals.unitsDefaultLabel, goals.unitsToSellFund, terms.ccq,
+      rest.dashboard.unitsHeld, rest.funds.colPricePerUnit, rest.planning.unitsLabel]) expect(label).toContain('CCQ')
   })
 })

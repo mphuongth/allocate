@@ -49,7 +49,8 @@ interface Props {
 export default function FixedExpenseManager({ onChange, onToast, variant = 'modal' }: Props) {
   const t = useTranslations('expenses')
   const tc = useTranslations('common')
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
 
   const [items, setItems] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
@@ -260,7 +261,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{e.expense_name}</span>
-                  <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[e.category] || '#475569', background: (CATEGORY_COLORS[e.category] || '#475569') + '1a' }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[e.category] || '#475569', background: (CATEGORY_COLORS[e.category] || '#475569') + '1a' }}>
                     {catLabel(e.category)}
                   </span>
                 </div>
@@ -306,7 +307,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
           variant={variant}
           testIdPrefix="fe"
           title={t('deleteModal')}
-          description={`${confirmDelete.expense_name} — ${fmtCompact(confirmDelete.amount_vnd)}`}
+          description={`${confirmDelete.expense_name} — ${fmtCompact(confirmDelete.amount_vnd, locale)}`}
           cancelLabel={tc('cancel')}
           confirmLabel={isVI ? 'Xoá' : 'Delete'}
           deleting={deleting}

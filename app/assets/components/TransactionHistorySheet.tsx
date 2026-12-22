@@ -41,7 +41,8 @@ export default function TransactionHistorySheet({
   fundName, currentNAV, quantity, currentValue, purchasePrice,
   profitLoss, profitLossPercentage, purchaseHistory, loading, error, onRetry, onAddTransaction,
 }: Props) {
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
   const mounted = useDialogMount(open)
 
   // Applied directly rather than through DialogShell: this sheet IS the fixed
@@ -120,7 +121,7 @@ export default function TransactionHistorySheet({
             fontSize: 30, fontWeight: 700, color: 'var(--c-ink)',
             fontVariantNumeric: 'tabular-nums', lineHeight: 1.2, letterSpacing: '-0.02em',
           }}>
-            {fmtCompact(currentValue)}
+            {fmtCompact(currentValue, locale)}
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
             <span style={{
@@ -138,7 +139,7 @@ export default function TransactionHistorySheet({
               fontSize: 13, fontVariantNumeric: 'tabular-nums',
               color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)',
             }}>
-              {isPositive ? '+' : ''}{fmtCompact(profitLoss)}
+              {isPositive ? '+' : ''}{fmtCompact(profitLoss, locale)}
             </span>
           </div>
         </div>
@@ -149,12 +150,12 @@ export default function TransactionHistorySheet({
           background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden',
         }}>
           {[
-            { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(totalInvested) },
+            { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(totalInvested, locale) },
             { label: isVI ? 'Số CCQ' : 'Units', value: fmtUnits(quantity) },
             { label: 'NAV', value: fmtNav(currentNAV) },
           ].map(({ label, value }) => (
             <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</div>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</div>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
             </div>
           ))}
@@ -226,7 +227,7 @@ export default function TransactionHistorySheet({
                     </div>
                   </div>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>
-                    {amountPaid != null ? `+${fmtCompact(amountPaid)}` : '—'}
+                    {amountPaid != null ? `+${fmtCompact(amountPaid, locale)}` : '—'}
                   </span>
                 </div>
               )

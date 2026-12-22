@@ -242,7 +242,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
                 {userName}
               </div>
               <div style={{
-                fontSize: 10, color: 'var(--c-muted)', marginTop: 1,
+                fontSize: 11, color: 'var(--c-muted)', marginTop: 1,
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}>
                 {email}

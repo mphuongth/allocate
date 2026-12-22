@@ -36,7 +36,7 @@ describe('LandingProductTour — tabs', () => {
     expect(tabs).toHaveLength(4)
     // Reuses nav.* — the same keys the real Sidebar renders — so the tour cannot advertise
     // a screen name the app does not use.
-    expect(tabs.map(t => t.textContent)).toEqual(['Tổng quan', 'Kế hoạch', 'Quỹ', 'Cài đặt'])
+    expect(tabs.map(t => t.textContent)).toEqual(['Tổng quan', 'Kế hoạch', 'Quỹ đầu tư', 'Cài đặt'])
   })
 
   it('selects the first tab by default and exposes it to assistive tech', () => {
@@ -51,9 +51,9 @@ describe('LandingProductTour — tabs', () => {
     renderIn('vi')
     expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('dashboard-vi'))
 
-    await user.click(screen.getByRole('tab', { name: 'Quỹ' }))
+    await user.click(screen.getByRole('tab', { name: 'Quỹ đầu tư' }))
 
-    expect(screen.getByRole('tab', { name: 'Quỹ' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Quỹ đầu tư' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('funds-vi'))
   })
 
@@ -129,7 +129,7 @@ describe('LandingProductTour — accessibility', () => {
     // Not "screenshot" / "image" — a screen reader user should learn which screen this is.
     expect(screen.getByRole('img')).toHaveAccessibleName(/Tổng quan/)
 
-    await user.click(screen.getByRole('tab', { name: 'Quỹ' }))
+    await user.click(screen.getByRole('tab', { name: 'Quỹ đầu tư' }))
     expect(screen.getByRole('img')).toHaveAccessibleName(/Quỹ/)
   })
 

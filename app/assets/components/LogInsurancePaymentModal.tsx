@@ -183,7 +183,7 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                   )}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                  {fmtCompact(ins.annualPremium)}{isVi ? '/năm' : '/yr'}
+                  {fmtCompact(ins.annualPremium, locale)}{isVi ? '/năm' : '/yr'}
                 </div>
               </div>
 
@@ -221,7 +221,6 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                     padding: '10px 12px', background: 'var(--c-card)',
                     border: '1.5px solid var(--c-btn-primary)', borderRadius: 10,
                   }}>
-                    <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -236,6 +235,7 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     />
+                    <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                   </div>
                   <button
                     type="button"

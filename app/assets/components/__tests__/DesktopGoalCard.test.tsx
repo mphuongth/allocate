@@ -53,7 +53,7 @@ describe('DesktopGoalCard — a finished goal (#650)', () => {
 
   it('shows what the goal finished at, not its zero balance', () => {
     render(<DesktopGoalCard {...baseProps} goal={finished} />)
-    expect(screen.getByText('₫ 121.900.000')).toBeInTheDocument()
+    expect(screen.getByText('121.900.000 ₫')).toBeInTheDocument()
   })
 
   it('withholds the live P&L and transaction count', () => {

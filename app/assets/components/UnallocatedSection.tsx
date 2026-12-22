@@ -37,6 +37,7 @@ function DesktopAssignPicker({
   actionValue: number
   actionType: string
 }) {
+  const locale = isVI ? 'vi' : 'en'
   const ItemIcon = { fund: TrendingUp, bank: Building, gold: Coins, stock: BarChart2 }[actionType] ?? TrendingUp
   const selectedGoal = goals.find((g) => g.id === selected)
 
@@ -61,7 +62,7 @@ function DesktopAssignPicker({
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)' }}>{actionName}</div>
-          <div style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(actionValue)}</div>
+          <div style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(actionValue, locale)}</div>
         </div>
         <ArrowRight size={14} color="var(--c-muted)" />
         <div style={{ fontSize: 12, fontWeight: 600, padding: '4px 10px', background: selectedGoal ? 'var(--c-navy-tint)' : 'var(--c-line)', color: selectedGoal ? 'var(--c-navy)' : 'var(--c-muted)', borderRadius: 8, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -89,7 +90,7 @@ function DesktopAssignPicker({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                      {isComplete ? (isVI ? 'Đã hoàn thành' : 'Completed') : remaining != null ? `${fmtCompact(remaining)} ${isVI ? 'còn lại' : 'remaining'}` : fmtCompact(g.currentValue)}
+                      {isComplete ? (isVI ? 'Đã hoàn thành' : 'Completed') : remaining != null ? `${fmtCompact(remaining, locale)} ${isVI ? 'còn lại' : 'remaining'}` : fmtCompact(g.currentValue, locale)}
                     </div>
                   </div>
                   {g.progressPercent != null && <div style={{ fontSize: 12, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', flexShrink: 0 }}>{Math.round(g.progressPercent)}%</div>}
@@ -183,7 +184,8 @@ export default function UnallocatedSection({
   const tt = useTranslations('transactions')
   const tg = useTranslations('goals')
   const tc = useTranslations('common')
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
   const [open, setOpen] = useState(true)
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null)
 
@@ -431,7 +433,7 @@ export default function UnallocatedSection({
                 </div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(fund.currentValue)}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(fund.currentValue, locale)}</div>
                 <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(fund.profitLossPercentage).color }}>
                   {fmtPct(fund.profitLossPercentage)}
                 </div>
@@ -487,7 +489,7 @@ export default function UnallocatedSection({
                 )}
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue)}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue, locale)}</div>
                 <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(plPct).color }}>
                   {fmtPct(plPct)}
                 </div>
@@ -522,10 +524,10 @@ export default function UnallocatedSection({
             {actionName}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(actionValue)}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(actionValue, locale)}</span>
             {actionGainPct != null && (
               <span style={{
-                fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 500,
+                fontSize: 11, padding: '1px 6px', borderRadius: 999, fontWeight: 500,
                 ...gainTone(actionGainPct),
                 fontVariantNumeric: 'tabular-nums',
               }}>
@@ -682,14 +684,14 @@ export default function UnallocatedSection({
               <div style={{ fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
                 {t('sectionUnallocated')}
                 <span style={{
-                  fontSize: 10, fontWeight: 500, padding: '2px 7px', borderRadius: 999,
+                  fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 999,
                   background: 'var(--c-card-2)', color: 'var(--c-muted)',
                 }}>
                   {totalItems}
                 </span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtCompact(unallocatedAmount)} {t('availableToAssign')}
+                {fmtCompact(unallocatedAmount, locale)} {t('availableToAssign')}
               </div>
             </div>
             {open
@@ -807,7 +809,7 @@ export default function UnallocatedSection({
               </span>
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
-              {fmtCompact(unallocatedAmount)} {t('availableToAssign')}
+              {fmtCompact(unallocatedAmount, locale)} {t('availableToAssign')}
             </p>
           </div>
           {open
