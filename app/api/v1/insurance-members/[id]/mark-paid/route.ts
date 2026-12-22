@@ -27,7 +27,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   // Fetch member — distinguish 404 vs 403
   const { data: member, error: fetchError } = await supabase
     .from('insurance_members')
-    .select('member_id, user_id, member_name, annual_payment_vnd, monthly_premium_vnd, payment_date, last_payment_date, updated_at')
+    .select('*')
     .eq('member_id', memberId)
     .single()
 
@@ -68,12 +68,21 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       })()
     : null
 
-  // Savings history is preserved. Contributions made on/before this payment
-  // funded the now-settled cycle; progress for the next cycle is computed from
-  // contributions made after last_payment_date (see isInCurrentCycle).
+  // Savings history is preserved. Contributions recorded up to this moment for the
+  // payment day or earlier funded the now-settled cycle; the next cycle counts what
+  // comes after (see isInCurrentCycle).
+  //
+  // The columns exist only once their migration has run; until then the payment is
+  // stored as before rather than refused (#907).
+  const marked = 'last_payment_marked_at' in member
+    ? {
+        last_payment_marked_at: now.toISOString(),
+        prev_last_payment_marked_at: member.last_payment_marked_at,
+      }
+    : {}
 
-  // Advance payment_date by 1 year and record last_payment_date. Snapshot the two
-  // dates we're overwriting so the settlement can be undone (one level back).
+  // Advance payment_date by 1 year and record last_payment_date. Snapshot what
+  // we're overwriting so the settlement can be undone (one level back).
   const { data: updated, error: updateError } = await supabase
     .from('insurance_members')
     .update({
@@ -81,6 +90,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       last_payment_date: paidISO,
       prev_payment_date: member.payment_date,
       prev_last_payment_date: member.last_payment_date,
+      ...marked,
       updated_at: now.toISOString(),
     })
     .eq('member_id', memberId)

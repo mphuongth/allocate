@@ -126,7 +126,7 @@ export function SalarySheet({
           inputMode="numeric"
           value={formatIntVN(value)}
           onChange={(e) => setValue(parseIntVN(e.target.value))}
-          placeholder="e.g. 45.000.000"
+          placeholder={isVI ? 'VD: 45.000.000' : 'e.g. 45.000.000'}
           style={{
             width: '100%', padding: '10px 12px', fontSize: 16, fontVariantNumeric: 'tabular-nums',
             border: '1px solid var(--c-line)', borderRadius: 10,

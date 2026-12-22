@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import OfflineBanner from '../OfflineBanner'
 
+let mockLocale = 'en'
+vi.mock('next-intl', () => ({ useLocale: () => mockLocale }))
+
 // The banner reads navigator.onLine — browser state the component doesn't own.
 // It used to seed that with `setIsOnline(navigator.onLine)` inside an effect,
 // which is the set-state-in-effect shape (#537) and also means the first paint
@@ -53,6 +56,18 @@ describe('OfflineBanner', () => {
     setOnline(true)
     fire('online')
     expect(screen.getByRole('status')).toBeInTheDocument()
+  })
+
+  it('speaks Vietnamese in the Vietnamese app (#834)', () => {
+    mockLocale = 'vi'
+    render(<OfflineBanner />)
+    setOnline(false)
+    fire('offline')
+    expect(screen.getByRole('status')).toHaveTextContent('Bạn đang ngoại tuyến — đang xem dữ liệu đã lưu')
+    setOnline(true)
+    fire('online')
+    expect(screen.getByRole('status')).toHaveTextContent('Đã có mạng trở lại')
+    mockLocale = 'en'
   })
 
   it('does not announce a reconnection that never followed a drop', () => {

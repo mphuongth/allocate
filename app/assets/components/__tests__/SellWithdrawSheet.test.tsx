@@ -4,14 +4,26 @@ import { SellWithdrawSheet } from '../SellWithdrawSheet'
 import viMessages from '../../../../messages/vi.json'
 import enMessages from '../../../../messages/en.json'
 
+let mockLocale = 'en'
 vi.mock('next-intl', () => ({
-  useLocale: () => 'en',
+  useLocale: () => mockLocale,
   useTranslations: () => (key: string) => key,
 }))
 
 beforeEach(() => {
   document.body.style.overflow = ''
   vi.stubGlobal('fetch', vi.fn((_url?: string, _init?: RequestInit) => Promise.resolve({ ok: true, json: () => Promise.resolve({}) })))
+})
+
+describe('SellWithdrawSheet — the deposit rate', () => {
+  it.each([['vi', '6%/năm'], ['en', '6%/yr']])('is written in the language (%s, #834)', (locale, text) => {
+    mockLocale = locale
+    render(<SellWithdrawSheet
+      item={{ type: 'bank', name: 'Techcombank', currentValue: 5_200_000, interestRate: 6, transactionId: 't1', purchasePrice: 5_000_000 }}
+      open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+    mockLocale = 'en'
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
 })
 
 describe('SellWithdrawSheet — bank withdraw (received + principal portion)', () => {

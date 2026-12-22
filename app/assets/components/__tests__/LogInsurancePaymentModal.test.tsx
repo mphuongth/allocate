@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LogInsurancePaymentModal from '../LogInsurancePaymentModal'
 import type { InsuranceData } from '@/features/dashboard/contracts'
-import { todayIso } from '@/lib/dates'
+import { todayIso, addDaysIso } from '@/lib/dates'
+import { currentCycleSavings } from '@/lib/finance'
 
 const ins: InsuranceData = {
   insuranceId: 'ins-1',
@@ -71,5 +72,54 @@ describe('LogInsurancePaymentModal — settle mode', () => {
     const body = JSON.parse((init as RequestInit).body as string)
     const expected = todayIso()
     expect(body.paid_date).toBe(expected)
+  })
+})
+
+describe('LogInsurancePaymentModal — what happens to the money saved (#907)', () => {
+  const day = (offset: number) => addDaysIso(todayIso(), offset)
+  // Everything was recorded a minute ago: before "paid" is pressed.
+  const recordedAt = new Date(Date.now() - 60_000).toISOString()
+  const rows = [
+    { amount_saved_vnd: 1_000_000, saved_date: day(-10), created_at: recordedAt },
+    { amount_saved_vnd: 2_000_000, saved_date: day(-3), created_at: recordedAt },
+    { amount_saved_vnd: 500_000, saved_date: day(0), created_at: recordedAt },
+  ]
+  const contributions = rows.map((r) => ({ amount: r.amount_saved_vnd, date: r.saved_date }))
+  // What the card shows once the payment is stored, by the rule its API applies.
+  const onCardAfter = (paidDate: string) =>
+    currentCycleSavings(rows, { last_payment_date: paidDate, last_payment_marked_at: new Date().toISOString() })
+      .reduce((s, r) => s + r.amount_saved_vnd, 0)
+
+  it('insurance-settle-explains-carryover', async () => {
+    const { rerender } = render(
+      <LogInsurancePaymentModal open settle ins={ins} locale="vi" contributions={contributions} onClose={vi.fn()} />,
+    )
+    const box = screen.getByTestId('insurance-carryover')
+
+    // Paid today: today's own money was recorded first, so it funds this cycle too.
+    expect(box).toHaveTextContent(/Đã tích lũy₫\s?3\.500\.000Tính cho kỳ này₫\s?3\.500\.000Chuyển sang kỳ sau₫\s?0$/)
+    expect(onCardAfter(day(0))).toBe(0)
+
+    // Paid three days ago: that day's money counts, only today's is left over.
+    fireEvent.change(screen.getByDisplayValue(todayIso()), { target: { value: day(-3) } })
+    expect(box).toHaveTextContent(/Đã tích lũy₫\s?3\.500\.000Tính cho kỳ này₫\s?3\.000\.000Chuyển sang kỳ sau₫\s?500\.000$/)
+
+    rerender(<LogInsurancePaymentModal open settle ins={ins} locale="en" contributions={contributions} onClose={vi.fn()} />)
+    expect(box).toHaveTextContent(/Saved so far₫\s?3\.500\.000Counted for this cycle₫\s?3\.000\.000Carried to the next cycle₫\s?500\.000$/)
+
+    await userEvent.click(screen.getByRole('button', { name: /confirm/i }))
+    const { paid_date } = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
+    expect(onCardAfter(paid_date)).toBe(500_000)
+  })
+
+  it('shows no split while the recorded payments are unknown', () => {
+    render(<LogInsurancePaymentModal open settle ins={{ ...ins, amountSaved: 700_000 }} locale="en" onClose={vi.fn()} />)
+    expect(screen.getByTestId('insurance-carryover'))
+      .toHaveTextContent(/Saved so far₫\s?700\.000Counted for this cycle—Carried to the next cycle—$/)
+  })
+
+  it('says nothing about it when setting money aside', () => {
+    render(<LogInsurancePaymentModal open ins={ins} locale="en" contributions={contributions} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('insurance-carryover')).not.toBeInTheDocument()
   })
 })

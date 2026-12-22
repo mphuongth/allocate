@@ -134,3 +134,11 @@ describe('Sidebar — reacts to NavigationContext userName changes', () => {
     expect(screen.getByText('Minh Phuong')).toBeInTheDocument()
   })
 })
+
+describe('Sidebar — collapse button (#834)', () => {
+  it('takes its words from the translations', () => {
+    renderSidebar({ email: 'a@b.com', initials: 'AB', userName: 'Alice' })
+    expect(screen.getByText('collapseMenu')).toBeInTheDocument()
+    expect(screen.queryByText('Collapse')).not.toBeInTheDocument()
+  })
+})

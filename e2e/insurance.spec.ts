@@ -62,7 +62,7 @@ test('add an insurance member; its coverage round-trips to the detail panel', as
   await row.click()
   const panel = page.getByTestId('insurance-detail-panel')
   await expect(panel).toBeVisible({ timeout: 5_000 })
-  await expect(panel.getByText('Parent')).toBeVisible({ timeout: 10_000 })
+  await expect(panel.getByText(/^(Parent|Cha\/Mẹ)$/)).toBeVisible({ timeout: 10_000 })
 })
 
 test('edit an insurance member annual premium', async ({ page }) => {

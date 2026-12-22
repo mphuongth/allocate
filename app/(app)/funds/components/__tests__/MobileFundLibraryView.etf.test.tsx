@@ -144,3 +144,23 @@ describe('MobileFundLibraryView — an edit sends the price only when it was cha
     expect(sent().nav).toBe(40000)
   })
 })
+
+// The server explains a refused code in English; the form says it in the app's
+// language instead (#834).
+describe('MobileFundLibraryView — a refused fund code', () => {
+  it.each([
+    ['fund_code_unpriceable', 'codeUnpriceable:{"code":"VFMVF1"}'],
+    ['etf_code_unpriceable', 'etfCodeUnpriceable:{"code":"VFMVF1"}'],
+    ['price_unavailable', 'priceUnavailable'],
+    [undefined, 'error'],
+  ])('%s shows the translated message', async (code, message) => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: 'English sentence', code }) })))
+    render(<Harness initial={[makeFund()]} />)
+    await openEdit('f1')
+    await userEvent.click(screen.getByRole('button', { name: 'saveBtn' }))
+
+    // The mock appends the parameters, which only the two code messages use.
+    expect(await screen.findByText(message, { exact: false })).toBeInTheDocument()
+    expect(screen.queryByText('English sentence')).not.toBeInTheDocument()
+  })
+})
