@@ -786,7 +786,7 @@ export default function DesktopPlanningView({
 
       {showRSManage && (
         <DModal onClose={() => setShowRSManage(false)} title={isVI ? 'Tiết kiệm định kỳ' : 'Recurring savings'} width={460}>
-          <RecurringSavingManager goals={goals} onChange={onRefresh} onToast={onToast} editSavingId={rsEditId} />
+          <RecurringSavingManager goals={goals} viewedMonth={`${year}-${String(month).padStart(2, '0')}`} onChange={onRefresh} onToast={onToast} editSavingId={rsEditId} />
         </DModal>
       )}
 

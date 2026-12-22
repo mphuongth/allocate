@@ -528,7 +528,7 @@ export default function MobilePlanningView({
         title={isVI ? 'Tiết kiệm định kỳ' : 'Recurring savings'}
       >
         {sheet?.type === 'manage-recurring' && (
-          <RecurringSavingManager goals={goals} onChange={onRefresh} onToast={onToast} variant="sheet" editSavingId={sheet.type === 'manage-recurring' ? sheet.editId : undefined} />
+          <RecurringSavingManager goals={goals} viewedMonth={`${year}-${String(month).padStart(2, '0')}`} onChange={onRefresh} onToast={onToast} variant="sheet" editSavingId={sheet.type === 'manage-recurring' ? sheet.editId : undefined} />
         )}
       </Sheet>
 

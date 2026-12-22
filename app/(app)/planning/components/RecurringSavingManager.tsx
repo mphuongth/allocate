@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Plus, ChevronLeft } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
+import AmountScopeField from './AmountScopeField'
 import EffectiveMonthFields from './EffectiveMonthFields'
 import PlanningDeleteConfirm from './PlanningDeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
@@ -49,9 +50,11 @@ interface Props {
   // When set, open straight on this saving's edit form (deep-link from a plan
   // line's "Edit recurring plan") instead of the list.
   editSavingId?: string | null
+  /** The month the page shows (YYYY-MM): where an amount edit starts by default. */
+  viewedMonth: string
 }
 
-export default function RecurringSavingManager({ goals, onChange, onToast, variant = 'modal', editSavingId }: Props) {
+export default function RecurringSavingManager({ goals, onChange, onToast, variant = 'modal', editSavingId, viewedMonth }: Props) {
   const tc = useTranslations('common')
   const isVI = useLocale() === 'vi'
 
@@ -62,6 +65,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
   const [editing, setEditing] = useState<Saving | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
+  const [amountScope, setAmountScope] = useState<'from' | 'all'>('from')
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<Saving | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -125,9 +129,19 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
       effective_to: toMonthInput(s.effective_to),
       linked_deposit_tx_id: s.linked_deposit_tx_id ?? '',
     })
+    setAmountScope('from')
     setFormError('')
     setMode('form')
   }
+
+  // A saving holds one amount for every month, so a new one also rewrites the
+  // months before the one on screen unless told not to (#905). There is only a
+  // choice when the saving runs on both sides of that month.
+  const amountChanged = !!editing && Number(form.amount_vnd) > 0 && Number(form.amount_vnd) !== editing.amount_vnd
+  const startsEarlier = !form.effective_from || form.effective_from < viewedMonth
+  const stillRuns = !form.effective_to || form.effective_to >= viewedMonth
+  const canKeepEarlier = amountChanged && startsEarlier && stillRuns
+  const fromViewed = canKeepEarlier && amountScope === 'from'
 
   async function handleSave() {
     setFormError('')
@@ -144,6 +158,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
           name: form.name.trim(),
           goal_id: form.goal_id || null,
           amount_vnd: Number(form.amount_vnd),
+          ...(fromViewed && { amount_from: viewedMonth }),
           effective_from: form.effective_from || null,
           effective_to: form.effective_to || null,
           linked_deposit_tx_id: form.linked_deposit_tx_id || null,
@@ -284,6 +299,14 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
             style={{ ...inputStyle, fontVariantNumeric: 'tabular-nums' }}
           />
         </div>
+
+        {amountChanged && (
+          <AmountScopeField
+            isVI={isVI} viewedMonth={viewedMonth} oldAmount={editing.amount_vnd}
+            from={form.effective_from} to={form.effective_to}
+            scope={fromViewed ? 'from' : 'all'} onScopeChange={canKeepEarlier ? setAmountScope : null}
+          />
+        )}
 
         <EffectiveMonthFields
           idPrefix="rs"
