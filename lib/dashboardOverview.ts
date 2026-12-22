@@ -11,7 +11,7 @@
 import { isFundSoldOut } from '@/lib/fundWithdrawal'
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
-import { isNavStale, insuranceStatus, insuranceNextDueDate, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
+import { isNavStale, insuranceStatus, insuranceNextDueDate, currentCycleSavings, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
 import { valueNonFundHolding } from '@/lib/depositValuation'
@@ -136,7 +136,9 @@ export async function buildDashboardOverview(
       .eq('user_id', userId),
     supabase
       .from('insurance_members')
-      .select('member_id, member_name, relationship, annual_payment_vnd, payment_date, last_payment_date')
+      // '*': a release is live a few minutes before its migration, and naming
+      // last_payment_marked_at then would fail the whole dashboard (#907).
+      .select('*')
       .eq('user_id', userId),
     supabase
       .from('insurance_savings')
@@ -246,12 +248,10 @@ export async function buildDashboardOverview(
 
   // Keep raw savings rows per member so each can be filtered to the member's
   // current premium cycle (savings made after its last settlement).
-  const insuranceSavingsByMember = new Map<string, { amount: number; date: string }[]>()
+  const insuranceSavingsByMember = new Map<string, { amount_saved_vnd: number; saved_date: string | null; created_at: string | null }[]>()
   for (const s of (insuranceSavingsRes.data ?? [])) {
     const rows = insuranceSavingsByMember.get(s.insurance_member_id) ?? []
-    // Fall back to created_at when saved_date is null, matching the savings
-    // history endpoint so the "Saved" amount and history reconcile.
-    rows.push({ amount: s.amount_saved_vnd ?? 0, date: String(s.saved_date ?? s.created_at ?? '') })
+    rows.push(s)
     insuranceSavingsByMember.set(s.insurance_member_id, rows)
   }
 
@@ -602,12 +602,11 @@ export async function buildDashboardOverview(
 
   const insuranceOutput = insuranceMembers.map((m) => {
     const annualPremium = m.annual_payment_vnd
-    const lastPaymentDate = m.last_payment_date ?? null
     // What the user recorded toward the CURRENT cycle, so progress resets once a
     // premium is marked paid. The monthly plan is an intention, never saved money
     // (#845).
-    const amountSaved = (insuranceSavingsByMember.get(m.member_id) ?? []).reduce(
-      (sum, s) => (isInCurrentCycle(s.date, lastPaymentDate) ? sum + s.amount : sum), 0)
+    const amountSaved = currentCycleSavings(insuranceSavingsByMember.get(m.member_id) ?? [], m)
+      .reduce((sum, s) => sum + (s.amount_saved_vnd ?? 0), 0)
     const savingsProgressPercentage = annualPremium > 0 ? (amountSaved / annualPremium) * 100 : 0
     const status = insuranceStatus(m.payment_date, m.last_payment_date)
 

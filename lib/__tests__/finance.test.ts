@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '../finance'
+import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, currentCycleSavings, splitAtPayment, realizedRecurringContributions } from '../finance'
 
 describe('calcProjectedInterest', () => {
   it('returns 0 when rate is null', () => {
@@ -196,6 +196,46 @@ describe('isInCurrentCycle', () => {
   })
   it('reads only the date portion of a timestamptz', () => {
     expect(isInCurrentCycle('2026-05-20', '2026-05-20T00:00:00+00:00')).toBe(true)
+  })
+
+  // #907: on the payment day itself the date cannot say which came first, so the
+  // moment the money was recorded is compared with the moment "paid" was pressed.
+  it('excludes money recorded on the payment day before it was marked paid', () => {
+    const marked = '2026-05-20T05:00:00Z'
+    expect(isInCurrentCycle('2026-05-20', '2026-05-20', '2026-05-20T04:59:00.123456+00:00', marked)).toBe(false)
+    expect(isInCurrentCycle('2026-05-20', '2026-05-20', '2026-05-20T05:01:00+00:00', marked)).toBe(true)
+  })
+  it('keeps going by the date on every other day', () => {
+    const marked = '2026-05-20T05:00:00Z'
+    expect(isInCurrentCycle('2026-05-21', '2026-05-20', '2026-05-20T04:00:00Z', marked)).toBe(true)
+    expect(isInCurrentCycle('2026-05-19', '2026-05-20', '2026-05-20T06:00:00Z', marked)).toBe(false)
+  })
+})
+
+describe('currentCycleSavings / splitAtPayment', () => {
+  const rows = [
+    { id: 'a', amount_saved_vnd: 1, saved_date: '2026-05-01', created_at: '2026-05-01T03:00:00Z' },
+    { id: 'b', amount_saved_vnd: 2, saved_date: '2026-05-20', created_at: '2026-05-20T03:00:00Z' },
+    { id: 'c', amount_saved_vnd: 4, saved_date: '2026-05-25', created_at: '2026-05-20T03:00:00Z' },
+    { id: 'd', amount_saved_vnd: 8, saved_date: null, created_at: '2026-05-02T03:00:00Z' },
+  ]
+  const ids = (member: Parameters<typeof currentCycleSavings>[1]) => currentCycleSavings(rows, member).map((r) => r.id)
+
+  it('lists what counts toward the open cycle', () => {
+    expect(ids({ last_payment_date: null })).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids({ last_payment_date: '2026-05-20', last_payment_marked_at: '2026-05-20T05:00:00Z' })).toEqual(['c'])
+  })
+
+  // A payment marked before the instant was recorded: nothing is reclassified.
+  it('keeps same-day money in the open cycle when the instant is unknown', () => {
+    expect(ids({ last_payment_date: '2026-05-20', last_payment_marked_at: null })).toEqual(['b', 'c'])
+    expect(ids({ last_payment_date: '2026-05-20' })).toEqual(['b', 'c'])
+  })
+
+  it('previews exactly what the open cycle holds once the premium is marked paid', () => {
+    const saved = currentCycleSavings(rows, { last_payment_date: null })
+      .map((r) => ({ amount: r.amount_saved_vnd, date: String(r.saved_date ?? r.created_at).slice(0, 10) }))
+    expect(splitAtPayment(saved, '2026-05-20')).toEqual({ settled: 11, carried: 4 })
   })
 })
 

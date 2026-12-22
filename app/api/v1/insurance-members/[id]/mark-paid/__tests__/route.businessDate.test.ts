@@ -108,3 +108,52 @@ describe('POST /api/v1/insurance-members/[id]/mark-paid — business date (#591)
     expect(h.updated).toMatchObject({ updated_at: '2026-08-03T23:30:00.000Z' })
   })
 })
+
+// The payment day alone can't say whether money recorded that day came before or
+// after "paid" was pressed, so the instant is stored beside it, and an undo puts
+// the previous one back (#907).
+describe('mark-paid and undo — the moment the premium was marked paid (#907)', () => {
+  const base = h.member.data as Record<string, unknown>
+  const undo = async () => {
+    const { POST: UNDO } = await import('../undo/route')
+    return UNDO(new NextRequest('https://app.test/x', { method: 'POST' }), { params: Promise.resolve({ id: MEMBER }) })
+  }
+
+  beforeEach(() => {
+    h.updated = null
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-08-03T23:30:00Z'))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    h.member.data = base
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('stores the instant and keeps the previous one for undo', async () => {
+    h.member.data = { ...base, last_payment_marked_at: '2025-09-15T02:00:00Z' }
+    expect((await call({ paid_date: '2026-08-01' })).status).toBe(200)
+    expect(h.updated).toMatchObject({
+      last_payment_date: '2026-08-01',
+      last_payment_marked_at: '2026-08-03T23:30:00.000Z',
+      prev_last_payment_marked_at: '2025-09-15T02:00:00Z',
+    })
+  })
+
+  it('undo restores the previous instant', async () => {
+    h.member.data = { ...base, last_payment_marked_at: '2026-08-03T23:00:00Z', prev_last_payment_marked_at: '2025-09-15T02:00:00Z' }
+    expect((await undo()).status).toBe(200)
+    expect(h.updated).toMatchObject({ last_payment_marked_at: '2025-09-15T02:00:00Z', prev_last_payment_marked_at: null })
+  })
+
+  it('still settles and undoes before the migration has added the columns', async () => {
+    expect((await call()).status).toBe(200)
+    expect(h.updated).toMatchObject({ last_payment_date: '2026-08-04' })
+    expect(h.updated).not.toHaveProperty('last_payment_marked_at')
+
+    h.updated = null
+    expect((await undo()).status).toBe(200)
+    expect(h.updated).not.toHaveProperty('last_payment_marked_at')
+  })
+})

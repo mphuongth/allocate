@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
-import { isInCurrentCycle } from '@/lib/finance'
+import { currentCycleSavings, insuranceSavingDate } from '@/lib/finance'
 
 type HistoryEntry = {
   id: string
@@ -29,7 +29,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const [memberRes, savingsRes] = await Promise.all([
     supabase
       .from('insurance_members')
-      .select('user_id, last_payment_date')
+      // '*': last_payment_marked_at is not there until its migration has run (#907).
+      .select('*')
       .eq('member_id', memberId)
       .single(),
     supabase
@@ -43,20 +44,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (memberRes.data.user_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   if (savingsRes.error) return NextResponse.json({ error: 'Failed to fetch savings' }, { status: 500 })
 
-  const lastPaymentDate = memberRes.data.last_payment_date ?? null
-
-  const entries: HistoryEntry[] = []
-
   // Limited to the current cycle (after the last settlement).
-  for (const s of (savingsRes.data ?? [])) {
-    const savedDate = String(s.saved_date ?? s.created_at ?? '').slice(0, 10)
-    if (!isInCurrentCycle(savedDate, lastPaymentDate)) continue
-    entries.push({
-      id: s.id,
-      amount: Number(s.amount_saved_vnd ?? 0),
-      date: savedDate,
-    })
-  }
+  const entries: HistoryEntry[] = currentCycleSavings(savingsRes.data ?? [], memberRes.data).map((s) => ({
+    id: s.id,
+    amount: Number(s.amount_saved_vnd ?? 0),
+    date: insuranceSavingDate(s),
+  }))
 
   entries.sort((a, b) => b.date.localeCompare(a.date))
   const totalSaved = entries.reduce((sum, e) => sum + e.amount, 0)

@@ -355,6 +355,13 @@ describe('DesktopInsuranceDetail — settle via the payment modal', () => {
     )
   })
 
+  it('tells the modal what has been recorded (#907)', async () => {
+    render(<DesktopInsuranceDetail ins={{ ...ins, status: 'overdue' }} locale="en" onClose={vi.fn()} />)
+    await screen.findByTestId('insurance-history-total')
+    fireEvent.click(screen.getByTestId('insurance-cta-status'))
+    expect(screen.getByTestId('insurance-carryover')).toHaveTextContent(/Counted for this cycle₫\s?2\.500\.000/)
+  })
+
   it('settles via mark-paid when the modal is confirmed', async () => {
     const fetchMock = vi.fn((url: string) => {
       if (typeof url === 'string' && url.includes('/savings')) {

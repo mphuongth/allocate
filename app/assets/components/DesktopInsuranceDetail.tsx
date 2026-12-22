@@ -190,8 +190,10 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
       const res = await fetch(`/api/v1/insurance-members/${ins.insuranceId}/mark-paid/undo`, { method: 'POST' })
       if (!res.ok) throw new Error('undo failed')
       // Reverts the settlement: due date rolls back and the member leaves the
-      // paid state. Refresh the dashboard so the panel re-renders from fresh data.
+      // paid state. Refresh the dashboard so the panel re-renders from fresh data,
+      // and the history, which goes back to the reopened cycle's.
       onChanged?.()
+      loadHistory()
     } catch {
       toast.error(isVi ? 'Không thể hoàn tác' : "Couldn't undo the payment")
     } finally {
@@ -530,6 +532,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
         ins={ins}
         locale={locale}
         settle={settleMode}
+        contributions={historyLoading || historyError ? null : history}
       />
 
       {showDeleteConfirm && (

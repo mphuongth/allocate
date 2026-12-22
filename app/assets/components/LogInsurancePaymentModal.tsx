@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { Check, Shield, X } from 'lucide-react'
-import { fmtCompact } from '@/lib/formatters'
+import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { todayIso } from '@/lib/dates'
+import { splitAtPayment } from '@/lib/finance'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
 import PendingButton from '@/components/ui/PendingButton'
@@ -18,9 +19,12 @@ interface Props {
   // When true the modal confirms a premium payment (calls mark-paid → "Paid for
   // {year}") instead of logging a savings contribution.
   settle?: boolean
+  // What has been recorded toward the cycle being paid, so the confirmation can
+  // say what it uses and what carries over. Null while unknown.
+  contributions?: { amount: number; date: string }[] | null
 }
 
-export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, locale, settle = false }: Props) {
+export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, locale, settle = false, contributions = null }: Props) {
   const isVi = locale === 'vi'
   // In settle mode you're paying the whole annual premium; otherwise suggest a
   // single monthly contribution.
@@ -63,6 +67,14 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
         suggest: 'Gợi ý', cancel: 'Hủy', save: 'Xác nhận', saving: 'Đang xử lý...', doneMsg: settle ? 'Đã đánh dấu thanh toán!' : 'Đã ghi nhận!' }
     : { title: settle ? 'Mark as paid' : 'Log payment', amount: 'Amount (₫)', date: 'Payment date',
         suggest: 'Suggested', cancel: 'Cancel', save: 'Confirm', saving: 'Processing...', doneMsg: settle ? 'Marked as paid!' : 'Payment logged!' }
+
+  // An emptied date field settles on the business day, like the route.
+  const split = contributions ? splitAtPayment(contributions, date || todayIso()) : null
+  const carryover: [string, number | null][] = [
+    [isVi ? 'Đã tích lũy' : 'Saved so far', split ? split.settled + split.carried : ins.amountSaved],
+    [isVi ? 'Tính cho kỳ này' : 'Counted for this cycle', split?.settled ?? null],
+    [isVi ? 'Chuyển sang kỳ sau' : 'Carried to the next cycle', split?.carried ?? null],
+  ]
 
   async function handleSave() {
     if (!canSubmit || !ins) return
@@ -184,6 +196,24 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                     ? `Xác nhận đã chuyển phí ${settleYear} cho công ty bảo hiểm. Kỳ gia hạn sẽ chuyển sang năm sau.`
                     : `Confirm you've transferred the ${settleYear} premium to the insurer. The renewal will move to next year.`}
                 </p>
+              )}
+
+              {settle && (
+                <div style={{ padding: '10px 14px', border: '1px solid var(--c-line)', borderRadius: 10, display: 'grid', gap: 6 }}>
+                  <dl data-testid="insurance-carryover" style={{ margin: 0, display: 'grid', gap: 6, fontSize: 12 }}>
+                    {carryover.map(([label, value]) => (
+                      <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+                        <dd style={{ margin: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{value === null ? '—' : fmt(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>
+                    {isVi
+                      ? 'Chỉ khoản để dành sau ngày thanh toán mới chuyển sang kỳ sau.'
+                      : 'Only money set aside after the payment date carries over.'}
+                  </p>
+                </div>
               )}
 
               {!settle && (

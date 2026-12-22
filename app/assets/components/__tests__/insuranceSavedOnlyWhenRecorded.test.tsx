@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { NextRequest } from 'next/server'
-import { businessYearMonth } from '@/lib/dates'
+import { businessYearMonth, todayIso } from '@/lib/dates'
 import type { DashboardData } from '@/features/dashboard/contracts'
 
 // #845: the monthly plan used to count as money saved toward a premium, so a
@@ -77,5 +77,22 @@ describe('insurance: only recorded money is saved money (#845)', () => {
 
     expect(await screen.findByTestId('insurance-history-total')).toHaveTextContent(/₫\s?500\.000/)
     expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy₫\s?500\.000Tiến độ/)
+  })
+
+  it('leaves money recorded before "paid" was pressed that day in the paid cycle (#907)', async () => {
+    const today = todayIso()
+    const row = { insurance_member_id: MEMBER_ID, saved_date: today }
+    h.tables.insurance_members = [{
+      ...(h.tables.insurance_members as object[])[0],
+      last_payment_date: `${today}T00:00:00+00:00`, last_payment_marked_at: '2026-01-10T05:00:00+00:00',
+    }]
+    h.tables.insurance_savings = [
+      { ...row, id: 's1', amount_saved_vnd: 2_000_000, created_at: '2026-01-10T04:00:00+00:00' },
+      { ...row, id: 's2', amount_saved_vnd: 300_000, created_at: '2026-01-10T06:00:00+00:00' },
+    ]
+    await openDetail()
+
+    expect(await screen.findByTestId('insurance-history-total')).toHaveTextContent(/₫\s?300\.000/)
+    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy₫\s?300\.000Tiến độ/)
   })
 })
