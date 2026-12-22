@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { addDaysIso, todayIso } from '@/lib/dates'
 
 // An import can be filed under a goal (#906). The picker offers only the user's
 // active goals, but the request is what has to be refused.
@@ -99,5 +100,14 @@ describe('POST batch — deposits and gold (#864)', () => {
     expect(res.status).toBe(400)
     expect((await res.json()).errors).toHaveLength(1)
     expect(h.inserted).toEqual([])
+  })
+
+  it('refuses only the row dated after today, and lets a deposit mature later (#930)', async () => {
+    const today = todayIso()
+    const res = await post(undefined, [{ ...gold, investment_date: today }, { ...gold, investment_date: addDaysIso(today, 1) }])
+    expect(await res.json()).toEqual({ inserted: 1, errors: [{ index: 1, message: 'Investment date cannot be in the future.' }] })
+    expect(h.inserted).toEqual([expect.objectContaining({ investment_date: today })])
+
+    expect((await post(undefined, [{ ...deposit, investment_date: today, expiry_date: addDaysIso(today, 180) }])).status).toBe(201)
   })
 })

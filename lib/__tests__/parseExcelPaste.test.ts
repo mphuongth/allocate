@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { guessMapping, parseExcelPaste } from '../parseExcelPaste'
+import { addDaysIso, todayIso } from '../dates'
 
 const makeRow = (date: string, amount = '5000000', skip = '4900000', nav = '25219', units = '198.2') =>
   [date, amount, skip, nav, units].join('\t')
@@ -299,5 +300,18 @@ describe('parseExcelPaste — deposits and gold (#864)', () => {
   it('reads gold like a fund: amount ÷ price must give the quantity', () => {
     expect(parseExcelPaste('15/1/2026\t30.000.000\t15.000.000\t2\tPNJ', 'gold')[0]).toMatchObject({ unit_price: 15_000_000, units: 2, notes: 'PNJ', error: undefined })
     expect(parseExcelPaste('15/1/2026\t30.000.000\t15.000.000\t3', 'gold')[0].error).toBe('mismatch')
+  })
+})
+
+describe('parseExcelPaste — a date still to come (#930)', () => {
+  const today = todayIso()
+  const tomorrow = addDaysIso(today, 1)
+
+  it('excel-future-date', () => {
+    expect(parseExcelPaste(`${tomorrow}\t10000000\t25000\t400`)[0].error).toBe('futureDate')
+    expect(parseExcelPaste(`${tomorrow}\t50000000`, 'bank')[0].error).toBe('futureDate')
+    expect(parseExcelPaste(`${today}\t10000000\t25000\t400`)[0].error).toBeUndefined()
+    // Only the start date: a deposit is meant to mature later.
+    expect(parseExcelPaste(`${today}\t50000000\t6\t${addDaysIso(today, 180)}`, 'bank')[0].error).toBeUndefined()
   })
 })

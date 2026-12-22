@@ -1,3 +1,4 @@
+import { isFutureInvestmentDate } from './dates'
 import { validateDate } from './validation'
 
 /** Why a pasted row can't be imported. Translated as `transactions.importError_<code>`. */
@@ -5,6 +6,7 @@ type ImportRowError =
   | 'header'
   | 'tooFewColumns'
   | 'badDate'
+  | 'futureDate'
   | 'badNumber'
   | 'ambiguousNumber'
   | 'notPositive'
@@ -183,6 +185,7 @@ function parsePurchase(date: string, numbers: string[], others: string[]): Omit<
 
   let error: ImportRowError | undefined
   if (!date) error = 'badDate'
+  else if (isFutureInvestmentDate(date)) error = 'futureDate'
   else if (unreadable) error = 'badNumber'
   else if (!resolved) error = 'ambiguousNumber'
   else if (resolved.some((n) => n <= 0)) error = 'notPositive'
@@ -203,6 +206,7 @@ function parseDeposit(date: string, amount: string, rate: string, maturity: stri
 
   let error: ImportRowError | undefined
   if (!date) error = 'badDate'
+  else if (isFutureInvestmentDate(date)) error = 'futureDate'
   else if (!readable || (rate !== '' && interest_rate === null)) error = 'badNumber'
   else if (amount_vnd <= 0) error = 'notPositive'
   else if (maturity !== '' && (!expiry_date || expiry_date <= date)) error = 'badMaturity'

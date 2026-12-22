@@ -505,6 +505,7 @@
     "importError_header": "Skipped: header row",
     "importError_tooFewColumns": "Skipped: a needed column is missing",
     "importError_badDate": "Can't read the date",
+    "importError_futureDate": "The transaction date can't be in the future",
     "importError_badNumber": "Can't read a number",
     "importError_ambiguousNumber": "Unclear whether . or , is the decimal mark",
     "importError_notPositive": "Amount, price and quantity must be above 0",
