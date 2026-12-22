@@ -96,7 +96,7 @@ export default function LoanGivenFormDialog({ loan, desktop, onClose, onSaved }:
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <Field id={id('rate')} label={t('rate')}>
-            <DecimalInput id={id('rate')} className="cn-input" value={rate} onChange={setRate} />
+            <DecimalInput rate id={id('rate')} className="cn-input" value={rate} onChange={setRate} />
           </Field>
           <Field id={id('term')} label={t('term')}>
             <input id={id('term')} className="cn-input" inputMode="numeric" value={term}

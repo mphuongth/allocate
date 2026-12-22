@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '../finance'
+import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions, matchRecurringDeposits } from '../finance'
 
 describe('calcProjectedInterest', () => {
   it('returns 0 when rate is null', () => {
@@ -262,6 +262,55 @@ describe('realizedRecurringContributions — dedup against logged deposits', () 
       { month: '2026-05', goalId: 'g1', amount: 2_000_000 },
     ])
     expect(out).toHaveLength(1) // one suppressed, one still synthesized
+  })
+})
+
+// #899. A recurring saving is "recorded" when a deposit of its amount exists. Edit
+// the amount afterwards and the two no longer match, so the month was counted
+// twice: the real deposit, plus the new amount on top. The edit now pins the
+// month to its deposit first (pinRecordedMonths) with a fulfillment naming it.
+describe('recurring-not-double-counted-after-edit', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('counts the logged 2,000,000 once, and still counts the other recurring of the goal', () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 22)) // December 2026
+    const base = { goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null }
+    // `other` comes first on purpose: it must not take the deposit that belongs
+    // to the edited one.
+    const other = { ...base, saving_id: 'other' }
+    const edited = { ...base, saving_id: 'edited' }
+    const plans = [{ id: 'p12', year: 2026, month: 12 }]
+    const deposits = [{ id: 'd1', month: '2026-12', goalId: 'g1', amount: 2_000_000 }]
+
+    const { matched } = matchRecurringDeposits([edited, other], plans, [], deposits)
+    expect(matched).toEqual([{ savingId: 'edited', ym: '2026-12', deposit: deposits[0] }])
+
+    const out = realizedRecurringContributions(
+      [other, { ...edited, amount_vnd: 2_500_000 }], plans, [], deposits,
+      matched.map((m) => ({ recurring_saving_id: m.savingId, ym: m.ym, amount_vnd: m.deposit.amount, deposit_tx_id: m.deposit.id })),
+    )
+    expect(out.map((c) => [c.savingId, c.amount])).toEqual([['other', 2_000_000]])
+  })
+})
+
+describe('matchRecurringDeposits', () => {
+  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_500_000, effective_from: null, effective_to: null }
+  const plans = [{ id: 'p5', year: 2026, month: 5 }]
+
+  it('sets a book top-up aside by what was paid, not by the amount edited since', () => {
+    // Topped up at 2,000,000, then edited to 2,500,000. The tranche must not pass
+    // for the other saving's deposit.
+    const other = { ...saving, saving_id: 's2', amount_vnd: 2_000_000 }
+    const { contributions } = matchRecurringDeposits([other, saving], plans, [],
+      [{ id: 'tranche', month: '2026-05', goalId: 'g1', amount: 2_000_000 }],
+      [{ recurring_saving_id: 's1', ym: '2026-05', amount_vnd: 2_000_000 }])
+    expect(contributions.map((c) => c.savingId)).toEqual(['s2'])
+  })
+
+  it('gives the month back when the deposit it was pinned to is deleted', () => {
+    // The fulfillment row goes with the deposit (on delete cascade).
+    const { contributions } = matchRecurringDeposits([saving], plans, [], [], [])
+    expect(contributions.map((c) => c.amount)).toEqual([2_500_000])
   })
 })
 

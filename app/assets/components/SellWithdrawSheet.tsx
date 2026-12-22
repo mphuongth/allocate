@@ -6,7 +6,8 @@ import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, Trendi
 import { iconHit } from './iconHit'
 import { fmt } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { AffectsProgressControl } from './goalDetailShared'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
@@ -245,8 +246,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
     }
   }
 
-  function handleUnitsChange(val: string) {
-    const v = parseDecimalVN(val)
+  function handleUnitsChange(v: string) {
     setUnits(v)
     setError('')
     if (navPerUnit && v) {
@@ -579,15 +579,13 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             {showUnits && (
               <div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{isVI ? 'Số phần' : 'Units'}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
-                  <input
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
+                  <DecimalInput
                     data-testid="sell-units-input"
-                    type="text"
-                    inputMode="decimal"
-                    value={formatDecimalVN(units)}
-                    onChange={e => handleUnitsChange(e.target.value)}
+                    value={units}
+                    onChange={handleUnitsChange}
                     placeholder="0,00"
-                    style={{ flex: 1, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
+                    style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
                   />
                   <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'phần' : 'units'}</span>
                 </div>
@@ -655,15 +653,13 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             <div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{isVI ? 'Số lượng bán' : 'Quantity to sell'}</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg, #dc2626)' : 'var(--c-navy, #1e3a5f)'}`, borderRadius: 10 }}>
-                  <input
+                <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg, #dc2626)' : 'var(--c-navy, #1e3a5f)'}`, borderRadius: 10 }}>
+                  <DecimalInput
                     data-testid="sell-gold-qty-input"
-                    type="text"
-                    inputMode="decimal"
-                    value={formatDecimalVN(units)}
-                    onChange={e => { setUnits(parseDecimalVN(e.target.value)); setError('') }}
+                    value={units}
+                    onChange={(v) => { setUnits(v); setError('') }}
                     placeholder="0,00"
-                    style={{ flex: 1, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: isOverUnits ? 'var(--c-neg, #dc2626)' : 'var(--c-ink)' }}
+                    style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: isOverUnits ? 'var(--c-neg, #dc2626)' : 'var(--c-ink)' }}
                   />
                   <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>chỉ</span>
                 </div>

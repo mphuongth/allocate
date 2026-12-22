@@ -6,7 +6,6 @@ import { Plus, Download, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, A
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
-import { formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
 import { fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import { parseExcelPaste, type ParsedRow } from '@/lib/parseExcelPaste'
 import AddTransactionSheet from './AddTransactionSheet'
@@ -768,17 +767,17 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               <input type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
             </Field>
             <Field label={t('colAmount')}>
-              <AmountInput value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10,000,000" className="cn-input tabular" />
+              <AmountInput value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
             </Field>
           </div>
 
           {txForm.asset_type === 'fund' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Field label={t('navAtBuy')}>
-                <DecimalInput value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} placeholder="22,215.12" className="cn-input tabular" />
+                <DecimalInput value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} placeholder="22.215,12" className="cn-input tabular" />
               </Field>
               <Field label={t('unitsFund')}>
-                <DecimalInput value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} placeholder="450.25" className="cn-input tabular" />
+                <DecimalInput value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} placeholder="450,25" className="cn-input tabular" />
               </Field>
             </div>
           )}
@@ -797,7 +796,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           {txForm.asset_type === 'bank' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <Field label={t('colInterest')}>
-                <input type="text" inputMode="decimal" value={formatDecimalVN(txForm.interest_rate)} onChange={(e) => setTxForm((f) => ({ ...f, interest_rate: parseDecimalVN(e.target.value) }))} placeholder="6,5" className="cn-input tabular" />
+                <DecimalInput rate value={txForm.interest_rate} onChange={(v) => setTxForm((f) => ({ ...f, interest_rate: v }))} placeholder="6,5" className="cn-input tabular" />
               </Field>
               <Field label={t('colExpiry')}>
                 <input type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
@@ -822,7 +821,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       <Shell open={!!wdTx} onClose={() => setWdTx(null)} title={t('editWithdrawTitle')} desktop={desktop} width={420} testId="tx-ledger-withdraw-edit-form">
         <form onSubmit={(e) => { e.preventDefault(); handleWithdrawSave() }} style={{ display: 'grid', gap: 14 }}>
           <Field label={t('receivedAmount')}>
-            <AmountInput data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10,000,000" className="cn-input tabular" />
+            <AmountInput data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
           </Field>
           <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('editWithdrawHint')}</p>
           <Field label={t('colDate')}>
