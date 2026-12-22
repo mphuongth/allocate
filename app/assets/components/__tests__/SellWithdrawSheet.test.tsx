@@ -520,7 +520,7 @@ describe('SellWithdrawSheet — a fund sale records the cash separately from the
     expect(received()).toBe('999.000')
     expect(screen.getByTestId('sell-tax-row')).toHaveTextContent('1.000')
     // 999,000 received on 900,000 of basis: the tax comes off once.
-    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('+₫ 99.000')
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('+99.000 ₫')
 
     // Still the user's to correct.
     fireEvent.change(screen.getByTestId('sell-received-input'), { target: { value: '990000' } })

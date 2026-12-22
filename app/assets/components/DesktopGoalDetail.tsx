@@ -250,7 +250,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
 
           {goal.targetAmount && (
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
-              {isVi ? 'Mục tiêu' : 'Target'} {fmtCompact(goal.targetAmount)}
+              {isVi ? 'Mục tiêu' : 'Target'} {fmtCompact(goal.targetAmount, locale)}
               {goal.targetDate && ` · ${isVi ? 'Hạn' : 'Due'} ${goal.targetDate}`}
             </div>
           )}
@@ -274,8 +274,8 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {!completion && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
             {[
-              { l: isVi ? 'Đã đầu tư' : 'Invested', v: fmtCompact(goal.totalInvested), c: 'var(--c-ink)' },
-              { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
+              { l: isVi ? 'Đã đầu tư' : 'Invested', v: fmtCompact(goal.totalInvested, locale), c: 'var(--c-ink)' },
+              { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
               { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
@@ -378,7 +378,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name ?? (isVi ? 'Sổ chờ gộp' : 'Held deposit')}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                          {fmtCompact(h.amount)} · {isVi ? 'Đang chờ gộp' : 'Held for merge'}
+                          {fmtCompact(h.amount, locale)} · {isVi ? 'Đang chờ gộp' : 'Held for merge'}
                         </div>
                       </div>
                       <PendingButton data-testid={`unhold-${h.transactionId}`} pending={unholdingId === h.transactionId} pendingLabel={isVi ? 'Đang bỏ…' : 'Releasing…'} loaderVariant="muted" loaderSize={11} onClick={() => handleUnhold(h.transactionId)}
@@ -422,7 +422,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                         : inv.isRecurring
                           ? (isVi ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                           : inv.principal != null
-                            ? `${isVi ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal)}`
+                            ? `${isVi ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal, locale)}`
                             : ''}
                     </div>
                     {inv.type === 'gold' && goldPriceUpdatedAt !== undefined && (
@@ -430,7 +430,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     )}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
                     {inv.gainPct != null && (
                       <div style={{ fontSize: 10, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                         {fmtPct(inv.gainPct)}
@@ -463,7 +463,6 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-canvas,#faf9f7)', border: '2px solid var(--c-navy)', borderRadius: 10, overflow: 'hidden', minWidth: 0 }}>
-                    <span style={{ fontSize: 14, color: 'var(--c-muted)', flexShrink: 0 }}>₫</span>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -472,6 +471,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       placeholder="0"
                       style={{ width: '100%', minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                     />
+                    <span style={{ fontSize: 14, color: 'var(--c-muted)', flexShrink: 0 }}>₫</span>
                   </div>
                   {neededPerMonth > 0 && (
                     <button
@@ -492,7 +492,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                           background: Number(calcAmount) === preset ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
                           color: Number(calcAmount) === preset ? '#fff' : 'var(--c-muted)',
                           border: '1px solid var(--c-line)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
-                        }}>{fmtCompact(preset)}</button>
+                        }}>{fmtCompact(preset, locale)}</button>
                       )
                     })}
                   </div>
@@ -525,10 +525,10 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               {calcInput > 0 && goal.targetAmount && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
                   {[
-                    { l: isVi ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining), c: 'var(--c-ink)' },
+                    { l: isVi ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining, locale), c: 'var(--c-ink)' },
                     { l: isVi ? 'Tháng còn lại' : 'Months left', v: String(isOverdue ? 0 : monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVi ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth) : '—', c: 'var(--c-muted)' },
-                    { l: isOnTrack ? (isVi ? 'Dư/tháng' : 'Surplus/mo') : (isVi ? 'Thiếu/tháng' : 'Gap/month'), v: fmtCompact(gap), c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
+                    { l: isVi ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth, locale) : '—', c: 'var(--c-muted)' },
+                    { l: isOnTrack ? (isVi ? 'Dư/tháng' : 'Surplus/mo') : (isVi ? 'Thiếu/tháng' : 'Gap/month'), v: fmtCompact(gap, locale), c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
                     <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
                       <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
@@ -609,7 +609,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       )}
                     </div>
                     <span style={{ fontSize: 12, fontWeight: 600, color: ink, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                      {sign}{fmtCompact(tx.amount_vnd)}
+                      {sign}{fmtCompact(tx.amount_vnd, locale)}
                     </span>
                   </div>
                 )
@@ -737,6 +737,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
   inv: InvRow; isVi: boolean; renewalSummary: ReturnType<typeof buildRenewalSummary>
   onClose: () => void; onHistory: () => void; onResolve: () => void; onSell: () => void; onUnassign: () => void; onChanged: () => void; onEdit?: () => void
 }) {
+  const locale = isVi ? 'vi' : 'en'
   const isBank = inv.type === 'bank'
   const typeColor = GD_COLORS[inv.type] ?? 'var(--c-muted)'
   // A matured term deposit renews; a matured accumulating book collapses — both
@@ -800,7 +801,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</span>
               {inv.gainPct != null && (
                 <span style={{
                   fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 999,
@@ -852,6 +853,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
 function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
   inv: InvRow; unassigning: boolean; isVi: boolean; onCancel: () => void; onConfirm: () => void
 }) {
+  const locale = isVi ? 'vi' : 'en'
   return (
     <DModal onClose={onCancel} busy={unassigning} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
       <div style={{ display: 'grid', gap: 16 }}>
@@ -861,7 +863,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
+            <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
           </div>
         </div>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.55 }}>
@@ -1060,7 +1062,7 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
                 {isVi ? 'Cần tiết kiệm' : 'Save per month'}
               </div>
               <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--c-navy)', letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
-                {new Intl.NumberFormat(isVi ? 'vi-VN' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(perMonth)} / {isVi ? 'tháng' : 'month'}
+                {fmtCompact(perMonth, isVi ? 'vi' : 'en')} / {isVi ? 'tháng' : 'month'}
               </div>
             </div>
             <span style={{ background: 'var(--c-card)', color: 'var(--c-navy)', fontWeight: 600, fontSize: 12, padding: '4px 10px', borderRadius: 999, border: '1px solid var(--c-line)' }}>

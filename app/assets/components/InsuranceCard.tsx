@@ -26,7 +26,8 @@ export default function InsuranceCard({
   savingsProgressPercentage, status, lastPaymentDate, dueDate, nextPaymentDate, isLast, onClick,
 }: Props) {
   const t = useTranslations('dashboard')
-  const isVi = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVi = locale === 'vi'
 
   const { paidYear, effectiveStatus } = insurancePaidState(status, lastPaymentDate)
   const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
@@ -65,32 +66,35 @@ export default function InsuranceCard({
         <Shield size={16} />
       </div>
 
+      {/* The two amounts share the row under the bar with the due date, and drop
+          to a line of their own on a narrow phone, so they never squeeze the name. */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-ink)' }}>{insuranceName}</span>
-          {coverageType && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>· {relationshipLabel(coverageType, isVi)}</span>}
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-ink)' }}>{insuranceName}</span>
+            {coverageType && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}> · {relationshipLabel(coverageType, isVi)}</span>}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            <span style={{ width: 6, height: 6, borderRadius: 3, background: dotColor, display: 'inline-block' }} />
+            <span style={{ fontSize: 11, fontWeight: 500, color: dotColor, letterSpacing: '0.02em' }}>
+              {label}
+            </span>
+          </div>
         </div>
         <div style={{ marginTop: 4 }}>
           <div style={{ width: '100%', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden' }}>
             <div style={{ height: '100%', borderRadius: 999, width: `${progress}%`, background: bar, transition: 'width 400ms ease' }} />
           </div>
         </div>
-        {due && (
-          <div data-testid="insurance-due-date" style={{ fontSize: 11, marginTop: 4, color: insuranceDueColor(effectiveStatus), fontVariantNumeric: 'tabular-nums' }}>
-            {t('insuranceDueOn', { date: formatInsuranceDueDate(due) })}
-          </div>
-        )}
-      </div>
-
-      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
-          <span style={{ width: 6, height: 6, borderRadius: 3, background: dotColor, display: 'inline-block' }} />
-          <span style={{ fontSize: 10, fontWeight: 500, color: dotColor, letterSpacing: '0.02em' }}>
-            {label}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 8, marginTop: 4, fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
+          {due && (
+            <span data-testid="insurance-due-date" style={{ color: insuranceDueColor(effectiveStatus) }}>
+              {t('insuranceDueOn', { date: formatInsuranceDueDate(due) })}
+            </span>
+          )}
+          <span style={{ color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>
+            {fmtCompact(amountSaved, locale)} / {fmtCompact(annualPremium, locale)}
           </span>
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-          {fmtCompact(amountSaved)} / {fmtCompact(annualPremium)}
         </div>
       </div>
 

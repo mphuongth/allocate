@@ -94,6 +94,7 @@ export function MaturityResolveBody({
   /** The wrapper owns Escape, and must not close a save in flight. */
   onSavingChange?: (saving: boolean) => void
 }) {
+  const locale = isVi ? 'vi' : 'en'
   // An accumulating ("Loại 2") book: `inv` is the rolled-up book row (principal =
   // Σ tranche principals, value = Σ tranche valuations). It renews by COLLAPSING
   // — settle every tranche into one fresh plain term deposit — so it posts to the
@@ -456,7 +457,7 @@ export function MaturityResolveBody({
     ...(canCombine ? [{
       id: 'combine' as Mode, icon: <Plus size={16} />, label: t.combineLabel,
       sub: combineLink
-        ? (combineLink.ambiguous && !pickedCand ? t.combineSubPick : t.combineSub(fmtCompact(linkedAmt)))
+        ? (combineLink.ambiguous && !pickedCand ? t.combineSubPick : t.combineSub(fmtCompact(linkedAmt, locale)))
         : t.mergeSub,
     }] : []),
     { id: 'principal_interest', icon: <RefreshCw size={16} />, label: isVi ? 'Tái tục gốc + lãi' : 'Renew principal + interest', sub: isVi ? 'Cộng lãi vào gốc cho kỳ mới' : 'Roll interest into the new principal' },
@@ -707,7 +708,7 @@ export function MaturityResolveBody({
         </div>
         <div style={{ fontSize: 15, fontWeight: 700 }}>{t.renewed}</div>
         <div style={{ fontSize: 13, color: 'var(--c-muted)', marginTop: 6, lineHeight: 1.5 }}>
-          {t.renewedSub(fmtCompact(done.newPrincipal), newMaturityFmt)}
+          {t.renewedSub(fmtCompact(done.newPrincipal, locale), newMaturityFmt)}
         </div>
         {done.sources.length > 0 && (
           <div data-testid="maturity-renewed-sources" style={{ marginTop: 10, fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
@@ -772,7 +773,7 @@ export function MaturityResolveBody({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-            {fmtCompact(principal)}{inv.interestRate != null ? ` · ${inv.interestRate}%/${t.perYr}` : ''}
+            {fmtCompact(principal, locale)}{inv.interestRate != null ? ` · ${inv.interestRate}%/${t.perYr}` : ''}
           </div>
         </div>
         <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: pill.bg, color: pill.color }}>{pill.text}</span>
@@ -909,6 +910,7 @@ export function MaturityResolveBody({
       {!hasSuccessor && mode === 'combine' && (
         <div data-testid="maturity-combine" style={{ display: 'grid', gap: 12 }}>
           <RecurringRedepositSection
+            isVi={isVi}
             combineLink={combineLink} pickedCand={pickedCand} setPickedSavingId={setPickedSavingId}
             interest={interest} setInterest={setInterest}
             principal={principal} iNum={iNum} linkedAmt={linkedAmt}
@@ -924,6 +926,7 @@ export function MaturityResolveBody({
               new principal. Hidden for a book (renewed whole) and when none qualify. */}
           {!isBook && mergeable.length > 0 && (
             <MergeSourcesSection
+              isVi={isVi}
               mergeableOrdered={mergeableOrdered} classOf={classOf} isSelected={isSelected}
               toggleSource={toggleSource} overrideSource={overrideSource} blockReasonText={blockReasonText}
               isOverridden={isOverridden} mergeRecv={mergeRecv} setReceived={setReceived}
@@ -949,6 +952,7 @@ export function MaturityResolveBody({
           )}
 
           <CombineNewCycleSection
+            isVi={isVi}
             term={term} setTerm={setTerm} rate={rate} setRate={setRate}
             newMaturity={newMaturity} newMaturityFmt={newMaturityFmt} baseDate={baseDate}
             setMaturityOverride={setMaturityOverride} dateTouched={dateTouched} maturityValid={maturityValid}
@@ -1049,7 +1053,7 @@ export function MaturityResolveBody({
               </div>
               <div style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
                 <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{mode === 'principal_interest' ? t.interestIn : t.interestOut}</div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2, color: 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(iNum)}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2, color: 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(iNum, locale)}</div>
               </div>
             </div>
           </div>

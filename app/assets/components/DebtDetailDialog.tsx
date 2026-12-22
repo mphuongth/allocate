@@ -70,7 +70,7 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
   const color = DEBT_STATUS_COLOR[debt.status]
   const canPay = Number(amount) > 0 && !busy
   // Three columns on desktop; on a phone a third of the sheet is too narrow
-  // for "₫ 24.000.000", so each stat is a label-and-amount row instead. The
+  // for "24.000.000 ₫", so each stat is a label-and-amount row instead. The
   // amount never wraps either way: a lone "₫" under the number reads as broken.
   const stat = (label: string, value: string) => (
     <div style={desktop ? undefined : { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>

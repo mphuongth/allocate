@@ -71,7 +71,7 @@ describe('MaturityResolveBody — renew or move to the target fund', () => {
   it('states what the deposit pays at maturity', async () => {
     api()
     renderSheet()
-    expect(await screen.findByTestId('maturity-interest-at-maturity')).toHaveTextContent(fmt(INTEREST))
+    expect(await screen.findByTestId('maturity-interest-at-maturity')).toHaveTextContent(fmt(INTEREST).replace('\u00a0', ' '))
   })
 
   it('suggests renewing principal + interest at or above the 8% default', async () => {

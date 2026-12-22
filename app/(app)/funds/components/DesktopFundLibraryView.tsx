@@ -194,6 +194,7 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
   onEditCancel: () => void
   onGoalChange: (goalId: string | null) => void
 }) {
+  const locale = useLocale()
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const isEditing = editId === fund.id
@@ -258,7 +259,7 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
               cursor: toggling ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
-            {fund.dca_monthly_amount_vnd ? fmtCompact(fund.dca_monthly_amount_vnd) : t('setAmount')}
+            {fund.dca_monthly_amount_vnd ? fmtCompact(fund.dca_monthly_amount_vnd, locale) : t('setAmount')}
           </button>
         )
       )}

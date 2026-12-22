@@ -45,9 +45,9 @@ interface Props {
 // column stacks full width (#806) and the compact figures sat in a mostly empty
 // card, each up to ±50,000 ₫ off. The card is a size container: narrower than
 // @md (28rem) the compact form shows, wider the exact one the goal cards use.
-function Amount({ value, signed = false }: { value: number; signed?: boolean }) {
+function Amount({ value, locale, signed = false }: { value: number; locale: string; signed?: boolean }) {
   const plus = signed && value >= 0 ? '+' : ''
-  const compact = plus + fmtCompact(value)
+  const compact = plus + fmtCompact(value, locale)
   const full = (value < 0 ? '-' : plus) + fmt(Math.abs(value))
   return (
     <>
@@ -110,7 +110,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         {/* Value — pulses + shows an XS Cairn while re-fetching (value stays visible).
             The `num-refresh` wrapper is what scopes the `.num` pulse animation. */}
         <div className={refreshing ? 'num-refresh' : undefined} style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={refreshing ? 'num' : undefined}><Amount value={netWorth.netWorth} /></span>
+          <span className={refreshing ? 'num' : undefined}><Amount locale={locale} value={netWorth.netWorth} /></span>
           {refreshing && <CairnLoader size={14} variant="muted" />}
         </div>
 
@@ -124,7 +124,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             {fmtPct(netWorth.overallProfitLossPercentage)}
           </span>
           <span style={{ fontSize: 12, color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
-            <Amount value={netWorth.overallProfitLoss} signed />
+            <Amount locale={locale} value={netWorth.overallProfitLoss} signed />
           </span>
           <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>
             {isVi ? 'tổng thể' : 'overall'}
@@ -168,13 +168,13 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           {kpis.map((k, i) => (
             <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
               <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount value={k.v} /></div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount locale={locale} value={k.v} /></div>
             </div>
           ))}
           {rows.map((r) => (
             <div key={r.l} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{r.l}</div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount value={r.v} /></div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount locale={locale} value={r.v} /></div>
             </div>
           ))}
         </div>
@@ -229,7 +229,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
                     {seg.pct.toFixed(seg.pct < 10 ? 1 : 0)}%
                   </span>
                   <span data-testid={`allocation-value-${seg.type}`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
-                    <Amount value={seg.value} />
+                    <Amount locale={locale} value={seg.value} />
                   </span>
                 </div>
               ))}

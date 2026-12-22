@@ -62,12 +62,12 @@ describe('what today asks for', () => {
     show(stateFor({ unitVnd: 1000 }))
     expect(screen.getByText('Hôm nay, ngày 16')).toBeInTheDocument()
     // (30 + 1 - 16) x 1,000
-    expect(screen.getByText('₫ 15.000')).toBeInTheDocument()
+    expect(screen.getByText('15.000 ₫')).toBeInTheDocument()
   })
 
   it('scales with the month’s step', () => {
     show(stateFor({ unitVnd: 10000 }))
-    expect(screen.getByText('₫ 150.000')).toBeInTheDocument()
+    expect(screen.getByText('150.000 ₫')).toBeInTheDocument()
   })
 
   it('sets today aside, without the user naming the day', async () => {

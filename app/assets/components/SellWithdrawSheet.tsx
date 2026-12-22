@@ -514,7 +514,6 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                   border: `1.5px solid ${isOverMax ? 'var(--c-neg, #dc2626)' : 'var(--c-navy, #1e3a5f)'}`,
                   borderRadius: 10,
                 }}>
-                  <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                   <input
                     data-testid="sell-amount-input"
                     type="text"
@@ -524,6 +523,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                     placeholder="0"
                     style={{ flex: 1, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: isOverMax ? 'var(--c-neg, #dc2626)' : 'var(--c-ink)' }}
                   />
+                  <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                 </div>
                 <button
                   data-testid="sell-all-btn"
@@ -552,7 +552,6 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
               <div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{isVI ? 'Số tiền thực nhận' : "Amount you'll receive"}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy, #1e3a5f)', borderRadius: 10 }}>
-                  <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                   <input
                     data-testid="sell-received-input"
                     type="text"
@@ -562,6 +561,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                     placeholder="0"
                     style={{ flex: 1, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
                   />
+                  <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
                   {/* Bank: not the whole current value any more — the prefill is
@@ -683,7 +683,6 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             <div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{isVI ? 'Giá bán mỗi chỉ' : 'Sale price per chỉ'}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
-                <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                 <input
                   data-testid="sell-gold-price-input"
                   type="text"
@@ -693,6 +692,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                   placeholder="0"
                   style={{ flex: 1, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
                 />
+                <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                 <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>/chỉ</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>

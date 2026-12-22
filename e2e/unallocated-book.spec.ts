@@ -37,7 +37,7 @@ test.describe('Accumulating book in the Unallocated list', () => {
       // not two rows, and not just the anchor's 30M.
       const row = page.getByTestId('unallocated-row').filter({ hasText: 'E2E Unalloc Book' })
       await expect(row).toHaveCount(1)
-      await expect(row).toContainText(/5\d\.\dM/) // 50–59M (anchor-only would be 30.xM)
+      await expect(row).toContainText(/5\d(,\d)?\striệu/) // 50–59 triệu (anchor-only would be 30,x triệu)
     } finally {
       await api.deleteDepositGroup(anchor.transaction_id)
     }

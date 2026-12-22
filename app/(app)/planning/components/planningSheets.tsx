@@ -355,6 +355,7 @@ export function SimpleOverrideSheet({
   // collects + validates the amount, then hands it up.
   onSaved: (amount: number) => void | Promise<void>
 }) {
+  const locale = isVI ? 'vi' : 'en'
   const [value, setValue] = useState(String(defaultAmount))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -394,7 +395,7 @@ export function SimpleOverrideSheet({
             borderRadius: 6, color: 'var(--c-navy)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 500,
           }}
         >
-          {isVI ? 'Mặc định' : 'Default'}: {fmtCompact(defaultAmount)}
+          {isVI ? 'Mặc định' : 'Default'}: {fmtCompact(defaultAmount, locale)}
         </button>
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button onClick={onClose} style={{ flex: 1, padding: '10px 0', borderRadius: 10, border: '1px solid var(--c-line)', background: 'var(--c-card)', color: 'var(--c-ink)', fontSize: 14, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>

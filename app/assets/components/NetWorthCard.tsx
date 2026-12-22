@@ -86,7 +86,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
                 {pct.toFixed(pct < 10 ? 1 : 0)}%
               </span>
               <span data-testid={`allocation-value-${s.key}`} style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
-                {fmtCompact(s.value)}
+                {fmtCompact(s.value, locale)}
               </span>
             </div>
           )
@@ -192,7 +192,7 @@ export default function NetWorthCard({
           fontSize: 13, fontVariantNumeric: 'tabular-nums',
           color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)',
         }}>
-          {overallProfitLoss >= 0 ? '+' : ''}{fmtCompact(overallProfitLoss)}
+          {overallProfitLoss >= 0 ? '+' : ''}{fmtCompact(overallProfitLoss, locale)}
         </span>
         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('overall')}</span>
       </div>
@@ -243,14 +243,14 @@ export default function NetWorthCard({
               fontSize: 14, fontWeight: 600, marginTop: 2,
               fontVariantNumeric: 'tabular-nums',
             }}>
-              {fmtCompact(k.value)}
+              {fmtCompact(k.value, locale)}
             </div>
           </div>
         ))}
         {rows.map((r) => (
           <div key={r.label} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{r.label}</div>
-            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(r.value)}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(r.value, locale)}</div>
           </div>
         ))}
       </div>

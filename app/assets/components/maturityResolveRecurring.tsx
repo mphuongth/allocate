@@ -12,8 +12,9 @@ import { fieldLabel, MoneyField, MoneyInputCore } from './maturityResolveFields'
 
 export function RecurringRedepositSection({
   combineLink, pickedCand, setPickedSavingId, interest, setInterest,
-  principal, iNum, linkedAmt, redeposit, setRedeposit, setRedepositTouched, t,
+  principal, iNum, linkedAmt, redeposit, setRedeposit, setRedepositTouched, isVi, t,
 }: {
+  isVi: boolean
   combineLink: RecurringLinkResult | null
   pickedCand: { saving_id: string } | null
   setPickedSavingId: (v: string | null) => void
@@ -36,6 +37,7 @@ export function RecurringRedepositSection({
     redepositHint: (amt: string) => string
   }
 }) {
+  const locale = isVi ? 'vi' : 'en'
   return (
     <>
           {/* Which recurring to merge — shown when more than one is foldable, or
@@ -56,7 +58,7 @@ export function RecurringRedepositSection({
                         {sel && <Check size={11} color="#fff" strokeWidth={3} />}
                       </span>
                       <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600 }}>{c.name}</span>
-                      <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(c.amount_vnd)}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(c.amount_vnd, locale)}</span>
                     </button>
                   )
                 })}
@@ -93,7 +95,7 @@ export function RecurringRedepositSection({
             <MoneyInputCore testId="maturity-redeposit" value={redeposit}
               onChange={(v) => { setRedeposit(v); setRedepositTouched(true) }}
               style={{ borderColor: 'var(--c-navy)' }} />
-            <p style={{ margin: '7px 2px 0', fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.45 }}>{t.redepositHint(fmtCompact(principal + iNum + linkedAmt))}</p>
+            <p style={{ margin: '7px 2px 0', fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.45 }}>{t.redepositHint(fmtCompact(principal + iNum + linkedAmt, locale))}</p>
           </div>
     </>
   )

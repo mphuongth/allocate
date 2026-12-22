@@ -49,12 +49,12 @@ describe('planning: a premium due before it is saved up (#846)', () => {
       locale = 'vi'
       const { rerender, unmount } = render(<View {...props([member])} />)
       expect(screen.getByTestId('insurance-shortfall'))
-        .toHaveTextContent(/Phí bảo hiểm của Minh còn thiếu ₫\s?11\.000\.000, hạn đóng 22\/12\/2026/)
+        .toHaveTextContent(/Phí bảo hiểm của Minh còn thiếu 11\.000\.000\s?₫, hạn đóng 22\/12\/2026/)
 
       locale = 'en'
       rerender(<View {...props([member])} />)
       expect(screen.getByTestId('insurance-shortfall'))
-        .toHaveTextContent(/Minh.s insurance premium is ₫\s?11\.000\.000 short, due 22\/12\/2026/)
+        .toHaveTextContent(/Minh.s insurance premium is 11\.000\.000\s?₫ short, due 22\/12\/2026/)
       unmount()
     }
   })

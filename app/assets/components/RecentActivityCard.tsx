@@ -135,7 +135,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
             </div>
           </div>
           <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-            {sign}{fmtCompact(tx.amount_vnd)}
+            {sign}{fmtCompact(tx.amount_vnd, locale)}
           </span>
         </button>
       )

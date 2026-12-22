@@ -173,8 +173,8 @@ describe('usePlanningActions (#467 shared planning actions)', () => {
 
     // The toast names the book the money went into, not a generic "logged".
     it('depositToast names the book when the deposit went into one', () => {
-      expect(depositToast({ amount: 3_000_000, bookName: 'PVcomBank' }, true)).toBe('Đã gửi ₫ 3.000.000 vào PVcomBank')
-      expect(depositToast({ amount: 3_000_000, bookName: 'PVcomBank' }, false)).toBe('Deposited ₫ 3.000.000 into PVcomBank')
+      expect(depositToast({ amount: 3_000_000, bookName: 'PVcomBank' }, true)).toBe('Đã gửi 3.000.000\u00a0₫ vào PVcomBank')
+      expect(depositToast({ amount: 3_000_000, bookName: 'PVcomBank' }, false)).toBe('Deposited 3.000.000\u00a0₫ into PVcomBank')
       expect(depositToast({ amount: 3_000_000, bookName: null }, true)).toBe('Đã ghi nhận đóng góp')
       expect(depositToast(undefined, false)).toBe('Contribution logged')
     })

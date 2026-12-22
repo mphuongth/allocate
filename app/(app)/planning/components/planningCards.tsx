@@ -5,6 +5,7 @@
 // states, the collapsible BudgetSection wrapper, and the StackedBar. All are
 // prop-driven and layout-only — the view owns the data and passes it in.
 import { useState } from 'react'
+import { useLocale } from 'next-intl'
 import { Wallet, RefreshCw, Plus, ChevronUp, ChevronDown, Calendar } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { EditIcon } from './planningIcons'
@@ -120,7 +121,6 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
         <div style={{ fontSize: 11, color: 'var(--c-muted)', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 600 }}>
           {isVI ? 'Thu nhập tháng' : 'Monthly income'}
         </div>
-        {/* fmt() puts a breakable space after the ₫. */}
         <div style={{ fontSize: 'clamp(16px, 5.3vw, 20px)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2, whiteSpace: 'nowrap' }}>
           {fmt(amount)}
         </div>
@@ -158,6 +158,7 @@ export function AllocationSummaryCard({
   challengeSaved?: number
   isVI: boolean
 }) {
+  const locale = isVI ? 'vi' : 'en'
   const totalAllocated = totalGoals + totalFixed + totalInsurance + totalOther
   const remaining = planRemaining(salary, totalAllocated, challengeSaved)
   const pct = (v: number) => salary > 0 ? `${Math.round((v / salary) * 100)}%` : '—'
@@ -181,14 +182,14 @@ export function AllocationSummaryCard({
         {isVI ? 'Phân bổ tháng này' : "This month's allocation"}
       </div>
       <div style={{ fontSize: 26, fontWeight: 600, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.025em', marginTop: 4, whiteSpace: 'nowrap' }}>
-        {fmtCompact(totalAllocated)}
+        {fmtCompact(totalAllocated, locale)}
       </div>
       {/* Over budget, the share of income stops being the news — and rounding
           made 100.4% read "100%" beside the warning. Say how much over (#767). */}
       <div data-testid="planning-alloc-headline" style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
         {remaining < 0 ? (
           <span style={{ color: '#fca5a5' }}>
-            ⚠ {isVI ? 'Vượt ngân sách' : 'Over budget by'} {fmtCompact(-remaining)}
+            ⚠ {isVI ? 'Vượt ngân sách' : 'Over budget by'} {fmtCompact(-remaining, locale)}
           </span>
         ) : (
           <>{pct(totalAllocated)} {isVI ? 'thu nhập' : 'of income'}</>
@@ -206,7 +207,7 @@ export function AllocationSummaryCard({
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: r.color, flexShrink: 0 }} />
             <span style={{ flex: 1, fontSize: 12, color: 'rgba(255,255,255,0.75)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.l}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtCompact(r.v)}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtCompact(r.v, locale)}</span>
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', minWidth: 30, textAlign: 'right', flexShrink: 0, whiteSpace: 'nowrap' }}>{pct(r.v)}</span>
           </div>
         ))}
@@ -217,7 +218,7 @@ export function AllocationSummaryCard({
             {isVI ? 'Còn lại' : 'Remaining'}
           </span>
           <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: remaining >= 0 ? '#86efac' : '#fca5a5', whiteSpace: 'nowrap' }}>
-            {remaining >= 0 ? '+' : ''}{fmtCompact(remaining)}
+            {remaining >= 0 ? '+' : ''}{fmtCompact(remaining, locale)}
           </span>
         </div>
       </div>
@@ -227,7 +228,7 @@ export function AllocationSummaryCard({
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{isVI ? 'Đã góp tháng này' : 'Contributed this month'}</span>
             <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              {fmtCompact(contributedTotal)} <span style={{ color: 'rgba(255,255,255,0.45)' }}>/ {fmtCompact(totalGoals)}</span>
+              {fmtCompact(contributedTotal, locale)} <span style={{ color: 'rgba(255,255,255,0.45)' }}>/ {fmtCompact(totalGoals, locale)}</span>
             </span>
           </div>
           <div style={{ marginTop: 8, height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
@@ -263,6 +264,7 @@ export function BudgetSection({
   testId?: string
   action?: React.ReactNode
 }) {
+  const locale = useLocale()
   const [open, setOpen] = useState(defaultOpen)
   const toggle = () => setOpen((o) => !o)
   return (
@@ -294,7 +296,7 @@ export function BudgetSection({
                 collide with the action/chevron on the right. Compact like every
                 other total on the page; line items stay exact (#768). */}
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
-              <span data-testid="budget-section-total" style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--c-ink)' }}>{fmtCompact(total)}</span>
+              <span data-testid="budget-section-total" style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--c-ink)' }}>{fmtCompact(total, locale)}</span>
               {count && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>· {count}</span>}
             </div>
           </div>

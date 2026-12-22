@@ -458,7 +458,6 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
           border: `1.5px solid ${realized == null ? 'var(--c-neg)' : 'var(--c-line)'}`,
           borderRadius: 10, background: 'var(--c-card)',
         }}>
-          <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>₫</span>
           <input
             data-testid={`finish-input-${holding.key}`}
             type="text"
@@ -468,6 +467,7 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
             placeholder="0"
             style={{ flex: 1, border: 'none', outline: 'none', fontSize: 15, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
           />
+          <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>₫</span>
         </div>
       </label>
       {byUnit && realized != null && (

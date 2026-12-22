@@ -173,7 +173,7 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
                 <span style={{ fontSize: 10, fontWeight: 600, color: dotColor }}>{rowLabel}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtCompact(ins.amountSaved)} / {fmtCompact(ins.annualPremium)}
+                {fmtCompact(ins.amountSaved, locale)} / {fmtCompact(ins.annualPremium, locale)}
               </div>
             </div>
           </button>

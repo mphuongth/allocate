@@ -115,7 +115,7 @@ describe('DesktopNetWorthPanel', () => {
       allocationTotals: { ...allocationTotals, goldTotal: 9_200_000 } as unknown as AllocationTotals,
       goldUnits: 9.2,
     })
-    expect(screen.getByTestId('allocation-value-gold')).toHaveTextContent('9.2M ₫')
+    expect(screen.getByTestId('allocation-value-gold')).toHaveTextContent('9,2 triệu ₫')
     expect(screen.getByTestId('allocation-units-gold')).toHaveTextContent('9,2 chỉ')
   })
 })
@@ -141,7 +141,7 @@ describe('DesktopNetWorthPanel — money lent out', () => {
 // Below xl the column stacks full width (#806) and the compact figures sat in a
 // mostly empty card, each up to ±50,000 ₫ off. The panel is now a size
 // container: narrower than @md (28rem) it stays compact, wider it shows the
-// exact amount the goal cards use (₫ 945.412.345). jsdom has no layout, so both
+// exact amount the goal cards use (945.412.345 ₫). jsdom has no layout, so both
 // forms are in the DOM — this pins which one each width shows.
 describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => {
   const exact = {
@@ -170,24 +170,24 @@ describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => 
 
   it('pairs the net worth with its exact amount', () => {
     renderPanel({ data: exact })
-    pair('945.4M ₫', '₫ 945.412.345')
+    pair('945.4M ₫', '945.412.345 ₫')
   })
 
   it('pairs the overall profit or loss, sign first', () => {
     renderPanel({ data: exact })
-    pair('-8.4M ₫', '-₫ 8.412.345')
+    pair('-8.4M ₫', '-8.412.345 ₫')
   })
 
   it('pairs every KPI', () => {
     renderPanel({ data: exact })
-    pair('968.6M ₫', '₫ 968.600.123')
-    pair('14.8M ₫', '₫ 14.800.000')
+    pair('968.6M ₫', '968.600.123 ₫')
+    pair('14.8M ₫', '14.800.000 ₫')
   })
 
   it('pairs every allocation row', () => {
     renderPanel({ data: exact, allocationTotals: { fundTotal: 409_700_456, bankTotal: 487_600_789, goldTotal: 0, stockTotal: 0 } as unknown as AllocationTotals })
-    pair('409.7M ₫', '₫ 409.700.456')
-    expect(screen.getByTestId('allocation-value-bank')).toHaveTextContent('₫ 487.600.789')
+    pair('409.7M ₫', '409.700.456 ₫')
+    expect(screen.getByTestId('allocation-value-bank')).toHaveTextContent('487.600.789 ₫')
   })
 })
 

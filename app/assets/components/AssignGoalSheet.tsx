@@ -47,7 +47,8 @@ const TYPE_COLOR: Record<string, string> = {
 }
 
 export default function AssignGoalSheet({ open, onClose, onConfirm, item, desktop }: Props) {
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
   const [goals, setGoals] = useState<GoalOption[]>([])
   const [goalsLoading, setGoalsLoading] = useState(false)
   const [goalsError, setGoalsError] = useState(false)
@@ -152,7 +153,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)' }}>{item.name}</div>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.value)}</div>
+            <div style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.value, locale)}</div>
           </div>
           <ArrowRight size={14} color="var(--c-muted)" />
           <div style={{
@@ -214,7 +215,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
                       {isComplete
                         ? (isVI ? 'Đã hoàn thành' : 'Completed')
                         : remaining != null
-                          ? `${fmtCompact(remaining)} ${isVI ? 'còn lại' : 'remaining'}`
+                          ? `${fmtCompact(remaining, locale)} ${isVI ? 'còn lại' : 'remaining'}`
                           : fmt(g.currentValue)}
                     </div>
                   </div>

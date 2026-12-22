@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { TermHints } from '@/components/ui/TermHint'
+import { fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN, formatDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import { TYPE_META } from '@/features/funds/fundListModel'
@@ -82,7 +83,7 @@ export function BuyFundFields({
         {fundField.error}
         {selectedFund && !adding && (
           <div style={{ display: 'flex', gap: 12, margin: '5px 0 0', fontSize: 11, color: 'var(--c-muted)' }}>
-            <span>NAV <strong style={{ color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedFund.nav.toLocaleString('vi-VN')} ₫</strong></span>
+            <span>NAV <strong style={{ color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedFund.nav.toLocaleString('vi-VN')}{'\u00a0₫'}</strong></span>
             {selectedFund.fund_type && <span style={{ textTransform: 'capitalize', color: 'var(--c-muted-2, var(--c-muted))' }}>{isVI ? (TYPE_META[selectedFund.fund_type as FundType]?.labelVi ?? selectedFund.fund_type) : selectedFund.fund_type}</span>}
           </div>
         )}
@@ -371,7 +372,7 @@ export function BuyBankFields({
           }}>
             <span style={{ fontSize: 12, color: 'var(--c-pos)', fontWeight: 500 }}>{t('estInterestReceivable')}</span>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>
-              +{interest.toLocaleString('vi-VN')} ₫
+              +{fmt(interest)}
             </span>
           </div>
         )
@@ -490,7 +491,7 @@ export function BuyGoldFields({
         }}>
           <span style={{ fontSize: 12, color: 'var(--c-muted)', fontWeight: 500 }}>{t('total')}</span>
           <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-            {(Number(goldQty) * Number(goldPrice.replace(/[^0-9]/g, ''))).toLocaleString('vi-VN')} ₫
+            {fmt(Number(goldQty) * Number(goldPrice.replace(/[^0-9]/g, '')))}
           </span>
         </div>
       )}
@@ -577,7 +578,7 @@ export function SellForm({
                   >
                     {sellHoldings.map(h => (
                       <option key={h.key} value={h.key}>
-                        {h.name} · {Math.round(h.currentValue).toLocaleString('vi-VN')} ₫ · {h.source}
+                        {h.name} · {fmt(h.currentValue)} · {h.source}
                       </option>
                     ))}
                   </select>
@@ -596,8 +597,8 @@ export function SellForm({
                             that as available and the value beside it — offering a
                             figure you can't enter is what made the old cap
                             misleading. */}
-                        <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(sellMax).toLocaleString('vi-VN')} ₫</span></span>
-                        {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedHolding.currentValue).toLocaleString('vi-VN')} ₫</span></span>}
+                        <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{fmt(sellMax)}</span></span>
+                        {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{fmt(selectedHolding.currentValue)}</span></span>}
                         {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t(assetType === 'gold' ? 'chiShort' : 'unitsShort')}</span>}
                         {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                       </div>
@@ -613,7 +614,6 @@ export function SellForm({
                       <label htmlFor={amountField.id} style={labelStyle}>{assetType === 'bank' ? t('principalToWithdraw') : t('amountToSell')}</label>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${sellOverMax ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
-                          <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                           <input
                             {...amountField.input}
                             {...(sellOverMax ? over(amountField.id) : null)}
@@ -638,6 +638,7 @@ export function SellForm({
                             placeholder="0"
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: sellOverMax ? 'var(--c-neg)' : 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                           />
+                          <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                         </div>
                         <button type="button" onClick={() => {
                           setSellAmount(String(Math.round(sellMax)))
@@ -648,7 +649,7 @@ export function SellForm({
                       </div>
                       {sellOverMax ? (
                         <div id={`${amountField.id}-error`} style={{ fontSize: 11, color: 'var(--c-neg)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <X size={12} strokeWidth={2.5} /> {assetType === 'bank' ? t('exceedsPrincipal') : t('exceedsBalance')} · {t('max')} {Math.round(sellMax).toLocaleString('vi-VN')} ₫
+                          <X size={12} strokeWidth={2.5} /> {assetType === 'bank' ? t('exceedsPrincipal') : t('exceedsBalance')} · {t('max')} {fmt(sellMax)}
                         </div>
                       ) : amountField.error}
                     </div>
@@ -685,7 +686,6 @@ export function SellForm({
                       <div>
                         <label htmlFor={receivedField.id} style={labelStyle}>{t('amountReceived')}</label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
-                          <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                           <input
                             {...receivedField.input}
                             data-testid="sell-bank-received-input"
@@ -696,6 +696,7 @@ export function SellForm({
                             placeholder="0"
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                           />
+                          <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                         </div>
                         {receivedField.error}
                         <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
@@ -709,18 +710,18 @@ export function SellForm({
                       <div style={{ background: 'var(--c-card-2)', borderRadius: 12, overflow: 'hidden' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
                           <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('remainingAfter')}</span>
-                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{sellRemaining.toLocaleString('vi-VN')} ₫</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(sellRemaining)}</span>
                         </div>
                         {sellGainLoss != null && (
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: sellTax ? '1px solid var(--c-line)' : 'none' }}>
                             <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('estGainLoss')}</span>
-                            <span style={{ fontSize: 13, fontWeight: 600, color: sellGainLoss >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>{sellGainLoss >= 0 ? '+' : ''}{Math.round(sellGainLoss).toLocaleString('vi-VN')} ₫</span>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: sellGainLoss >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>{sellGainLoss >= 0 ? '+' : ''}{fmt(sellGainLoss)}</span>
                           </div>
                         )}
                         {sellTax != null && (
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
                             <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('incomeTax')}</span>
-                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>−{sellTax.toLocaleString('vi-VN')} ₫</span>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>−{fmt(sellTax)}</span>
                           </div>
                         )}
                       </div>
@@ -731,21 +732,21 @@ export function SellForm({
                       <div style={{ background: 'var(--c-card-2)', borderRadius: 12, overflow: 'hidden' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
                           <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('principalPortion')}{bankPctOfPrincipal < 0.999 && <span style={{ opacity: 0.7 }}> · {Math.round(bankPctOfPrincipal * 100)}%</span>}</span>
-                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{bankWithdrawPrincipal.toLocaleString('vi-VN')} ₫</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(bankWithdrawPrincipal)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
                           <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('amountReceived')}</span>
-                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{numReceived.toLocaleString('vi-VN')} ₫</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(numReceived)}</span>
                         </div>
                         {bankGain != null && (
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderBottom: '1px solid var(--c-line)' }}>
                             <span style={{ fontSize: 12, fontWeight: 600 }}>{t('gainLoss')}</span>
-                            <span style={{ fontSize: 15, fontWeight: 700, color: bankGain >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>{bankGain >= 0 ? '+' : '−'}{Math.abs(bankGain).toLocaleString('vi-VN')} ₫</span>
+                            <span style={{ fontSize: 15, fontWeight: 700, color: bankGain >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>{bankGain >= 0 ? '+' : '−'}{fmt(Math.abs(bankGain))}</span>
                           </div>
                         )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
                           <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('remainingPrincipal')}</span>
-                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{sellRemaining.toLocaleString('vi-VN')} ₫</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(sellRemaining)}</span>
                         </div>
                       </div>
                     )}
@@ -780,7 +781,6 @@ export function SellForm({
                     <div>
                       <label htmlFor={priceField.id} style={labelStyle}>{t('salePricePerChi')}</label>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
-                        <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                         <input
                           {...priceField.input}
                           type="text"
@@ -790,6 +790,7 @@ export function SellForm({
                           placeholder="0"
                           style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                         />
+                        <span style={{ fontSize: 14, color: 'var(--c-muted)' }}>₫</span>
                         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>/{t('chiShort')}</span>
                       </div>
                       {priceField.error}
@@ -801,18 +802,18 @@ export function SellForm({
                       <div style={{ background: 'var(--c-card-2)', borderRadius: 12, overflow: 'hidden' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
                           <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalReceived')}<span style={{ opacity: 0.7 }}> · {numGoldSellQty.toLocaleString('vi-VN')} {t('chiShort')} × {numGoldSellPrice.toLocaleString('vi-VN')}</span></span>
-                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{goldProceeds.toLocaleString('vi-VN')} ₫</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(goldProceeds)}</span>
                         </div>
                         {goldCost != null && (
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
                             <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('yourCost')}{goldBuyUnit != null && <span style={{ opacity: 0.7 }}> · {numGoldSellQty.toLocaleString('vi-VN')} {t('chiShort')} × {goldBuyUnit.toLocaleString('vi-VN')}</span>}</span>
-                            <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{goldCost.toLocaleString('vi-VN')} ₫</span>
+                            <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(goldCost)}</span>
                           </div>
                         )}
                         {goldProfit != null && (
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderBottom: '1px solid var(--c-line)' }}>
                             <span style={{ fontSize: 12, fontWeight: 600 }}>{t('profitLoss')}</span>
-                            <span style={{ fontSize: 15, fontWeight: 700, color: goldProfit >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>{goldProfit >= 0 ? '+' : '−'}{Math.abs(goldProfit).toLocaleString('vi-VN')} ₫</span>
+                            <span style={{ fontSize: 15, fontWeight: 700, color: goldProfit >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>{goldProfit >= 0 ? '+' : '−'}{fmt(Math.abs(goldProfit))}</span>
                           </div>
                         )}
                         {goldRemUnits != null && (

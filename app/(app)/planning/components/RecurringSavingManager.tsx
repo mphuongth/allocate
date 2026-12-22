@@ -56,7 +56,8 @@ interface Props {
 
 export default function RecurringSavingManager({ goals, onChange, onToast, variant = 'modal', editSavingId, viewedMonth }: Props) {
   const tc = useTranslations('common')
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
 
   const [items, setItems] = useState<Saving[]>([])
   const [loading, setLoading] = useState(true)
@@ -410,7 +411,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
           variant={variant}
           testIdPrefix="rs"
           title={isVI ? 'Xoá khoản định kỳ?' : 'Delete recurring saving?'}
-          description={`${confirmDelete.name} — ${fmtCompact(confirmDelete.amount_vnd)}`}
+          description={`${confirmDelete.name} — ${fmtCompact(confirmDelete.amount_vnd, locale)}`}
           cancelLabel={tc('cancel')}
           confirmLabel={isVI ? 'Xoá' : 'Delete'}
           deleting={deleting}

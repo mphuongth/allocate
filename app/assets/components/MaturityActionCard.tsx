@@ -53,6 +53,7 @@ export default function MaturityActionCard({
   onMergeCluster?: (anchorId: string) => void
   style?: React.CSSProperties
 }) {
+  const locale = isVi ? 'vi' : 'en'
   if (!items.length && !estimates.length) return null
 
   return (
@@ -99,7 +100,7 @@ export default function MaturityActionCard({
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, display: 'flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
-                  <span>{fmtCompact(inv.principal ?? inv.value)}</span>
+                  <span>{fmtCompact(inv.principal ?? inv.value, locale)}</span>
                   {pill && <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: pill.bg, color: pill.color }}>{pill.text}</span>}
                 </div>
                 {/* Renew or move is decided on today's 12-month rate (Settings

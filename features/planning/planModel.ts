@@ -202,12 +202,13 @@ export function savedPercent(saved: { goals: number; insurance: number; challeng
  * (#844), so the parts are named with their amounts.
  */
 export function savedPercentNote(saved: { goals: number; insurance: number; challenge: number }, isVI: boolean): string {
+  const locale = isVI ? 'vi' : 'en'
   const parts = [
     { l: isVI ? 'mục tiêu' : 'goals', v: saved.goals },
     { l: isVI ? 'bảo hiểm' : 'insurance', v: saved.insurance },
     { l: isVI ? 'thử thách tiết kiệm' : 'savings challenge', v: saved.challenge },
   ]
   const counted = parts.filter((p) => p.v > 0)
-  const list = (counted.length ? counted.map((p) => `${p.l} ${fmtCompact(p.v)}`) : parts.map((p) => p.l)).join(' + ')
+  const list = (counted.length ? counted.map((p) => `${p.l} ${fmtCompact(p.v, locale)}`) : parts.map((p) => p.l)).join(' + ')
   return isVI ? `Tỷ lệ tiết kiệm = (${list}) ÷ thu nhập` : `Savings rate = (${list}) ÷ income`
 }

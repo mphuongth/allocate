@@ -94,6 +94,7 @@ export function AffectsProgressControl({
   targetAmount: number | null
   withdrawnValue?: number
 }) {
+  const locale = isVi ? 'vi' : 'en'
   const t = isVi ? {
     label: 'Tính vào tiến độ mục tiêu',
     on: 'Khoản rút này sẽ làm giảm tiến độ của mục tiêu.',
@@ -160,7 +161,7 @@ export function AffectsProgressControl({
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fillPct}%`, background: fillPct >= 100 ? 'var(--c-pos)' : 'var(--c-navy)', borderRadius: 999, transition: 'width 320ms ease' }} />
           </div>
           {willDrop && (
-            <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 6 }}>−{fmtCompact(drop)} {t.offGoalValue}</div>
+            <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 6 }}>−{fmtCompact(drop, locale)} {t.offGoalValue}</div>
           )}
         </div>
       )}
@@ -192,10 +193,11 @@ export function OverdueBadge({ isVi, style }: { isVi: boolean; style?: CSSProper
 // rather than implying a transfer.
 
 export function ProgressCreditNote({ amount, isVi, style }: { amount: number; isVi: boolean; style?: CSSProperties }) {
+  const locale = isVi ? 'vi' : 'en'
   if (!(amount > 0)) return null
   const text = isVi
-    ? `Gồm ${fmtCompact(amount)} đã rút nhưng vẫn tính vào mục tiêu`
-    : `Includes ${fmtCompact(amount)} withdrawn that still counts toward this goal`
+    ? `Gồm ${fmtCompact(amount, locale)} đã rút nhưng vẫn tính vào mục tiêu`
+    : `Includes ${fmtCompact(amount, locale)} withdrawn that still counts toward this goal`
   return (
     <p data-testid="progress-credit-note" style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4, margin: 0, ...style }}>
       {text}
@@ -210,10 +212,11 @@ export function ProgressCreditNote({ amount, isVi, style }: { amount: number; is
 // reflects the already-withdrawn amount the progress bar still counts. Renders
 // nothing when the two axes agree.
 export function ProgressGatherNote({ amount, isVi, style }: { amount: number; isVi: boolean; style?: CSSProperties }) {
+  const locale = isVi ? 'vi' : 'en'
   if (!(amount > 0)) return null
   const text = isVi
-    ? `Tiến độ đã gồm ${fmtCompact(amount)} bạn đã rút; ước tính này tính trên tiền đang giữ nên vẫn còn thiếu.`
-    : `Progress counts ${fmtCompact(amount)} you withdrew; this estimate is based on what you still hold, so a gap remains.`
+    ? `Tiến độ đã gồm ${fmtCompact(amount, locale)} bạn đã rút; ước tính này tính trên tiền đang giữ nên vẫn còn thiếu.`
+    : `Progress counts ${fmtCompact(amount, locale)} you withdrew; this estimate is based on what you still hold, so a gap remains.`
   return (
     <p data-testid="progress-gather-note" style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4, margin: 0, ...style }}>
       {text}
@@ -286,6 +289,7 @@ export interface RenewalSummary { count: number; totalInterestVnd: number; compl
 // maturity date and time-left. Renders nothing for non-bank holdings or when
 // there's no info to show (issue #263). Shared so desktop + mobile stay in sync.
 export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
+  const locale = isVi ? 'vi' : 'en'
   if (inv.type !== 'bank') return null
   // An accumulating book shows the amount-weighted "Avg rate" + total accumulated
   // and its top-up history, instead of a single rate + time-left.
@@ -300,7 +304,7 @@ export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
     cells.push({ l: isVi ? 'Ngày đáo hạn' : 'Maturity', v: m.formatted })
     if (!acc) cells.push({ l: isVi ? 'Còn lại' : 'Time left', v: m.relative, tone: m.tone })
   }
-  if (acc) cells.push({ l: isVi ? 'Tổng tích luỹ' : 'Accumulated', v: fmtCompact(inv.principal ?? 0) })
+  if (acc) cells.push({ l: isVi ? 'Tổng tích luỹ' : 'Accumulated', v: fmtCompact(inv.principal ?? 0, locale) })
   if (!cells.length && !acc) return null
 
   return (
@@ -337,7 +341,7 @@ export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
                   )}
                 </span>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{fmtCompact(tr.amount)}</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{fmtCompact(tr.amount, locale)}</span>
                   {tr.rate != null && <span style={{ fontSize: 10, color: 'var(--c-muted)' }}>{tr.rate}%/{isVi ? 'năm' : 'yr'}</span>}
                 </span>
               </div>
@@ -493,11 +497,12 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
 // interest wasn't recorded the total is prefixed with ≥ rather than understated;
 // the interest clause is dropped entirely when nothing is recorded.
 export function RenewalSummaryLine({ summary, isVi }: { summary: RenewalSummary | null; isVi: boolean }) {
+  const locale = isVi ? 'vi' : 'en'
   if (!summary) return null
   const count = isVi ? `Đã tái tục ${summary.count} lần` : `Renewed ${summary.count}×`
   let interest = ''
   if (summary.totalInterestVnd > 0) {
-    const v = `${summary.complete ? '' : '≥ '}${fmtCompact(summary.totalInterestVnd)}`
+    const v = `${summary.complete ? '' : '≥ '}${fmtCompact(summary.totalInterestVnd, locale)}`
     interest = isVi ? ` · tổng lãi đã nhận ${v}` : ` · total interest ${v}`
   }
   return (

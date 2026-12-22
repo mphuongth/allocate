@@ -43,7 +43,7 @@ it('transactions-reachable', async () => {
   fireEvent.click(depositRow)
   let detail = within(await screen.findByRole('dialog', { name: 'detailTitle' }))
   expect(detail.getByText('Techcombank')).toBeInTheDocument()
-  expect(detail.getByText('₫ 10.000.000')).toBeInTheDocument()
+  expect(detail.getByText('10.000.000 ₫')).toBeInTheDocument()
   expect(detail.getByText('6%')).toBeInTheDocument()
   expect(screen.queryByTestId('tx-ledger')).not.toBeInTheDocument()
 

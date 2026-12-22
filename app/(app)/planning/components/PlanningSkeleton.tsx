@@ -22,6 +22,7 @@ const card: React.CSSProperties = {
  * each breakpoint gets its own skeleton). Issue #235.
  */
 export function DesktopPlanningSkeleton({ income, isVI }: Props) {
+  const locale = isVI ? 'vi' : 'en'
   return (
     <div data-testid="planning-skeleton" aria-hidden={income == null}>
       {/* Summary strip — Income / Outflow / Remaining / Saved % */}
@@ -33,7 +34,7 @@ export function DesktopPlanningSkeleton({ income, isVI }: Props) {
         {[0, 1, 2, 3].map((i) => i === 0 && income != null ? (
           <div key={i} style={{ background: 'var(--c-card)', padding: '14px 18px' }}>
             <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{isVI ? 'Thu nhập' : 'Income'}</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(income)}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(income, locale)}</div>
           </div>
         ) : (
           <div key={i} style={{ background: 'var(--c-card)', padding: '14px 18px' }}>

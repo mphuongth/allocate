@@ -152,7 +152,7 @@ describe('FinishGoalSheet', () => {
     await waitFor(() => expect(screen.getByTestId('finish-goal-confirm')).toBeEnabled())
     await user.click(screen.getByTestId('finish-goal-confirm'))
     await waitFor(() => expect(screen.getByTestId('finish-goal-success')).toBeInTheDocument())
-    expect(screen.getByText('₫ 18.400.000')).toBeInTheDocument()
+    expect(screen.getByText('18.400.000 ₫')).toBeInTheDocument()
   })
 
   it('does not let a stale success timer reach into the next goal', async () => {

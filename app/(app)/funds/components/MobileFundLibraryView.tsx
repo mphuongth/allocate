@@ -344,6 +344,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
   setDcaEditValue: (v: string) => void
   setDcaEditIsNew: (v: boolean) => void
 }) {
+  const locale = useLocale()
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const m = TYPE_META[fund.fund_type]
@@ -473,7 +474,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
                 className="hit-44"
                 style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 6, cursor: toggling ? 'not-allowed' : 'pointer', opacity: toggling ? 0.5 : 1, fontFamily: 'inherit' }}
               >
-                {fmtCompact(fund.dca_monthly_amount_vnd)}
+                {fmtCompact(fund.dca_monthly_amount_vnd, locale)}
               </button>
             ) : (
               <button

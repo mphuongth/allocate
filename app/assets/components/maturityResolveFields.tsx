@@ -174,6 +174,7 @@ export function HeldPoolSection({
   isVi: boolean
   t: { heldSectionTitle: string; heldSectionHint: string; heldUnholdHint: string }
 }) {
+  const locale = isVi ? 'vi' : 'en'
   return (
             <div data-testid="merge-held-pool" style={{ border: '1px solid var(--c-line)', borderRadius: 12, padding: '11px 13px', display: 'grid', gap: 9 }}>
               <div>
@@ -194,7 +195,7 @@ export function HeldPoolSection({
                         {sel && <Check size={11} color="#fff" strokeWidth={3} />}
                       </span>
                       <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name ?? (isVi ? 'Sổ chờ gộp' : 'Held deposit')}</span>
-                      <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(h.amount)}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(h.amount, locale)}</span>
                     </button>
                   )
                 })}

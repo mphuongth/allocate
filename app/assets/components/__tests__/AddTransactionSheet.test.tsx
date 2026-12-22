@@ -118,7 +118,7 @@ describe('AddTransactionSheet — the holding picker while loading, and its figu
     expect(screen.queryByText(/noHoldings/)).not.toBeInTheDocument()
 
     answer({ goals: [], unallocated: { funds: [], nonFunds: [{ transactionId: 't1', type: 'bank', amount: 12_000_000, currentValue: 12_360_986.301, interestRate: 6, units: null, notes: 'Techcombank' }] } })
-    expect(await screen.findByRole('option', { name: /12\.360\.986 ₫/ })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /12\.360\.986\s₫/ })).toBeInTheDocument()
     expect(screen.queryByText('loading')).not.toBeInTheDocument()
     expect(document.body.textContent).not.toContain('986,301')
     unmount()

@@ -200,9 +200,9 @@ describe('PortfolioReport — asset allocation', () => {
 
     const en = allocationLines(dataFor({ fund: 3_000_000, etf: 0, bank: 0, gold: 0, stock: 0, lent: 1_000_000, owed: 0 }), 'en')
     expect(en.lines).toEqual([
-      ['Fund', '75.0%', '₫ 3.000.000'],
-      ['Lent out', '25.0%', '₫ 1.000.000'],
-      ['Total', '100.0%', '₫ 4.000.000'],
+      ['Fund', '75.0%', '3.000.000\u00a0₫'],
+      ['Lent out', '25.0%', '1.000.000\u00a0₫'],
+      ['Total', '100.0%', '4.000.000\u00a0₫'],
     ])
   })
 })
@@ -247,15 +247,15 @@ describe('PortfolioReport — unallocated holdings', () => {
 
     // The fund, at a profit.
     expect(screen.getByText('VESAF')).toBeInTheDocument()
-    expect(screen.getByText('+₫ 200.000 (+20,00%)')).toBeInTheDocument()
+    expect(screen.getByText('+200.000 ₫ (+20,00%)')).toBeInTheDocument()
 
     // The deposit, at a loss, named by its note.
     expect(screen.getByText('Sổ VCB')).toBeInTheDocument()
-    expect(screen.getByText('₫ -200.000 (-20,00%)')).toBeInTheDocument()
+    expect(screen.getByText('-200.000 ₫ (-20,00%)')).toBeInTheDocument()
 
     // Each holding's own current value.
-    expect(screen.getAllByText('₫ 1.200.000').length).toBeGreaterThan(0)
-    expect(screen.getByText('₫ 800.000')).toBeInTheDocument()
+    expect(screen.getAllByText('1.200.000 ₫').length).toBeGreaterThan(0)
+    expect(screen.getByText('800.000 ₫')).toBeInTheDocument()
   })
 
   it('closes the section with the combined total and profit/loss', () => {
@@ -268,8 +268,8 @@ describe('PortfolioReport — unallocated holdings', () => {
     // Once under the asset allocation, once here.
     expect(screen.getAllByText('Tổng cộng')).toHaveLength(2)
     // 1.200.000 + 800.000 against 2.000.000 invested = flat.
-    expect(screen.getByText('₫ 2.000.000')).toBeInTheDocument()
-    expect(screen.getByText(/^\+₫ 0 \(\+?0[.,]00%\)$/)).toBeInTheDocument()
+    expect(screen.getByText('2.000.000 ₫')).toBeInTheDocument()
+    expect(screen.getByText(/^\+0 ₫ \(\+?0[.,]00%\)$/)).toBeInTheDocument()
   })
 
   it('names a note-less deposit rather than leaving the row blank', () => {
@@ -337,12 +337,12 @@ describe('PortfolioReport — what each goal holds', () => {
 
     expect(screen.getByText('E1VFVN30')).toBeInTheDocument()
     // Once in the asset-allocation total (the only fund), once on its own line.
-    expect(screen.getAllByText('₫ 30.000.000')).toHaveLength(2)
-    expect(screen.getByText('+₫ 5.000.000 (+20,00%)')).toBeInTheDocument()
+    expect(screen.getAllByText('30.000.000 ₫')).toHaveLength(2)
+    expect(screen.getByText('+5.000.000 ₫ (+20,00%)')).toBeInTheDocument()
 
     expect(screen.getByText('Sổ VCB 6 th.')).toBeInTheDocument()
-    expect(screen.getByText('₫ 51.000.000')).toBeInTheDocument()
-    expect(screen.getByText('+₫ 1.000.000 (+2,00%)')).toBeInTheDocument()
+    expect(screen.getByText('51.000.000 ₫')).toBeInTheDocument()
+    expect(screen.getByText('+1.000.000 ₫ (+2,00%)')).toBeInTheDocument()
   })
 
   it('pdf-holding-details', () => {
@@ -368,13 +368,13 @@ describe('PortfolioReport — what each goal holds', () => {
     render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
 
     // In a goal…
-    expect(screen.getByText('1.000 CCQ · NAV ₫ 30.000,00')).toBeInTheDocument()
+    expect(screen.getByText('1.000 CCQ · NAV 30.000,00 ₫')).toBeInTheDocument()
     expect(screen.getByText('Lãi suất 6%/năm · Đáo hạn 01/04/2027')).toBeInTheDocument()
     expect(screen.getByText('Lãi suất 5,75%/năm · Đáo hạn 01/02/2027')).toBeInTheDocument()
     expect(screen.getByText('Hạn')).toBeInTheDocument()
     expect(screen.getByText('06/2028')).toBeInTheDocument()
     // …and outside one.
-    expect(screen.getByText('12,5 CCQ · NAV ₫ 31.250,42')).toBeInTheDocument()
+    expect(screen.getByText('12,5 CCQ · NAV 31.250,42 ₫')).toBeInTheDocument()
     expect(screen.getByText('Lãi suất 4,75%/năm · Đáo hạn 31/03/2027')).toBeInTheDocument()
 
     // The app's own names, in the allocation and for a holding with no note.
@@ -387,7 +387,7 @@ describe('PortfolioReport — what each goal holds', () => {
     cleanup()
 
     render(React.createElement(PortfolioReport, { data, locale: 'en' }))
-    expect(screen.getByText('1.000 units · NAV ₫ 30.000,00')).toBeInTheDocument()
+    expect(screen.getByText('1.000 units · NAV 30.000,00 ₫')).toBeInTheDocument()
     expect(screen.getByText('Interest 4.75%/year · Matures 31/03/2027')).toBeInTheDocument()
     expect(screen.getAllByText('Bank')).toHaveLength(2)
   })
@@ -398,7 +398,7 @@ describe('PortfolioReport — what each goal holds', () => {
     render(React.createElement(PortfolioReport, { data: { ...mockData, goals: [goal] }, locale: 'vi' }))
 
     expect(screen.getByText('Tiết kiệm định kỳ')).toBeInTheDocument()
-    expect(screen.getByText('₫ 9.000.000')).toBeInTheDocument()
+    expect(screen.getByText('9.000.000 ₫')).toBeInTheDocument()
   })
 
   it('prints what was spent for the goal, and a value that reconciles with the % complete', () => {
@@ -416,10 +416,10 @@ describe('PortfolioReport — what each goal holds', () => {
     render(React.createElement(PortfolioReport, { data: { ...mockData, goals: [goal] }, locale: 'vi' }))
 
     expect(screen.getByText('Đã chi cho mục tiêu')).toBeInTheDocument()
-    expect(screen.getByText('₫ 31.200.000')).toBeInTheDocument()
+    expect(screen.getByText('31.200.000 ₫')).toBeInTheDocument()
     expect(screen.getByText('Giá trị tính tiến độ')).toBeInTheDocument()
-    expect(screen.getByText('₫ 122.100.000')).toBeInTheDocument()
-    expect(screen.getByText('₫ 200.000.000 — 61,0% hoàn thành')).toBeInTheDocument()
+    expect(screen.getByText('122.100.000 ₫')).toBeInTheDocument()
+    expect(screen.getByText('200.000.000 ₫ — 61,0% hoàn thành')).toBeInTheDocument()
   })
 
   it('prints no spent line when nothing was spent for the goal', () => {
@@ -451,9 +451,9 @@ describe('PortfolioReport — liabilities', () => {
   it('prints what is owed and the net worth after it', () => {
     render(React.createElement(PortfolioReport, { data: withDebt, locale: 'vi' }))
     expect(screen.getByText('Nợ')).toBeInTheDocument()
-    expect(screen.getByText('₫ 22.000.000')).toBeInTheDocument()
+    expect(screen.getByText('22.000.000 ₫')).toBeInTheDocument()
     expect(screen.getByText('Tài sản ròng')).toBeInTheDocument()
-    expect(screen.getByText('₫ 478.000.000')).toBeInTheDocument()
+    expect(screen.getByText('478.000.000 ₫')).toBeInTheDocument()
   })
 
   it('labels them in English', () => {
@@ -501,14 +501,14 @@ describe('PortfolioReport — debts and loans', () => {
     render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
     expect(textAfter('Khoản nợ', 16)).toEqual([
       'Tên', 'Kỳ hạn', 'Đã trả', 'Còn nợ',
-      'Vay mua xe', '36 tháng', '₫ 108.000.000', '₫ 210.000.000',
-      'Mua điện thoại', '12 tháng', '₫ 24.000.000', '₫ 0',
+      'Vay mua xe', '36 tháng', '108.000.000 ₫', '210.000.000 ₫',
+      'Mua điện thoại', '12 tháng', '24.000.000 ₫', '0 ₫',
       // The total is the debt taken off net worth in the overview.
-      'Tổng cộng', '', '₫ 132.000.000', '₫ 210.000.000',
+      'Tổng cộng', '', '132.000.000 ₫', '210.000.000 ₫',
     ])
     expect(textAfter('Cho vay', 8)).toEqual([
       'Tên', 'Kỳ hạn', 'Đã nhận', 'Còn phải thu',
-      'Nam', '6 tháng', '₫ 26.000.000', '₫ 26.000.000',
+      'Nam', '6 tháng', '26.000.000 ₫', '26.000.000 ₫',
     ])
     // The overview counts principal only, so the difference is explained.
     expect(screen.getByText(/gồm cả lãi/)).toBeInTheDocument()
@@ -516,7 +516,7 @@ describe('PortfolioReport — debts and loans', () => {
 
     render(React.createElement(PortfolioReport, { data, locale: 'en' }))
     expect(textAfter('Debts', 8)).toEqual([
-      'Name', 'Term', 'Paid', 'Owed', 'Vay mua xe', '36 months', '₫ 108.000.000', '₫ 210.000.000',
+      'Name', 'Term', 'Paid', 'Owed', 'Vay mua xe', '36 months', '108.000.000 ₫', '210.000.000 ₫',
     ])
     expect(textAfter('Money lent', 4)).toEqual(['Name', 'Term', 'Received', 'Still to receive'])
     cleanup()
@@ -541,10 +541,10 @@ describe('PortfolioReport — transactions', () => {
     const at = texts().indexOf('Lịch sử giao dịch') + 1
     expect(texts().slice(at, at + 20)).toEqual([
       'Ngày', 'Loại', 'Tên khoản', 'Số tiền',
-      '20/12/2026', 'Đầu tư · Quỹ đầu tư', 'VESAF', '+₫ 5.000.000',
-      '01/12/2026', 'Rút tiền · Ngân hàng', 'Sổ ACB', '−₫ 2.000.000',
-      '30/11/2026', 'Chờ gộp · Ngân hàng', 'Ngân hàng', '₫ 3.000.000',
-      '01/11/2026', 'Rút tiền', '—', '−₫ 1.000.000',
+      '20/12/2026', 'Đầu tư · Quỹ đầu tư', 'VESAF', '+5.000.000 ₫',
+      '01/12/2026', 'Rút tiền · Ngân hàng', 'Sổ ACB', '−2.000.000 ₫',
+      '30/11/2026', 'Chờ gộp · Ngân hàng', 'Ngân hàng', '3.000.000 ₫',
+      '01/11/2026', 'Rút tiền', '—', '−1.000.000 ₫',
     ])
     expect(screen.queryByText(/gần nhất/)).not.toBeInTheDocument()
   })
@@ -573,7 +573,7 @@ describe('PortfolioReport — money lent out', () => {
     render(React.createElement(PortfolioReport, { data: withLoan, locale: 'vi' }))
     // In the overview, and as a row of the asset allocation.
     expect(screen.getAllByText('Đang cho vay')).toHaveLength(2)
-    expect(screen.getAllByText('₫ 90.000.000')).toHaveLength(2)
+    expect(screen.getAllByText('90.000.000 ₫')).toHaveLength(2)
   })
 
   it('labels it in English', () => {

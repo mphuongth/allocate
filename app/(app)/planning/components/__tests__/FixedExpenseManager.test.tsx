@@ -18,8 +18,8 @@ vi.mock('next-intl', () => ({
 }))
 
 vi.mock('@/lib/formatters', () => ({
-  fmt: (n: number) => `₫ ${n}`,
-  fmtCompact: (n: number) => `₫ ${n}`,
+  fmt: (n: number) => `${n} ₫`,
+  fmtCompact: (n: number) => `${n} ₫`,
 }))
 
 const expenses = [

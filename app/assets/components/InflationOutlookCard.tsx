@@ -37,7 +37,7 @@ const fmtRate = (n: number) => `${n}%`
 const fmtSignedRate = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
 
 // The same for money: a gain must not be able to read as a loss at a glance.
-const fmtSignedMoney = (n: number) => `${n >= 0 ? '+' : ''}${fmtCompact(n)}`
+const fmtSignedMoney = (n: number, locale: string) => `${n >= 0 ? '+' : ''}${fmtCompact(n, locale)}`
 
 const MUTED: CSSProperties = { fontSize: 12, color: 'var(--c-muted)' }
 const RULE: CSSProperties = { marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--c-line)' }
@@ -51,27 +51,28 @@ function DeadlineBody({ outlook, targetAmount, currentValue, targetDate, isVi }:
   targetDate: string
   isVi: boolean
 }) {
+  const locale = isVi ? 'vi' : 'en'
   const when = formatYm(targetDate, isVi)
   return (
     <>
       {/* Direction 1 — what the same basket costs at the deadline. */}
       <div data-testid="inflation-target-future" style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--c-ink)', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
-        {fmtCompact(outlook.targetInFutureMoney)}
+        {fmtCompact(outlook.targetInFutureMoney, locale)}
         <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-muted)', marginLeft: 6, letterSpacing: 0 }}>
           {isVi ? `vào ${when}` : `by ${when}`}
         </span>
       </div>
       <div style={{ ...MUTED, marginTop: 4 }}>
         {isVi
-          ? `để mua được thứ ${fmtCompact(targetAmount)} mua được hôm nay`
-          : `to buy what ${fmtCompact(targetAmount)} buys today`}
+          ? `để mua được thứ ${fmtCompact(targetAmount, locale)} mua được hôm nay`
+          : `to buy what ${fmtCompact(targetAmount, locale)} buys today`}
       </div>
 
       {/* Direction 2 — what the balance already saved is worth against it. */}
       <div data-testid="inflation-savings-today" style={{ ...MUTED, ...RULE }}>
         {isVi
-          ? `${fmtCompact(currentValue)} hôm nay, nếu để yên, khi đó chỉ còn tương đương ${fmtCompact(outlook.savingsInTodayMoney)}`
-          : `${fmtCompact(currentValue)} today, left idle, is worth ${fmtCompact(outlook.savingsInTodayMoney)} against that horizon`}
+          ? `${fmtCompact(currentValue, locale)} hôm nay, nếu để yên, khi đó chỉ còn tương đương ${fmtCompact(outlook.savingsInTodayMoney, locale)}`
+          : `${fmtCompact(currentValue, locale)} today, left idle, is worth ${fmtCompact(outlook.savingsInTodayMoney, locale)} against that horizon`}
       </div>
 
       {/* The shortfall, said in both currencies of the day. Absent once the goal
@@ -79,11 +80,11 @@ function DeadlineBody({ outlook, targetAmount, currentValue, targetDate, isVi }:
       {outlook.gapInFutureMoney > 0 && (
         <div data-testid="inflation-gap-future" style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-warn)', marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
           {isVi ? 'Thiếu ' : 'Shortfall '}
-          {fmtCompact(outlook.gapInFutureMoney)}
+          {fmtCompact(outlook.gapInFutureMoney, locale)}
           <span style={{ fontWeight: 500, color: 'var(--c-muted)' }}>
             {isVi
-              ? ` theo giá ${when} · ${fmtCompact(outlook.gapInTodayMoney)} theo giá hôm nay`
-              : ` in ${when} money · ${fmtCompact(outlook.gapInTodayMoney)} in today's`}
+              ? ` theo giá ${when} · ${fmtCompact(outlook.gapInTodayMoney, locale)} theo giá hôm nay`
+              : ` in ${when} money · ${fmtCompact(outlook.gapInTodayMoney, locale)} in today's`}
           </span>
         </div>
       )}
@@ -105,7 +106,7 @@ function DeadlineBody({ outlook, targetAmount, currentValue, targetDate, isVi }:
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {fmtRate(s.ratePct)} · {fmtCompact(s.targetInFutureMoney)}
+            {fmtRate(s.ratePct)} · {fmtCompact(s.targetInFutureMoney, locale)}
           </div>
         ))}
       </div>
@@ -119,6 +120,7 @@ function DeadlineBody({ outlook, targetAmount, currentValue, targetDate, isVi }:
 // ahead. Shown wherever the card appears, because it is a per-year figure that
 // owes nothing to any horizon.
 function RealReturnLine({ realReturn: rr, isVi }: { realReturn: RealReturn; isVi: boolean }) {
+  const locale = isVi ? 'vi' : 'en'
   const up = rr.perYear >= 0
   const ink = up ? 'var(--c-pos)' : 'var(--c-neg)'
   return (
@@ -137,14 +139,14 @@ function RealReturnLine({ realReturn: rr, isVi }: { realReturn: RealReturn; isVi
         </span>
         {isVi ? 'thực ' : 'real '}{fmtSignedRate(rr.realRatePct)}
         <span style={{ fontWeight: 500 }}>
-          {isVi ? ` ≈ ${fmtSignedMoney(rr.perYear)}/năm` : ` ≈ ${fmtSignedMoney(rr.perYear)}/yr`}
+          {` ≈ ${fmtSignedMoney(rr.perYear, locale)}/${isVi ? 'năm' : 'yr'}`}
         </span>
       </div>
       {rr.unratedValue > 0 && (
         <div data-testid="inflation-real-return-scope" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
           {isVi
-            ? `Tính trên ${fmtCompact(rr.ratedValue)} có lãi suất — ${fmtCompact(rr.unratedValue)} còn lại chưa có lợi suất công bố để tính.`
-            : `Over the ${fmtCompact(rr.ratedValue)} that states a rate — the other ${fmtCompact(rr.unratedValue)} quotes no forward yield.`}
+            ? `Tính trên ${fmtCompact(rr.ratedValue, locale)} có lãi suất — ${fmtCompact(rr.unratedValue, locale)} còn lại chưa có lợi suất công bố để tính.`
+            : `Over the ${fmtCompact(rr.ratedValue, locale)} that states a rate — the other ${fmtCompact(rr.unratedValue, locale)} quotes no forward yield.`}
         </div>
       )}
     </>
@@ -161,12 +163,13 @@ function LadderBody({ ladder, targetAmount, isVi, earns }: {
   // false for money in a term deposit, so the two must never both appear.
   earns: boolean
 }) {
+  const locale = isVi ? 'vi' : 'en'
   return (
     <>
       <div style={MUTED}>
         {isVi
-          ? `${fmtCompact(targetAmount)} hôm nay sẽ tốn`
-          : `${fmtCompact(targetAmount)} today will cost`}
+          ? `${fmtCompact(targetAmount, locale)} hôm nay sẽ tốn`
+          : `${fmtCompact(targetAmount, locale)} today will cost`}
       </div>
 
       <div style={{ display: 'grid', gap: 1, marginTop: 8, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
@@ -180,7 +183,7 @@ function LadderBody({ ladder, targetAmount, isVi, earns }: {
               {isVi ? `sau ${s.years} năm` : `in ${s.years} ${s.years === 1 ? 'year' : 'years'}`}
             </span>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>
-              {fmtCompact(s.targetInFutureMoney)}
+              {fmtCompact(s.targetInFutureMoney, locale)}
             </span>
           </div>
         ))}
@@ -191,7 +194,7 @@ function LadderBody({ ladder, targetAmount, isVi, earns }: {
       {!earns && ladder.yearOneLoss > 0 && (
         <div data-testid="inflation-year-loss" style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-warn)', marginTop: 10, fontVariantNumeric: 'tabular-nums' }}>
           {isVi ? 'Mỗi năm đứng yên mất ' : 'Standing still costs '}
-          {fmtCompact(ladder.yearOneLoss)}
+          {fmtCompact(ladder.yearOneLoss, locale)}
           <span style={{ fontWeight: 500, color: 'var(--c-muted)' }}>
             {isVi ? ' sức mua' : ' of purchasing power a year'}
           </span>

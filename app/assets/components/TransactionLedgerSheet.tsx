@@ -515,7 +515,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const held = k === 'held' || k === 'consumed'
     return (
       <span className="tabular" style={{ fontSize: 13, fontWeight: 600, color: neg ? 'var(--c-neg)' : held ? 'var(--c-muted)' : 'var(--c-ink)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-        {neg ? '−' : ''}{fmtCompact(tx.amount_vnd)}
+        {neg ? '−' : ''}{fmtCompact(tx.amount_vnd, locale)}
       </span>
     )
   }
@@ -918,7 +918,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         {confirmTx && (
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.5 }}>
-              {dirMeta(confirmTx).label} · {txPrimaryName(confirmTx, assetLabelOf(confirmTx.asset_type))} — <span className="tabular">{fmtCompact(confirmTx.amount_vnd)}</span>
+              {dirMeta(confirmTx).label} · {txPrimaryName(confirmTx, assetLabelOf(confirmTx.asset_type))} — <span className="tabular">{fmtCompact(confirmTx.amount_vnd, locale)}</span>
             </div>
             {unlinkedByDelete.length > 0 && (
               <div

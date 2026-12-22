@@ -49,7 +49,8 @@ interface Props {
 export default function FixedExpenseManager({ onChange, onToast, variant = 'modal' }: Props) {
   const t = useTranslations('expenses')
   const tc = useTranslations('common')
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
 
   const [items, setItems] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
@@ -306,7 +307,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
           variant={variant}
           testIdPrefix="fe"
           title={t('deleteModal')}
-          description={`${confirmDelete.expense_name} — ${fmtCompact(confirmDelete.amount_vnd)}`}
+          description={`${confirmDelete.expense_name} — ${fmtCompact(confirmDelete.amount_vnd, locale)}`}
           cancelLabel={tc('cancel')}
           confirmLabel={isVI ? 'Xoá' : 'Delete'}
           deleting={deleting}

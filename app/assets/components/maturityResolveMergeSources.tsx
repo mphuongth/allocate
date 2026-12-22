@@ -16,8 +16,9 @@ export function MergeSourcesSection({
   mergeableOrdered, classOf, isSelected, toggleSource, overrideSource, blockReasonText,
   isOverridden, mergeRecv, setReceived, mergeTotal, onMergeTotalChange, isMultiSource,
   windowDays, setWindowDays, selectedSources, mergeReceivedTotal,
-  mergeSourceCount, mergeBankCount, t,
+  mergeSourceCount, mergeBankCount, isVi, t,
 }: {
+  isVi: boolean
   mergeableOrdered: InvRow[]
   classOf: Map<string, MergeClassification>
   isSelected: (id: string) => boolean
@@ -43,6 +44,7 @@ export function MergeSourcesSection({
     provenance: (n: number, m: number) => string
   }
 }) {
+  const locale = isVi ? 'vi' : 'en'
   return (
             <div style={{ border: '1px solid var(--c-line)', borderRadius: 12, padding: '11px 13px', display: 'grid', gap: 9 }}>
               <div>
@@ -90,7 +92,7 @@ export function MergeSourcesSection({
                               style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-warn)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, padding: 0 }}>
                               {t.mergeEarly}
                             </button>
-                          : <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(s.value ?? s.principal ?? 0)}</span>}
+                          : <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(s.value ?? s.principal ?? 0, locale)}</span>}
                       </div>
                     )
                   }
@@ -106,7 +108,7 @@ export function MergeSourcesSection({
                         {/* Mark a source folded in past its window so the early-settlement
                             risk stays visible after the override. */}
                         {isOverridden(s.id) && <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--c-warn)', flexShrink: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{t.mergeEarly}</span>}
-                        <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(s.value ?? s.principal ?? 0)}</span>
+                        <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(s.value ?? s.principal ?? 0, locale)}</span>
                       </button>
                       {sel && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 28 }}>

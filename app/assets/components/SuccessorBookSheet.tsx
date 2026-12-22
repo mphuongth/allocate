@@ -51,6 +51,7 @@ export default function SuccessorBookSheet({
   onClose: () => void
   onDone: () => void
 }) {
+  const locale = isVi ? 'vi' : 'en'
   const [amount, setAmount] = useState('')
   const [rate, setRate] = useState('')
   const [date, setDate] = useState('')
@@ -146,8 +147,8 @@ export default function SuccessorBookSheet({
           <div id={TITLE_ID} style={{ fontSize: 15, fontWeight: 700 }}>{isVi ? 'Mở sổ kế nhiệm' : 'Open successor book'}</div>
           <p style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>
             {isVi
-              ? `${target.bookName} không nhận nạp thêm nữa. Khoản ${fmtCompact(target.amount)} này sẽ vào sổ mới, và sổ cũ được ghi nhận sẽ gộp vào đây khi đáo hạn.`
-              : `${target.bookName} takes no more top-ups. This ${fmtCompact(target.amount)} opens the new book, and the old one is recorded as merging into it at maturity.`}
+              ? `${target.bookName} không nhận nạp thêm nữa. Khoản ${fmtCompact(target.amount, locale)} này sẽ vào sổ mới, và sổ cũ được ghi nhận sẽ gộp vào đây khi đáo hạn.`
+              : `${target.bookName} takes no more top-ups. This ${fmtCompact(target.amount, locale)} opens the new book, and the old one is recorded as merging into it at maturity.`}
           </p>
         </div>
         <div>

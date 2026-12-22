@@ -65,7 +65,7 @@ describe('insurance: only recorded money is saved money (#845)', () => {
     await openDetail()
 
     expect(await screen.findByText('Chưa có giao dịch')).toBeInTheDocument()
-    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy₫\s?0Tiến độ0\.0%/)
+    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy0\s?₫Tiến độ0\.0%/)
   })
 
   it('counts a recorded amount, and nothing on top of it', async () => {
@@ -75,8 +75,8 @@ describe('insurance: only recorded money is saved money (#845)', () => {
     }]
     await openDetail()
 
-    expect(await screen.findByTestId('insurance-history-total')).toHaveTextContent(/₫\s?500\.000/)
-    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy₫\s?500\.000Tiến độ/)
+    expect(await screen.findByTestId('insurance-history-total')).toHaveTextContent(/500\.000\s?₫/)
+    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy500\.000\s?₫Tiến độ/)
   })
 
   it('leaves money recorded before "paid" was pressed that day in the paid cycle (#907)', async () => {
@@ -92,7 +92,7 @@ describe('insurance: only recorded money is saved money (#845)', () => {
     ]
     await openDetail()
 
-    expect(await screen.findByTestId('insurance-history-total')).toHaveTextContent(/₫\s?300\.000/)
-    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy₫\s?300\.000Tiến độ/)
+    expect(await screen.findByTestId('insurance-history-total')).toHaveTextContent(/300\.000\s?₫/)
+    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy300\.000\s?₫Tiến độ/)
   })
 })

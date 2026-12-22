@@ -11,8 +11,9 @@ import { fieldLabel, moneyInput, dateInput } from './maturityResolveFields'
 
 export function CombineNewCycleSection({
   term, setTerm, rate, setRate, newMaturity, newMaturityFmt, baseDate, setMaturityOverride,
-  dateTouched, maturityValid, linkedAmt, pickedCand, markFulfilled, setMarkFulfilled, newPrincipal, t,
+  dateTouched, maturityValid, linkedAmt, pickedCand, markFulfilled, setMarkFulfilled, newPrincipal, isVi, t,
 }: {
+  isVi: boolean
   term: string
   setTerm: (v: string) => void
   rate: string
@@ -34,6 +35,7 @@ export function CombineNewCycleSection({
     markDeposited: (amt: string) => string; newCycle: string
   }
 }) {
+  const locale = isVi ? 'vi' : 'en'
   return (
     <>
           {/* New term + rate */}
@@ -73,7 +75,7 @@ export function CombineNewCycleSection({
           {linkedAmt > 0 && pickedCand && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '10px 12px', background: 'var(--c-pos-tint)', borderRadius: 10, fontSize: 12.5, color: 'var(--c-ink)', lineHeight: 1.4, cursor: 'pointer' }}>
               <input data-testid="maturity-mark-fulfilled" type="checkbox" checked={markFulfilled} onChange={(e) => setMarkFulfilled(e.target.checked)} style={{ accentColor: 'var(--c-pos)', width: 16, height: 16, flexShrink: 0 }} />
-              <span>{t.markDeposited(fmtCompact(linkedAmt))}</span>
+              <span>{t.markDeposited(fmtCompact(linkedAmt, locale))}</span>
             </label>
           )}
 
