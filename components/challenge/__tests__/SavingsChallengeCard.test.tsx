@@ -35,14 +35,15 @@ function stateFor({
   error = false,
   actions = {} as Partial<SavingsChallengeState>,
   now = NOW,
+  startedAt = undefined as string | undefined,
 } = {}): SavingsChallengeState {
   return {
     challenge: unitVnd === null || !confirmed
       ? null
-      : { challenge_id: 'c-1', year, month, unit_vnd: unitVnd },
+      : { challenge_id: 'c-1', year, month, unit_vnd: unitVnd, created_at: startedAt },
     unitVnd,
     days,
-    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, now }),
+    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, now, startedAt }),
     loading,
     error,
     busy: false,
@@ -94,10 +95,10 @@ describe('before a step is picked', () => {
   })
 
   it('prices each step against THIS month, per month', () => {
-    show(stateFor({ unitVnd: null }))
-    // September has 30 days, so a step is worth 465 of itself over the month.
-    // The figure is a MONTHLY total — on its own it reads just as easily as a
-    // daily amount, and the two differ by two orders of magnitude.
+    show(stateFor({ unitVnd: null, now: new Date('2026-09-01T00:30:00Z') }))
+    // Picked on the 1st, September's 30 days make a step worth 465 of itself over
+    // the month. The figure is a MONTHLY total — on its own it reads just as easily
+    // as a daily amount, and the two differ by two orders of magnitude.
     expect(stepButton(1000)).toHaveAccessibleName('Mức ₫ 1.000 — ₫ 465.000 cả tháng')
     expect(stepButton(10000)).toHaveAccessibleName('Mức ₫ 10.000 — ₫ 4.650.000 cả tháng')
     // ...and the cell itself carries the total, compactly, so the comparison is
@@ -106,6 +107,12 @@ describe('before a step is picked', () => {
     // That the total follows the calendar (31 days is 496 steps, not 465) is a
     // question for challengeTotalVnd, not for this card: the picker only ever
     // renders for the business month, so there is no second month to show it.
+  })
+
+  it('prices a step picked mid-month from today on', () => {
+    show(stateFor({ unitVnd: null }))
+    expect(stepButton(1000)).toHaveAccessibleName('Mức ₫ 1.000 — ₫ 120.000 từ ngày 16')
+    expect(stepButton(1000)).toHaveTextContent('từ ngày 16')
   })
 
   it('says per-month on the running step’s own line too', () => {
@@ -182,9 +189,19 @@ describe('the running total', () => {
   })
 
   it('measures the shortfall against the days so far, not the whole month', () => {
-    // Due through the 16th is 360,000; two days ticked is 59,000.
+    // Days 1–15 ask for 345,000; two days ticked is 59,000.
     show(stateFor({ unitVnd: 1000, days: [1, 2] }))
-    expect(screen.getByText(/Đang thiếu ₫ 301\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/Đang thiếu ₫ 286\.000/)).toBeInTheDocument()
+  })
+
+  it('challenge-starts-from-join-day', () => {
+    show(stateFor({ unitVnd: 1000, startedAt: NOW.toISOString() }))
+    expect(screen.queryByText(/Đang thiếu/)).not.toBeInTheDocument()
+    expect(screen.getByText('Đang theo kịp nhịp')).toBeInTheDocument()
+    // The goal is the fifteen days left, not a month that was half over.
+    expect(screen.getByText('trên ₫ 120.000 · 0/15 ngày')).toBeInTheDocument()
+    expect(screen.getByText('Mức ₫ 1.000 · từ ngày 16')).toBeInTheDocument()
+    expect(screen.getByText(/trước ngày 16 không bị tính là thiếu/)).toBeInTheDocument()
   })
 
   it('says so when nothing is owed', () => {

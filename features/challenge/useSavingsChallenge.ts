@@ -37,6 +37,8 @@ type ChallengeRow = {
   year: number
   month: number
   unit_vnd: number
+  /** When the month was started: days before it are not owed (#848). */
+  created_at?: string
 }
 
 export type SavingsChallengeState = {
@@ -283,12 +285,14 @@ export function useSavingsChallenge(
   }, [challenge, days, fail])
 
   const unitVnd = challenge?.unit_vnd ?? pendingUnitVnd
+  // A start still in flight began now, as the row about to come back will say.
+  const startedAt = challenge ? challenge.created_at : pendingUnitVnd === null ? null : new Date().toISOString()
 
   return {
     challenge,
     unitVnd,
     days,
-    view: challengeMonthState({ year, month, unitVnd, checkedDays: days }),
+    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, startedAt }),
     loading,
     error,
     busy,

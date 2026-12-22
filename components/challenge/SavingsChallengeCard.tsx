@@ -80,7 +80,7 @@ export default function SavingsChallengeCard({
       <section style={cardStyle}>
         <Header title={t('title')} subtitle={view.isCurrentMonth ? t('pickPrompt') : t('monthClosedEmpty')} />
         {view.isCurrentMonth && (
-          <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} t={t} />
+          <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} fromDay={view.today ?? 1} t={t} />
         )}
         {view.isCurrentMonth && <TrackerNote t={t} />}
       </section>
@@ -98,10 +98,9 @@ export default function SavingsChallengeCard({
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
         <Header
           title={t('title')}
-          subtitle={t('stepOf', {
-            step: fmt(unitVnd),
-            total: fmt(challengeTotalVnd(year, month, unitVnd)),
-          })}
+          subtitle={view.startDay > 1
+            ? t('stepOfFrom', { step: fmt(unitVnd), day: view.startDay })
+            : t('stepOf', { step: fmt(unitVnd), total: fmt(view.targetVnd) })}
         />
         {canEditStep ? (
           <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
@@ -135,6 +134,7 @@ export default function SavingsChallengeCard({
           current={unitVnd}
           year={year}
           month={month}
+          fromDay={view.startDay}
           t={t}
           // Closed on the press, not on the answer: the new step is already on
           // screen by then, and holding the picker open over a round trip is
@@ -161,6 +161,12 @@ export default function SavingsChallengeCard({
 
       <Progress view={view} t={t} />
       <TrackerNote t={t} />
+
+      {view.startDay > 1 && (
+        <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
+          {t('startNote', { day: view.startDay })}
+        </p>
+      )}
 
       {/* Last month, still open for a few days: say until when, so the grace
           reads as a deadline to catch up by rather than as the month never
@@ -282,12 +288,14 @@ function Progress({
 }
 
 function StepChoices({
-  busy, current, year, month, t, onPick,
+  busy, current, year, month, fromDay, t, onPick,
 }: {
   busy: boolean
   current?: number
   year: number
   month: number
+  /** The first day the pick counts from — a month joined late is worth less. */
+  fromDay: number
   t: ReturnType<typeof useTranslations<'challenge'>>
   onPick: (unitVnd: number) => void
 }) {
@@ -311,7 +319,7 @@ function StepChoices({
         // between a 28-day February and a 31-day October, and it is the figure
         // the choice really turns on — 1,000 a step and 10,000 a step are two
         // orders of magnitude apart by the end of the month.
-        const total = challengeTotalVnd(year, month, unitVnd)
+        const total = challengeTotalVnd(year, month, unitVnd, fromDay)
         const chosen = unitVnd === current
         return (
           <button
@@ -319,7 +327,7 @@ function StepChoices({
             type="button"
             disabled={busy || chosen}
             aria-current={chosen}
-            aria-label={t('stepLabel', { step: fmt(unitVnd), total: fmt(total) })}
+            aria-label={t(fromDay > 1 ? 'stepLabelFrom' : 'stepLabel', { step: fmt(unitVnd), total: fmt(total), day: fromDay })}
             onClick={() => onPick(unitVnd)}
             style={{
               padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
@@ -330,7 +338,7 @@ function StepChoices({
           >
             <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fmt(unitVnd)}</span>
             <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
-              {t('stepTotal', { total: fmtCompact(total) })}
+              {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total), day: fromDay })}
             </span>
           </button>
         )

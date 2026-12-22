@@ -300,7 +300,8 @@ describe('picking a step is optimistic', () => {
 
     // The whole point: the schedule is on screen now, not after the round trip.
     expect(result.current.unitVnd).toBe(5000)
-    expect(result.current.view.targetVnd).toBe(2_325_000)
+    // Started on the 16th, so it is worth the fifteen days left (#848).
+    expect(result.current.view.targetVnd).toBe(600_000)
     expect(result.current.view.schedule).toHaveLength(30)
     // ...but the row has no id yet, so nothing may be ticked against it.
     expect(result.current.challenge).toBeNull()
