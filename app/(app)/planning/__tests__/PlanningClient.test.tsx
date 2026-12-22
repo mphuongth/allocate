@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PlanningClient from '../PlanningClient'
 
@@ -353,6 +353,102 @@ describe('PlanningClient — income of a month with no plan', () => {
       await userEvent.click(within(within(desktop).getByRole('dialog')).getByRole('button', { name: 'Delete plan' }))
       await userEvent.click(await within(desktop).findByRole('button', { name: 'Set income' }))
       await waitFor(() => expect(within(desktop).getByPlaceholderText('e.g. 45.000.000')).toHaveValue('30.000.000'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+// The title changed at once while the old month's figures — and its plan id,
+// which every save writes to — stayed on screen until the new month landed.
+describe('PlanningClient — changing month', () => {
+  // The page opens on the business month; the other months are read off the URL.
+  const planFor = (url: string) => {
+    const q = new URL(url, 'http://x').searchParams
+    const month = Number(q.get('month')), year = Number(q.get('year'))
+    return { ...FULL_PLAN, id: `plan-${year}-${month}`, month, year, salary_vnd: 45_000_000 }
+  }
+  const isPlanRead = (url: string) => url.includes('/api/v1/monthly-plans?')
+  const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+
+  it('month-switch-hides-old-data', async () => {
+    localStorage.clear()
+    const pending: Array<{ url: string; answer: (r: unknown) => void }> = []
+    let first = true
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (isPlanRead(String(url)) && !first) {
+        return new Promise((resolve) => { pending.push({ url: String(url), answer: resolve }) })
+      }
+      if (isPlanRead(String(url))) {
+        first = false
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({
+          ...planFor(String(url)), fixed_expenses: [{ expense_id: 'fe1', expense_name: 'Old month rent', amount_vnd: 9_000_000 }],
+        }) })
+      }
+      if (init?.method === 'POST') {
+        return new Promise((resolve) => { pending.push({ url: String(url), answer: resolve }) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      expect(await screen.findAllByText('Old month rent')).toHaveLength(2)
+
+      // A save is still in flight for the old month when the user moves on.
+      await userEvent.click(within(desktop).getAllByRole('button', { name: 'More options' })[0])
+      await userEvent.click(within(desktop).getByRole('menuitem', { name: 'Skip this month' }))
+      const save = pending.pop()!
+
+      await userEvent.click(screen.getByTestId('next-month'))
+      // AC2/AC3: the skeleton, in both views — no old figure, nothing to save into.
+      expect(screen.queryByText('Old month rent')).not.toBeInTheDocument()
+      expect(screen.getByTestId('planning-loading')).toBeInTheDocument()
+      expect(screen.getByTestId('mobile-planning-skeleton')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit income' })).not.toBeInTheDocument()
+
+      // The late save answers: it must not reload the old month over the new one.
+      await flush()
+      const newMonth = pending.pop()!
+      save.answer({ ok: true, status: 200, json: () => Promise.resolve({}) })
+      await flush()
+      expect(pending).toHaveLength(0)
+
+      // AC4: the new month fails → the error card, never the old figures.
+      newMonth.answer({ ok: false, status: 500, json: () => Promise.resolve({}) })
+      expect(await screen.findAllByTestId('planning-error-state')).toHaveLength(2)
+      expect(screen.queryByText('Old month rent')).not.toBeInTheDocument()
+
+      // Back again: a save now goes to the plan of the month in the title.
+      await userEvent.click(screen.getByTestId('prev-month'))
+      await flush()
+      const back = pending.pop()!
+      back.answer({ ok: true, status: 200, json: () => Promise.resolve(planFor(back.url)) })
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Edit income' }))
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Save' }))
+      const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+      expect(put[0]).toBe(`/api/v1/monthly-plans/${planFor(back.url).id}`)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows the snapshot of the month moved to while it reloads', async () => {
+    localStorage.clear()
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve(isPlanRead(String(url)) ? planFor(String(url)) : {}),
+    })))
+    try {
+      render(<PlanningClient />)
+      await screen.findAllByRole('button', { name: 'Edit income' })
+      await userEvent.click(screen.getByTestId('next-month'))
+      await screen.findAllByRole('button', { name: 'Edit income' })
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+      await userEvent.click(screen.getByTestId('prev-month'))
+      expect(screen.getAllByRole('button', { name: 'Edit income' })).toHaveLength(2)
+      expect(screen.queryByTestId('planning-loading')).not.toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
     }

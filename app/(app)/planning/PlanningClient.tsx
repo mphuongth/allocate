@@ -21,7 +21,22 @@ import type {
 } from '@/features/planning/contracts'
 
 const PLAN_CACHE_TTL = 2 * 60 * 1000
-function getPlanCache(month: number, year: number) {
+type PlanData = {
+  plan: MonthlyPlan | null
+  investments: FundInvestment[]
+  savings: DirectSaving[]
+  fixedExpenses: FixedExpense[]
+  debtInstallments: DebtInstallment[]
+  insuranceMembers: InsuranceMember[]
+  otherExpenses: OtherExpense[]
+  goals: Goal[]
+  funds: Fund[]
+  recurringSavings: RecurringSaving[]
+  recurringSavingOverrides: RecurringSavingOverride[]
+  dcaSkips: DcaSkip[]
+  recurringFulfillments: RecurringFulfillment[]
+}
+function getPlanCache(month: number, year: number): Partial<PlanData> | null {
   try {
     const raw = localStorage.getItem(`planningCache_${month}_${year}`)
     if (!raw) return null
@@ -30,11 +45,17 @@ function getPlanCache(month: number, year: number) {
     return data
   } catch { return null }
 }
-function setPlanCache(month: number, year: number, data: unknown) {
+function setPlanCache(month: number, year: number, data: PlanData) {
   try { localStorage.setItem(`planningCache_${month}_${year}`, JSON.stringify({ data, ts: Date.now() })) } catch {}
 }
-function bustPlanCache(month: number, year: number) {
-  try { localStorage.removeItem(`planningCache_${month}_${year}`) } catch {}
+// Every month's snapshot, not just the one on screen: a fixed expense or a
+// recurring saving edited in one month is a line of the others too.
+function bustPlanCaches() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('planningCache_')) localStorage.removeItem(key)
+    }
+  } catch {}
 }
 
 function prevMonth(m: number, y: number) { return m === 1 ? { m: 12, y: y - 1 } : { m: m - 1, y } }
@@ -77,6 +98,23 @@ export default function PlanningClient() {
   const suggestedIncome =
     previousIncome?.month === month && previousIncome.year === year ? previousIncome.salary : null
 
+  /** Put one month's data on screen; anything it leaves out is cleared. */
+  const showPlanData = useCallback((data: Partial<PlanData>) => {
+    setPlan(data.plan ?? null)
+    setInvestments(data.investments ?? [])
+    setSavings(data.savings ?? [])
+    setFixedExpenses(data.fixedExpenses ?? [])
+    setDebtInstallments(data.debtInstallments ?? [])
+    setInsuranceMembers(data.insuranceMembers ?? [])
+    setOtherExpenses(data.otherExpenses ?? [])
+    setRecurringSavings(data.recurringSavings ?? [])
+    setRecurringSavingOverrides(data.recurringSavingOverrides ?? [])
+    setDcaSkips(data.dcaSkips ?? [])
+    setRecurringFulfillments(data.recurringFulfillments ?? [])
+    setFunds(data.funds ?? [])
+    setGoals(data.goals ?? [])
+  }, [])
+
   // Adopt the cached month on the first render after hydration. This preserves
   // what the cache was for — no skeleton flash while the refetch is in flight —
   // and costs nothing net, since a mismatch regenerated this tree anyway.
@@ -90,19 +128,7 @@ export default function PlanningClient() {
     () => getPlanCache(initialMonth, initialYear),
     (cached) => {
       if (!loading) return
-      setPlan(cached.plan ?? null)
-      setInvestments(cached.investments ?? [])
-      setSavings(cached.savings ?? [])
-      setFixedExpenses(cached.fixedExpenses ?? [])
-      setDebtInstallments(cached.debtInstallments ?? [])
-      setInsuranceMembers(cached.insuranceMembers ?? [])
-      setOtherExpenses(cached.otherExpenses ?? [])
-      setRecurringSavings(cached.recurringSavings ?? [])
-      setRecurringSavingOverrides(cached.recurringSavingOverrides ?? [])
-      setDcaSkips(cached.dcaSkips ?? [])
-      setRecurringFulfillments(cached.recurringFulfillments ?? [])
-      setFunds(cached.funds ?? [])
-      setGoals(cached.goals ?? [])
+      showPlanData(cached)
       setLoading(false)
     },
   )
@@ -122,9 +148,18 @@ export default function PlanningClient() {
   // Which load is the newest. A Retry, or a month change, issues a new request
   // while an older one may still be in flight; only the newest may write.
   const loadSeq = useRef(0)
+  // The month in the title right now. A save started in one month can answer
+  // after the user has moved to another; its follow-up must not put the old
+  // month's data back under the new title (#904).
+  const shownMonth = useRef({ month: initialMonth, year: initialYear })
+
+  const isShown = useCallback(
+    () => shownMonth.current.month === month && shownMonth.current.year === year,
+    [month, year],
+  )
 
   const fetchPlan = useCallback(async (opts?: { force?: boolean }) => {
-    if (opts?.force) bustPlanCache(month, year)
+    if (opts?.force) bustPlanCaches()
     const seq = ++loadSeq.current
     const stale = () => loadSeq.current !== seq
 
@@ -185,37 +220,15 @@ export default function PlanningClient() {
         recurringFulfillments: p.recurring_fulfillments ?? [],
       }
       setPlanCache(month, year, fresh)
-      setPlan(fresh.plan)
-      setInvestments(fresh.investments)
-      setSavings(fresh.savings)
-      setFixedExpenses(fresh.fixedExpenses)
-      setDebtInstallments(fresh.debtInstallments)
-      setInsuranceMembers(fresh.insuranceMembers)
-      setOtherExpenses(fresh.otherExpenses)
-      setGoals(fresh.goals)
-      setFunds(fresh.funds)
-      setRecurringSavings(fresh.recurringSavings)
-      setRecurringSavingOverrides(fresh.recurringSavingOverrides)
-      setDcaSkips(fresh.dcaSkips)
-      setRecurringFulfillments(fresh.recurringFulfillments)
+      showPlanData(fresh)
     } else if (res.status === 404) {
       // Genuine "no plan for this month yet" → the empty state.
       setLoadError(false)
-      bustPlanCache(month, year)
+      bustPlanCaches()
       const body = await res.json().catch(() => null)
       if (stale()) return
       setPreviousIncome({ month, year, salary: body?.previous_salary_vnd ?? null })
-      setPlan(null)
-      setInvestments([])
-      setSavings([])
-      setDebtInstallments([])
-      setOtherExpenses([])
-      setGoals([])
-      setFunds([])
-      setRecurringSavings([])
-      setRecurringSavingOverrides([])
-      setDcaSkips([])
-      setRecurringFulfillments([])
+      showPlanData({})
       // Still load fixed expenses and insurance even without a plan
       try {
         const [expRes, insRes] = await Promise.all([
@@ -223,17 +236,21 @@ export default function PlanningClient() {
           fetch('/api/v1/insurance-members'),
         ])
         const { expenses } = expRes.ok ? await expRes.json() : { expenses: [] }
-        setFixedExpenses((expenses ?? []).map((e: { expense_id: string; expense_name: string; amount_vnd: number }) => ({ ...e })))
         const { members } = insRes.ok ? await insRes.json() : { members: [] }
+        if (stale()) return
+        setFixedExpenses((expenses ?? []).map((e: { expense_id: string; expense_name: string; amount_vnd: number }) => ({ ...e })))
         setInsuranceMembers(members ?? [])
-      } catch { /* leave fixed/insurance empty — the month is still a valid empty plan */ }
+      } catch {
+        // Leave fixed/insurance empty — the month is still a valid empty plan.
+        if (stale()) return
+      }
     } else {
       // 401 / 500 / etc — a real failure. Keep whatever's shown and surface an
       // error state with retry rather than pretending the month is empty.
       setLoadError(true)
     }
     setLoading(false)
-  }, [month, year])
+  }, [month, year, showPlanData])
 
   // fetchPlan raises its own loading flag before awaiting, which is what the
   // rule sees. Fetching on mount is the effect's job, and there is nothing to
@@ -249,27 +266,34 @@ export default function PlanningClient() {
   // failed to read is read again with it: the same outage took both down.
   const { error: challengeFailed, reload: reloadChallenge } = challenge
   const refetch = useCallback(() => {
+    if (!isShown()) { bustPlanCaches(); return }
     setLoadError(false)
     setLoading(true)
     if (challengeFailed) reloadChallenge()
     return fetchPlan({ force: true })
-  }, [fetchPlan, challengeFailed, reloadChallenge])
+  }, [isShown, fetchPlan, challengeFailed, reloadChallenge])
 
-  const navigatePrev = useCallback(() => {
-    const { m, y } = prevMonth(month, year)
-    setMonth(m); setYear(y)
-  }, [month, year])
+  // Changing month drops the old month's figures in the same render as the
+  // title, along with its plan id — the id every save on this page writes to.
+  // What replaces them is the new month's own snapshot, or the skeleton.
+  const goToMonth = useCallback(({ m, y }: { m: number; y: number }) => {
+    if (m === shownMonth.current.month && y === shownMonth.current.year) return
+    shownMonth.current = { month: m, year: y }
+    loadSeq.current++
+    const cached = getPlanCache(m, y)
+    setMonth(m)
+    setYear(y)
+    setLoadError(false)
+    showPlanData(cached ?? {})
+    setLoading(!cached)
+  }, [showPlanData])
 
-  const navigateNext = useCallback(() => {
-    const { m, y } = nextMonth(month, year)
-    setMonth(m); setYear(y)
-  }, [month, year])
-
+  const navigatePrev = useCallback(() => goToMonth(prevMonth(month, year)), [goToMonth, month, year])
+  const navigateNext = useCallback(() => goToMonth(nextMonth(month, year)), [goToMonth, month, year])
   const navigateToday = useCallback(() => {
     const { year, month } = businessYearMonth()
-    setMonth(month)
-    setYear(year)
-  }, [])
+    goToMonth({ m: month, y: year })
+  }, [goToMonth])
 
   useEffect(() => {
     const shortLabel = monthLabel(month, year, isVI, { short: true })
@@ -315,6 +339,23 @@ export default function PlanningClient() {
     return () => setMobileTopBar({ title: '' })
   }, [month, year, isVI, initialMonth, initialYear, navigatePrev, navigateNext, navigateToday, setMobileTopBar])
 
+  function handlePlanCreated(p: MonthlyPlan) {
+    clearOverviewCache()
+    if (isShown()) setPlan(p)
+    refetch()
+  }
+
+  function handlePlanDeleted() {
+    clearOverviewCache()
+    bustPlanCaches()
+    showToast(t('deletedToast', { month: MONTHS[month - 1], year }))
+    if (!isShown()) return
+    showPlanData({})
+    // The empty month still has its own answer: fixed costs, insurance and
+    // the income to suggest.
+    fetchPlan()
+  }
+
   return (
     <>
       {/* Mobile view — replaces the desktop layout on small screens */}
@@ -338,19 +379,8 @@ export default function PlanningClient() {
         loading={loading}
         error={loadError}
         onRetry={refetch}
-        onPlanCreated={(p) => { clearOverviewCache(); setPlan(p); refetch() }}
-        onPlanDeleted={() => {
-          clearOverviewCache()
-          bustPlanCache(month, year)
-          setPlan(null)
-          setInvestments([])
-          setSavings([])
-          setFixedExpenses([])
-          showToast(t('deletedToast', { month: MONTHS[month - 1], year }))
-          // The empty month still has its own answer: fixed costs, insurance and
-          // the income to suggest.
-          fetchPlan()
-        }}
+        onPlanCreated={handlePlanCreated}
+        onPlanDeleted={handlePlanDeleted}
         onRefresh={refetch}
         onToast={showToast}
         challenge={challenge}
@@ -380,19 +410,8 @@ export default function PlanningClient() {
         onPrev={navigatePrev}
         onNext={navigateNext}
         onToday={navigateToday}
-        onPlanCreated={(p) => { clearOverviewCache(); setPlan(p); refetch() }}
-        onPlanDeleted={() => {
-          clearOverviewCache()
-          bustPlanCache(month, year)
-          setPlan(null)
-          setInvestments([])
-          setSavings([])
-          setFixedExpenses([])
-          showToast(t('deletedToast', { month: MONTHS[month - 1], year }))
-          // The empty month still has its own answer: fixed costs, insurance and
-          // the income to suggest.
-          fetchPlan()
-        }}
+        onPlanCreated={handlePlanCreated}
+        onPlanDeleted={handlePlanDeleted}
         onRefresh={refetch}
         onToast={showToast}
         challenge={challenge}
