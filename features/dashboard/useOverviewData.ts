@@ -6,6 +6,8 @@ import {
   overviewErrorText,
   getCachedOverview,
   setCachedOverview,
+  overviewCacheGeneration,
+  onOverviewChanged,
 } from './overviewData'
 import type { DashboardData } from './contracts'
 
@@ -29,6 +31,11 @@ export interface OverviewState {
   loading: boolean
   /** Data is on screen and being refreshed — show the number pulse, not a skeleton. */
   refreshing: boolean
+  /**
+   * The figures on screen are a snapshot the server has not confirmed: painted
+   * while a refresh runs, or left there because that refresh failed.
+   */
+  stale: boolean
   error: string
   /** Pull-to-refresh travel in px (PWA only); 0 when not pulling. */
   pullY: number
@@ -63,11 +70,14 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [stale, setStale] = useState(false)
   const [error, setError] = useState('')
   const [pullY, setPullY] = useState(0)
   const [historyKey, setHistoryKey] = useState(0)
 
   const hasDataRef = useRef(false)
+  // Number of the newest load; an older one that lands later is ignored.
+  const latestLoad = useRef(0)
   // The gesture and visibility listeners are bound once, so they read the
   // current refresh through a ref rather than re-binding on every identity change.
   const refreshRef = useRef<(opts?: { force?: boolean }) => Promise<void>>(async () => {})
@@ -77,6 +87,7 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     const cached = !opts?.force && getCachedOverview(userId)
     if (cached) {
       setData(cached)
+      setStale(false)
       hasDataRef.current = true
       setLoading(false)
       return
@@ -91,6 +102,7 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
       const lastSnapshot = getCachedOverview(userId, { allowStale: true })
       if (lastSnapshot) {
         setData(lastSnapshot)
+        setStale(true)
         hasDataRef.current = true
         setLoading(false)
       }
@@ -104,10 +116,19 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     // Resilient load: retries once on a transient failure (e.g. the service
     // worker's synthetic "Offline" 503 from a slow cold start) and falls back to
     // the last cached snapshot before ever surfacing an error banner.
+    const load = ++latestLoad.current
+    const generation = overviewCacheGeneration()
     const result = await loadOverview({
       getCache: (allowStale) => getCachedOverview(userId, { allowStale }),
-      setCache: (json) => setCachedOverview(userId, json),
+      setCache: (json) => {
+        if (overviewCacheGeneration() === generation) setCachedOverview(userId, json)
+      },
     })
+
+    if (load !== latestLoad.current) return
+
+    // A write that landed while this was loading: the answer predates it.
+    const outdated = overviewCacheGeneration() !== generation
 
     if (result.data) {
       setData(result.data)
@@ -115,10 +136,11 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
       setHistoryKey((k) => k + 1)
       // Only mark a real network refresh (not a stale-cache fallback) so the PWA
       // foreground-staleness check still triggers a true refetch later.
-      if (!result.fromCache) {
+      if (!result.fromCache && !outdated) {
         try { localStorage.setItem('pwa_last_fetch', String(Date.now())) } catch {}
       }
     }
+    setStale(!result.data || result.fromCache || outdated)
     setError(overviewErrorText(result, errorText) ?? '')
     setLoading(false)
     setRefreshing(false)
@@ -127,6 +149,14 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
   const bumpHistoryKey = useCallback(() => setHistoryKey((k) => k + 1), [])
 
   useEffect(() => { refreshRef.current = refresh }, [refresh])
+
+  // A save from a sheet outside this page (the bottom tabs' "+"): the figures on
+  // screen predate it until the reload lands.
+  useEffect(() => onOverviewChanged(() => {
+    setStale(true)
+    refreshRef.current({ force: true })
+    bumpHistoryKey()
+  }), [bumpHistoryKey])
 
   // Initial load. In a PWA, bust the cache if the last fetch was over 30s ago —
   // that covers force-quit + reopen, where the process resumes with stale state.
@@ -190,5 +220,5 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     }
   }, [])
 
-  return { data, loading, refreshing, error, pullY, historyKey, bumpHistoryKey, refresh }
+  return { data, loading, refreshing, stale, error, pullY, historyKey, bumpHistoryKey, refresh }
 }

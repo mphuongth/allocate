@@ -11,6 +11,7 @@ import { useAdoptCacheOnce } from '@/lib/useHydrated'
 import { businessYearMonth } from '@/lib/dates'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
+import { clearOverviewCache } from '@/features/dashboard/overviewData'
 // The plan's data shapes live in a layer-neutral contract module (#603) so the
 // shared derivations, actions and row model don't have to import a type out of
 // this `'use client'` component.
@@ -69,6 +70,12 @@ export default function PlanningClient() {
   const [funds, setFunds] = useState<Fund[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
   const [loading, setLoading] = useState(true)
+  // The last income entered before an empty month, offered when that month gets
+  // its own (#817). Kept with the month it answers for: changing month leaves
+  // the old answer in place until the next one lands.
+  const [previousIncome, setPreviousIncome] = useState<{ month: number; year: number; salary: number | null } | null>(null)
+  const suggestedIncome =
+    previousIncome?.month === month && previousIncome.year === year ? previousIncome.salary : null
 
   // Adopt the cached month on the first render after hydration. This preserves
   // what the cache was for — no skeleton flash while the refetch is in flight —
@@ -195,6 +202,9 @@ export default function PlanningClient() {
       // Genuine "no plan for this month yet" → the empty state.
       setLoadError(false)
       bustPlanCache(month, year)
+      const body = await res.json().catch(() => null)
+      if (stale()) return
+      setPreviousIncome({ month, year, salary: body?.previous_salary_vnd ?? null })
       setPlan(null)
       setInvestments([])
       setSavings([])
@@ -312,6 +322,7 @@ export default function PlanningClient() {
         month={month}
         year={year}
         plan={plan}
+        suggestedIncome={suggestedIncome}
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
@@ -327,14 +338,18 @@ export default function PlanningClient() {
         loading={loading}
         error={loadError}
         onRetry={refetch}
-        onPlanCreated={(p) => { setPlan(p); refetch() }}
+        onPlanCreated={(p) => { clearOverviewCache(); setPlan(p); refetch() }}
         onPlanDeleted={() => {
+          clearOverviewCache()
           bustPlanCache(month, year)
           setPlan(null)
           setInvestments([])
           setSavings([])
           setFixedExpenses([])
           showToast(t('deletedToast', { month: MONTHS[month - 1], year }))
+          // The empty month still has its own answer: fixed costs, insurance and
+          // the income to suggest.
+          fetchPlan()
         }}
         onRefresh={refetch}
         onToast={showToast}
@@ -346,6 +361,7 @@ export default function PlanningClient() {
         month={month}
         year={year}
         plan={plan}
+        suggestedIncome={suggestedIncome}
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
@@ -364,14 +380,18 @@ export default function PlanningClient() {
         onPrev={navigatePrev}
         onNext={navigateNext}
         onToday={navigateToday}
-        onPlanCreated={(p) => { setPlan(p); refetch() }}
+        onPlanCreated={(p) => { clearOverviewCache(); setPlan(p); refetch() }}
         onPlanDeleted={() => {
+          clearOverviewCache()
           bustPlanCache(month, year)
           setPlan(null)
           setInvestments([])
           setSavings([])
           setFixedExpenses([])
           showToast(t('deletedToast', { month: MONTHS[month - 1], year }))
+          // The empty month still has its own answer: fixed costs, insurance and
+          // the income to suggest.
+          fetchPlan()
         }}
         onRefresh={refetch}
         onToast={showToast}

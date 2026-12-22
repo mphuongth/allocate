@@ -16,8 +16,10 @@ const OVERVIEW_CACHE_TTL = 2 * 60 * 1000 // 2 minutes
 // loan recorded on another device would vanish until the next fetch.
 const OVERVIEW_CACHE_SCHEMA = 'v4'
 
+const OVERVIEW_CACHE_PREFIX = 'dashboardOverviewCache'
+
 function overviewCacheKey(userId: string) {
-  return `dashboardOverviewCache_${OVERVIEW_CACHE_SCHEMA}_${userId}`
+  return `${OVERVIEW_CACHE_PREFIX}_${OVERVIEW_CACHE_SCHEMA}_${userId}`
 }
 
 /**
@@ -46,6 +48,51 @@ export function setCachedOverview(userId: string, data: DashboardData) {
   } catch {
     /* ignore */
   }
+}
+
+// Bumped by every clear. A load remembers the value it started with and stores its
+// answer only if it still holds: an overview request can take seconds on a cold
+// start, long enough to save something on another page, and storing the answer
+// from before that save would bring the old figures back as a fresh snapshot.
+let cacheGeneration = 0
+
+export function overviewCacheGeneration(): number {
+  return cacheGeneration
+}
+
+/**
+ * Drop every cached overview snapshot. Call it after any successful write that
+ * the overview counts, from whichever page made it, so the next visit loads the
+ * new figures instead of painting the ones from before the save (#814).
+ */
+export function clearOverviewCache(): void {
+  cacheGeneration++
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(OVERVIEW_CACHE_PREFIX))
+      .forEach((k) => localStorage.removeItem(k))
+  } catch {
+    /* ignore — a failed cache bust must not fail the save */
+  }
+}
+
+const changeListeners = new Set<() => void>()
+
+/** Hear about saves made outside the page. Returns the unsubscribe function. */
+export function onOverviewChanged(listener: () => void): () => void {
+  changeListeners.add(listener)
+  return () => { changeListeners.delete(listener) }
+}
+
+/**
+ * For a write made by a sheet that floats over whatever page is open: drops the
+ * cache and has an Overview already on screen reload. A page's own sheets reload
+ * through their callbacks, so they only need `clearOverviewCache` — using this
+ * there too would load twice.
+ */
+export function notifyOverviewChanged(): void {
+  clearOverviewCache()
+  changeListeners.forEach((listener) => listener())
 }
 
 export interface AllocationTotals {

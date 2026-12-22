@@ -17,9 +17,14 @@ interface Props {
   data: { netWorth: number; currentValue: number; totalPL: number; goalCount: number } | null
   onExport: () => Promise<void>
   desktop?: boolean
+  /** The overview is reloading: the figures shown are about to change. */
+  refreshing?: boolean
+  /** The figures shown are an old snapshot the server has not confirmed. */
+  stale?: boolean
+  onRefresh?: () => void
 }
 
-export default function DownloadReportSheet({ open, onClose, data, onExport, desktop }: Props) {
+export default function DownloadReportSheet({ open, onClose, data, onExport, desktop, refreshing = false, stale = false, onRefresh }: Props) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
   const [exporting, setExporting] = useState(false)
@@ -66,6 +71,9 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
     includes: ['Tổng quan tài sản ròng', 'Chi tiết từng mục tiêu', 'Phân bổ theo loại tài sản', 'Khoản chưa phân bổ'],
     export: 'Xuất báo cáo',
     exporting: 'Đang xuất',
+    updating: 'Đang cập nhật số liệu…',
+    outdated: 'Số liệu đang hiện là số cũ. Cập nhật lại trước khi xuất.',
+    retry: 'Thử lại',
     cancel: 'Hủy',
     close: 'Đóng',
     done: 'Đã xuất báo cáo',
@@ -81,6 +89,9 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
     includes: ['Net worth overview', 'Per-goal breakdown', 'Asset type allocation', 'Unallocated holdings'],
     export: 'Export report',
     exporting: 'Exporting',
+    updating: 'Updating figures…',
+    outdated: 'These figures are out of date. Refresh them before exporting.',
+    retry: 'Try again',
     cancel: 'Cancel',
     close: 'Close',
     done: 'Report exported',
@@ -173,6 +184,20 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
                 <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg, #dc2626)', textAlign: 'center' }}>{error}</p>
               )}
 
+              {/* The last refresh failed, so the export stays locked: say why and
+                  give a way out. */}
+              {stale && !refreshing && (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)', textAlign: 'center' }}>
+                  {t.outdated}{' '}
+                  <button
+                    onClick={onRefresh}
+                    style={{ border: 'none', background: 'transparent', padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--c-navy)', cursor: 'pointer' }}
+                  >
+                    {t.retry}
+                  </button>
+                </p>
+              )}
+
               {/* Actions */}
               <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                 <button
@@ -189,18 +214,20 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
                   {t.cancel}
                 </button>
                 <PendingButton
-                  pending={exporting}
-                  pendingLabel={isVI ? 'Đang xuất…' : 'Exporting…'}
+                  pending={exporting || refreshing}
+                  pendingLabel={exporting ? (isVI ? 'Đang xuất…' : 'Exporting…') : t.updating}
+                  disabled={stale}
                   icon={<Download size={14} strokeWidth={2.2} />}
                   onClick={handleExport}
                   data-testid="export-report-btn"
-                  aria-label={exporting ? t.exporting : t.export}
+                  aria-label={exporting ? t.exporting : refreshing ? t.updating : t.export}
                   style={{
                     flex: 2, padding: '11px 0', fontSize: 13, fontWeight: 600,
                     minHeight: 44,
                     background: 'var(--c-btn-primary)', border: 'none',
                     borderRadius: 10, color: '#fff',
-                    cursor: exporting ? 'default' : 'pointer',
+                    cursor: exporting || refreshing || stale ? 'default' : 'pointer',
+                    opacity: stale && !refreshing ? 0.6 : 1,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                     fontFamily: 'inherit', transition: 'opacity 150ms',
                   }}

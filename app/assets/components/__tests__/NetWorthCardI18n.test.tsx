@@ -21,10 +21,10 @@ const baseProps = {
   overallProfitLossPercentage: 25,
 }
 
-function renderVi() {
+function renderVi(props: Partial<React.ComponentProps<typeof NetWorthCard>> = {}) {
   return render(
     <NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh">
-      <NetWorthCard {...baseProps} />
+      <NetWorthCard {...baseProps} {...props} />
     </NextIntlClientProvider>,
   )
 }
@@ -40,5 +40,18 @@ describe('NetWorthCard — Vietnamese copy', () => {
   it('renders the overall-P&L suffix as "tổng thể"', () => {
     renderVi()
     expect(screen.getByText('tổng thể')).toBeInTheDocument()
+  })
+})
+
+describe('NetWorthCard — chart states (#832)', () => {
+  it('says it is loading while the history is on its way, and "no data" only after', () => {
+    const { unmount } = renderVi({ history: [], historyLoading: true })
+    expect(screen.getByText('Đang tải…')).toBeInTheDocument()
+    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+    unmount()
+
+    renderVi({ history: [], historyLoading: false })
+    expect(screen.getByText('Không có dữ liệu')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
   })
 })

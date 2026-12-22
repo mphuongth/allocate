@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useOverviewData } from '../useOverviewData'
-import { setCachedOverview } from '../overviewData'
+import { clearOverviewCache, getCachedOverview, notifyOverviewChanged, setCachedOverview } from '../overviewData'
 import type { DashboardData } from '../contracts'
 
 // The dashboard's data-loading owner, lifted out of DashboardClient (#602).
@@ -199,5 +199,78 @@ describe('useOverviewData — the last snapshot paints first', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(true))
     expect(result.current.data).toBeNull()
+  })
+
+  it('says the figures are stale until a fresh load replaces them', async () => {
+    seedSnapshot(500, TEN_MINUTES)
+    const net = pendingFetch()
+    const { result } = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(result.current.data).not.toBeNull())
+    expect(result.current.stale).toBe(true)
+
+    await act(async () => { net.settle(okResponse(payload(900))) })
+    await waitFor(() => expect(result.current.data?.netWorth.netWorth).toBe(900))
+    expect(result.current.stale).toBe(false)
+  })
+
+  it('stays stale when the refresh fails and the old figures remain', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(payload(500))))
+    const { result } = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(result.current.data).not.toBeNull())
+    expect(result.current.stale).toBe(false)
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')))
+    await act(async () => { await result.current.refresh({ force: true }) })
+    expect(result.current.refreshing).toBe(false)
+    expect(result.current.stale).toBe(true)
+  })
+
+  it('does not store an answer requested before the cache was cleared', async () => {
+    // Overview still loading (a cold start takes seconds) → the user saves on the
+    // Plan page, which clears the cache → the old answer lands. Stored, it would
+    // be served as fresh for two minutes (#814).
+    const net = pendingFetch()
+    const { result } = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(net.fetchMock).toHaveBeenCalled())
+    clearOverviewCache()
+    await act(async () => { net.settle(okResponse(payload(500))) })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(getCachedOverview('u1', { allowStale: true })).toBeNull()
+    // Nor are the figures on screen current: the export stays locked.
+    expect(result.current.stale).toBe(true)
+  })
+
+  it('reloads the figures on screen when a sheet outside the page saves', async () => {
+    // The bottom tabs' "+" opens over the Dashboard but is not part of it, so
+    // the page never hears of the save through its own callbacks (#814).
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(payload(500))))
+    const { result } = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(result.current.data?.netWorth.netWorth).toBe(500))
+    const historyBefore = result.current.historyKey
+
+    const net = pendingFetch()
+    act(() => { notifyOverviewChanged() })
+    // Until the answer lands the old figures are not current: export is locked.
+    expect(result.current.stale).toBe(true)
+    await act(async () => { net.settle(okResponse(payload(900))) })
+    await waitFor(() => expect(result.current.data?.netWorth.netWorth).toBe(900))
+    expect(result.current.stale).toBe(false)
+    expect(result.current.historyKey).toBeGreaterThan(historyBefore)
+  })
+
+  it('ignores a slow answer that lands after a newer one', async () => {
+    const first = pendingFetch()
+    const { result } = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(first.fetchMock).toHaveBeenCalled())
+
+    const second = pendingFetch()
+    act(() => { notifyOverviewChanged() })
+    await waitFor(() => expect(second.fetchMock).toHaveBeenCalled())
+    await act(async () => { second.settle(okResponse(payload(900))) })
+    await waitFor(() => expect(result.current.data?.netWorth.netWorth).toBe(900))
+
+    await act(async () => { first.settle(okResponse(payload(500))) })
+    expect(result.current.data?.netWorth.netWorth).toBe(900)
+    expect(result.current.stale).toBe(false)
   })
 })

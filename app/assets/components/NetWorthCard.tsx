@@ -112,6 +112,8 @@ interface Props {
   // desktop↔mobile breakpoint switch (#5). Optional with safe defaults so the
   // card still renders standalone (e.g. in unit tests).
   history?: ChartPoint[]
+  /** The history has not answered yet, so too few points is not "no data". */
+  historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
 }
@@ -119,7 +121,7 @@ interface Props {
 export default function NetWorthCard({
   totalAssets, totalLiabilities, totalLent = 0, netWorth, totalInvested, currentValue,
   overallProfitLoss, overallProfitLossPercentage, allocationBar, refreshing,
-  history = [], timeRange = '1Y', onRangeChange,
+  history = [], historyLoading = false, timeRange = '1Y', onRangeChange,
 }: Props) {
   const locale = useLocale()
   const t = useTranslations('dashboard')
@@ -192,7 +194,7 @@ export default function NetWorthCard({
         {history.length > 1
           ? <Sparkline data={history} positive={plPositive} height={SPARKLINE_HEIGHT} />
           : <div style={{ height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('noHistoryYet')}</span>
+              <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t(historyLoading ? 'historyLoading' : 'noHistoryYet')}</span>
             </div>
         }
       </div>
