@@ -1048,11 +1048,11 @@ export function MaturityResolveBody({
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, background: 'var(--c-line)' }}>
               <div style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
-                <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{t.newMaturityLabel}</div>
+                <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t.newMaturityLabel}</div>
                 <div data-testid="maturity-new-date" style={{ fontSize: 13, fontWeight: 600, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{newMaturityFmt}</div>
               </div>
               <div style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
-                <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{mode === 'principal_interest' ? t.interestIn : t.interestOut}</div>
+                <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{mode === 'principal_interest' ? t.interestIn : t.interestOut}</div>
                 <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2, color: 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(iNum, locale)}</div>
               </div>
             </div>

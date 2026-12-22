@@ -155,7 +155,7 @@ export default function TransactionHistorySheet({
             { label: 'NAV', value: fmtNav(currentNAV) },
           ].map(({ label, value }) => (
             <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</div>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</div>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
             </div>
           ))}

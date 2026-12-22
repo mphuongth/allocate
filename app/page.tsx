@@ -99,7 +99,7 @@ html, body { overflow-x: clip; }
     gap: 32px !important;
     padding: 40px 20px 0 !important;
   }
-  .lp-eyebrow { font-size: 10px !important; margin-bottom: 16px !important; }
+  .lp-eyebrow { font-size: 11px !important; margin-bottom: 16px !important; }
   .lp-hero-h1 {
     font-size: 36px !important;
     letter-spacing: -0.035em !important;

@@ -53,7 +53,7 @@ export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecO
                 <div style={{ flex: 1, maxWidth: 120, height: 4, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: `${pct}%`, background: met ? 'var(--c-pos)' : 'var(--c-navy)', borderRadius: 999, transition: 'width 200ms' }} />
                 </div>
-                <span style={{ fontSize: 10, color: entry.contributed > 0 ? 'var(--c-pos)' : 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 11, color: entry.contributed > 0 ? 'var(--c-pos)' : 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                   {entry.contributed > 0 ? `${fmt(entry.contributed)} ${isVI ? 'đã góp' : 'in'}` : (isVI ? 'Chưa góp' : 'Nothing yet')}
                 </span>
               </div>
@@ -234,13 +234,13 @@ function GoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onReco
         </span>
       </div>
       <div data-row="foot" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ flex: item.isDCA ? '0 1 auto' : 1, minWidth: 0, fontSize: 10, color: item.overridden ? 'var(--c-navy)' : recorded ? 'var(--c-pos)' : 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ flex: item.isDCA ? '0 1 auto' : 1, minWidth: 0, fontSize: 11, color: item.overridden ? 'var(--c-navy)' : recorded ? 'var(--c-pos)' : 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {sublabel}
           {item.linkLost && <span style={{ marginLeft: 4 }}><LinkLostBadge item={item} isVI={isVI} /></span>}
         </div>
         {/* Outside the line that clips, which would cut its tap area to 15px. */}
         {item.isDCA && (
-          <span style={{ margin: '0 auto 0 -4px', fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontWeight: 600 }}><TermHint term="dca" /></span>
+          <span style={{ margin: '0 auto 0 -4px', fontSize: 11, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontWeight: 600 }}><TermHint term="dca" /></span>
         )}
         {actions}
       </div>

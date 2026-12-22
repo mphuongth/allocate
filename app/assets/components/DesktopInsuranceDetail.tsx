@@ -383,7 +383,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 { l: isVi ? 'Hàng tháng' : 'Monthly', v: fmt(ins.annualPremium / 12) },
               ].map((k, i) => (
                 <div key={i} style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
-                  <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
+                  <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
                   <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{k.v}</div>
                 </div>
               ))}
@@ -474,7 +474,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 500 }}>{dateStr}</div>
-                        <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>{isVi ? 'Đã ghi nhận' : 'Logged payment'}</div>
+                        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{isVi ? 'Đã ghi nhận' : 'Logged payment'}</div>
                       </div>
                       <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>
                         {fmt(p.amount)}

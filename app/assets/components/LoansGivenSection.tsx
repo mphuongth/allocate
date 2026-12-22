@@ -88,7 +88,7 @@ export default function LoansGivenSection({ loans, desktop, onChanged }: Props) 
                 </span>
                 <span style={{ textAlign: 'right', flexShrink: 0 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(l.remaining)}</span>
-                  <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color, marginTop: 2 }}>{t(DEBT_STATUS_KEY[l.status])}</span>
+                  <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color, marginTop: 2 }}>{t(DEBT_STATUS_KEY[l.status])}</span>
                 </span>
                 <ChevronRight size={16} style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
               </button>

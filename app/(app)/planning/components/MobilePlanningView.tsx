@@ -214,7 +214,7 @@ export default function MobilePlanningView({
                 { l: isVI ? '% Tiết kiệm' : 'Saved %', v: savedPct != null ? `${savedPct}%` : '—', c: 'var(--c-navy)' },
               ].map((k, i) => (
                 <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-                  <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
+                  <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
                   <div style={{ fontSize: 13, fontWeight: 600, color: k.c, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                     {k.v}
                   </div>

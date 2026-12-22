@@ -36,7 +36,7 @@ const ASSET_BADGE: Record<AssetType, string> = {
 const LOOKUP_TIMEOUT_MS = 5_000
 
 const labelStyle: React.CSSProperties = {
-  display: 'block', fontSize: 10, fontWeight: 600,
+  display: 'block', fontSize: 11, fontWeight: 600,
   letterSpacing: '0.06em', textTransform: 'uppercase',
   color: 'var(--c-muted)', marginBottom: 6,
 }
@@ -497,7 +497,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         </span>
         <span style={{ fontSize: 12, fontWeight: 600, color: m.color }}>{m.label}</span>
         {tx.asset_type && (
-          <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: aColor, background: `color-mix(in srgb, ${aColor} 14%, transparent)` }}>{assetLabelOf(tx.asset_type)}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: aColor, background: `color-mix(in srgb, ${aColor} 14%, transparent)` }}>{assetLabelOf(tx.asset_type)}</span>
         )}
       </span>
     )
@@ -680,7 +680,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                     <thead>
                       <tr style={{ background: 'var(--c-card-2)', borderBottom: '1px solid var(--c-line)' }}>
                         {[t('colDate'), t('colTransaction'), t('lblAsset'), t('colGoal'), t('colAmount'), ''].map((h, i) => (
-                          <th key={i} style={{ padding: '9px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>{h}</th>
+                          <th key={i} style={{ padding: '9px 14px', textAlign: i >= 4 ? 'right' : 'left', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
@@ -713,7 +713,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</div>
-                          <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 2 }}>{m.label} · {tx.savings_goals?.goal_name ?? t('noGoal')} · {fmtTxDate(tx.investment_date, locale)}</div>
+                          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>{m.label} · {tx.savings_goals?.goal_name ?? t('noGoal')} · {fmtTxDate(tx.investment_date, locale)}</div>
                         </div>
                         {amountCell(tx)}
                         {rowActions(tx)}

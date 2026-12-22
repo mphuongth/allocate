@@ -75,7 +75,7 @@ export function LinkLostBadge({ item, isVI }: { item: GoalItem; isVI: boolean })
           // never show.
           padding: '7px 6px', margin: '-5px 0', borderRadius: 4, border: 'none',
           background: 'var(--c-warn-tint)', color: 'var(--c-warn)',
-          fontSize: 9, fontWeight: 700, whiteSpace: 'nowrap',
+          fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
           fontFamily: 'inherit', cursor: 'pointer',
         }}
       >
@@ -88,7 +88,7 @@ export function LinkLostBadge({ item, isVI }: { item: GoalItem; isVI: boolean })
         <span
           id={detailId}
           data-testid={detailId}
-          style={{ fontSize: 10, lineHeight: 1.45, color: 'var(--c-warn)', whiteSpace: 'normal' }}
+          style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--c-warn)', whiteSpace: 'normal' }}
         >
           {detail}
         </span>

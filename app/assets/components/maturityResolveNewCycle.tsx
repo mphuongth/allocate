@@ -89,7 +89,7 @@ export function CombineNewCycleSection({
               </span>
             </div>
             <div style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{t.newMaturityLabel}</div>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t.newMaturityLabel}</div>
               <div data-testid="maturity-new-date" style={{ fontSize: 13, fontWeight: 600, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{newMaturityFmt}</div>
             </div>
           </div>

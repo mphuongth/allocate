@@ -130,7 +130,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
                 {txPrimaryName(tx, assetLabel(tx))}
               </span>
             </div>
-            <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 2 }}>
+            <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
               {goalName} · {fmtTxDate(tx.investment_date, locale)}
             </div>
           </div>

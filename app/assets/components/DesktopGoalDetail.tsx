@@ -282,7 +282,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
-                <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
+                <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: k.c, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{k.v}</div>
               </div>
             ))}
@@ -415,12 +415,12 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     <div style={{ fontSize: 12, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, color: 'var(--c-ink)' }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</span>
                       {inv.isRecurring && (
-                        <span style={{ fontSize: 9, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
                           {isVi ? 'Định kỳ' : 'Recurring'}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                       {inv.units != null
                         ? fmtHoldingUnits(inv.units, inv.type, isVi)
                         : inv.isRecurring
@@ -430,13 +430,13 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                             : ''}
                     </div>
                     {inv.type === 'gold' && goldPriceUpdatedAt !== undefined && (
-                      <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVi)}</div>
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVi)}</div>
                     )}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
                     {inv.gainPct != null && (
-                      <div style={{ fontSize: 10, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                         {fmtPct(inv.gainPct)}
                       </div>
                     )}
@@ -511,7 +511,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   border: `1px solid ${isOnTrack ? 'rgba(4,120,87,0.15)' : 'rgba(180,83,9,0.15)'}`,
                   borderRadius: 12,
                 }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginBottom: 4 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginBottom: 4 }}>
                     {isVi ? 'Dự kiến hoàn thành' : 'Projected completion'}
                   </div>
                   <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', fontVariantNumeric: 'tabular-nums' }}>
@@ -536,7 +536,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     { l: isOnTrack ? (isVi ? 'Dư/tháng' : 'Surplus/mo') : (isVi ? 'Thiếu/tháng' : 'Gap/month'), v: fmtCompact(gap, locale), c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
                     <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
-                      <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
                       <div style={{ fontSize: 12, fontWeight: 700, color: k.c, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{k.v}</div>
                     </div>
                   ))}
@@ -592,23 +592,23 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
                         {isRenewed && (
-                          <span style={{ flexShrink: 0, fontSize: 9.5, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
+                          <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {isVi ? 'Đã tái tục' : 'Renewed'}
                           </span>
                         )}
                         {(kind === 'held' || kind === 'consumed') && (
-                          <span style={{ flexShrink: 0, fontSize: 9.5, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
+                          <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {kind === 'held' ? (isVi ? 'Chờ gộp' : 'For merge') : (isVi ? 'Đã gộp' : 'Merged')}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
                         {fmtTxDate(tx.investment_date, locale)}
                       </div>
                       {/* Which book paid for this cycle (#656) — see the mobile
                           sheet for why it takes a line rather than a third pill. */}
                       {mergedFromLabel(tx, bookNames, isVi, transactions) && (
-                        <div data-testid="history-merged-from" style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>
+                        <div data-testid="history-merged-from" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
                           {mergedFromLabel(tx, bookNames, isVi, transactions)}
                         </div>
                       )}
@@ -809,7 +809,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
               <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</span>
               {inv.gainPct != null && (
                 <span style={{
-                  fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 999,
+                  fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999,
                   ...gainTone(inv.gainPct),
                 }}>
                   {fmtPct(inv.gainPct)}

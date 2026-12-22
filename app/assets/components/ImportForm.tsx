@@ -235,7 +235,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
               <thead>
                 <tr style={{ background: 'var(--c-card-2)' }}>
                   {['', ...header].map((h, i) => (
-                    <th key={i} style={{ padding: '7px 10px', textAlign: i <= 1 ? 'left' : 'right', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', color: 'var(--c-muted)', letterSpacing: '0.05em' }}>{h}</th>
+                    <th key={i} style={{ padding: '7px 10px', textAlign: i <= 1 ? 'left' : 'right', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: 'var(--c-muted)', letterSpacing: '0.05em' }}>{h}</th>
                   ))}
                 </tr>
               </thead>

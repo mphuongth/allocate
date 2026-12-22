@@ -554,7 +554,7 @@ export function InvestmentActionSheet({
                 <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</span>
                 {inv.gainPct != null && (
                   <span style={{
-                    fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 600,
+                    fontSize: 11, padding: '1px 6px', borderRadius: 999, fontWeight: 600,
                     ...gainTone(inv.gainPct),
                     fontVariantNumeric: 'tabular-nums',
                   }}>

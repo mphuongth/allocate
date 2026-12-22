@@ -167,13 +167,13 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 16, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
           {kpis.map((k, i) => (
             <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
               <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount locale={locale} value={k.v} /></div>
             </div>
           ))}
           {rows.map((r) => (
             <div key={r.l} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{r.l}</div>
+              <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{r.l}</div>
               <div style={{ fontSize: 13, fontWeight: 600 }}><Amount locale={locale} value={r.v} /></div>
             </div>
           ))}

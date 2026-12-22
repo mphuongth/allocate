@@ -170,7 +170,7 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
                 <span style={{ width: 6, height: 6, borderRadius: 3, background: dotColor, display: 'inline-block' }} />
-                <span style={{ fontSize: 10, fontWeight: 600, color: dotColor }}>{rowLabel}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: dotColor }}>{rowLabel}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                 {fmtCompact(ins.amountSaved, locale)} / {fmtCompact(ins.annualPremium, locale)}

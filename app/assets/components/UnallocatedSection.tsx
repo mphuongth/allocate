@@ -527,7 +527,7 @@ export default function UnallocatedSection({
             <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(actionValue, locale)}</span>
             {actionGainPct != null && (
               <span style={{
-                fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 500,
+                fontSize: 11, padding: '1px 6px', borderRadius: 999, fontWeight: 500,
                 ...gainTone(actionGainPct),
                 fontVariantNumeric: 'tabular-nums',
               }}>
@@ -684,7 +684,7 @@ export default function UnallocatedSection({
               <div style={{ fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
                 {t('sectionUnallocated')}
                 <span style={{
-                  fontSize: 10, fontWeight: 500, padding: '2px 7px', borderRadius: 999,
+                  fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 999,
                   background: 'var(--c-card-2)', color: 'var(--c-muted)',
                 }}>
                   {totalItems}

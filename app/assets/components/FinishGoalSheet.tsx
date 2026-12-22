@@ -450,7 +450,7 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
         </div>
       </div>
       <label style={{ display: 'grid', gap: 4 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <span style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           {byUnit ? labels.unitPrice : labels.received}
         </span>
         <div style={{

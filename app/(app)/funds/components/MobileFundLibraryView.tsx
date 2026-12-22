@@ -200,7 +200,7 @@ function TypeChip({ type }: { type: FundType }) {
   const m = TYPE_META[type]
   const locale = useLocale()
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 10, fontWeight: 600, letterSpacing: '0.03em', padding: '2px 7px', borderRadius: 999, background: m.bg, color: m.color }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 600, letterSpacing: '0.03em', padding: '2px 7px', borderRadius: 999, background: m.bg, color: m.color }}>
       {locale === 'vi' ? m.labelVi : m.label}
     </span>
   )
@@ -419,17 +419,17 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
       {/* Row 2: NAV + DCA */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--c-line)', gap: 8 }}>
         <div style={{ flexShrink: 0 }}>
-          <div style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>NAV</div>
+          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>NAV</div>
           <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
             {fmtNav(fund.nav)}
           </div>
           {fund.nav_auto_sync && priceUpdatedAt(fund) && (
-            <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }} />
+            <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }} />
           )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <span style={{ fontSize: 10, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>{t('colDca')}</span>
+          <span style={{ fontSize: 11, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>{t('colDca')}</span>
           {/* ≥44px touch target (#4): the 36×20 track keeps its look but the
               tappable button fills 44×44 around it. */}
           <button

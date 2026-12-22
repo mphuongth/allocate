@@ -223,7 +223,7 @@ export default function SavingsChallengeCard({
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
               }}
             >
-              <span style={{ fontSize: 10.5, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
+              <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
               <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{fmtCompactNumber(amountVnd, locale)}</span>
               {ticked && (
                 <Check

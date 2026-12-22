@@ -37,7 +37,7 @@ const TypeChip = ({ type }: { type: FundType }) => {
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center',
-      fontSize: 10, fontWeight: 600, letterSpacing: '0.03em',
+      fontSize: 11, fontWeight: 600, letterSpacing: '0.03em',
       padding: '2px 7px', borderRadius: 999,
       background: m.bg, color: m.color,
     }}>
@@ -166,7 +166,7 @@ const SortTh = ({ label, sortKey, active, asc, onSort, align = 'right' }: {
       style={{
         width: '100%', textAlign: align,
         padding: '10px 12px', background: 'none', border: 'none',
-        fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase',
+        fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase',
         color: active ? 'var(--c-navy)' : 'var(--c-muted)',
         cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap',
         fontFamily: 'inherit',
@@ -638,9 +638,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--c-line)', background: 'var(--c-card-2)' }}>
                   <SortTh label={t('colFund')} sortKey="code" active={sortKey === 'code'} asc={sortAsc} onSort={handleSort} align="left" />
-                  <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{t('colType')}</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{t('colType')}</th>
                   <SortTh label={t('colPricePerUnit')} sortKey="nav" active={sortKey === 'nav'} asc={sortAsc} onSort={handleSort} />
-                  <th style={{ padding: '10px 12px', fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('colDca')}</th>
+                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('colDca')}</th>
                   <th style={{ padding: '10px 12px', width: 64 }} />
                 </tr>
               </thead>
@@ -682,7 +682,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                           {fmtNav(fund.nav)}
                         </span>
                         {fund.nav_auto_sync && priceUpdatedAt(fund) && (
-                          <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 2 }} />
+                          <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }} />
                         )}
                       </td>
 
@@ -747,7 +747,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
 
         {/* NAV info banner */}
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-navy-tint)', border: '1px solid var(--c-line)', borderRadius: 10, marginTop: 16 }}>
-          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund, #2563eb)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 10, fontWeight: 700 }}>i</div>
+          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund, #2563eb)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
             <span style={{ fontWeight: 600, color: 'var(--c-navy)' }}>{t('navInfoTitle')}: </span>
             {t('navInfoDesc')}

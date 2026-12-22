@@ -62,7 +62,7 @@ export function MergeSourcesSection({
                 <input data-testid="merge-window-slider" type="range" min={1} max={90} value={windowDays}
                   onChange={(e) => setWindowDays(Number(e.target.value))}
                   style={{ width: '100%', accentColor: 'var(--c-navy)' }} />
-                <p style={{ margin: 0, fontSize: 10.5, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t.windowHint}</p>
+                <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t.windowHint}</p>
               </div>
 
               <div style={{ display: 'grid', gap: 7 }}>
@@ -81,7 +81,7 @@ export function MergeSourcesSection({
                         </span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>
-                          <div style={{ fontSize: 10.5, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {blockReasonText(c!.reason, c!.maturityGapDays)}
                           </div>
                         </div>
@@ -107,7 +107,7 @@ export function MergeSourcesSection({
                         <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                         {/* Mark a source folded in past its window so the early-settlement
                             risk stays visible after the override. */}
-                        {isOverridden(s.id) && <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--c-warn)', flexShrink: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{t.mergeEarly}</span>}
+                        {isOverridden(s.id) && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c-warn)', flexShrink: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{t.mergeEarly}</span>}
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(s.value ?? s.principal ?? 0, locale)}</span>
                       </button>
                       {sel && (
