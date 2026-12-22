@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useTranslations } from 'next-intl'
-import { Eye, EyeOff } from 'lucide-react'
 import { AuthLayout } from '../AuthLayout'
+import PasswordInput from '@/components/ui/PasswordInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { announceCacheOwner } from '@/lib/clientCache'
 
@@ -49,7 +49,6 @@ export default function SignupPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [confirmSent, setConfirmSent] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
 
   function setProblem(field: Field, problem: string | null) {
     setProblems((prev) => ({ ...prev, [field]: problem }))
@@ -201,35 +200,17 @@ export default function SignupPage() {
 
           <div style={{ display: 'grid', gap: 6 }}>
             <label htmlFor="password" style={fieldLabelStyle}>{t('passwordLabel')}</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                required
-                minLength={8}
-                aria-invalid={!!problems.password}
-                aria-describedby={problems.password ? 'password-error password-hint' : 'password-hint'}
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); setProblem('password', null) }}
-                onBlur={handlePasswordBlur}
-                placeholder="••••••••"
-                className="cn-input"
-                style={{ paddingRight: 40 }}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => setShowPassword((v) => !v)}
-                style={{
-                  position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                  color: 'var(--c-muted)', display: 'flex',
-                }}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
+            <PasswordInput
+              id="password"
+              name="password"
+              required
+              minLength={8}
+              aria-invalid={!!problems.password}
+              aria-describedby={problems.password ? 'password-error password-hint' : 'password-hint'}
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setProblem('password', null) }}
+              onBlur={handlePasswordBlur}
+            />
             <p id="password-hint" style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('passwordHint')}</p>
             <FieldError id="password-error">{problems.password ? t(problems.password) : null}</FieldError>
           </div>

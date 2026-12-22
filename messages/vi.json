@@ -890,6 +890,8 @@
     "emailLabel": "Email",
     "passwordLabel": "Mật khẩu",
     "passwordHint": "Ít nhất 8 ký tự",
+    "revealInput": "Hiện mật khẩu",
+    "concealInput": "Ẩn mật khẩu",
     "fullNameLabel": "Họ và tên",
     "nameMissing": "Nhập họ và tên của bạn.",
     "emailMissing": "Nhập email của bạn.",

@@ -890,6 +890,8 @@
     "emailLabel": "Email",
     "passwordLabel": "Password",
     "passwordHint": "At least 8 characters",
+    "revealInput": "Show password",
+    "concealInput": "Hide password",
     "fullNameLabel": "Full name",
     "nameMissing": "Enter your full name.",
     "emailMissing": "Enter your email.",
