@@ -71,6 +71,29 @@ describe('fundSaleFigures', () => {
     expect(netted.principal).toBe(full.principal)
   })
 
+  it('sells every unit when the gross is the whole holding in whole đồng', () => {
+    // 100.005 × 1,000.1 = 100,015.0005. Dividing the rounded 100,015 back gives
+    // the units it came from only by luck; at a low price it lands short, leaving
+    // a sliver of a unit and a đồng of basis behind.
+    for (const [heldUnits, navPerUnit] of [[100.005, 1_000.1], [333.3333, 1_234.56], [517.331, 999.7]]) {
+      const sale = fundSaleFigures({
+        gross: Math.round(heldUnits * navPerUnit), navPerUnit, heldUnits, totalBasis: 2_000_100,
+      })
+      expect(sale.units).toBe(heldUnits)
+      expect(sale.principal).toBe(2_000_100)
+    }
+  })
+
+  it('takes the whole basis on a full sale even when the units round down', () => {
+    // 10.00004 units post as 10. The DB calls that a full sale (0.0001 tolerance)
+    // and refuses anything but the whole basis, so 999,996 would be rejected.
+    const sale = fundSaleFigures({
+      gross: 100_001, navPerUnit: 10_000.05, heldUnits: 10.00004, totalBasis: 1_000_000,
+    })
+    expect(sale.units).toBe(10)
+    expect(sale.principal).toBe(1_000_000)
+  })
+
   it('records the cash the user says arrived', () => {
     const sale = fundSaleFigures({ ...bucket, gross: 3_438_000, received: 3_430_000 })
     expect(sale.proceeds).toBe(3_430_000)

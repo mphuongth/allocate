@@ -96,7 +96,9 @@ export function computeSellPreview(input: {
   // interest is whatever the bank pays on top (#578). Anything sold at market is
   // still bounded by its value.
   const bankPrincipal = h?.purchasePrice ?? h?.currentValue ?? 0
-  const sellMax = assetType === 'bank' ? bankPrincipal : (h?.currentValue ?? 0)
+  // Whole đồng, like the field it caps: "All" fills the rounded value, which must
+  // not then count as over the max.
+  const sellMax = assetType === 'bank' ? bankPrincipal : Math.round(h?.currentValue ?? 0)
   const numSell = Number(sellAmount) || 0
   const sellOverMax = numSell > sellMax && sellMax > 0
   const sellRemaining = Math.max(0, sellMax - numSell)
