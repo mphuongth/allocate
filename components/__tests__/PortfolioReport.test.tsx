@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import React from 'react'
-import type { DashboardData, GoalData } from '@/features/dashboard/contracts'
+import type { DashboardData, DebtData, GoalData, LoanGivenData } from '@/features/dashboard/contracts'
 import viMessages from '@/messages/vi.json'
 import { PortfolioReport } from '@/components/report/PortfolioReport'
 
@@ -464,6 +464,64 @@ describe('PortfolioReport — liabilities', () => {
   it('leaves them out for a user who owes nothing', () => {
     render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
     expect(screen.queryByText('Nợ')).not.toBeInTheDocument()
+  })
+})
+
+describe('PortfolioReport — debts and loans', () => {
+  afterEach(cleanup)
+  const debt: DebtData = {
+    debtId: 'd1', debtName: 'Vay mua xe', kind: 'loan', lender: null, principal: 300_000_000, interestMethod: 'reducing',
+    annualRatePct: 8, termMonths: 36, monthlyPayment: 9_000_000, firstDueDate: '2026-01-05',
+    outstanding: 210_000_000, unpaidInterest: 0, principalPaid: 90_000_000, interestPaid: 18_000_000, paidCount: 10,
+    nextDueDate: '2027-01-05', daysUntilDue: 14, status: 'on_track', progressPct: 30, payments: [],
+  }
+  const paidOff: DebtData = {
+    ...debt, debtId: 'd2', debtName: 'Mua điện thoại', kind: 'installment', termMonths: 12,
+    outstanding: 0, principalPaid: 24_000_000, interestPaid: 0, status: 'paid_off',
+  }
+  const loan: LoanGivenData = {
+    loanId: 'l1', borrowerName: 'Nam', note: null, principal: 50_000_000, annualRatePct: 8, termMonths: 6,
+    totalDue: 52_000_000, lentDate: '2026-09-01', dueDate: '2027-03-01', received: 26_000_000, remaining: 26_000_000,
+    principalRecovered: 25_000_000, interestReceived: 1_000_000, principalOutstanding: 25_000_000,
+    daysUntilDue: 69, status: 'on_track', progressPct: 50, receipts: [],
+  }
+  const data: DashboardData = {
+    ...mockData,
+    netWorth: { ...baseNetWorth, totalLiabilities: 210_000_000, netWorth: 290_000_000, totalLent: 25_000_000 },
+    debts: [debt, paidOff], loansGiven: [loan],
+  }
+  const textAfter = (title: string, count: number) => {
+    const texts = [...document.body.querySelectorAll('span')].map((s) => s.textContent)
+    const at = texts.indexOf(title) + 1
+    return texts.slice(at, at + count)
+  }
+
+  it('pdf-debts-and-loans-table', () => {
+    render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
+    expect(textAfter('Khoản nợ', 16)).toEqual([
+      'Tên', 'Kỳ hạn', 'Đã trả', 'Còn nợ',
+      'Vay mua xe', '36 tháng', '₫ 108.000.000', '₫ 210.000.000',
+      'Mua điện thoại', '12 tháng', '₫ 24.000.000', '₫ 0',
+      // The total is the debt taken off net worth in the overview.
+      'Tổng cộng', '', '₫ 132.000.000', '₫ 210.000.000',
+    ])
+    expect(textAfter('Cho vay', 8)).toEqual([
+      'Tên', 'Kỳ hạn', 'Đã nhận', 'Còn phải thu',
+      'Nam', '6 tháng', '₫ 26.000.000', '₫ 26.000.000',
+    ])
+    // The overview counts principal only, so the difference is explained.
+    expect(screen.getByText(/gồm cả lãi/)).toBeInTheDocument()
+    cleanup()
+
+    render(React.createElement(PortfolioReport, { data, locale: 'en' }))
+    expect(textAfter('Debts', 8)).toEqual([
+      'Name', 'Term', 'Paid', 'Owed', 'Vay mua xe', '36 months', '₫ 108.000.000', '₫ 210.000.000',
+    ])
+    expect(textAfter('Money lent', 4)).toEqual(['Name', 'Term', 'Received', 'Still to receive'])
+    cleanup()
+
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
+    expect(screen.queryByText('Kỳ hạn')).not.toBeInTheDocument()
   })
 })
 
