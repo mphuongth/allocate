@@ -806,6 +806,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
           open={finishOpen}
           goalId={goal.goalId}
           goalName={goal.goalName}
+          progressPercentage={goal.progressPercentage}
           rows={invRows}
           onClose={() => setFinishOpen(false)}
           onFinished={() => { onDataChanged(); onClose() }}

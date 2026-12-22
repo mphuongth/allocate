@@ -629,6 +629,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           open={finishOpen}
           goalId={goal.goalId}
           goalName={goal.goalName}
+          progressPercentage={goal.progressPercentage}
           rows={invRows}
           onClose={() => setFinishOpen(false)}
           onFinished={onDataChanged}
