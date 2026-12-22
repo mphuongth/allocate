@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DesktopGoalDetail from '../DesktopGoalDetail'
+import { DeleteGoalConfirmSheet } from '../goalDetailDialogs'
 import type { GoalData } from '@/features/dashboard/contracts'
 import { businessYearMonth } from '@/lib/dates'
 
@@ -9,7 +10,8 @@ const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: toastErrorMock, success: vi.fn() } }))
 // The desktop sell/withdraw flow now renders the shared SellWithdrawSheet, which
 // reads useLocale() — provide the same intl mock its own tests use (#467).
-vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }))
+const { localeRef } = vi.hoisted(() => ({ localeRef: { current: 'en' } }))
+vi.mock('next-intl', () => ({ useLocale: () => localeRef.current, useTranslations: () => (key: string) => key }))
 
 const mockGoal: GoalData = {
   goalId: 'goal-1',
@@ -797,5 +799,33 @@ describe('DesktopGoalDetail — goal-deadline-in-past (#825)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(patches).toHaveLength(1))
     expect(patches[0]).toMatchObject({ goal_name: 'Renamed', target_date: '2020-01-01' })
+  })
+})
+
+describe('DesktopGoalDetail — what deleting a goal does to its assets (#828)', () => {
+  it('goal-delete-keeps-assets-copy: says the assets are kept, in both languages and on both surfaces', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    const copy = {
+      vi: 'Mục tiêu "House Fund" sẽ bị xoá vĩnh viễn. Tài sản trong mục tiêu được giữ lại và chuyển về “Chưa phân bổ”.',
+      en: '"House Fund" will be permanently deleted. Its assets are kept and move to “Unallocated”.',
+    }
+    for (const locale of ['vi', 'en'] as const) {
+      localeRef.current = locale
+      const desktop = render(<DesktopGoalDetail {...baseProps} locale={locale} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Goal options' }))
+      await userEvent.click(await screen.findByTestId('goal-delete-action'))
+      expect(await screen.findByText(copy[locale])).toBeInTheDocument()
+      expect(screen.queryByText(/liên kết đầu tư|linked investments/)).not.toBeInTheDocument()
+      desktop.unmount()
+
+      const mobile = render(
+        <DeleteGoalConfirmSheet open goalName="House Fund" isDeleting={false} onCancel={vi.fn()} onConfirm={vi.fn()} />,
+      )
+      expect(screen.getByText(copy[locale])).toBeInTheDocument()
+      mobile.unmount()
+    }
+    localeRef.current = 'en'
   })
 })

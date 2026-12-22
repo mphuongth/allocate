@@ -14,6 +14,7 @@ import type { GoalData } from '@/features/dashboard/contracts'
 import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, type InvRow } from './goalDetailShared'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
 import { buildRenewalSummary } from './goalDetailRows'
+import { deleteGoalWarning } from './goalDetailModel'
 import { updateGoal } from './goalActions'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
@@ -256,9 +257,7 @@ export function DeleteGoalConfirmSheet({
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
             <Trash2 size={15} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
             <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', lineHeight: 1.5 }}>
-              {isVI
-                ? `Mục tiêu "${goalName}" và tất cả liên kết đầu tư sẽ bị xoá vĩnh viễn.`
-                : `"${goalName}" and all linked investments will be permanently deleted.`}
+              {deleteGoalWarning(goalName, isVI)}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>

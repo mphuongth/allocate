@@ -12,7 +12,7 @@ import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSum
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
-import { computeGoalCalculator, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
+import { computeGoalCalculator, deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
 import { MaturityResolveModal } from './MaturityResolveSheet'
@@ -956,9 +956,7 @@ function DeleteGoalModal({ goalName, isDeleting, onCancel, onConfirm, isVi }: {
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
           <Trash2 size={15} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
           <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', lineHeight: 1.5 }}>
-            {isVi
-              ? `Mục tiêu "${goalName}" và tất cả liên kết đầu tư sẽ bị xoá vĩnh viễn.`
-              : `"${goalName}" and all linked investments will be permanently deleted.`}
+            {deleteGoalWarning(goalName, isVi)}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>

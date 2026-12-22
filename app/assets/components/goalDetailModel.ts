@@ -107,6 +107,15 @@ export function isGoalOverdue(
   return !!goal.targetDate && isPastYm(goal.targetDate) && !goal.completedAt && (goal.progressPercentage ?? 0) < 100
 }
 
+// The delete-goal warning, one sentence for both surfaces. delete_savings_goal only
+// unlinks the holdings; saying the "linked investments" were deleted read as
+// losing the money (#828).
+export function deleteGoalWarning(goalName: string, isVi: boolean): string {
+  return isVi
+    ? `Mục tiêu "${goalName}" sẽ bị xoá vĩnh viễn. Tài sản trong mục tiêu được giữ lại và chuyển về “Chưa phân bổ”.`
+    : `"${goalName}" will be permanently deleted. Its assets are kept and move to “Unallocated”.`
+}
+
 export interface GoalCalculator {
   remaining: number
   monthsLeft: number
