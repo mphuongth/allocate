@@ -4,7 +4,7 @@
 // its own.
 import { RefreshCw, PiggyBank, GitMerge, ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react'
 import { txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from './transactionUtils'
-import { monthsUntilYm, businessYearMonth } from '@/lib/dates'
+import { isPastYm, monthsUntilYm, businessYearMonth } from '@/lib/dates'
 
 export interface HistoryRowDescriptor {
   kind: TxKind
@@ -99,10 +99,28 @@ export function calcDeadlineMonths(targetDate: string | null): number {
   return monthsUntilYm(targetDate)
 }
 
+// Whether a goal's deadline has gone by without the goal being reached or
+// finished (#825) — what the "Overdue" badge and the calculator both read.
+export function isGoalOverdue(
+  goal: { targetDate?: string | null; progressPercentage: number | null; completedAt?: string | null },
+): boolean {
+  return !!goal.targetDate && isPastYm(goal.targetDate) && !goal.completedAt && (goal.progressPercentage ?? 0) < 100
+}
+
+// The delete-goal warning, one sentence for both surfaces. delete_savings_goal only
+// unlinks the holdings; saying the "linked investments" were deleted read as
+// losing the money (#828).
+export function deleteGoalWarning(goalName: string, isVi: boolean): string {
+  return isVi
+    ? `Mục tiêu "${goalName}" sẽ bị xoá vĩnh viễn. Tài sản trong mục tiêu được giữ lại và chuyển về “Chưa phân bổ”.`
+    : `"${goalName}" will be permanently deleted. Its assets are kept and move to “Unallocated”.`
+}
+
 export interface GoalCalculator {
   remaining: number
   monthsLeft: number
   neededPerMonth: number
+  minPerMonth: number
   monthsToGoal: number | null
   projectedDate: Date | null
   isOnTrack: boolean
@@ -123,6 +141,10 @@ export function computeGoalCalculator(
   const remaining = Math.max(0, (goal.targetAmount ?? 0) - goal.currentValue)
   const monthsLeft = calcDeadlineMonths(goal.targetDate ?? null)
   const neededPerMonth = remaining > 0 ? remaining / monthsLeft : 0
+  // The amount offered as "minimum", rounded UP to 1,000₫. Rounding to the nearest
+  // đồng could land just short of the target after the last month, so paying
+  // exactly the suggested minimum was reported a month late (#816).
+  const minPerMonth = Math.ceil(neededPerMonth / 1000) * 1000
   const input = Math.max(0, monthlyInput || 0)
   const monthsToGoal = input > 0 && remaining > 0 ? Math.ceil(remaining / input) : null
   // Anchored to the FIRST of the month, because this date is only ever rendered as
@@ -136,5 +158,5 @@ export function computeGoalCalculator(
     : null
   const isOnTrack = input > 0 && input >= neededPerMonth
   const gap = Math.abs(neededPerMonth - input)
-  return { remaining, monthsLeft, neededPerMonth, monthsToGoal, projectedDate, isOnTrack, gap }
+  return { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap }
 }

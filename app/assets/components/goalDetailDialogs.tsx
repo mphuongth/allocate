@@ -8,12 +8,14 @@ import { useState } from 'react'
 import { useLocale } from 'next-intl'
 import { ChevronRight, RefreshCw, Trash2, Edit2, Download, Calendar, ArrowDownRight, CheckCircle2, RotateCcw } from 'lucide-react'
 import { fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
 import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, type InvRow } from './goalDetailShared'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
 import { buildRenewalSummary } from './goalDetailRows'
+import { deleteGoalWarning } from './goalDetailModel'
 import { updateGoal } from './goalActions'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
@@ -256,9 +258,7 @@ export function DeleteGoalConfirmSheet({
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
             <Trash2 size={15} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
             <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', lineHeight: 1.5 }}>
-              {isVI
-                ? `Mục tiêu "${goalName}" và tất cả liên kết đầu tư sẽ bị xoá vĩnh viễn.`
-                : `"${goalName}" and all linked investments will be permanently deleted.`}
+              {deleteGoalWarning(goalName, isVI)}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -458,7 +458,6 @@ export function InvestmentActionSheet({
 
   const typeColor = GD_COLORS[inv.type] ?? 'var(--c-muted)'
   const isBank = inv.type === 'bank'
-  const isPos = (inv.gainPct ?? 0) >= 0
   // A matured term deposit renews; a matured accumulating book collapses — both
   // open the same "Handle maturity" sheet (it branches internally).
   const needsMaturity = needsMaturityAction(inv, isVI) || needsBookMaturityAction(inv)
@@ -527,8 +526,7 @@ export function InvestmentActionSheet({
                 {inv.gainPct != null && (
                   <span style={{
                     fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 600,
-                    background: isPos ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-                    color: isPos ? 'var(--c-pos)' : 'var(--c-neg)',
+                    ...gainTone(inv.gainPct),
                     fontVariantNumeric: 'tabular-nums',
                   }}>
                     {fmtPct(inv.gainPct)}

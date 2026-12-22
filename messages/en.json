@@ -249,6 +249,7 @@
     "namePlaceholderSheet": "e.g. Buy a house",
     "targetLabelSheet": "Target amount (₫)",
     "targetDateLabelSheet": "Target date",
+    "targetDatePast": "Target date can't be in the past.",
     "createBtn": "Create",
     "priorityLow": "Low",
     "priorityMed": "Medium",

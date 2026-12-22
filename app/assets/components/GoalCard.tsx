@@ -2,13 +2,16 @@
 
 import { useTranslations } from 'next-intl'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
-import { ProgressCreditNote } from './goalDetailShared'
+import { gainTone } from '@/lib/gainTone'
+import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
 
 interface Props {
   goalName: string
   targetAmount: number | null
+  targetDate?: string | null
   currentValue: number
   progressValue?: number
   locale: string
@@ -24,14 +27,13 @@ interface Props {
 }
 
 export default function GoalCard({
-  goalName, targetAmount, currentValue, progressValue, locale,
+  goalName, targetAmount, targetDate, currentValue, progressValue, locale,
   profitLoss, profitLossPercentage, progressPercentage, transactionCount,
   completedAt, completionValue, completionPercentage,
   onClick,
 }: Props) {
   const t = useTranslations('dashboard')
   const creditedWithdrawn = progressCredit(currentValue, progressValue)
-  const plPositive = profitLoss >= 0
   // A finished goal reads its snapshot: the holdings it is "worth" are gone, so
   // deriving the bar from them would show a completed goal at 0%.
   const completion = goalCompletion({ completedAt, completionValue, completionPercentage })
@@ -71,6 +73,7 @@ export default function GoalCard({
             </div>
           )}
         </div>
+        {isGoalOverdue({ targetDate, progressPercentage, completedAt }) && <OverdueBadge isVi={locale === 'vi'} />}
         {(progressPercentage !== null || completion) && (
           <span data-testid={completion ? 'goal-completed-badge' : undefined} style={{
             display: 'inline-flex', alignItems: 'center',
@@ -125,7 +128,7 @@ export default function GoalCard({
         marginTop: 10, fontSize: 11, color: 'var(--c-muted)',
       }}>
         <span style={{
-          color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)',
+          color: gainTone(profitLossPercentage).color,
           fontWeight: 500, fontVariantNumeric: 'tabular-nums',
         }}>
           {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss)} · {fmtPct(profitLossPercentage)}

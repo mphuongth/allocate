@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FinishGoalSheet } from '../FinishGoalSheet'
 import type { InvRow } from '@/features/dashboard/contracts'
@@ -10,7 +10,8 @@ import type { InvRow } from '@/features/dashboard/contracts'
 // something still feeds — and that a blocker is NAMED rather than reported as a
 // generic failure.
 
-vi.mock('next-intl', () => ({ useLocale: () => 'en' }))
+const { localeRef } = vi.hoisted(() => ({ localeRef: { current: 'en' } }))
+vi.mock('next-intl', () => ({ useLocale: () => localeRef.current }))
 
 const row = (over: Partial<InvRow>): InvRow => ({
   id: 'tx-1', name: 'ACB deposit', type: 'bank', value: 10_000_000, gainPct: null,
@@ -35,6 +36,7 @@ function mountSheet(props: Partial<Parameters<typeof FinishGoalSheet>[0]> = {}) 
       open
       goalId="g1"
       goalName="New kitchen"
+      progressPercentage={null}
       rows={ROWS}
       onClose={vi.fn()}
       onFinished={vi.fn()}
@@ -291,5 +293,48 @@ describe('FinishGoalSheet', () => {
     mountSheet({ rows: [row({ id: 'recurring:s1', name: 'Monthly transfer', isRecurring: true })] })
     await waitFor(() => expect(screen.getByTestId('finish-goal-confirm')).toBeInTheDocument())
     expect(screen.queryByText('Monthly transfer')).not.toBeInTheDocument()
+  })
+})
+
+describe('FinishGoalSheet — finishing short of the target (#826)', () => {
+  const posts = () => fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')
+
+  it('finish-goal-below-target-confirm: asks once more below 100%, and only then', async () => {
+    const user = userEvent.setup()
+    localeRef.current = 'vi'
+    const below = mountSheet({ progressPercentage: 3 })
+    await waitFor(() => expect(screen.getByTestId('finish-goal-confirm')).toBeEnabled())
+    expect(screen.getByText(/mới đạt 3%/)).toBeInTheDocument()
+
+    // The first press asks; backing out returns to the plan with nothing sent.
+    await user.click(screen.getByTestId('finish-goal-confirm'))
+    expect(posts()).toHaveLength(0)
+    await user.click(screen.getByTestId('finish-goal-below-target-back'))
+    expect(screen.queryByTestId('finish-goal-below-target-submit')).not.toBeInTheDocument()
+
+    // A double-click is one press, not an answer to the question it raised.
+    await user.dblClick(screen.getByTestId('finish-goal-confirm'))
+    expect(posts()).toHaveLength(0)
+    fireEvent.click(screen.getByTestId('finish-goal-below-target-submit'))
+    await waitFor(() => expect(screen.getByTestId('finish-goal-success')).toBeInTheDocument())
+    expect(posts()).toHaveLength(1)
+    below.unmount()
+    localeRef.current = 'en'
+
+    // Nearly there must not read as 100% and still ask.
+    const nearly = mountSheet({ progressPercentage: 99.7 })
+    await waitFor(() => expect(screen.getByText(/only 99% of its target/)).toBeInTheDocument())
+    nearly.unmount()
+
+    // Reached, or never had a target amount: one press, as before.
+    for (const progressPercentage of [100, null]) {
+      fetchMock.mockClear()
+      const view = mountSheet({ progressPercentage })
+      await waitFor(() => expect(screen.getByTestId('finish-goal-confirm')).toBeEnabled())
+      expect(screen.queryByTestId('finish-goal-below-target')).not.toBeInTheDocument()
+      await user.click(screen.getByTestId('finish-goal-confirm'))
+      await waitFor(() => expect(posts()).toHaveLength(1))
+      view.unmount()
+    }
   })
 })

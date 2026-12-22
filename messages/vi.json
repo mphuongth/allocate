@@ -249,6 +249,7 @@
     "namePlaceholderSheet": "VD. Mua nhà",
     "targetLabelSheet": "Số tiền mục tiêu (₫)",
     "targetDateLabelSheet": "Hạn hoàn thành",
+    "targetDatePast": "Hạn hoàn thành không được ở quá khứ.",
     "createBtn": "Tạo",
     "priorityLow": "Thấp",
     "priorityMed": "Trung bình",
