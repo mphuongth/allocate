@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateText, validateUUID, validateYearMonth } from '@/lib/validation'
+import { pinRecordedMonths } from '../pinRecordedMonths'
 import { linkRefusalMessage, validateLinkedDeposit } from '../linkValidation'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
@@ -121,6 +122,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (resultingLink) {
       const linkErr = await validateLinkedDeposit(supabase, user.id, resultingLink, resultingGoal)
       if (linkErr) return NextResponse.json({ error: linkErr }, { status: 400 })
+    }
+  }
+
+  // The months already logged are recognised by the amount and goal about to
+  // change, so tie them to their deposits first (#899).
+  if ('amount_vnd' in updates || 'goal_id' in updates) {
+    if (!await pinRecordedMonths(supabase, user.id, savingId)) {
+      return NextResponse.json({ error: 'Failed to update recurring saving' }, { status: 500 })
     }
   }
 
