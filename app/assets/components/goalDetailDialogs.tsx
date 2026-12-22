@@ -457,6 +457,7 @@ export function InvestmentActionSheet({
   onUnassign,
   onResolve,
   onChanged,
+  onEdit,
 }: {
   open: boolean
   onClose: () => void
@@ -467,6 +468,7 @@ export function InvestmentActionSheet({
   onUnassign: () => void
   onResolve: () => void
   onChanged: () => void
+  onEdit?: () => void
 }) {
   const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
@@ -486,6 +488,8 @@ export function InvestmentActionSheet({
     handleSub: inv.depositGroupId ? 'Tất toán cả sổ & gửi lại' : 'Tái tục hoặc chuyển sang chờ rút',
     history: 'Lịch sử giao dịch',
     historySub: 'Xem các lần mua / bán trước đây',
+    edit: 'Sửa',
+    editSub: 'Sửa số tiền, ngày hoặc ghi chú',
     sell: isBank ? 'Rút tiền' : 'Bán',
     sellSub: inv.depositGroupId ? 'Tất toán toàn bộ sổ' : isBank ? 'Rút tiền gửi khỏi mục tiêu' : 'Bán khoản đầu tư',
     unassign: 'Bỏ gán mục tiêu',
@@ -496,6 +500,8 @@ export function InvestmentActionSheet({
     handleSub: inv.depositGroupId ? 'Settle the book & re-deposit' : 'Renew or mark for withdrawal',
     history: 'Transaction history',
     historySub: 'View past buys & sells',
+    edit: 'Edit',
+    editSub: 'Change the amount, date or note',
     sell: isBank ? 'Withdraw' : 'Sell',
     sellSub: inv.depositGroupId ? 'Close the whole book' : isBank ? 'Withdraw deposit from goal' : 'Liquidate this investment',
     unassign: 'Unassign from goal',
@@ -612,6 +618,29 @@ export function InvestmentActionSheet({
             </div>
             <ChevronRight size={16} color="var(--c-muted)" />
           </button>
+
+          {onEdit && (
+            <button
+              onClick={() => { onClose(); setTimeout(onEdit, 60) }}
+              style={{
+                width: '100%', textAlign: 'left', padding: '14px 16px',
+                background: 'var(--c-card)', border: '1px solid var(--c-line)',
+                borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
+                display: 'flex', alignItems: 'center', gap: 14,
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
+              onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--c-card)')}
+            >
+              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Edit2 size={20} color="var(--c-muted)" />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{t.edit}</div>
+                <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2 }}>{t.editSub}</div>
+              </div>
+              <ChevronRight size={16} color="var(--c-muted)" />
+            </button>
+          )}
 
           {/* Unassign from goal */}
           <button

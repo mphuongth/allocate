@@ -28,6 +28,7 @@ import { fmtTxDate } from './transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
+import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment } from './goalActions'
@@ -51,9 +52,11 @@ interface Props {
   /** Opens the Add-transaction flow prefilled with this goal, so a new
    *  contribution is logged straight to it (the sheet was otherwise a dead end). */
   onAddToGoal?: () => void
+  /** Opens the edit form of a holding's own transaction (#858). */
+  onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal }: Props) {
+export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal, onEditHolding }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
   const isVI = useLocale() === 'vi'
   const td = useTranslations('deleteTransaction')
@@ -211,6 +214,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
 
   // Build typed investment rows for the Investments tab, then drop any
   // optimistically-unassigned ones.
+  const editTarget = actionInv && editTargetFor(actionInv, goal.goalId)
   const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVI, bookNames, goal.nonFunds)
     .filter((row) => !unassignedIds.includes(row.id))
 
@@ -847,6 +851,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         onUnassign={() => setUnassignConfirmOpen(true)}
         onResolve={() => setResolveOpen(true)}
         onChanged={onDataChanged}
+        onEdit={editTarget && onEditHolding ? () => onEditHolding(editTarget) : undefined}
       />
 
       <MaturityResolveSheet

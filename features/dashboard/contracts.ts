@@ -168,6 +168,8 @@ export interface NonFundUnallocatedItem {
   // Set on a tranche of an accumulating book — keeps the book out of the
   // maturity "needs attention" card (it isn't renewed via the single-row flow).
   depositGroupId?: string | null
+  // Every tranche of a book rolled up into one row (unallocatedBooks).
+  trancheIds?: string[]
   // Structured bank (FK) + currency + pledged flag — null/false on legacy
   // deposits. Drive the merge destination-bank default and the eligibility
   // "same currency" / "not pledged" rules (see lib/mergeEligibility).

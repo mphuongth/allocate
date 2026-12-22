@@ -21,6 +21,7 @@ export interface UnallocatedNonFund {
   notes: string | null
   units: number | null
   depositGroupId?: string | null
+  trancheIds?: string[]
 }
 
 // Roll each book's tranches up into one anchor-based row (summed principal +
@@ -54,6 +55,7 @@ export function collapseUnallocatedBooks<T extends UnallocatedNonFund>(items: T[
       currentValue,
       interestRate: Math.round(rate * 10) / 10,
       units: null,
+      trancheIds: rows.map((r) => r.transactionId),
     })
   }
 

@@ -558,6 +558,8 @@
     "assignToGoalSub": "Link this holding to a goal",
     "actionSellSub": "Liquidate this investment",
     "actionWithdrawSub": "Withdraw deposit",
+    "actionEdit": "Edit",
+    "actionEditSub": "Change the amount, date or note",
     "actionHistory": "Transaction history",
     "actionHistorySub": "View past buys & sells",
     "unassigned": "Unassigned",

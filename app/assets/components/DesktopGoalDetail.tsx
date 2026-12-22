@@ -29,6 +29,7 @@ import { invToSellItem } from './invToSellItem'
 import { useTranslations } from 'next-intl'
 import { useResetOnOpen, useResetOnChange } from '@/components/ui/useDialogMount'
 import { isPastYm, monthsUntilYm } from '@/lib/dates'
+import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
@@ -55,9 +56,11 @@ interface Props {
    *  contribution is logged straight to it (the goal detail was otherwise a
    *  dead end — no way to add money from here). */
   onAddToGoal?: () => void
+  /** Opens the edit form of a holding's own transaction (#858). */
+  onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal }: Props) {
+export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal, onEditHolding }: Props) {
   const isVi = locale === 'vi'
   const td = useTranslations('deleteTransaction')
   const [tab, setTab] = useState<'investments' | 'calculator' | 'history'>('investments')
@@ -142,6 +145,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   const creditedWithdrawn = progressCredit(goal.currentValue, goal.progressValue)
 
   // Build investment rows (shared with the mobile sheet's valuation logic).
+  const editTarget = actionInv && editTargetFor(actionInv, goal.goalId)
   const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVi, bookNames, goal.nonFunds)
 
   // Composition segments — held-for-merge cash is folded back in (see helper) so the
@@ -676,6 +680,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           onSell={() => { setShowInvOptions(false); setTimeout(() => setShowSell(true), 80) }}
           onUnassign={() => { setShowInvOptions(false); setTimeout(() => setShowUnassignConfirm(true), 80) }}
           onChanged={onDataChanged}
+          onEdit={editTarget && onEditHolding ? () => { setShowInvOptions(false); onEditHolding(editTarget) } : undefined}
         />
       )}
 
@@ -728,9 +733,9 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
 }
 
 // ─── Investment options modal ──────────────────────────────────────────────
-function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onResolve, onSell, onUnassign, onChanged }: {
+function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onResolve, onSell, onUnassign, onChanged, onEdit }: {
   inv: InvRow; isVi: boolean; renewalSummary: ReturnType<typeof buildRenewalSummary>
-  onClose: () => void; onHistory: () => void; onResolve: () => void; onSell: () => void; onUnassign: () => void; onChanged: () => void
+  onClose: () => void; onHistory: () => void; onResolve: () => void; onSell: () => void; onUnassign: () => void; onChanged: () => void; onEdit?: () => void
 }) {
   const isBank = inv.type === 'bank'
   const typeColor = GD_COLORS[inv.type] ?? 'var(--c-muted)'
@@ -755,6 +760,13 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
       sub: isVi ? 'Xem các lần mua / bán trước đây' : 'View past buys & sells',
       onClick: onHistory,
     },
+    ...(onEdit ? [{
+      icon: <Edit2 size={18} color="var(--c-muted)" />,
+      bg: 'var(--c-card-2)',
+      label: isVi ? 'Sửa' : 'Edit',
+      sub: isVi ? 'Sửa số tiền, ngày hoặc ghi chú' : 'Change the amount, date or note',
+      onClick: onEdit,
+    }] : []),
     // A book withdraws as a FULL close (the sell sheet routes it through the book
     // endpoint); a single holding withdraws/sells normally.
     {

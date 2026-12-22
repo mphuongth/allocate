@@ -18,6 +18,7 @@ import { SellWithdrawSheet, type SellItem } from './components/SellWithdrawSheet
 import GoalDetailSheet from './components/GoalDetailSheet'
 import AssignGoalSheet from './components/AssignGoalSheet'
 import DownloadReportSheet from './components/DownloadReportSheet'
+import EditHoldingSheet, { type EditHoldingTarget } from './components/EditHoldingSheet'
 import AddTransactionSheet, { type PrefillTransaction, type EditableTransaction } from './components/AddTransactionSheet'
 import RecentActivityCard from './components/RecentActivityCard'
 import MaturityActionCard from './components/MaturityActionCard'
@@ -125,6 +126,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // When set, the add-transaction sheet opens prefilled (e.g. "Add to this goal"
   // from a goal detail). Cleared on close so the plain FAB/button path stays blank.
   const [addTxPrefill, setAddTxPrefill] = useState<PrefillTransaction | null>(null)
+  const [editHolding, setEditHolding] = useState<EditHoldingTarget | null>(null)
   // A purchase whose units are still an estimate, opened from the "needs
   // attention" card to be corrected (saving it clears the estimate).
   const [estimateEdit, setEstimateEdit] = useState<EditableTransaction | null>(null)
@@ -478,6 +480,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                       onSellFund={openSellFund}
                       onAssignNonFundToGoal={(txId, name, value, type) => { setNonFundPickerTxId(txId); setNonFundPickerItem({ name, value, type }) }}
                       onSellNonFund={openSellNonFund}
+                      onEdit={setEditHolding}
                       desktopCard
                       onDesktopAssign={assignInvestmentToGoal}
                       // Refreshing drops the assigned row and unmounts the
@@ -538,6 +541,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     onRenewed={refreshAfterSave}
                     refreshKey={historyKey}
                     onAddToGoal={() => { setAddTxPrefill({ goal_id: selectedGoal.goalId }); setDesktopAddTxOpen(true) }}
+                    onEditHolding={setEditHolding}
                   />
                 ) : selectedInsurance ? (
                   <DesktopInsuranceDetail
@@ -682,6 +686,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   onSellFund={openSellFund}
                   onAssignNonFundToGoal={(txId, name, value, type) => { setNonFundPickerTxId(txId); setNonFundPickerItem({ name, value, type }) }}
                   onSellNonFund={openSellNonFund}
+                  onEdit={setEditHolding}
                 />
               )}
 
@@ -874,6 +879,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onDataChanged={refreshAfterSave}
         refreshKey={historyKey}
         onAddToGoal={selectedGoal ? () => { setAddTxPrefill({ goal_id: selectedGoal.goalId }); setDesktopAddTxOpen(true) } : undefined}
+        onEditHolding={setEditHolding}
       />
 
       {/* Add Transaction Sheet — opened by the desktop button (blank) or by a
@@ -885,6 +891,13 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onSaved={refreshAfterSave}
         desktop={isDesktop}
         prefill={addTxPrefill}
+      />
+
+      <EditHoldingSheet
+        target={editHolding}
+        onClose={() => setEditHolding(null)}
+        onSaved={refreshAfterSave}
+        desktop={isDesktop}
       />
 
       {/* Correcting the units of a purchase priced at an estimated NAV. */}

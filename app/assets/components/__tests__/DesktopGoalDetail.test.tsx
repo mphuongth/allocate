@@ -510,12 +510,18 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
       return Promise.resolve({ ok: true, json: async () => ({}) })
     })
 
-    render(<DesktopGoalDetail {...baseProps} />)
+    const onEditHolding = vi.fn()
+    render(<DesktopGoalDetail {...baseProps} onEditHolding={onEditHolding} />)
     await waitFor(() => screen.getByText('PNJ Gold'))
 
     expect(await screen.findByText('DOJI price · 2h ago')).toBeInTheDocument()
     expect(screen.getByText('1 chỉ')).toBeInTheDocument()
     expect(screen.queryByText(/units?$/)).not.toBeInTheDocument()
+
+    // Its menu opens the edit form of the transaction behind it (#858).
+    fireEvent.click(screen.getByLabelText('Options'))
+    fireEvent.click(await screen.findByText('Edit'))
+    await waitFor(() => expect(onEditHolding).toHaveBeenCalledWith({ transactionIds: ['tx-gold-1'] }))
   })
 
   it('shows "1 month" (not "1 months") on the edit-sheet target badge', async () => {

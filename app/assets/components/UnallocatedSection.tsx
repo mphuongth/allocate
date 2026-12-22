@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, Edit2, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import PendingButton from '@/components/ui/PendingButton'
 import { SUCCESS_FLASH_MS } from '../successFlash'
@@ -11,6 +11,7 @@ import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashb
 import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
+import type { EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
@@ -152,6 +153,7 @@ interface Props {
   onSellFund: (fund: FundBreakdownItem) => void
   onAssignNonFundToGoal: (transactionId: string, name: string, value: number, type: string) => void
   onSellNonFund: (item: NonFundUnallocatedItem) => void
+  onEdit?: (target: EditHoldingTarget) => void
   /** Desktop-only: called when user confirms assignment in the inline two-step modal */
   onDesktopAssign?: (kind: 'fund' | 'nonFund', id: string, goalId: string) => Promise<void>
   /**
@@ -167,7 +169,7 @@ interface Props {
 export default function UnallocatedSection({
   unallocatedAmount, funds, nonFunds, goldPriceUpdatedAt,
   onFundClick, onAssignToGoal, onSellFund,
-  onAssignNonFundToGoal, onSellNonFund,
+  onAssignNonFundToGoal, onSellNonFund, onEdit,
   onDesktopAssign,
   onDesktopAssigned,
   desktopCard = false,
@@ -510,6 +512,36 @@ export default function UnallocatedSection({
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{isBank ? tg('withdraw') : tg('sell')}</div>
               <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2 }}>{isBank ? t('actionWithdrawSub') : t('actionSellSub')}</div>
+            </div>
+            <ChevronRight size={16} color="var(--c-muted)" />
+          </button>
+        )}
+
+        {/* A stock has no edit form in the transaction sheet. */}
+        {onEdit && !(actionTarget.kind === 'nonFund' && actionTarget.item.type === 'stock') && (
+          <button
+            data-testid="action-edit"
+            onClick={() => {
+              closeAction()
+              onEdit(actionTarget.kind === 'fund'
+                ? { fundId: actionTarget.fund.fundId, goalId: null }
+                : { transactionIds: actionTarget.item.trancheIds ?? [actionTarget.item.transactionId] })
+            }}
+            style={{
+              width: '100%', textAlign: 'left', padding: '14px 16px',
+              background: 'var(--c-card)', border: '1px solid var(--c-line)',
+              borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
+              display: 'flex', alignItems: 'center', gap: 14, transition: 'background 120ms',
+            }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card-2)' }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card)' }}
+          >
+            <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)' }}>
+              <Edit2 size={20} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{t('actionEdit')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2 }}>{t('actionEditSub')}</div>
             </div>
             <ChevronRight size={16} color="var(--c-muted)" />
           </button>
