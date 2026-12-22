@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SNAPSHOT_WRITE_TIMEOUT_MS } from '@/lib/snapshots'
 import { todayIso, addDaysIso } from '@/lib/dates'
+import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
+import { unallocatedSummary } from '@/lib/unallocatedSummary'
+import type { DashboardData } from '@/features/dashboard/contracts'
 
 // A partial dashboard read must never (a) return an understated 200 nor
 // (b) overwrite today's net-worth snapshot with the incomplete value (#513).
@@ -53,6 +56,7 @@ vi.mock('@/lib/supabase-server', () => {
       select: (cols?: string) => { if (cols) h.selects[name] = cols; return chain },
       eq: () => chain,
       in: () => chain,
+      not: () => chain,
       single: async () => result(),
       maybeSingle: async () => result(),
       then: (resolve: (v: unknown) => void) => resolve(result()),
@@ -82,6 +86,7 @@ function baseHappy() {
     monthly_plans: { data: [], error: null },
     savings_goals: { data: [], error: null },
     active_investment_transactions: { data: [], error: null },
+    investment_transactions: { data: [], error: null },
     insurance_members: { data: [], error: null },
     insurance_savings: { data: [], error: null },
     recurring_savings: { data: [], error: null },
@@ -134,6 +139,9 @@ describe('GET /api/v1/dashboard/overview — partial reads never corrupt snapsho
     'debts',
     // Same for money lent: without it net worth drops by everything lent out.
     'loans_given',
+    // Closed deposit cycles: without them, interest renewed into a deposit would
+    // read as money the user put in (#855).
+    'investment_transactions',
   ] as const
 
   for (const table of requiredAlwaysRun) {
@@ -273,6 +281,57 @@ describe('GET /api/v1/dashboard/overview — moving a deposit to its fund keeps 
     expect(Math.abs(after.goals[0].currentValue - before.goals[0].currentValue)).toBeLessThanOrEqual(drift)
     expect(Math.abs(after.goals[0].progressValue - before.goals[0].progressValue)).toBeLessThanOrEqual(drift)
     expect(Math.abs(after.netWorth.netWorth - before.netWorth.netWorth)).toBeLessThanOrEqual(drift)
+  })
+})
+
+// Renewing with the interest rolled in turns interest into principal, not into
+// money the user put in: the profit already earned must stay a profit (#855).
+describe('GET /api/v1/dashboard/overview — a renewed deposit keeps its earned interest', () => {
+  const START = addDaysIso(todayIso(), -365)
+  const DEPOSIT = {
+    transaction_id: 'dep-1', goal_id: 'g1', asset_type: 'bank', transaction_type: 'investment',
+    amount_vnd: 10_000_000, interest_rate: 5, investment_date: START, expiry_date: todayIso(), notes: 'VCB', affects_progress: true,
+  }
+  const SNAPSHOT = {
+    transaction_id: 'snap-1', renewed_from_transaction_id: 'dep-1', amount_vnd: 10_000_000,
+    interest_earned_vnd: 500_000, created_at: '2026-01-01T00:00:00Z',
+  }
+  const RENEWED = { ...DEPOSIT, amount_vnd: 10_500_000, investment_date: todayIso(), expiry_date: addDaysIso(todayIso(), 365) }
+
+  async function overview(txs: unknown[], cycles: unknown[]) {
+    h.tables.active_investment_transactions = { data: txs, error: null }
+    h.tables.investment_transactions = { data: cycles, error: null }
+    const res = await GET()
+    expect(res.status).toBe(200)
+    return await res.json() as DashboardData
+  }
+
+  it('renewal-keeps-earned-interest: in a goal and outside one', async () => {
+    for (const goal_id of ['g1', null]) {
+      h.tables.savings_goals = { data: [{ goal_id: 'g1', goal_name: 'House', target_amount: null, target_date: null }], error: null }
+      const before = await overview([{ ...DEPOSIT, goal_id }], [])
+      expect(before.netWorth).toMatchObject({ totalInvested: 10_000_000, overallProfitLoss: 500_000 })
+      const after = await overview([{ ...RENEWED, goal_id }], [SNAPSHOT])
+      expect(after.netWorth).toMatchObject({ currentValue: 10_500_000, totalInvested: 10_000_000, overallProfitLoss: 500_000 })
+
+      // The same split on the goal, and on the holding lines the report prints.
+      const lines = goal_id ? goalHoldingsSummary(after.goals[0], true).items : unallocatedSummary(after.unallocated, true).items
+      expect(lines).toEqual([expect.objectContaining({ totalInvested: 10_000_000, currentValue: 10_500_000, profitLoss: 500_000 })])
+      if (goal_id) expect(after.goals[0]).toMatchObject({ totalInvested: 10_000_000, profitLoss: 500_000 })
+      // The deposit's own principal is still what the bank holds.
+      expect((goal_id ? after.goals[0].nonFunds! : after.unallocated.nonFunds)[0].amount).toBe(10_500_000)
+    }
+  })
+
+  it('takes the matching share of the rolled-in interest out with a later partial withdrawal', async () => {
+    const half = {
+      transaction_id: 'wd-1', goal_id: null, asset_type: 'bank', transaction_type: 'withdrawal', parent_transaction_id: 'dep-1',
+      amount_vnd: 5_250_000, principal_withdrawn: 5_250_000, investment_date: todayIso(), affects_progress: true,
+    }
+    const d = await overview([{ ...RENEWED, goal_id: null }, half], [SNAPSHOT])
+    expect(d.netWorth).toMatchObject({ currentValue: 5_250_000, totalInvested: 5_000_000, overallProfitLoss: 250_000 })
+    const settled = await overview([{ ...RENEWED, goal_id: null }, { ...half, principal_withdrawn: 10_500_000 }], [SNAPSHOT])
+    expect(settled.netWorth).toMatchObject({ currentValue: 0, totalInvested: 0, overallProfitLoss: 0 })
   })
 })
 
@@ -479,6 +538,14 @@ describe('GET /api/v1/dashboard/overview — optional gold price (#513)', () => 
     const res = await GET()
     expect(res.status).toBe(200)
     expect(h.upsertCalls).toHaveLength(1)
+  })
+
+  it('says when the gold price was read, and nothing when there is none', async () => {
+    h.tables.gold_price_settings = { data: { price_per_chi: 9_000_000, updated_at: '2026-06-01T02:00:00Z' }, error: null }
+    expect((await (await GET()).json()).goldPriceUpdatedAt).toBe('2026-06-01T02:00:00Z')
+
+    h.tables.gold_price_settings = { data: null, error: { code: 'PGRST116' } }
+    expect((await (await GET()).json()).goldPriceUpdatedAt).toBeNull()
   })
 
   it('returns 500 for a real gold_price_settings error (not a missing row)', async () => {

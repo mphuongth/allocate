@@ -12,6 +12,7 @@
 
 import { isActionableTermDeposit } from '@/lib/maturity'
 import { goalCompletion } from '@/lib/finishGoal'
+import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { detectMergeClusters } from '@/lib/mergeCluster'
 import { actionableBooks, type TaggedTranche } from './maturityCardItems'
 import type {
@@ -221,7 +222,7 @@ export function nonFundToInvRow(it: NonFundUnallocatedItem, isVi: boolean): InvR
     name: it.notes ?? (it.type === 'bank' ? (isVi ? 'Tiền gửi' : 'Bank deposit') : it.type === 'gold' ? (isVi ? 'Vàng' : 'Gold') : it.type),
     type: it.type,
     value: it.currentValue,
-    gainPct: it.amount > 0 ? ((it.currentValue - it.amount) / it.amount) * 100 : null,
+    gainPct: nonFundGainPct(it),
     units: it.units,
     principal: it.amount,
     interestRate: it.interestRate,

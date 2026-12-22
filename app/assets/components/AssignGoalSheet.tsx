@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Check, X, TrendingUp, Building2, Coins, ArrowRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale } from 'next-intl'
@@ -8,6 +8,7 @@ import { fmt, fmtCompact } from '@/lib/formatters'
 import LoadError from './LoadError'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 
 interface GoalOption {
@@ -78,6 +79,8 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
   }, [])
 
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!confirming) onClose() })
 
   // Clearing during render means the previous selection — and the previous
   // account's goal list — never paint on reopen. The loading flag is set here
@@ -278,6 +281,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
         }}
       >
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           onClick={(e) => e.stopPropagation()}
@@ -312,6 +316,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
       {...clickAway(onClose)}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         style={{

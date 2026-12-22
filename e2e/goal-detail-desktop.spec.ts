@@ -398,10 +398,11 @@ test.describe('Desktop goal detail panel', () => {
 
       // Close the loop on the render-feeding computation: the overview values
       // the active deposit at its full renewed principal — the 4M withdrawal is
-      // NOT subtracted again. (totalInvested = effectiveAmount = amount_vnd.)
+      // NOT subtracted again. Its principal splits into money put in and the
+      // interest just rolled in (#855).
       const overview = await (await page.request.get('/api/v1/dashboard/overview')).json()
       const goalOut = overview.goals.find((g: { goalId: string }) => g.goalId === goal.goal_id)
-      expect(goalOut.totalInvested).toBe(renewedAmount)
+      expect(goalOut.totalInvested + goalOut.nonFunds[0].rolledInterest).toBe(renewedAmount)
     } finally {
       await supabase.from('investment_transactions').delete().eq('transaction_id', wd.transaction_id)
       await api.deleteTransactionCascade(tx.transaction_id)

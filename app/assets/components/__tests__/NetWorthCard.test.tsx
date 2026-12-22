@@ -89,7 +89,7 @@ describe('NetWorthCard', () => {
     render(<NetWorthCard {...baseProps} allocationBar={{ fund: 100_000_000, bank: 0, gold: 80_000_000, stock: 0, goldUnits: 12 }} />)
     expect(screen.getByTestId('allocation-value-gold')).toHaveTextContent('80.0M ₫')
     expect(screen.getByTestId('allocation-value-fund')).toHaveTextContent('100.0M ₫')
-    expect(screen.getByTestId('allocation-units-gold')).toHaveTextContent('12 units')
+    expect(screen.getByTestId('allocation-units-gold')).toHaveTextContent('12 chỉ')
   })
 
   it('shows no units line for gold when goldUnits is not provided', () => {
