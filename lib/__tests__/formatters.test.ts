@@ -56,9 +56,9 @@ describe('fmtGoldUnits', () => {
     expect(fmtGoldUnits(12.5, true)).toBe('12,5 chỉ')
     expect(fmtGoldUnits(1 - 0.9, true)).toBe('0,1 chỉ')
   })
-  it('says unit / units in English', () => {
-    expect(fmtGoldUnits(1, false)).toBe('1 unit')
-    expect(fmtGoldUnits(12, false)).toBe('12 units')
+  it('uses chỉ in English too, with dot decimals', () => {
+    expect(fmtGoldUnits(1, false)).toBe('1 chỉ')
+    expect(fmtGoldUnits(1234.5, false)).toBe('1,234.5 chỉ')
   })
 })
 

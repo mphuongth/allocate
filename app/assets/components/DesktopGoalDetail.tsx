@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownRight, Target, CalendarDays, RefreshCw, PiggyBank, Plus, CheckCircle2, RotateCcw } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
@@ -413,7 +413,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                       {inv.units != null
-                        ? `${inv.units.toLocaleString('vi-VN')} ${isVi ? 'phần' : inv.units === 1 ? 'unit' : 'units'}`
+                        ? fmtHoldingUnits(inv.units, inv.type, isVi)
                         : inv.isRecurring
                           ? (isVi ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                           : inv.principal != null

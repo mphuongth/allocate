@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from 'next-intl'
 // The goal name already on screen is the dialog's accessible name (#688).
 const TITLE_ID = 'goal-detail-title'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
@@ -511,7 +511,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 // reads as intent rather than a gap.
                 const readOnly = !!inv.isRecurring
                 const meta = inv.units != null
-                  ? `${inv.units.toLocaleString('vi-VN')} ${isVI ? 'phần' : inv.units === 1 ? 'unit' : 'units'}`
+                  ? fmtHoldingUnits(inv.units, inv.type, isVI)
                   : readOnly
                     ? (isVI ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                     : inv.principal != null

@@ -485,7 +485,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
     expect(screen.queryByText(/months early/)).not.toBeInTheDocument()
   })
 
-  it('shows "1 unit" (not "1 units") for a holding of a single unit', async () => {
+  it('shows a gold holding quantity in chỉ, not units', async () => {
     const oneUnitGold = {
       transaction_id: 'tx-gold-1',
       transaction_type: 'investment',
@@ -513,8 +513,8 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
     render(<DesktopGoalDetail {...baseProps} />)
     await waitFor(() => screen.getByText('PNJ Gold'))
 
-    expect(screen.getByText('1 unit')).toBeInTheDocument()
-    expect(screen.queryByText('1 units')).not.toBeInTheDocument()
+    expect(screen.getByText('1 chỉ')).toBeInTheDocument()
+    expect(screen.queryByText(/units?$/)).not.toBeInTheDocument()
   })
 
   it('shows "1 month" (not "1 months") on the edit-sheet target badge', async () => {

@@ -8,7 +8,7 @@ import { SUCCESS_FLASH_MS } from '../successFlash'
 import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
-import { fmtCompact, fmtNav, fmtPct } from '@/lib/formatters'
+import { fmtCompact, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import { clickAway } from '@/components/ui/clickAway'
@@ -388,7 +388,7 @@ export default function UnallocatedSection({
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {typeLabel}
                   {item.interestRate != null && ` · ${item.interestRate}%/yr`}
-                  {item.type === 'gold' && item.units != null && ` · ${item.units.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} chi`}
+                  {item.type === 'gold' && item.units != null && ` · ${fmtGoldUnits(item.units, isVI)}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>
               </div>

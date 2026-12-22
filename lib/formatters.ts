@@ -9,12 +9,17 @@ export const fmtUnits = (n: number) =>
   n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 
 // A gold holding's quantity, never rounded to a figure the user didn't enter:
-// "0,25 chỉ" / "12.5 units" (#902).
+// "0,25 chỉ" / "0.25 chỉ" in English (#902, #884).
 export const fmtGoldUnits = (units: number, isVi: boolean) => {
   const u = units.toLocaleString(isVi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 3 })
-  if (isVi) return `${u} chỉ`
-  return `${u} ${units === 1 ? 'unit' : 'units'}`
+  return `${u} chỉ`
 }
+
+/** The quantity on a goal's holding row. */
+export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
+  type === 'gold' && !isVi
+    ? fmtGoldUnits(units, isVi)
+    : `${units.toLocaleString('vi-VN')} ${isVi ? 'phần' : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
 export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`

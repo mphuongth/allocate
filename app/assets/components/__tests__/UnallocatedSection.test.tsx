@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import UnallocatedSection from '../UnallocatedSection'
 import { SUCCESS_FLASH_MS } from '../../successFlash'
+import { SellWithdrawSheet } from '../SellWithdrawSheet'
+import { buildInvRows } from '../goalDetailRows'
+import { fmtGoldUnits, fmtHoldingUnits } from '@/lib/formatters'
 
 // Resolve real English copy from the catalog so the assertion checks rendered text.
 vi.mock('next-intl', () => {
@@ -57,6 +60,32 @@ describe('UnallocatedSection — an ETF row says what its price is', () => {
     render(<UnallocatedSection {...baseProps} funds={[fundItem({ fundType: 'etf', quantity: 100 })]} />)
     expect(screen.getByText(/\b100\b/)).toBeInTheDocument()
     expect(screen.queryByText(/100[.,]00/)).not.toBeInTheDocument()
+  })
+})
+
+// English said "0,5 chi" here, "0.5 units" on the Overview and "0,5 units" in a
+// goal. One unit — the one gold is bought in — and English decimals (#884).
+describe('gold quantities in English', () => {
+  const gold = { transactionId: 'g1', type: 'gold', amount: 4_000_000, currentValue: 4_600_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes: 'PNJ', units: 0.5 }
+
+  it('gold-unit-english: reads "0.5 chỉ" on every holding surface', () => {
+    const list = render(<UnallocatedSection {...baseProps} nonFunds={[gold]} />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('0.5 chỉ')
+    list.unmount()
+
+    const item = { type: 'gold' as const, name: 'PNJ', currentValue: 4_600_000, units: 0.5, navPerUnit: 9_200_000, purchasePrice: 4_000_000, transactionId: 'g1' }
+    render(<SellWithdrawSheet item={item} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+    expect(screen.getByTestId('sell-body')).toHaveTextContent('0.5 chỉ')
+    fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '0,2' } })
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('0.2 chỉ')
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('0.3 chỉ')
+    fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '0,6' } })
+    expect(screen.getByText(/Exceeds quantity held/)).toHaveTextContent('Max 0.5 chỉ')
+
+    // The goal's holding rows and the Overview allocation go through these two.
+    const [row] = buildInvRows([{ transaction_id: 'g1', transaction_type: 'investment', asset_type: 'gold', amount_vnd: 4_000_000, units: 0.5, investment_date: '2026-01-01' } as never], [], 9_200_000, false)
+    expect(fmtHoldingUnits(row.units!, row.type, false)).toBe('0.5 chỉ')
+    expect(fmtGoldUnits(0.5, false)).toBe('0.5 chỉ')
   })
 })
 

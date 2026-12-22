@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
-import { fmt } from '@/lib/formatters'
+import { fmt, fmtGoldUnits } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import PendingButton from '@/components/ui/PendingButton'
@@ -441,7 +441,7 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
             {holding.unpriced
               ? (isVI ? 'Chưa có giá vàng — nhập giá bán thực tế' : 'No gold price set — enter what you sold at')
               : `${isVI ? 'Giá trị hiện tại' : 'Worth today'}: ${fmt(holding.value)}`}
-            {holding.units != null && ` · ${holding.units} ${isVI ? 'chỉ' : 'chỉ'}`}
+            {holding.units != null && ` · ${fmtGoldUnits(holding.units, isVI)}`}
           </div>
         </div>
       </div>
