@@ -7,6 +7,8 @@ import { setCachedOverview } from '@/features/dashboard/overviewData'
 import { businessYearMonth } from '@/lib/dates'
 import type { DashboardData } from '@/features/dashboard/contracts'
 
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
+
 vi.mock('@/components/navigation/NavigationContext', () => {
   const nav = { userName: 'An', setMobileTopBar: () => {} }
   return { useNavigation: () => nav }
