@@ -598,7 +598,7 @@ export function SellForm({
                             misleading. */}
                         <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(sellMax).toLocaleString('vi-VN')} ₫</span></span>
                         {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedHolding.currentValue).toLocaleString('vi-VN')} ₫</span></span>}
-                        {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t('unitsShort')}</span>}
+                        {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t(assetType === 'gold' ? 'chiShort' : 'unitsShort')}</span>}
                         {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                       </div>
                     </div>

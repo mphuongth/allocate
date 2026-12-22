@@ -15,11 +15,11 @@ export const fmtGoldUnits = (units: number, isVi: boolean) => {
   return `${u} chỉ`
 }
 
-/** The quantity on a goal's holding row. */
+/** A holding's quantity: gold in chỉ, a fund in CCQ, a share in CP. */
 export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
-  type === 'gold' && !isVi
+  type === 'gold'
     ? fmtGoldUnits(units, isVi)
-    : `${units.toLocaleString('vi-VN')} ${isVi ? 'phần' : units === 1 ? 'unit' : 'units'}`
+    : `${units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
 export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`

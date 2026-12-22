@@ -4,7 +4,7 @@ import { useState, useMemo, useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, TrendingUp, Wallet, X } from 'lucide-react'
 import { iconHit } from './iconHit'
-import { fmt, fmtGoldUnits } from '@/lib/formatters'
+import { fmt, fmtGoldUnits, fmtHoldingUnits } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
@@ -495,7 +495,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                         misleading. */}
                     <span>{isBank ? (isVI ? 'Gốc khả dụng' : 'Principal available') : (isVI ? 'Khả dụng' : 'Available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(isBank ? bankPrincipal : maxAmount, locale)}</span></span>
                     {isBank && <span>{isVI ? 'Giá trị' : 'Value'}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(maxAmount, locale)}</span></span>}
-                    {item.units != null && <span>{isGold && !isVI ? fmtGoldUnits(item.units, isVI) : `${item.units.toLocaleString()} ${isVI ? 'phần' : 'units'}`}</span>}
+                    {item.units != null && <span>{fmtHoldingUnits(item.units, item.type, isVI)}</span>}
                     {isBank && item.interestRate && <span>{item.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                   </div>
                 </div>
@@ -582,7 +582,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             {/* Units input — fund & gold only */}
             {showUnits && (
               <div>
-                <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{isVI ? 'Số phần' : 'Units'}</div>
+                <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>{isVI ? 'Số CCQ' : 'Units'}</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
                   <DecimalInput
                     data-testid="sell-units-input"
@@ -591,11 +591,11 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                     placeholder="0,00"
                     style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
                   />
-                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'phần' : 'units'}</span>
+                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'CCQ' : 'units'}</span>
                 </div>
                 {navPerUnit && (
                   <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
-                    {isVI ? 'Giá NAV' : 'NAV'}: <span style={{ fontWeight: 500 }}>{fmtVND(navPerUnit, locale)}</span> / {isVI ? 'phần' : 'unit'}
+                    {isVI ? 'Giá NAV' : 'NAV'}: <span style={{ fontWeight: 500 }}>{fmtVND(navPerUnit, locale)}</span> / {isVI ? 'CCQ' : 'unit'}
                   </div>
                 )}
               </div>
