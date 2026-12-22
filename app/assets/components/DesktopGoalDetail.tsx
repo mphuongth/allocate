@@ -151,7 +151,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // Calculator (shared projection math — #467). `calcInput` is parsed here (plain
   // number on this surface) and drives the shared derivation.
   const calcInput = Math.max(0, Number(calcAmount) || 0)
-  const { remaining, monthsLeft, neededPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, calcInput)
+  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, calcInput)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
   // goal's own rate if it has one, else the user's, else the app default; null
@@ -464,7 +464,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   </div>
                   {neededPerMonth > 0 && (
                     <button
-                      onClick={() => setCalcAmount(String(Math.round(neededPerMonth)))}
+                      onClick={() => setCalcAmount(String(minPerMonth))}
                       style={{ padding: '8px 10px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}
                     >
                       {isVi ? 'Tối thiểu' : 'Min'}
@@ -516,7 +516,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   {[
                     { l: isVi ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining), c: 'var(--c-ink)' },
                     { l: isVi ? 'Tháng còn lại' : 'Months left', v: String(monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVi ? 'Tối thiểu/tháng' : 'Min/month', v: neededPerMonth > 0 ? fmtCompact(neededPerMonth) : '—', c: 'var(--c-muted)' },
+                    { l: isVi ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth) : '—', c: 'var(--c-muted)' },
                     { l: isOnTrack ? (isVi ? 'Dư/tháng' : 'Surplus/mo') : (isVi ? 'Thiếu/tháng' : 'Gap/month'), v: fmtCompact(gap), c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
                     <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>

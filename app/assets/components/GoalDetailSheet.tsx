@@ -216,7 +216,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   // Calculator (shared projection math — #467). `monthly` is parsed here (the
   // input is comma-formatted on this surface) and drives the shared derivation.
   const monthly = Math.max(0, parseFloat(monthlyContrib.replace(/,/g, '')) || 0)
-  const { remaining, monthsLeft, neededPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, monthly)
+  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, monthly)
   const projectedMonths = monthsToGoal ?? 0
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
@@ -611,7 +611,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                   </div>
                   {goal.targetAmount && neededPerMonth > 0 && (
                     <button
-                      onClick={() => setMonthlyContrib(String(Math.round(neededPerMonth)))}
+                      onClick={() => setMonthlyContrib(String(minPerMonth))}
                       style={{
                         flexShrink: 0, padding: '8px 10px',
                         background: 'var(--c-navy-tint)', color: 'var(--c-navy)',
@@ -681,7 +681,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                   {[
                     { l: isVI ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining), c: 'var(--c-ink)' },
                     { l: isVI ? 'Tháng còn lại' : 'Months left', v: String(monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: neededPerMonth > 0 ? fmtCompact(neededPerMonth) : '—', c: 'var(--c-muted)' },
+                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth) : '—', c: 'var(--c-muted)' },
                     { l: isOnTrack ? (isVI ? 'Dư/tháng' : 'Surplus/mo') : (isVI ? 'Thiếu/tháng' : 'Gap/month'), v: neededPerMonth > 0 ? fmtCompact(gap) : '—', c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
                     <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>

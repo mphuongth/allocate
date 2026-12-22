@@ -103,6 +103,7 @@ export interface GoalCalculator {
   remaining: number
   monthsLeft: number
   neededPerMonth: number
+  minPerMonth: number
   monthsToGoal: number | null
   projectedDate: Date | null
   isOnTrack: boolean
@@ -123,6 +124,10 @@ export function computeGoalCalculator(
   const remaining = Math.max(0, (goal.targetAmount ?? 0) - goal.currentValue)
   const monthsLeft = calcDeadlineMonths(goal.targetDate ?? null)
   const neededPerMonth = remaining > 0 ? remaining / monthsLeft : 0
+  // The amount offered as "minimum", rounded UP to 1,000₫. Rounding to the nearest
+  // đồng could land just short of the target after the last month, so paying
+  // exactly the suggested minimum was reported a month late (#816).
+  const minPerMonth = Math.ceil(neededPerMonth / 1000) * 1000
   const input = Math.max(0, monthlyInput || 0)
   const monthsToGoal = input > 0 && remaining > 0 ? Math.ceil(remaining / input) : null
   // Anchored to the FIRST of the month, because this date is only ever rendered as
@@ -136,5 +141,5 @@ export function computeGoalCalculator(
     : null
   const isOnTrack = input > 0 && input >= neededPerMonth
   const gap = Math.abs(neededPerMonth - input)
-  return { remaining, monthsLeft, neededPerMonth, monthsToGoal, projectedDate, isOnTrack, gap }
+  return { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap }
 }

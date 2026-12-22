@@ -732,3 +732,25 @@ describe('DesktopGoalDetail — History names the fund', () => {
     expect(screen.queryByText('Investment')).not.toBeInTheDocument()
   })
 })
+
+describe('DesktopGoalDetail — the Min button (#816)', () => {
+  it('goal-minimum-rounds-up: paying exactly the minimum reaches the goal on time', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    // 42,639,014₫ short over 12 months = 3,553,251.17₫ a month. Rounded to the
+    // nearest đồng that is 2₫ short of the target, i.e. a 13th month.
+    const { year, month } = businessYearMonth()
+    const goal: GoalData = {
+      ...mockGoal, targetAmount: 60_000_000, currentValue: 17_360_986,
+      targetDate: `${year + 1}-${String(month).padStart(2, '0')}`,
+    }
+    render(<DesktopGoalDetail {...baseProps} goal={goal} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+
+    expect(screen.getByPlaceholderText('0')).toHaveValue('3.554.000')
+    expect(await screen.findByText(/In 12 months/)).toBeInTheDocument()
+    expect(screen.queryByText(/late/)).not.toBeInTheDocument()
+  })
+})
