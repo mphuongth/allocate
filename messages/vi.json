@@ -713,7 +713,8 @@
     "enableDca": "Bật DCA",
     "disableDca": "Tắt DCA",
     "refreshDisabledHint": "Bật tự động cập nhật giá cho một quỹ để dùng làm mới.",
-    "toastDeleteInUse": "Không thể xóa quỹ này — nó đang được dùng trong một kế hoạch. Hãy gỡ khỏi kế hoạch trước."
+    "toastDeleteInUse": "Không thể xóa quỹ này — nó đang được dùng trong một kế hoạch. Hãy gỡ khỏi kế hoạch trước.",
+    "toastDeleteHasTransactions": "Không thể xóa quỹ này vì quỹ còn giao dịch. Hãy tắt DCA và xóa các giao dịch của quỹ trước."
   },
   "planning": {
     "title": "Kế hoạch Tháng",

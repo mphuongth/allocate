@@ -608,9 +608,8 @@ begin
   set constraints all deferred;
 
   -- ── deleting the fund ─────────────────────────────────────────────────────
-  -- funds.id is ON DELETE SET NULL on this table, so the whole bucket — purchases
-  -- and sells — loses its fund at once. An ordinary fund delete must not fail
-  -- (the same cascade broke the withdrawal invariant once, fixed in #599).
+  -- Refused while the bucket has rows (#819; fund_delete_blocked.test.sql). The
+  -- bucket stays for the goal and account deletes below, which must cope with it.
   insert into public.investment_transactions
     (user_id, goal_id, fund_id, asset_type, transaction_type, investment_date, amount_vnd, units, unit_price)
   values (v_user, v_goal, v_fund, 'fund', 'investment', '2026-01-01', 2000000, 100, 20000) returning transaction_id into v_buy;
@@ -618,9 +617,11 @@ begin
     (user_id, goal_id, fund_id, asset_type, transaction_type, investment_date, amount_vnd, principal_withdrawn, units_withdrawn)
   values (v_user, v_goal, v_fund, 'fund', 'withdrawal', '2026-03-01', 1200000, 1200000, 60);
 
-  delete from public.funds where id = v_fund;
-  set constraints all immediate;
-  set constraints all deferred;
+  begin
+    delete from public.funds where id = v_fund;
+    raise exception 'a fund with transactions must not be deletable';
+  exception when foreign_key_violation then null;
+  end;
 
   -- ── deleting the goal ─────────────────────────────────────────────────────
   -- goal_id is ON DELETE SET NULL too: everything in the goal moves to the

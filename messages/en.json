@@ -713,7 +713,8 @@
     "enableDca": "Enable DCA",
     "disableDca": "Disable DCA",
     "refreshDisabledHint": "Turn on automatic price updates for a fund to use refresh.",
-    "toastDeleteInUse": "Can't delete this fund — it's used in a monthly plan. Remove it from the plan first."
+    "toastDeleteInUse": "Can't delete this fund — it's used in a monthly plan. Remove it from the plan first.",
+    "toastDeleteHasTransactions": "Can't delete this fund — it still has transactions. Turn off its DCA and delete its transactions first."
   },
   "planning": {
     "title": "Monthly Plan",

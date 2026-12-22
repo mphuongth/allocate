@@ -167,11 +167,12 @@ export function useFundMutations({
   const deleteFund = useCallback(async (fund: Fund): Promise<DeleteOutcome> => {
     try {
       const res = await fetch(`/api/funds/${fund.id}`, { method: 'DELETE' })
-      // Hard block: a fund used in a monthly plan can't be deleted (#1). Say so
-      // specifically — a generic failure toast leaves the user retrying
-      // something that can never succeed.
+      // Hard block: a fund with transactions (#819) or in a monthly plan (#1)
+      // can't be deleted. Say which — a generic failure toast leaves the user
+      // retrying something that can never succeed.
       if (res.status === 409) {
-        notify(t('toastDeleteInUse'), false)
+        const body = await res.json().catch(() => null)
+        notify(t(body?.code === 'fund_has_transactions' ? 'toastDeleteHasTransactions' : 'toastDeleteInUse'), false)
         return 'in-use'
       }
       if (!res.ok && res.status !== 204) throw new Error()

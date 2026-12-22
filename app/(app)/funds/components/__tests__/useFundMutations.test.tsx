@@ -26,7 +26,7 @@ const FUND: Fund = {
   updated_at: '',
 }
 
-type FetchResult = { ok: boolean; status?: number }
+type FetchResult = { ok: boolean; status?: number; json?: () => Promise<unknown> }
 
 function setup(
   // May return a pending promise, so a test can hold one request open while
@@ -41,8 +41,8 @@ function setup(
       method: init?.method ?? 'GET',
       body: init?.body ? JSON.parse(init.body as string) : undefined,
     })
-    const { ok, status } = await fetchImpl(url, init)
-    return { ok, status: status ?? (ok ? 200 : 500) }
+    const { ok, status, json } = await fetchImpl(url, init)
+    return { ok, status: status ?? (ok ? 200 : 500), json }
   }))
 
   let funds: Fund[] = [initial]
@@ -221,13 +221,28 @@ describe('useFundMutations — deleting', () => {
   })
 
   it('refuses a fund that is in use, without reloading', async () => {
-    const { result, reload, notify } = setup(() => ({ ok: false, status: 409 }))
+    const { result, reload, notify } = setup(() => ({
+      ok: false, status: 409, json: async () => ({ code: 'fund_in_use' }),
+    }))
 
     let outcome: string | undefined
     await act(async () => { outcome = await result.current.deleteFund(FUND) })
 
     expect(outcome).toBe('in-use')
     expect(notify).toHaveBeenCalledWith('toastDeleteInUse', false)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('says so when the fund still has transactions (#819)', async () => {
+    const { result, reload, notify } = setup(() => ({
+      ok: false, status: 409, json: async () => ({ code: 'fund_has_transactions' }),
+    }))
+
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.deleteFund(FUND) })
+
+    expect(outcome).toBe('in-use')
+    expect(notify).toHaveBeenCalledWith('toastDeleteHasTransactions', false)
     expect(reload).not.toHaveBeenCalled()
   })
 
