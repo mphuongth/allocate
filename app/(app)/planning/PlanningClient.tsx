@@ -148,6 +148,9 @@ export default function PlanningClient() {
   // Which load is the newest. A Retry, or a month change, issues a new request
   // while an older one may still be in flight; only the newest may write.
   const loadSeq = useRef(0)
+  // Whether that load is one the user is waiting on, rather than a re-read
+  // behind figures already on screen.
+  const awaitedLoad = useRef(false)
   // The month in the title right now. A save started in one month can answer
   // after the user has moved to another; its follow-up must not put the old
   // month's data back under the new title (#904).
@@ -158,10 +161,14 @@ export default function PlanningClient() {
     [month, year],
   )
 
-  const fetchPlan = useCallback(async (opts?: { force?: boolean }) => {
+  const fetchPlan = useCallback(async (opts?: { force?: boolean; quiet?: boolean }) => {
     if (opts?.force) bustPlanCaches()
     const seq = ++loadSeq.current
     const stale = () => loadSeq.current !== seq
+    // A quiet load re-reads what a save has already put on screen, so its failure
+    // changes nothing — unless it took over from a load the page was waiting on.
+    const quiet = !!opts?.quiet && !awaitedLoad.current
+    awaitedLoad.current = !quiet
 
     let res: Response
     let p
@@ -173,11 +180,15 @@ export default function PlanningClient() {
       if (res.ok) p = await res.json()
     } catch {
       if (stale()) return
+      awaitedLoad.current = false
+      if (quiet) return
       setLoadError(true)
       setLoading(false)
       return
     }
     if (stale()) return
+    awaitedLoad.current = false
+    if (quiet && !res.ok && res.status !== 404) return
     if (res.ok) {
       setLoadError(false)
 
@@ -345,6 +356,26 @@ export default function PlanningClient() {
     refetch()
   }
 
+  // Income and a one-off expense change nothing but their own figure, and the
+  // server's answer to the save carries it. Show that at once and re-read the
+  // plan behind it: the full read seeds DCA rows and runs some fifteen queries,
+  // seconds in which the page showed a skeleton instead of what was just saved.
+  function handleIncomeSaved(salaryVnd: number) {
+    clearOverviewCache()
+    if (!isShown()) { bustPlanCaches(); return }
+    setPlan((p) => p && { ...p, salary_vnd: salaryVnd })
+    void fetchPlan({ force: true, quiet: true })
+  }
+
+  function handleOtherExpenseSaved(row: OtherExpense) {
+    clearOverviewCache()
+    if (!isShown()) { bustPlanCaches(); return }
+    setOtherExpenses((rows) => rows.some((o) => o.id === row.id)
+      ? rows.map((o) => (o.id === row.id ? row : o))
+      : [...rows, row])
+    void fetchPlan({ force: true, quiet: true })
+  }
+
   function handlePlanDeleted() {
     clearOverviewCache()
     bustPlanCaches()
@@ -381,6 +412,8 @@ export default function PlanningClient() {
         onRetry={refetch}
         onPlanCreated={handlePlanCreated}
         onPlanDeleted={handlePlanDeleted}
+        onIncomeSaved={handleIncomeSaved}
+        onOtherExpenseSaved={handleOtherExpenseSaved}
         onRefresh={refetch}
         onToast={showToast}
         challenge={challenge}
@@ -412,6 +445,8 @@ export default function PlanningClient() {
         onToday={navigateToday}
         onPlanCreated={handlePlanCreated}
         onPlanDeleted={handlePlanDeleted}
+        onIncomeSaved={handleIncomeSaved}
+        onOtherExpenseSaved={handleOtherExpenseSaved}
         onRefresh={refetch}
         onToast={showToast}
         challenge={challenge}

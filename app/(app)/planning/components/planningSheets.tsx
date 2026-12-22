@@ -63,7 +63,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 // ─── Salary sheet ─────────────────────────────────────────────────────────────
 
 export function SalarySheet({
-  open, onClose, plan, suggestedIncome = null, month, year, onPlanCreated, onRefresh, onToast,
+  open, onClose, plan, suggestedIncome = null, month, year, onPlanCreated, onIncomeSaved, onToast,
 }: {
   open: boolean
   onClose: () => void
@@ -72,7 +72,7 @@ export function SalarySheet({
   month: number
   year: number
   onPlanCreated: (p: MonthlyPlan) => void
-  onRefresh: () => void
+  onIncomeSaved: (salaryVnd: number) => void
   onToast: (msg: string) => void
 }) {
   const isVI = useLocale() === 'vi'
@@ -102,7 +102,7 @@ export function SalarySheet({
       return
     }
     if (plan) {
-      onRefresh()
+      onIncomeSaved(num)
       onToast(isVI ? 'Đã lưu thu nhập' : 'Income saved')
     } else {
       onPlanCreated(r.data as MonthlyPlan)
@@ -232,13 +232,14 @@ export function DeletePlanSheet({
 // ─── Other expense sheet ──────────────────────────────────────────────────────
 
 export function OtherExpenseSheet({
-  open, onClose, existing, planId, onRefresh, onToast,
+  open, onClose, existing, planId, onSaved, onToast,
 }: {
   open: boolean
   onClose: () => void
   existing: OtherExpense | null
   planId: string
-  onRefresh: () => void
+  /** The stored row, or nothing when the server's answer could not be read. */
+  onSaved: (row?: OtherExpense) => void
   onToast: (msg: string) => void
 }) {
   const isVI = useLocale() === 'vi'
@@ -265,7 +266,7 @@ export function OtherExpenseSheet({
       setSaving(false)
       return
     }
-    onRefresh()
+    onSaved(r.data)
     onToast(existing ? (isVI ? 'Đã cập nhật' : 'Updated') : (isVI ? 'Đã thêm' : 'Added'))
     onClose()
     setSaving(false)

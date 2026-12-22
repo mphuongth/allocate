@@ -78,6 +78,9 @@ interface Props {
   onToday: () => void
   onPlanCreated: (p: MonthlyPlan) => void
   onPlanDeleted: () => void
+  // The server took the save: show the new figure without waiting for a reload.
+  onIncomeSaved: (salaryVnd: number) => void
+  onOtherExpenseSaved: (row: OtherExpense) => void
   onRefresh: () => void
   onToast: (msg: string) => void
   challenge: SavingsChallengeState
@@ -88,7 +91,7 @@ interface Props {
 export default function DesktopPlanningView({
   month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
+  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -105,6 +108,8 @@ export default function DesktopPlanningView({
   const incomeVal = typedIncome ?? (suggestedIncome ? String(suggestedIncome) : '')
   const [saving, setSaving] = useState(false)
   const [otherModal, setOtherModal] = useState<OtherExpense | Record<string, never> | null>(null)
+  // The line just saved, tinted so it is easy to find in the list.
+  const [savedOtherId, setSavedOtherId] = useState<string | null>(null)
   const [otherDesc, setOtherDesc] = useState('')
   const [otherAmt, setOtherAmt] = useState('')
   const [showFEManage, setShowFEManage] = useState(false)
@@ -159,7 +164,7 @@ export default function DesktopPlanningView({
       const r = await saveIncome({ planId: plan?.id, month, year, salaryVnd: num })
       if (!r.ok) { toast.error(failMsg); return }
       if (plan) {
-        setShowIncome(false); onRefresh(); onToast(isVI ? 'Đã cập nhật thu nhập' : 'Income updated')
+        setShowIncome(false); onIncomeSaved(num); onToast(isVI ? 'Đã cập nhật thu nhập' : 'Income updated')
       } else {
         const p = r.data as MonthlyPlan
         setShowIncome(false)
@@ -240,7 +245,8 @@ export default function DesktopPlanningView({
       })
       if (!r.ok) { toast.error(failMsg); return }
       setOtherModal(null)
-      onRefresh()
+      if (r.data) { setSavedOtherId(r.data.id); onOtherExpenseSaved(r.data) }
+      else onRefresh()
       onToast(isVI ? 'Đã lưu' : 'Saved')
     } finally { setSaving(false) }
   }
@@ -317,7 +323,7 @@ export default function DesktopPlanningView({
         <div className="xl:flex-1 xl:overflow-y-auto" style={{ padding: '20px 24px 40px', minWidth: 0 }}>
           {loading ? (
             <div data-testid="planning-loading">
-              <DesktopPlanningSkeleton />
+              <DesktopPlanningSkeleton income={plan?.salary_vnd} isVI={isVI} />
             </div>
           ) : error ? (
             /* Error state — distinct from the "no plan yet" empty state */
@@ -599,7 +605,7 @@ export default function DesktopPlanningView({
               <PlanTable icon={<ShoppingCart size={15} />} iconColor="var(--c-accent-other,#475569)" title={isVI ? 'Khoản khác' : 'Other'} total={otherTotal} defaultOpen={false}>
                 <tbody>
                   {otherExpenses.map((o, i) => (
-                    <tr key={o.id} style={{ borderBottom: i < otherExpenses.length - 1 ? '1px solid var(--c-line)' : 'none', background: 'var(--c-card)' }}>
+                    <tr key={o.id} style={{ borderBottom: i < otherExpenses.length - 1 ? '1px solid var(--c-line)' : 'none', background: o.id === savedOtherId ? 'var(--c-pos-tint)' : 'var(--c-card)' }}>
                       <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 500 }}>{o.description}</td>
                       <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(o.amount_vnd)}</span>

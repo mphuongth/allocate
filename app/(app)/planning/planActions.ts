@@ -1,3 +1,5 @@
+import type { OtherExpense } from '@/features/planning/contracts'
+
 // Monthly-plan mutation network calls shared by MobilePlanningView and
 // DesktopPlanningView (#467). Each request (set/create income, delete plan, save
 // an other-expense) was duplicated near-identically across the two surfaces —
@@ -72,13 +74,14 @@ export async function deletePlan(planId: string): Promise<PlanActionResult> {
   }
 }
 
-/** Create (POST) or edit (PUT /:id) an ad-hoc "other" expense on the plan. */
+/** Create (POST) or edit (PUT /:id) an ad-hoc "other" expense on the plan.
+ *  `data` is the stored row. */
 export async function saveOtherExpense(params: {
   planId: string
   id?: string | null
   description: string
   amountVnd: number
-}): Promise<PlanActionResult> {
+}): Promise<PlanActionResult<OtherExpense>> {
   const { planId, id, description, amountVnd } = params
   const url = id
     ? `/api/v1/monthly-plans/${planId}/other-expenses/${id}`
@@ -90,7 +93,7 @@ export async function saveOtherExpense(params: {
       body: JSON.stringify({ description, amount_vnd: amountVnd }),
     })
     if (!res.ok) return { ok: false, error: await errorBody(res) }
-    return { ok: true }
+    return { ok: true, data: await res.json().catch(() => undefined) }
   } catch {
     return { ok: false, networkError: true }
   }

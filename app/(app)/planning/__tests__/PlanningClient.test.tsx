@@ -454,3 +454,101 @@ describe('PlanningClient — changing month', () => {
     }
   })
 })
+
+// A save reloaded the whole plan behind a skeleton. That hid the saved figure
+// for as long as the load took (#882), and unmounted "Other", which came back
+// collapsed (#871).
+describe('PlanningClient — what was just saved shows at once', () => {
+  /** The first plan read answers; every later one hangs, as on a slow server. */
+  function stubSlowReload(answerWrite: (url: string, init: RequestInit) => unknown, exists = true) {
+    localStorage.clear()
+    let reads = 0
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(answerWrite(String(url), init)) })
+      if (String(url).includes('/api/v1/monthly-plans?')) {
+        reads += 1
+        if (reads > 1) return new Promise(() => {})
+        return Promise.resolve(exists
+          ? { ok: true, status: 200, json: () => Promise.resolve(FULL_PLAN) }
+          : { ok: false, status: 404, json: () => Promise.resolve({ error: 'none' }) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) })
+    }))
+  }
+
+  it('income-save-speed', async () => {
+    try {
+      stubSlowReload(() => ({ ...FULL_PLAN, salary_vnd: 51_000_000 }))
+      const { unmount } = render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Edit income' }))
+      const input = within(desktop).getByPlaceholderText('e.g. 45.000.000')
+      await userEvent.clear(input)
+      await userEvent.type(input, '51000000')
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Save' }))
+      // Desktop strip and phone card, with the rest of the plan still there.
+      expect(await within(screen.getByTestId('planning-summary-strip')).findAllByText(/^51(\.0)?M/)).not.toHaveLength(0)
+      expect(screen.getByText(/51[.,]000[.,]000/)).toBeInTheDocument()
+      expect(screen.queryByTestId('planning-loading')).not.toBeInTheDocument()
+      unmount()
+
+      // A month's first income: the rest of its plan has to load, the income does not.
+      stubSlowReload(() => ({ ...FULL_PLAN, salary_vnd: 52_000_000 }), false)
+      render(<PlanningClient />)
+      const fresh = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(fresh).findByRole('button', { name: 'Set income' }))
+      await userEvent.type(within(fresh).getByPlaceholderText('e.g. 45.000.000'), '52000000')
+      await userEvent.click(within(fresh).getByRole('button', { name: 'Save' }))
+      expect(await within(screen.getByTestId('planning-skeleton-summary')).findByText(/^52(\.0)?M/)).toBeInTheDocument()
+      expect(screen.getByText(/52[.,]000[.,]000/)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('other-expense-stays-open', async () => {
+    try {
+      stubSlowReload((_url, init) => ({ id: 'o1', plan_id: 'plan-1', created_at: '2026-05-02', ...JSON.parse(String(init.body)) }))
+      render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(desktop).findByRole('button', { name: /^Other/ }))
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Add item' }))
+      await userEvent.type(within(desktop).getByPlaceholderText('e.g. Buy laptop...'), 'Laptop')
+      await userEvent.type(within(desktop).getByPlaceholderText('0'), '20000000')
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Save' }))
+
+      // Still open, the new line in it and marked — on the phone view as well.
+      const line = await within(desktop).findByText('Laptop')
+      expect(line.closest('tr')).toHaveStyle({ background: 'var(--c-pos-tint)' })
+      expect(within(desktop).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
+      expect(screen.getAllByText('Laptop')).toHaveLength(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps the saved figure when the re-read behind it fails', async () => {
+    localStorage.clear()
+    let reads = 0
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (!init?.method && String(url).includes('/api/v1/monthly-plans?') && ++reads > 1) {
+        return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(FULL_PLAN) })
+    }))
+    try {
+      render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Edit income' }))
+      const input = within(desktop).getByPlaceholderText('e.g. 45.000.000')
+      await userEvent.clear(input)
+      await userEvent.type(input, '51000000')
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(reads).toBe(2))
+      expect(await screen.findByText(/51[.,]000[.,]000/)).toBeInTheDocument()
+      expect(screen.queryByTestId('planning-error-state')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

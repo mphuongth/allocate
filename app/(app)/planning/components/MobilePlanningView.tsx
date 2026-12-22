@@ -53,6 +53,9 @@ interface Props {
   onRetry?: () => void
   onPlanCreated: (plan: MonthlyPlan) => void
   onPlanDeleted: () => void
+  // The server took the save: show the new figure without waiting for a reload.
+  onIncomeSaved: (salaryVnd: number) => void
+  onOtherExpenseSaved: (row: OtherExpense) => void
   onRefresh: () => void
   onToast: (msg: string) => void
   challenge: SavingsChallengeState
@@ -74,11 +77,13 @@ type SheetState =
 export default function MobilePlanningView({
   month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
+  onRetry, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
   const [sheet, setSheet] = useState<SheetState>(null)
+  // The one-off just saved, tinted so it is easy to find in the list.
+  const [savedOtherId, setSavedOtherId] = useState<string | null>(null)
   // Recording a DCA buy opens the canonical Add-Transaction sheet in edit mode,
   // pre-filled from the planned investment, so saving completes that same
   // planned row (PUT) rather than adding a duplicate contribution.
@@ -178,7 +183,7 @@ export default function MobilePlanningView({
     <div className="md:hidden" style={{ background: 'var(--c-canvas)', minHeight: '100%' }}>
       <div style={{ padding: '4px 16px 100px', display: 'grid', gap: 10 }}>
         {loading ? (
-          <MobilePlanningSkeleton />
+          <MobilePlanningSkeleton income={plan?.salary_vnd} isVI={isVI} />
         ) : error ? (
           <PlanErrorState isVI={isVI} onRetry={onRetry} />
         ) : !plan ? (
@@ -402,6 +407,7 @@ export default function MobilePlanningView({
                   key={o.id}
                   style={{
                     padding: '10px 14px 10px 60px', display: 'flex', alignItems: 'center', gap: 8,
+                    background: o.id === savedOtherId ? 'var(--c-pos-tint)' : undefined,
                     borderBottom: i === otherExpenses.length - 1 ? 'none' : '1px solid var(--c-line)',
                   }}
                 >
@@ -455,7 +461,7 @@ export default function MobilePlanningView({
         month={month}
         year={year}
         onPlanCreated={onPlanCreated}
-        onRefresh={onRefresh}
+        onIncomeSaved={onIncomeSaved}
         onToast={onToast}
       />
 
@@ -490,7 +496,11 @@ export default function MobilePlanningView({
           onClose={() => setSheet(null)}
           existing={sheet?.type === 'other-expense' ? sheet.existing : null}
           planId={plan.id}
-          onRefresh={onRefresh}
+          onSaved={(row) => {
+            if (!row) return onRefresh()
+            setSavedOtherId(row.id)
+            onOtherExpenseSaved(row)
+          }}
           onToast={onToast}
         />
       )}
