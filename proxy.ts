@@ -92,6 +92,11 @@ export async function proxy(request: NextRequest) {
   if (!user) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = '/auth/login'
+    // A goal's address has to survive the sign-in. The bare dashboard is where
+    // signing in leads anyway.
+    if (pathname === '/dashboard' && loginUrl.searchParams.has('goal')) {
+      loginUrl.search = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
+    }
     return withCsp(NextResponse.redirect(loginUrl))
   }
 

@@ -530,6 +530,7 @@
     "empty": "Chưa có tài sản nào",
     "updatingFigures": "Đang cập nhật số liệu…",
     "savedNotUpdated": "Đã lưu, nhưng số liệu bên dưới chưa cập nhật. Không cần nhập lại.",
+    "goalNotFound": "Không tìm thấy mục tiêu này. Có thể mục tiêu đã bị xoá.",
     "firstInvestmentTitle": "Mục tiêu đã sẵn sàng",
     "firstInvestmentDesc": "Thêm khoản đầu tiên để bắt đầu theo dõi tiến độ.",
     "firstInvestmentBtn": "Thêm khoản đầu tiên",

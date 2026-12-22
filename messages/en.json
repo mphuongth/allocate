@@ -530,6 +530,7 @@
     "empty": "No assets yet",
     "updatingFigures": "Updating figures…",
     "savedNotUpdated": "Saved, but the figures below are not up to date yet. No need to enter it again.",
+    "goalNotFound": "This goal could not be found. It may have been deleted.",
     "firstInvestmentTitle": "Your goal is ready",
     "firstInvestmentDesc": "Add the first investment or deposit to start tracking progress.",
     "firstInvestmentBtn": "Add the first one",
