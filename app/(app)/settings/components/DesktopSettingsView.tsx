@@ -5,12 +5,13 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 import { clickAway } from '@/components/ui/clickAway'
-import { RefreshCw, LogOut, Download, X, Check, Edit2, KeyRound } from 'lucide-react'
+import { RefreshCw, LogOut, Download, X, Check, Edit2, KeyRound, Trash2 } from 'lucide-react'
 import DownloadReportSheet from '@/app/assets/components/DownloadReportSheet'
 import { useSettingsController } from '../useSettingsController'
 import InflationRateCard from './InflationRateCard'
 import RenewThresholdCard from './RenewThresholdCard'
 import ChangePasswordForm from './ChangePasswordForm'
+import DeleteAccountForm from './DeleteAccountForm'
 import { useProfileEditor } from '@/features/settings/useProfileEditor'
 import {
   themeOptions, localeOptions, priceSources, type SettingsViewProps,
@@ -133,6 +134,8 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
   // sequence is the shared hook; what lives here is the modal that wraps it.
   const [showProfile, setShowProfile] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [showDelete, setShowDelete] = useState(false)
+  const closeDelete = () => { if (!c.deletingAccount) setShowDelete(false) }
   const profile = useProfileEditor(c.displayName, c.saveProfile, () => setShowProfile(false))
 
   function handleOpenProfile() {
@@ -344,17 +347,22 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
             </Card>
 
             {/* Account */}
-            {canChangePassword && (
-              <Card>
-                <CardLabel style={{ marginBottom: 4 }}>{t('account')}</CardLabel>
+            <Card>
+              <CardLabel style={{ marginBottom: 4 }}>{t('account')}</CardLabel>
+              {canChangePassword && (
                 <SettingRow
                   icon={<KeyRound size={15} />}
                   label={t('changePassword')}
                   onClick={() => setShowPassword(true)}
-                  last
                 />
-              </Card>
-            )}
+              )}
+              <SettingRow
+                icon={<Trash2 size={15} />}
+                label={t('deleteAccount')}
+                onClick={() => setShowDelete(true)}
+                last
+              />
+            </Card>
 
           </div>
         </div>
@@ -432,6 +440,10 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
 
       <DModal open={showPassword} onClose={() => setShowPassword(false)} title={t('changePassword')} dismissOnBackdrop={false}>
         <ChangePasswordForm email={email} idPrefix="desktop" onClose={() => setShowPassword(false)} />
+      </DModal>
+
+      <DModal open={showDelete} onClose={closeDelete} title={t('deleteAccount')} dismissOnBackdrop={false}>
+        <DeleteAccountForm email={email} idPrefix="desktop" deleting={c.deletingAccount} onDelete={c.deleteAccount} onClose={closeDelete} />
       </DModal>
 
       {/* ─── Download report sheet ──────────────────────────────────────────── */}

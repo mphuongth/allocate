@@ -5,13 +5,14 @@ import { useLocale, useTranslations } from 'next-intl'
 import { type ThemeChoice } from '@/components/layout/ThemeProvider'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
-import { Globe, Sun, Download, RefreshCw, LogOut, ChevronRight, Check, KeyRound } from 'lucide-react'
+import { Globe, Sun, Download, RefreshCw, LogOut, ChevronRight, Check, KeyRound, Trash2 } from 'lucide-react'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import DownloadReportSheet from '@/app/assets/components/DownloadReportSheet'
 import { useSettingsController } from '../useSettingsController'
 import InflationRateCard from './InflationRateCard'
 import RenewThresholdCard from './RenewThresholdCard'
 import ChangePasswordForm from './ChangePasswordForm'
+import DeleteAccountForm from './DeleteAccountForm'
 import { useProfileEditor } from '@/features/settings/useProfileEditor'
 import {
   themeOptions, themeLabel, localeOptions, localeLabel, priceSources,
@@ -368,6 +369,8 @@ export default function MobileSettingsView({ email, initials, displayName, canCh
   const [showLanguage, setShowLanguage] = useState(false)
   const [showAppearance, setShowAppearance] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [showDelete, setShowDelete] = useState(false)
+  const closeDelete = () => { if (!c.deletingAccount) setShowDelete(false) }
 
   useEffect(() => {
     setMobileTopBar({
@@ -534,21 +537,26 @@ export default function MobileSettingsView({ email, initials, displayName, canCh
         </section>
 
         {/* Account */}
-        {canChangePassword && (
-          <section style={{ marginTop: 22 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--c-muted)', marginBottom: 8, paddingLeft: 4 }}>
-              {t('account')}
-            </div>
-            <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 16, overflow: 'hidden', boxShadow: 'var(--shadow-card)' }}>
+        <section style={{ marginTop: 22 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--c-muted)', marginBottom: 8, paddingLeft: 4 }}>
+            {t('account')}
+          </div>
+          <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 16, overflow: 'hidden', boxShadow: 'var(--shadow-card)' }}>
+            {canChangePassword && (
               <SettingsRow
                 icon={<KeyRound size={16} />}
                 label={t('changePassword')}
                 onClick={() => setShowPassword(true)}
-                last
               />
-            </div>
-          </section>
-        )}
+            )}
+            <SettingsRow
+              icon={<Trash2 size={16} />}
+              label={t('deleteAccount')}
+              onClick={() => setShowDelete(true)}
+              last
+            />
+          </div>
+        </section>
 
         {/* Sign out */}
         <button
@@ -595,6 +603,9 @@ export default function MobileSettingsView({ email, initials, displayName, canCh
       />
       <BottomSheet open={showPassword} onClose={() => setShowPassword(false)} title={t('changePassword')} dismissOnBackdrop={false}>
         <ChangePasswordForm email={email} idPrefix="mobile" onClose={() => setShowPassword(false)} />
+      </BottomSheet>
+      <BottomSheet open={showDelete} onClose={closeDelete} title={t('deleteAccount')} dismissOnBackdrop={false}>
+        <DeleteAccountForm email={email} idPrefix="mobile" deleting={c.deletingAccount} onDelete={c.deleteAccount} onClose={closeDelete} />
       </BottomSheet>
       <DownloadReportSheet
         open={c.showReport}
