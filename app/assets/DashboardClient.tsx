@@ -48,7 +48,8 @@ import {
   type MaturingDep,
   estimateToEditable,
 } from '@/features/dashboard/dashboardModel'
-import { fetchNetWorthHistory, type TimeRange, type ChartPoint } from './components/netWorthHistory'
+import { type TimeRange } from './components/netWorthHistory'
+import { useNetWorthHistory } from './components/useNetWorthHistory'
 import { fmtTimeAgo } from '@/lib/formatters'
 import { assignInvestmentToGoal } from '@/lib/assignToGoal'
 
@@ -151,12 +152,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // cards) so the range the user picks survives a desktop↔mobile breakpoint
   // switch — each card used to own its own range and reset to 1Y on remount (#5).
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y')
-  const [history, setHistory] = useState<ChartPoint[]>([])
-  useEffect(() => {
-    let cancelled = false
-    fetchNetWorthHistory(timeRange).then((h) => { if (!cancelled) setHistory(h) })
-    return () => { cancelled = true }
-  }, [timeRange, historyKey])
+  const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
 
   async function handleGenerateReport() {
     if (!data || isGeneratingReport) return
@@ -550,6 +546,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     navUpdatedAt={data.netWorth.navUpdatedAt}
                     onDownloadReport={() => setShowReportSheet(true)}
                     history={history}
+                    historyLoading={historyLoading}
                     timeRange={timeRange}
                     onRangeChange={setTimeRange}
                   />
@@ -566,6 +563,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   {...data.netWorth}
                   refreshing={refreshing}
                   history={history}
+                  historyLoading={historyLoading}
                   timeRange={timeRange}
                   onRangeChange={setTimeRange}
                   allocationBar={allocationTotals ? {

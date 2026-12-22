@@ -179,3 +179,25 @@ describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => 
     expect(screen.getByTestId('allocation-value-bank')).toHaveTextContent('₫ 487.600.789')
   })
 })
+
+describe('DesktopNetWorthPanel — chart states', () => {
+  const POINTS = [{ label: 'a', value: 1 }, { label: 'b', value: 2 }]
+
+  // "No data" used to show while the history was still on its way (#832).
+  it('net-worth-chart-loading-state', () => {
+    const { unmount } = renderPanel({ locale: 'vi', history: [], historyLoading: true })
+    expect(screen.getByText('Đang tải…')).toBeInTheDocument()
+    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+    unmount()
+
+    const loaded = renderPanel({ locale: 'vi', history: POINTS.slice(0, 1), historyLoading: false })
+    expect(screen.getByText('Không có dữ liệu')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
+    loaded.unmount()
+
+    // A refetch over a drawn line keeps the line.
+    renderPanel({ locale: 'vi', history: POINTS, historyLoading: true })
+    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+  })
+})
