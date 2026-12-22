@@ -32,6 +32,17 @@ describe('MobileBottomTabs — center add button (#FAB→tab-bar)', () => {
     },
   )
 
+  it('keeps the add button in the middle of the screen, with equal room on both sides', () => {
+    render(<MobileBottomTabs onAdd={() => {}} onTransactions={() => {}} />)
+    expect(addButton()!.style.left).toBe('50%')
+    const row = screen.getByTestId('nav-tab-row')
+    const columns = row.style.gridTemplateColumns.split(' ')
+    const gap = [...row.children].findIndex((c) => c.getAttribute('aria-hidden') === 'true')
+    const width = (cols: string[]) => cols.reduce((sum, c) => sum + parseFloat(c), 0)
+    expect(columns).toHaveLength(row.children.length)
+    expect(width(columns.slice(0, gap))).toBe(width(columns.slice(gap + 1)))
+  })
+
   it('shows the add button even while term deposits need a maturity decision', () => {
     mockPathname.mockReturnValue('/dashboard')
     mockCount.mockReturnValue(3)

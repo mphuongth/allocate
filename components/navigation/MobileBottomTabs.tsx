@@ -77,7 +77,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
         )}
         {renderIcon(isActive)}
         <span style={{ fontSize: 11, fontWeight: isActive ? 600 : 500, lineHeight: 1.1, textAlign: 'center', textWrap: 'balance' }}>
-          {t(key)}
+          {t(key === 'funds' ? 'fundsTab' : key)}
         </span>
       </Link>
     )
@@ -99,14 +99,14 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           Overview "Cần xử lý" card's action button (#447 follow-up).
           The + is absolutely positioned with its centre on the bar's top edge, so
           exactly half of it protrudes above — independent of the tab row height.
-          The empty third grid cell reserves its slot, and the + is centred on it. */}
+          The empty third grid cell reserves its slot. Two tabs on the left get the
+          same total width as three on the right, so the + is mid-screen. */}
       <button
         onClick={onAdd}
         aria-label="Add transaction"
         className="absolute flex items-center justify-center"
         style={{
-          // The middle of the third of six columns, inside the row's 4px padding.
-          left: 'calc(4px + (100% - 8px) * 2.5 / 6)', top: 0, transform: 'translate(-50%, -50%)',
+          left: '50%', top: 0, transform: 'translate(-50%, -50%)',
           width: 52, height: 52, borderRadius: 26,
           background: 'var(--c-btn-primary)', color: '#fff', border: '3px solid var(--c-tab-bg)',
           boxShadow: '0 6px 16px rgba(15, 42, 74, 0.30)',
@@ -115,7 +115,11 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
       >
         <Plus size={26} strokeWidth={2.4} />
       </button>
-      <div className="grid grid-cols-6 items-start px-1 py-1.5">
+      <div
+        data-testid="nav-tab-row"
+        className="grid items-start px-1 py-1.5"
+        style={{ gridTemplateColumns: '3fr 3fr 60px 2.4fr 1.6fr 2fr' }}
+      >
         {TABS.slice(0, 1).map(renderTab)}
         <button
           type="button"
