@@ -40,10 +40,17 @@ export function BuyFundFields({
       <div>
         <label style={labelStyle}>{t('fund')}</label>
         <select
-          value={fundId}
-          onChange={(e) => { setFundId(e.target.value); setUnits(''); setNav('') }}
+          value={selectedFund ? fundId : ''}
+          onChange={(e) => {
+            setFundId(e.target.value)
+            // Another fund has another price. Naming the fund of a transaction that
+            // lost its own keeps the units and price it was recorded with (#820).
+            if (selectedFund) { setUnits(''); setNav('') }
+          }}
           style={{ ...inputStyle }}
         >
+          {/* Without this the browser shows the first fund as if it were chosen. */}
+          {funds.length > 0 && !selectedFund && <option value="">{t('fundNone')}</option>}
           {funds.map(f => (
             <option key={f.id} value={f.id}>
               {f.code ? `${f.code} — ` : ''}{f.name}

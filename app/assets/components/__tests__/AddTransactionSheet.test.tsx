@@ -334,6 +334,44 @@ describe('AddTransactionSheet — editable NAV on a fund buy', () => {
   })
 })
 
+describe('AddTransactionSheet — a transaction that lost its fund (#820)', () => {
+  // The select's value was '' with no '' option, so the browser showed the first
+  // fund as if it were chosen — and with one fund, there was nothing to re-pick.
+  it('fund-select-shows-unselected', async () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      if (String(url).includes('/api/funds')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ funds: [{ id: 'f1', name: 'DCDS', code: null, nav: 90_000 }] }) })
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()}
+        existing={{
+          transaction_id: 'tx1', asset_type: 'fund', investment_date: '2026-06-01',
+          amount_vnd: 8_000_000, unit_price: 80_000, units: 100, interest_rate: null,
+          expiry_date: null, notes: null, fund_id: null, goal_id: null,
+        }} />,
+    )
+
+    const option = await screen.findByRole('option', { name: 'DCDS' })
+    const select = option.closest('select')!
+    expect(select).toHaveDisplayValue('fundNone')
+
+    fireEvent.change(select, { target: { value: 'f1' } })
+    expect(select).toHaveDisplayValue('DCDS')
+    expect(screen.queryByRole('option', { name: 'fundNone' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('saveChanges'))
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === 'PUT')
+      expect(put).toBeTruthy()
+      // Naming the fund does not rewrite what was bought: the recorded units and
+      // price stay, not today's NAV.
+      expect(JSON.parse(String((put![1] as RequestInit).body)))
+        .toMatchObject({ fund_id: 'f1', amount_vnd: 8_000_000, units: 100, unit_price: 80_000 })
+    })
+  })
+})
+
 describe('AddTransactionSheet — bank term interest receivable (issue #245)', () => {
   // The box should show the interest the user actually receives by maturity,
   // prorated over the deposit term — not the full-year interest.

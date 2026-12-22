@@ -14,6 +14,7 @@
     "goal": "Mục tiêu",
     "noGoal": "Chưa phân bổ",
     "fund": "Quỹ",
+    "fundNone": "Chọn quỹ",
     "noFunds": "Chưa có quỹ",
     "amount": "Số tiền (₫)",
     "units": "Số CCQ",

@@ -14,6 +14,7 @@
     "goal": "Goal",
     "noGoal": "Unallocated",
     "fund": "Fund",
+    "fundNone": "Select fund",
     "noFunds": "No funds yet",
     "amount": "Amount (₫)",
     "units": "Units",
