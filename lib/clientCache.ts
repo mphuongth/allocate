@@ -13,6 +13,7 @@
 const APP_CACHE_PREFIXES = [
   'dashboardOverviewCache',
   'planningCache_',
+  'savingsChallengeSeen_',
   'savingsGoalsCache',
   'fixedExpensesCache',
   'insuranceMembersCache',

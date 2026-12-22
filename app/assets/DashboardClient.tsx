@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { Plus, ArrowDownToLine } from 'lucide-react'
 import { useTranslations, useLocale } from 'next-intl'
 import { useNavigation } from '@/components/navigation/NavigationContext'
@@ -21,6 +21,7 @@ import DownloadReportSheet from './components/DownloadReportSheet'
 import AddTransactionSheet, { type PrefillTransaction, type EditableTransaction } from './components/AddTransactionSheet'
 import RecentActivityCard from './components/RecentActivityCard'
 import MaturityActionCard from './components/MaturityActionCard'
+import ChallengeSlot from '@/components/challenge/ChallengeSlot'
 import ChallengeTodayCard from '@/components/challenge/ChallengeTodayCard'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { businessYearMonth } from '@/lib/dates'
@@ -69,15 +70,19 @@ import DashboardColumns from './components/DashboardColumns'
 import DesktopGoalDetail from './components/DesktopGoalDetail'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 
+// The very query Tailwind's `md:` compiles to, so this and the CSS-toggled chrome
+// around it cannot pick different layouts. Read as a store, not in an effect: the
+// first render in the browser is already the right one (#868).
+const DESKTOP = '(min-width: 48rem)'
+
+function subscribeToDesktop(onChange: () => void): () => void {
+  const mq = window.matchMedia(DESKTOP)
+  mq.addEventListener('change', onChange)
+  return () => mq.removeEventListener('change', onChange)
+}
+
 function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState(false)
-  useEffect(() => {
-    function check() { setIsDesktop(window.innerWidth >= 768) }
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
-  return isDesktop
+  return useSyncExternalStore(subscribeToDesktop, () => window.matchMedia(DESKTOP).matches, () => false)
 }
 
 export default function DashboardClient({ userId }: { userId: string }) {
@@ -408,7 +413,14 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 />
                 {/* Today's savings-challenge step — the one daily action of a
                     feature whose monthly decision lives on Planning. */}
-                <ChallengeTodayCard state={challenge} style={{ marginBottom: 24 }} />
+                <ChallengeSlot
+                  year={businessMonth.year}
+                  month={businessMonth.month}
+                  state={challenge}
+                  skeleton={<div className="sk card" style={{ marginBottom: 24 }} />}
+                >
+                  {(state) => <ChallengeTodayCard state={state} style={{ marginBottom: 24 }} />}
+                </ChallengeSlot>
                 {/* Goals */}
                 {sortedGoals.length > 0 && (
                   <section style={{ marginBottom: 24 }}>
@@ -600,7 +612,14 @@ export default function DashboardClient({ userId }: { userId: string }) {
               />
 
               {/* Today's savings-challenge step */}
-              <ChallengeTodayCard state={challenge} />
+              <ChallengeSlot
+                year={businessMonth.year}
+                month={businessMonth.month}
+                state={challenge}
+                skeleton={<div className="sk card" />}
+              >
+                {(state) => <ChallengeTodayCard state={state} />}
+              </ChallengeSlot>
 
               {/* Goals */}
               {sortedGoals.length > 0 && (
