@@ -516,3 +516,15 @@ html:has(.lp-root) { color-scheme: light; }
     color: transparent;
   }
 }
+
+/* The mobile tab bar in an iPhone Home Screen app. Without viewport-fit=cover iOS
+   reports no safe area there, yet draws the bar down to the edge of the glass, so
+   the rounded corner cut the end off the last label. Only iOS WebKit supports
+   -webkit-touch-callout. The page's bottom padding grows by the same amount. */
+:root { --tab-lift: 0px; }
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root { --tab-lift: 20px; }
+  }
+}
+.tab-bar-lift { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--tab-lift)); }

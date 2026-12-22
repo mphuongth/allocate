@@ -85,13 +85,12 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 md:hidden"
+      className="tab-bar-lift fixed bottom-0 left-0 right-0 z-40 md:hidden"
       style={{
         background: 'var(--c-tab-bg)',
         backdropFilter: 'saturate(140%) blur(16px)',
         WebkitBackdropFilter: 'saturate(140%) blur(16px)',
         borderTop: '1px solid var(--c-line)',
-        paddingBottom: 'env(safe-area-inset-bottom, 0)',
       }}
     >
       {/* 2 tabs · add · 3 tabs. The add action lives in the fixed nav (not a
@@ -101,7 +100,9 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           exactly half of it protrudes above — independent of the tab row height.
           The empty third grid cell reserves its slot. Two tabs on the left get the
           same total width as three on the right, so the + is mid-screen; the
-          three share theirs by label length, so "Quỹ đầu tư" stays on one line. */}
+          three share theirs by label length, so "Quỹ đầu tư" stays on one line.
+          px-3 and .tab-bar-lift keep the outer labels out of an iPhone's rounded
+          corners, which cut the end off "Cài đặt". */}
       <button
         onClick={onAdd}
         aria-label="Add transaction"
@@ -118,8 +119,8 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
       </button>
       <div
         data-testid="nav-tab-row"
-        className="grid items-start px-1 py-1.5"
-        style={{ gridTemplateColumns: '3fr 3fr 40px 2fr 2.35fr 1.65fr' }}
+        className="grid items-start px-3 py-1.5"
+        style={{ gridTemplateColumns: '3fr 3fr 24px 2.05fr 2.3fr 1.65fr' }}
       >
         {TABS.slice(0, 1).map(renderTab)}
         <button

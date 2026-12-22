@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { usePathname } from 'next/navigation'
@@ -41,6 +43,19 @@ describe('MobileBottomTabs — center add button (#FAB→tab-bar)', () => {
     const width = (cols: string[]) => cols.reduce((sum, c) => sum + parseFloat(c), 0)
     expect(columns).toHaveLength(row.children.length)
     expect(width(columns.slice(0, gap))).toBe(width(columns.slice(gap + 1)))
+  })
+
+  // An iPhone's rounded corner cut the "t" off "Cài đặt". A screenshot is a full
+  // rectangle, so it never showed there. jsdom has no layout: this pins the inset
+  // and the lift; the widths were measured in a browser.
+  it('keeps the outer labels away from the rounded corners of an iPhone', () => {
+    render(<MobileBottomTabs onAdd={() => {}} onTransactions={() => {}} />)
+    const row = screen.getByTestId('nav-tab-row')
+    expect(row).toHaveClass('px-3')
+    expect(row.closest('nav')).toHaveClass('tab-bar-lift')
+    const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
+    expect(css).toMatch(/@media \(display-mode: standalone\) \{\s*@supports \(-webkit-touch-callout: none\) \{\s*:root \{ --tab-lift: 20px; \}/)
+    expect(css).toMatch(/\.tab-bar-lift \{ padding-bottom: max\(env\(safe-area-inset-bottom, 0px\), var\(--tab-lift\)\); \}/)
   })
 
   it('shows the add button even while term deposits need a maturity decision', () => {
