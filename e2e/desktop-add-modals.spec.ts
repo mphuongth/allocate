@@ -69,13 +69,6 @@ test.describe('Desktop New Goal modal', () => {
     await expect(page.getByTestId('goal-icon-btn-target')).toBeVisible({ timeout: 5_000 })
   })
 
-  test('modal shows priority picker', async ({ page }) => {
-    await page.getByTestId('desktop-new-goal-btn').click()
-    await expect(page.getByTestId('priority-btn-low')).toBeVisible({ timeout: 5_000 })
-    await expect(page.getByTestId('priority-btn-med')).toBeVisible({ timeout: 5_000 })
-    await expect(page.getByTestId('priority-btn-high')).toBeVisible({ timeout: 5_000 })
-  })
-
   test('closing modal via X button dismisses it', async ({ page }) => {
     await page.getByTestId('desktop-new-goal-btn').click()
     const modal = page.locator('h3').filter({ hasText: /goal|mục tiêu/i }).first()

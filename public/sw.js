@@ -223,7 +223,11 @@ async function navigateHandler(event, request) {
     // happens to own the cache now. With no partition (signed out, or a fresh
     // worker) the offline fallback below is the safe answer, and a partition
     // swept by an account switch is empty, so this fails closed either way.
-    const cached = partition ? await (await caches.open(partition)).match(request.url) : null
+    //
+    // A goal's address (/dashboard?goal=…) is set without a page load, so it may
+    // never have been stored; the same page under another query is the same shell.
+    const pages = partition ? await caches.open(partition) : null
+    const cached = pages && ((await pages.match(request.url)) ?? (await pages.match(request.url, { ignoreSearch: true })))
     if (cached) return cached
 
     // No cached page — show offline fallback

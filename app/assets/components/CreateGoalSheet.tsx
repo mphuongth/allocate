@@ -1,14 +1,17 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { X, Mountain, Home, Shield, ShoppingCart, Target } from 'lucide-react'
+import { toast } from 'sonner'
 import { iconHit } from './iconHit'
 import { fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
-import { isPastYm, monthsUntilYm } from '@/lib/dates'
+import { addMonths, isPastYm, monthsUntilYm, todayIso } from '@/lib/dates'
+import { bustPlanCaches } from '@/features/planning/planCache'
+import { newRecurringSaving, postRecurringSaving } from '@/features/planning/recurringSaving'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 
@@ -27,9 +30,6 @@ const GOAL_ICONS = [
   { v: 'target',    Icon: Target,   label: 'Other' },
 ] as const
 
-const PRIORITY_KEYS = ['low', 'med', 'high'] as const
-type PriorityKey = typeof PRIORITY_KEYS[number]
-
 export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   const tg = useTranslations('goals')
   const tc = useTranslations('common')
@@ -38,9 +38,13 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   const [target, setTarget] = useState('100000000')
   const [targetDate, setTargetDate] = useState('')
   const [icon, setIcon] = useState<typeof GOAL_ICONS[number]['v']>('target')
-  const [priority, setPriority] = useState<PriorityKey>('med')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [addToPlan, setAddToPlan] = useState(false)
+  // The goal, once saved, while its line in the plan is not (#842).
+  const [created, setCreated] = useState<{ goal_id: string; goal_name: string } | null>(null)
+  const openRef = useRef(open)
+  useEffect(() => { openRef.current = open }, [open])
   const mounted = useDialogMount(open)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
@@ -52,9 +56,10 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
     setTarget('100000000')
     setTargetDate('')
     setIcon('target')
-    setPriority('med')
     setSaving(false)
     setError('')
+    setAddToPlan(false)
+    setCreated(null)
   })
 
   const perMonth = (() => {
@@ -63,6 +68,41 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
     return Math.round(amount / monthsUntilYm(targetDate))
   })()
   const months = targetDate ? monthsUntilYm(targetDate) : null
+  // Exactly the months the amount was split over, so the payments add up to the target.
+  const planUntil = addMonths(todayIso(), (months ?? 1) - 1).slice(0, 7)
+
+  async function saveToPlan(goal: { goal_id: string; goal_name: string }): Promise<boolean> {
+    try {
+      if (created) {
+        // A lost answer looks like a failure: add nothing the first try already added.
+        const res = await fetch('/api/v1/recurring-savings')
+        if (!res.ok) return false
+        const { savings } = await res.json() as { savings: { goal_id: string | null }[] }
+        if (savings.some((s) => s.goal_id === goal.goal_id)) { bustPlanCaches(); return true }
+      }
+      const res = await postRecurringSaving({
+        ...newRecurringSaving(goal), amount_vnd: String(perMonth), effective_to: planUntil,
+      })
+      return res.ok
+    } catch { return false }
+  }
+
+  // The goal is saved by now, whatever happens here: refresh either way, and on a
+  // failure keep the sheet to say so and try only this part again.
+  async function finishWithPlan(goal: { goal_id: string; goal_name: string }) {
+    const added = await saveToPlan(goal)
+    onSuccess()
+    if (added) { if (openRef.current) onClose(); return }
+    if (openRef.current) setCreated(goal)
+    else toast.error(tg('planAddFailed'))
+  }
+
+  async function handleRetry() {
+    if (!created) return
+    setSaving(true)
+    await finishWithPlan(created)
+    setSaving(false)
+  }
 
   async function handleSave() {
     if (!name.trim()) { setError(tg('nameRequired')); return }
@@ -78,15 +118,19 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
           target_amount: target ? Number(target) : null,
           target_date: targetDate || null,
           icon,
-          priority,
         }),
       })
       if (!res.ok) {
         const { error: apiError } = await res.json()
         setError(apiError ?? tc('error'))
       } else {
-        onClose()
-        onSuccess()
+        bustPlanCaches() // the plan lists goals too
+        if (addToPlan && perMonth) {
+          await finishWithPlan(await res.json())
+        } else {
+          onClose()
+          onSuccess()
+        }
       }
     } catch {
       setError(tc('error'))
@@ -97,8 +141,9 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   if (desktop ? !open : !mounted) return null
 
   const formContent = (
-        <form onSubmit={(e) => { e.preventDefault(); handleSave() }}>
-          <div style={{ display: 'grid', gap: 16 }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (created) handleRetry(); else handleSave() }}>
+          {created && <p role="alert" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--c-ink)' }}>{tg('planAddFailed')}</p>}
+          {!created && <div style={{ display: 'grid', gap: 16 }}>
             {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error}</p>}
 
             {/* Name */}
@@ -187,6 +232,18 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
               </div>
             )}
 
+            {perMonth !== null && perMonth > 0 && (
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 14, color: 'var(--c-ink)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={addToPlan} onChange={(e) => setAddToPlan(e.target.checked)} style={{ width: 18, height: 18, margin: '1px 0 0', flexShrink: 0 }} />
+                <span>
+                  {tg('addToPlan')}
+                  <span style={{ display: 'block', fontSize: 12, lineHeight: 1.45, color: 'var(--c-muted)', marginTop: 2 }}>
+                    {tg('addToPlanHint', { amount: fmt(perMonth), until: planUntil.split('-').reverse().join('/') })}
+                  </span>
+                </span>
+              </label>
+            )}
+
             {/* Icon picker */}
             <div>
               <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
@@ -218,42 +275,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
                 })}
               </div>
             </div>
-
-            {/* Priority */}
-            <div>
-              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
-                {tg('priorityLabel')}
-              </label>
-              <div style={{
-                display: 'inline-flex', padding: 3, gap: 2,
-                background: 'var(--c-card-2)', borderRadius: 10,
-                border: '1px solid var(--c-line)',
-              }}>
-                {PRIORITY_KEYS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    data-testid={`priority-btn-${v}`}
-                    onClick={() => setPriority(v)}
-                    style={{
-                      background: priority === v ? 'var(--c-card)' : 'transparent',
-                      color: priority === v ? 'var(--c-ink)' : 'var(--c-muted)',
-                      border: 'none',
-                      fontSize: 12, fontWeight: 500,
-                      padding: '5px 12px',
-                      borderRadius: 7,
-                      cursor: 'pointer',
-                      boxShadow: priority === v ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                      transition: 'all 120ms',
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    {tg(v === 'low' ? 'priorityLow' : v === 'med' ? 'priorityMed' : 'priorityHigh')}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          </div>}
 
           {/* Buttons */}
           <div style={{ display: 'flex', gap: 8, marginTop: 24 }}>
@@ -268,7 +290,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
                 cursor: 'pointer', fontFamily: 'inherit',
               }}
             >
-              {tc('cancel')}
+              {created ? tg('closeBtn') : tc('cancel')}
             </button>
             <PendingButton
               type="submit"
@@ -282,7 +304,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
               }}
             >
-              {tg('createBtn')}
+              {created ? tg('planAddRetry') : tg('createBtn')}
             </PendingButton>
           </div>
         </form>
