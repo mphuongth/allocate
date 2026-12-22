@@ -98,3 +98,26 @@ async function priceEtfs<T extends FundPriceRow>(rows: readonly T[], out: Map<T,
     })
   }
 }
+
+/**
+ * Write a refreshed price together with the time it was fetched.
+ *
+ * The database stamps `nav_updated_at` whenever the price changes, but a refresh
+ * that finds the same price has confirmed it too, and only the caller knows that
+ * happened (#829).
+ *
+ * Vercel serves a release a few minutes before its migration runs, so for that
+ * window the column does not exist and the write is repeated without it: a
+ * missing age must not cost the user the price itself.
+ */
+export async function writeRefreshedPrice<R extends { error: { code?: string } | null }>(
+  write: (stamp: { nav_updated_at?: string }) => PromiseLike<R>,
+): Promise<R> {
+  const result = await write({ nav_updated_at: new Date().toISOString() })
+  return isMissingColumn(result.error) ? write({}) : result
+}
+
+/** PGRST204: PostgREST's schema cache has no such column. 42703: Postgres says so. */
+export function isMissingColumn(error: { code?: string } | null): boolean {
+  return error?.code === 'PGRST204' || error?.code === '42703'
+}

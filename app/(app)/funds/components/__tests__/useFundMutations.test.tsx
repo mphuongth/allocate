@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useFundMutations } from '../useFundMutations'
+import type { FundMutations } from '../useFundMutations'
 import type { Fund } from '../useFundsData'
 import { useFundsBusy } from './helpers/fundsBusy'
 
@@ -276,5 +277,20 @@ describe('useFundMutations — busy tracking', () => {
     await act(async () => { await result.current.disableDca(FUND) })
 
     expect(result.current.togglingIds.has('f1')).toBe(false)
+  })
+})
+
+// The price on screen may be older than the stored one — the nightly refresh can
+// land while the page is open. Sending it back would restore the old price and
+// date it as new (#829).
+describe('useFundMutations — a DCA edit says nothing about the price', () => {
+  it.each([
+    ['disable', (m: FundMutations) => m.disableDca(FUND)],
+    ['amount', (m: FundMutations) => m.saveDcaAmount(FUND, 2_000_000)],
+    ['goal', (m: FundMutations) => m.setDcaGoal(FUND, null)],
+  ])('leaves nav out of the %s request', async (_name, edit) => {
+    const { result, requests } = setup(ok)
+    await act(async () => { await edit(result.current) })
+    expect(requests[0].body).not.toHaveProperty('nav')
   })
 })

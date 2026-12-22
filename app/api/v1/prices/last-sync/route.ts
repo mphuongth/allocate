@@ -1,8 +1,34 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { isMissingColumn } from '@/lib/fundPricing'
+
+type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
+
+// When the newest fund price was set. nav_updated_at rather than updated_at, which
+// a DCA or name edit moves too (#829). A release is live a few minutes before its
+// migration runs; until then the row's own timestamp stands in.
+async function latestFundPrice(supabase: ServerClient, userId: string) {
+  const priced = await supabase
+    .from('funds')
+    .select('nav_updated_at')
+    .eq('user_id', userId)
+    .order('nav_updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (!isMissingColumn(priced.error)) return { time: priced.data?.nav_updated_at, error: priced.error }
+
+  const edited = await supabase
+    .from('funds')
+    .select('updated_at')
+    .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return { time: edited.data?.updated_at, error: edited.error }
+}
 
 // Returns the most recent price-sync time for the current user: the latest
-// updated_at across their funds (NAV) and gold price settings. Powers the
+// price time across their funds (NAV) and gold price settings. Powers the
 // Settings → Price sync card's "Last synced: …" line (replaces a hardcoded
 // value). Returns { lastSync: null } when the user has no priced data yet.
 export async function GET() {
@@ -11,13 +37,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const [funds, gold] = await Promise.all([
-    supabase
-      .from('funds')
-      .select('updated_at')
-      .eq('user_id', user.id)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    latestFundPrice(supabase, user.id),
     supabase
       .from('gold_price_settings')
       .select('updated_at')
@@ -44,7 +64,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Failed to fetch last sync time' }, { status: 500 })
   }
 
-  const times = [funds.data?.updated_at, gold.data?.updated_at].filter(Boolean) as string[]
+  const times = [funds.time, gold.data?.updated_at].filter(Boolean) as string[]
   const lastSync = times.length
     ? times.reduce((a, b) => (new Date(a) > new Date(b) ? a : b))
     : null

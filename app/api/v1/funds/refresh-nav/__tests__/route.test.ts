@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({
   upstreamError: null as Error | null,
   upstreamCalls: 0,
   updateError: null as unknown,
+  patches: [] as Record<string, unknown>[],
+  hasNavUpdatedAt: true,
   etfPrices: {} as Record<string, number | null>,
   etfCalls: [] as string[],
 }))
@@ -60,13 +62,18 @@ vi.mock('@/lib/supabase-server', () => {
       then: (resolve: (v: unknown) => void) => resolve({ data: h.funds, error: h.fundsError }),
       // funds UPDATE().in('id', ids).eq().select() — captures the id filter and
       // awaits to only the matched rows (or an error), like the real .in().
-      update: (patch: { nav: number }) => {
+      update: (patch: { nav: number; nav_updated_at?: string }) => {
+        h.patches.push(patch)
         let ids: string[] = []
         const upd: Record<string, unknown> = {
           in: (_col: string, vals: string[]) => { ids = vals; return upd },
           eq: () => upd,
           select: () => upd,
-          then: (r: (v: unknown) => void) => r(updateResult(ids, patch.nav)),
+          then: (r: (v: unknown) => void) => r(
+            patch.nav_updated_at && !h.hasNavUpdatedAt
+              ? { data: null, error: { code: 'PGRST204', message: "Could not find the 'nav_updated_at' column" } }
+              : updateResult(ids, patch.nav),
+          ),
         }
         return upd
       },
@@ -101,6 +108,8 @@ beforeEach(() => {
   h.upstreamError = null
   h.upstreamCalls = 0
   h.updateError = null
+  h.patches = []
+  h.hasNavUpdatedAt = true
   h.etfPrices = {}
   h.etfCalls = []
 })
@@ -264,5 +273,34 @@ describe('POST /api/v1/funds/refresh-nav — ETFs price off the exchange', () =>
     const byCode = Object.fromEntries(body.results.map((r: { code: string }) => [r.code, r]))
     expect(byCode.DCDS.nav).toBe(93_915.08)
     expect(byCode.NOTATICKER.error).toMatch(/NOTATICKER/)
+  })
+})
+
+// A refresh that finds the same price has still checked it, so the route sends
+// the time itself instead of leaving it to the change the database can see (#829).
+describe('POST /api/v1/funds/refresh-nav — the price age', () => {
+  beforeEach(() => {
+    h.funds = [{ id: 'f1', name: 'DCDS Fund', code: 'DCDS', fund_type: 'equity' }]
+    h.navByCode = { DCDS: 93_915.08 }
+  })
+
+  it('stamps when the price was fetched', async () => {
+    const before = Date.now()
+    await POST()
+    expect(h.patches).toHaveLength(1)
+    expect(Date.parse(h.patches[0].nav_updated_at as string)).toBeGreaterThanOrEqual(before)
+  })
+
+  it('still writes the price while the database has no nav_updated_at yet', async () => {
+    h.hasNavUpdatedAt = false
+    const { results } = await (await POST()).json()
+    expect(results).toEqual([expect.objectContaining({ id: 'f1', nav: 93_915.08 })])
+    expect(h.patches.at(-1)).not.toHaveProperty('nav_updated_at')
+  })
+
+  it('does not retry a write that failed for another reason', async () => {
+    h.updateError = { code: '57014', message: 'timeout' }
+    await POST()
+    expect(h.patches).toHaveLength(1)
   })
 })
