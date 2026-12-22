@@ -76,7 +76,7 @@ export default function MobileBottomTabs({ onAdd }: { onAdd: () => void }) {
           </span>
         )}
         {renderIcon(isActive)}
-        <span style={{ fontSize: '10.5px', fontWeight: isActive ? 600 : 500, letterSpacing: '0.01em', lineHeight: 1 }}>
+        <span style={{ fontSize: 11, fontWeight: isActive ? 600 : 500, lineHeight: 1.1, textAlign: 'center', textWrap: 'balance' }}>
           {t(key)}
         </span>
       </Link>
@@ -114,7 +114,7 @@ export default function MobileBottomTabs({ onAdd }: { onAdd: () => void }) {
       >
         <Plus size={26} strokeWidth={2.4} />
       </button>
-      <div className="grid grid-cols-5 items-center px-1 py-1.5">
+      <div className="grid grid-cols-5 items-start px-1 py-1.5">
         {TABS.slice(0, 2).map(renderTab)}
         <div aria-hidden />
         {TABS.slice(2).map(renderTab)}

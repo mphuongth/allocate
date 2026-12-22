@@ -82,7 +82,7 @@ describe('goalItemSublabel', () => {
   })
 
   it('falls back to the item kind', () => {
-    expect(goalItemSublabel(item({ type: 'fund' }), true)).toBe('Quỹ')
+    expect(goalItemSublabel(item({ type: 'fund' }), true)).toBe('Quỹ đầu tư')
     expect(goalItemSublabel(item({ type: 'fund' }), false)).toBe('Fund')
     expect(goalItemSublabel(item({ type: 'bank', isRecurring: true }), false)).toBe('Recurring saving')
     expect(goalItemSublabel(item({ type: 'bank', isRecurring: true }), true)).toBe('Tiết kiệm định kỳ')

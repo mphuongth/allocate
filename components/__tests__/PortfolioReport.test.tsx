@@ -189,7 +189,7 @@ describe('PortfolioReport — asset allocation', () => {
         expect(rows.reduce((s, r) => s + digits(r[2]), 0), label).toBe(digits(currentValue))
         expect(rows.reduce((s, r) => s + digits(r[1]), 0), label).toBe(1000)
         expect(rows.map((r) => r[0]), label).toEqual([
-          ...(v.fund || v.etf ? ['Quỹ'] : []),
+          ...(v.fund || v.etf ? ['Quỹ đầu tư'] : []),
           ...(v.bank ? ['Ngân hàng'] : []),
           ...(v.gold ? ['Vàng'] : []),
           ...(v.stock ? ['Cổ phiếu'] : []),
@@ -541,7 +541,7 @@ describe('PortfolioReport — transactions', () => {
     const at = texts().indexOf('Lịch sử giao dịch') + 1
     expect(texts().slice(at, at + 20)).toEqual([
       'Ngày', 'Loại', 'Tên khoản', 'Số tiền',
-      '20/12/2026', 'Đầu tư · Quỹ', 'VESAF', '+₫ 5.000.000',
+      '20/12/2026', 'Đầu tư · Quỹ đầu tư', 'VESAF', '+₫ 5.000.000',
       '01/12/2026', 'Rút tiền · Ngân hàng', 'Sổ ACB', '−₫ 2.000.000',
       '30/11/2026', 'Chờ gộp · Ngân hàng', 'Ngân hàng', '₫ 3.000.000',
       '01/11/2026', 'Rút tiền', '—', '−₫ 1.000.000',

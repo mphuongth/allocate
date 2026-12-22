@@ -24,7 +24,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
   const total = fund + bank + gold + stock + etf
   if (total <= 0) return null
   const segments = [
-    { key: 'fund',  value: fund,  color: ALLOC_COLORS.fund,  label: isVi ? 'Quỹ'       : 'Fund' },
+    { key: 'fund',  value: fund,  color: ALLOC_COLORS.fund,  label: isVi ? 'Quỹ đầu tư' : 'Fund' },
     // "ETF" in both languages: it is what the listing is called and what the
     // broker app calls it. Its own slice rather than part of "Quỹ" — that is the
     // thing the user wanted to see — and never merged into "Cổ phiếu", which is

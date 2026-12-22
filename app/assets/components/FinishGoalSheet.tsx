@@ -59,7 +59,7 @@ function blockerCopy(code: string, isVI: boolean): string {
   }
   if (code === 'dca_plan') {
     return isVI
-      ? 'Quỹ đang DCA vào mục tiêu này. Bỏ liên kết mục tiêu ở trang Quỹ.'
+      ? 'Quỹ đang DCA vào mục tiêu này. Bỏ liên kết mục tiêu ở trang Quỹ đầu tư.'
       : 'A fund is dollar-cost-averaging into this goal. Unlink the goal on the Funds page.'
   }
   if (code === 'held_settlement') {

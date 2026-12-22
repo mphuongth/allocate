@@ -32,7 +32,7 @@ export function RenewOrMoveAdvisor({
   // A deposit parked for several funds has no single target: name them all.
   targetName?: string
 }) {
-  const fundName = targetName ?? (targetFund ? fundLabel(targetFund) : (isVi ? 'quỹ đích' : 'the target fund'))
+  const fundName = targetName ?? (targetFund ? fundLabel(targetFund) : (isVi ? 'quỹ đầu tư' : 'the target fund'))
   return (
     <div data-testid="renew-or-move" style={{ display: 'grid', gap: 10, padding: '12px 14px', border: '1px solid var(--c-line)', borderRadius: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -91,9 +91,9 @@ export function MoveToFundSection({
   return (
     <div data-testid="move-to-fund" style={{ display: 'grid', gap: 12 }}>
       <div>
-        <label htmlFor="move-fund" style={fieldLabel}>{isVi ? 'Quỹ nhận tiền' : 'Fund to buy'}</label>
+        <label htmlFor="move-fund" style={fieldLabel}>{isVi ? 'Quỹ đầu tư nhận tiền' : 'Fund to buy'}</label>
         <select id="move-fund" data-testid="move-fund-select" value={fundId} onChange={(e) => setFundId(e.target.value)} style={moneyInput}>
-          <option value="">{isVi ? '— Chọn quỹ —' : '— Choose a fund —'}</option>
+          <option value="">{isVi ? '— Chọn quỹ đầu tư —' : '— Choose a fund —'}</option>
           {funds.map((f) => (
             <option key={f.id} value={f.id}>{f.code ? `${f.code} — ${f.name}` : f.name}</option>
           ))}
@@ -151,7 +151,7 @@ export function MultiMoveToFundSection({
     <div data-testid="move-to-fund" style={{ display: 'grid', gap: 12 }}>
       <MoneyField label={isVi ? 'Tiền thực nhận' : 'Cash received'} value={received} onChange={setReceived} testId="move-received" />
       <div data-testid="move-legs" style={{ display: 'grid', gap: 8 }}>
-        <div style={fieldLabel}>{isVi ? 'Chia vào các quỹ' : 'Split into the funds'}</div>
+        <div style={fieldLabel}>{isVi ? 'Chia vào các quỹ đầu tư' : 'Split into the funds'}</div>
         {legs.map((l) => (
           <div key={l.fund.id} style={{ display: 'grid', gap: 6, padding: '10px 12px', border: '1px solid var(--c-line)', borderRadius: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>

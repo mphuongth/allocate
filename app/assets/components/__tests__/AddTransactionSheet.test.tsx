@@ -525,7 +525,7 @@ describe('AddTransactionSheet — asset-type chips are localized', () => {
   it('renders Vietnamese labels in the vi locale', () => {
     mockLocale = 'vi'
     render(<AddTransactionSheet open onClose={vi.fn()} />)
-    expect(screen.getByText('Quỹ')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quỹ đầu tư' })).toBeInTheDocument()
     expect(screen.getByText('Ngân hàng')).toBeInTheDocument()
     expect(screen.getByText('Vàng')).toBeInTheDocument()
     // The English labels must no longer be present.

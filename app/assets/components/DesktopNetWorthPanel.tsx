@@ -13,7 +13,7 @@ import Sparkline from './Sparkline'
 const SPARKLINE_HEIGHT = 40
 
 const ALLOC_COLORS: Record<string, { color: string; label: string; labelVi: string }> = {
-  fund:  { color: '#2563eb', label: 'Funds',   labelVi: 'Quỹ' },
+  fund:  { color: '#2563eb', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
   bank:  { color: '#047857', label: 'Savings', labelVi: 'Tiết kiệm' },
   gold:  { color: 'var(--c-fund-gold)', label: 'Gold',    labelVi: 'Vàng' },
   stock: { color: '#7c3aed', label: 'Stock',   labelVi: 'Cổ phiếu' },

@@ -464,10 +464,10 @@ export function MaturityResolveBody({
     { id: 'change', icon: <Pencil size={16} />, label: isVi ? 'Đổi số tiền / kỳ hạn' : 'Change amount / term', sub: isVi ? 'Điều chỉnh gốc hoặc kỳ hạn kỳ mới' : 'Adjust principal or term for the new cycle' },
     ...(canMoveToFund ? [{
       id: 'move' as Mode, icon: <TrendingUp size={16} />,
-      label: isVi ? 'Chuyển sang quỹ' : 'Move to fund',
+      label: isVi ? 'Chuyển sang quỹ đầu tư' : 'Move to fund',
       sub: targetFund
         ? (isVi ? `Gốc + lãi mua ${fundLabel(targetFund)}, vẫn thuộc mục tiêu này` : `Principal + interest buys ${fundLabel(targetFund)}, staying in this goal`)
-        : (isVi ? 'Gốc + lãi mua quỹ, vẫn thuộc mục tiêu này' : 'Principal + interest buys a fund, staying in this goal'),
+        : (isVi ? 'Gốc + lãi mua quỹ đầu tư, vẫn thuộc mục tiêu này' : 'Principal + interest buys a fund, staying in this goal'),
     }] : []),
     // Withdraw = don't renew. For a book this is a FULL close (every tranche),
     // handed off to the sell sheet via onWithdraw — same as a single deposit.
@@ -604,7 +604,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ' : 'Could not move to the fund'))
+        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the fund'))
         setSaving(false)
         return
       }
@@ -637,7 +637,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ' : 'Could not move to the funds'))
+        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the funds'))
         setSaving(false)
         return
       }
@@ -1124,7 +1124,7 @@ export function MaturityResolveBody({
         <p data-testid="maturity-too-early-hint" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.45, color: 'var(--c-muted)' }}>
           {mode === 'move'
             ? (isVi
-              ? `Sổ chưa tới hạn (còn ${daysLeft} ngày) — chuyển sang quỹ khi đáo hạn, để không mất lãi.`
+              ? `Sổ chưa tới hạn (còn ${daysLeft} ngày) — chuyển sang quỹ đầu tư khi đáo hạn, để không mất lãi.`
               : `Not matured yet (${daysLeft} days left) — move it to the fund at maturity, so the interest is not lost.`)
             : isVi
               ? `Sổ chưa tới hạn (còn ${daysLeft} ngày) — ghi nhận tái tục khi đáo hạn. Bạn vẫn có thể rút trước hạn.`
@@ -1171,7 +1171,7 @@ export function MaturityResolveBody({
                 display: 'flex', alignItems: 'center',
               }}
             >
-              {mode === 'move' ? (isVi ? 'Chuyển sang quỹ' : 'Move to fund') : holding ? t.holdConfirm : mode === 'withdraw' ? t.confirmWithdraw : mode === 'combine' ? t.confirmCombine : t.confirmRenew}
+              {mode === 'move' ? (isVi ? 'Chuyển sang quỹ đầu tư' : 'Move to fund') : holding ? t.holdConfirm : mode === 'withdraw' ? t.confirmWithdraw : mode === 'combine' ? t.confirmCombine : t.confirmRenew}
             </PendingButton>
           )
         })()}

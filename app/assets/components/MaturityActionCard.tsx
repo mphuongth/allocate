@@ -106,7 +106,7 @@ export default function MaturityActionCard({
                     threshold) — a book has no such choice. */}
                 {!inv.depositGroupId && (
                   <div data-testid={`maturity-rate-reminder-${inv.id}`} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 3, lineHeight: 1.35 }}>
-                    {isVi ? 'Xem lãi suất 12 tháng hiện hành để chọn gửi lại hay chuyển quỹ' : "Check today's 12-month rate to choose renew or move to fund"}
+                    {isVi ? 'Xem lãi suất 12 tháng hiện hành để chọn gửi lại hay chuyển sang quỹ đầu tư' : "Check today's 12-month rate to choose renew or move to fund"}
                   </div>
                 )}
               </div>
