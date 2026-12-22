@@ -1045,3 +1045,27 @@ describe('GoalDetailSheet — the Min button (#816)', () => {
     expect(screen.queryByText(/late/)).not.toBeInTheDocument()
   })
 })
+
+describe('GoalDetailSheet — a deadline that has passed (#825)', () => {
+  it('goal-deadline-in-past: marks an unreached goal overdue and stops claiming a month is left', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    const overdue: GoalData = { ...mockGoal, targetDate: '2020-01', funds: [] }
+    const { rerender } = render(<GoalDetailSheet {...baseProps} goal={overdue} />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
+
+    // The calculator's floor of one month is arithmetic, not time remaining.
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+    expect(screen.getByText('Months left').nextSibling).toHaveTextContent('0')
+    expect(screen.queryByText(/early/)).not.toBeInTheDocument()
+
+    // Reached, or due this month: not overdue.
+    rerender(<GoalDetailSheet {...baseProps} goal={{ ...overdue, progressPercentage: 100 }} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+    const { year, month } = businessYearMonth()
+    rerender(<GoalDetailSheet {...baseProps} goal={{ ...overdue, targetDate: `${year}-${String(month).padStart(2, '0')}` }} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+  })
+})

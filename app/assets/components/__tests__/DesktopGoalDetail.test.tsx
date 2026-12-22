@@ -754,3 +754,48 @@ describe('DesktopGoalDetail — the Min button (#816)', () => {
     expect(screen.queryByText(/late/)).not.toBeInTheDocument()
   })
 })
+
+describe('DesktopGoalDetail — goal-deadline-in-past (#825)', () => {
+  const overdue: GoalData = { ...mockGoal, targetDate: '2020-01' }
+  let patches: Record<string, unknown>[]
+  beforeEach(() => {
+    patches = []
+    global.fetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') patches.push(JSON.parse(init.body as string))
+      return Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) })
+    })
+  })
+
+  async function openEdit() {
+    const { container } = render(<DesktopGoalDetail {...baseProps} goal={overdue} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Goal options' }))
+    await userEvent.click(await screen.findByText('Edit goal'))
+    return waitFor(() => {
+      const el = container.querySelector('input[type="month"]')
+      if (!el) throw new Error('date input not mounted yet')
+      return el as HTMLInputElement
+    })
+  }
+
+  it('marks an unreached goal overdue', () => {
+    render(<DesktopGoalDetail {...baseProps} goal={overdue} />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
+  })
+
+  it('refuses a new deadline in the past without sending it', async () => {
+    fireEvent.change(await openEdit(), { target: { value: '2020-02' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByText("Target date can't be in the past")).toBeInTheDocument()
+    expect(patches).toEqual([])
+  })
+
+  it('still renames an overdue goal whose deadline is left alone', async () => {
+    await openEdit()
+    const name = screen.getByDisplayValue('House Fund')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Renamed')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0]).toMatchObject({ goal_name: 'Renamed', target_date: '2020-01-01' })
+  })
+})

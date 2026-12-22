@@ -1,7 +1,8 @@
 'use client'
 
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
-import { ProgressCreditNote } from './goalDetailShared'
+import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
 import type { GoalData } from '@/features/dashboard/contracts'
@@ -48,6 +49,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
             </div>
           )}
         </div>
+        {isGoalOverdue(goal) && <OverdueBadge isVi={isVi} />}
         {(goal.progressPercentage !== null || completion) && (
           <span data-testid={completion ? 'goal-completed-badge' : undefined} style={{
             display: 'inline-flex',

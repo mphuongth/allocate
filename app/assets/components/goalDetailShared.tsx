@@ -167,6 +167,20 @@ export function AffectsProgressControl({
   )
 }
 
+// "Overdue" pill for a goal whose deadline passed before it was reached (#825).
+// The caller decides when, through isGoalOverdue.
+export function OverdueBadge({ isVi, style }: { isVi: boolean; style?: CSSProperties }) {
+  return (
+    <span data-testid="goal-overdue-badge" style={{
+      display: 'inline-flex', alignItems: 'center', flexShrink: 0,
+      fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 999,
+      background: 'var(--c-warn-tint)', color: 'var(--c-warn)', ...style,
+    }}>
+      {isVi ? 'Quá hạn' : 'Overdue'}
+    </span>
+  )
+}
+
 // On a card that shows both the value and the bar, an affects_progress=false
 // withdrawal makes the bar read fuller than the value — this caption reconciles
 // them by naming the credited-but-withdrawn amount (lib/withdrawalProgress

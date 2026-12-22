@@ -8,11 +8,11 @@ import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
-import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
+import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, OverdueBadge, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
-import { computeGoalCalculator, describeHistoryRow, mergedFromLabel } from './goalDetailModel'
+import { computeGoalCalculator, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
 import { MaturityResolveModal } from './MaturityResolveSheet'
@@ -27,7 +27,7 @@ import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { invToSellItem } from './invToSellItem'
 import { useTranslations } from 'next-intl'
 import { useResetOnOpen, useResetOnChange } from '@/components/ui/useDialogMount'
-import { monthsUntilYm } from '@/lib/dates'
+import { isPastYm, monthsUntilYm } from '@/lib/dates'
 import { clickAway } from '@/components/ui/clickAway'
 
 interface Props {
@@ -152,6 +152,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // number on this surface) and drives the shared derivation.
   const calcInput = Math.max(0, Number(calcAmount) || 0)
   const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, calcInput)
+  const isOverdue = isGoalOverdue(goal)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
   // goal's own rate if it has one, else the user's, else the app default; null
@@ -216,6 +217,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              {isOverdue && <OverdueBadge isVi={isVi} />}
               {(goal.progressPercentage !== null || completion) && (
                 <span data-testid="desktop-goal-detail-progress" style={{
                   fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999,
@@ -503,7 +505,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   </div>
                   <div style={{ fontSize: 11, color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginTop: 4, opacity: 0.85 }}>
                     {isVi ? `Sau ${monthsToGoal} tháng` : `In ${monthsToGoal} ${monthsToGoal === 1 ? 'month' : 'months'}`}
-                    {goal.targetDate && monthsToGoal != null && (isOnTrack
+                    {goal.targetDate && !isOverdue && monthsToGoal != null && (isOnTrack
                       ? (isVi ? ` · ${monthsLeft - monthsToGoal} tháng sớm hơn` : ` · ${monthsLeft - monthsToGoal} ${monthsLeft - monthsToGoal === 1 ? 'month' : 'months'} early`)
                       : (isVi ? ` · ${monthsToGoal - monthsLeft} tháng trễ hạn` : ` · ${monthsToGoal - monthsLeft} ${monthsToGoal - monthsLeft === 1 ? 'month' : 'months'} late`)
                     )}
@@ -515,7 +517,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
                   {[
                     { l: isVi ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining), c: 'var(--c-ink)' },
-                    { l: isVi ? 'Tháng còn lại' : 'Months left', v: String(monthsLeft), c: 'var(--c-ink)' },
+                    { l: isVi ? 'Tháng còn lại' : 'Months left', v: String(isOverdue ? 0 : monthsLeft), c: 'var(--c-ink)' },
                     { l: isVi ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth) : '—', c: 'var(--c-muted)' },
                     { l: isOnTrack ? (isVi ? 'Dư/tháng' : 'Surplus/mo') : (isVi ? 'Thiếu/tháng' : 'Gap/month'), v: fmtCompact(gap), c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
@@ -987,10 +989,16 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
   }, goal)
 
   const monthsTo = date ? monthsUntilYm(date) : 1
-  const perMonth = target ? Number(target) / monthsTo : 0
+  const datePast = date !== '' && isPastYm(date)
+  const perMonth = target && !datePast ? Number(target) / monthsTo : 0
 
   async function handleSave() {
     if (!name.trim()) { setError(isVi ? 'Tên mục tiêu là bắt buộc' : 'Goal name is required'); return }
+    // Only a NEW past deadline is refused: an overdue goal keeps its own (#825).
+    if (datePast && date !== goal.targetDate?.slice(0, 7)) {
+      setError(isVi ? 'Hạn hoàn thành không được ở quá khứ' : "Target date can't be in the past")
+      return
+    }
     setSaving(true); setError('')
     const r = await updateGoal(goal.goalId, {
       name: name.trim(),

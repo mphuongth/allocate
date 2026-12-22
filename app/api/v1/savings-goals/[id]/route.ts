@@ -2,6 +2,30 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateEnum, validateText, validateUUID, validateYearMonth } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
+import { isPastYm } from '@/lib/dates'
+
+// A deadline may not be moved into the past, but a goal whose deadline has since
+// passed must stay editable: a form re-sends the stored date along with the new
+// name (#825). So a past date is compared with the stored one, and only a past
+// date costs the extra read. Returns the refusal, or null to go ahead.
+async function refusePastDeadline(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  goalId: string,
+  userId: string,
+  targetDate: string | null,
+): Promise<NextResponse | null> {
+  if (!targetDate || !isPastYm(targetDate)) return null
+  const { data: current, error } = await supabase
+    .from('savings_goals')
+    .select('target_date')
+    .eq('goal_id', goalId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) return NextResponse.json({ error: 'Failed to read the goal' }, { status: 500 })
+  if (!current) return NextResponse.json({ error: 'Goal not found' }, { status: 404 })
+  if (current.target_date?.slice(0, 7) === targetDate) return null
+  return NextResponse.json({ error: 'target_date must not be in the past' }, { status: 400 })
+}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -74,6 +98,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const refusal = await refusePastDeadline(supabase, goalId, user.id, cleanTargetDate)
+  if (refusal) return refusal
+
   const { data: goal, error } = await supabase
     .from('savings_goals')
     .update({
@@ -142,6 +169,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const refusal = await refusePastDeadline(supabase, goalId, user.id, (updates.target_date as string | null | undefined) ?? null)
+  if (refusal) return refusal
 
   updates.updated_at = new Date().toISOString()
 

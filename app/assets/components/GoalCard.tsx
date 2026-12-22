@@ -2,13 +2,15 @@
 
 import { useTranslations } from 'next-intl'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
-import { ProgressCreditNote } from './goalDetailShared'
+import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
 
 interface Props {
   goalName: string
   targetAmount: number | null
+  targetDate?: string | null
   currentValue: number
   progressValue?: number
   locale: string
@@ -24,7 +26,7 @@ interface Props {
 }
 
 export default function GoalCard({
-  goalName, targetAmount, currentValue, progressValue, locale,
+  goalName, targetAmount, targetDate, currentValue, progressValue, locale,
   profitLoss, profitLossPercentage, progressPercentage, transactionCount,
   completedAt, completionValue, completionPercentage,
   onClick,
@@ -71,6 +73,7 @@ export default function GoalCard({
             </div>
           )}
         </div>
+        {isGoalOverdue({ targetDate, progressPercentage, completedAt }) && <OverdueBadge isVi={locale === 'vi'} />}
         {(progressPercentage !== null || completion) && (
           <span data-testid={completion ? 'goal-completed-badge' : undefined} style={{
             display: 'inline-flex', alignItems: 'center',

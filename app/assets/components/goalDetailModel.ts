@@ -4,7 +4,7 @@
 // its own.
 import { RefreshCw, PiggyBank, GitMerge, ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react'
 import { txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from './transactionUtils'
-import { monthsUntilYm, businessYearMonth } from '@/lib/dates'
+import { isPastYm, monthsUntilYm, businessYearMonth } from '@/lib/dates'
 
 export interface HistoryRowDescriptor {
   kind: TxKind
@@ -97,6 +97,14 @@ export function mergedFromLabel(
 export function calcDeadlineMonths(targetDate: string | null): number {
   if (!targetDate) return 12
   return monthsUntilYm(targetDate)
+}
+
+// Whether a goal's deadline has gone by without the goal being reached or
+// finished (#825) — what the "Overdue" badge and the calculator both read.
+export function isGoalOverdue(
+  goal: { targetDate?: string | null; progressPercentage: number | null; completedAt?: string | null },
+): boolean {
+  return !!goal.targetDate && isPastYm(goal.targetDate) && !goal.completedAt && (goal.progressPercentage ?? 0) < 100
 }
 
 export interface GoalCalculator {

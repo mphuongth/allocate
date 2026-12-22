@@ -5,6 +5,7 @@ import { ValidationError, validateAmount, validateEnum, validateText, validateYe
 // goals list matches the dashboard and goal detail.
 import { calcProjectedInterest } from '@/lib/finance'
 import { readJsonBody } from '@/lib/apiBody'
+import { isPastYm } from '@/lib/dates'
 
 export async function GET(request: NextRequest) {
   const supabase = await createSupabaseServerClient()
@@ -121,6 +122,7 @@ export async function POST(request: NextRequest) {
     }
     if (target_date) {
       cleanTargetDate = validateYearMonth(target_date, 'target_date')
+      if (isPastYm(cleanTargetDate)) throw new ValidationError('target_date must not be in the past')
     }
     if (icon != null && icon !== '') {
       cleanIcon = validateEnum(icon, ['mountains', 'home', 'shield', 'cart', 'target'] as const, 'icon')
