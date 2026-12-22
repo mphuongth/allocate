@@ -1,11 +1,22 @@
+import { validateDate } from './validation'
+
 /** Why a pasted row can't be imported. Translated as `transactions.importError_<code>`. */
-type ImportRowError = 'badDate' | 'badNumber' | 'ambiguousNumber' | 'notPositive'
+type ImportRowError =
+  | 'header'
+  | 'tooFewColumns'
+  | 'badDate'
+  | 'badNumber'
+  | 'ambiguousNumber'
+  | 'notPositive'
+  | 'mismatch'
 
 export interface ParsedRow {
   investment_date: string
   amount_vnd: number
   unit_price: number
   units: number
+  /** The row as pasted, to show wherever a value above could not be read. */
+  cells: string[]
   error?: ImportRowError
 }
 
@@ -84,23 +95,31 @@ function resolveNumbers(cells: Readings[], others: Readings[]): number[] | null 
   return matching.length === 0 ? styled : null
 }
 
+/** Day/month/year or month/year → ISO, or '' unless it is a real calendar date. */
 function parseDate(cell: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(cell)) return cell
-  const parts = cell.split('/')
-  if (parts.length === 3) {
-    const [d, m, y] = parts
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  const [, d, m, y] = /^(?:(\d{1,2})\/)?(\d{1,2})\/(\d{4})$/.exec(cell) ?? []
+  const iso = y ? `${y}-${m.padStart(2, '0')}-${(d ?? '1').padStart(2, '0')}` : cell
+  try {
+    return validateDate(iso, 'investment_date')
+  } catch {
+    return ''
   }
-  if (parts.length === 2) {
-    const [m, y] = parts
-    return `${y}-${m.padStart(2, '0')}-01`
-  }
-  return ''
 }
 
-function parseRow(cols: string[]): ParsedRow {
-  const investment_date = parseDate(cols[0].trim())
+const COLUMN_COUNT = 5
+
+function skippedRow(cells: string[], error: ImportRowError): ParsedRow {
+  return { investment_date: '', amount_vnd: NaN, unit_price: NaN, units: NaN, cells, error }
+}
+
+function parseRow(cols: string[], index: number): ParsedRow {
+  if (cols.length < COLUMN_COUNT) return skippedRow(cols, 'tooFewColumns')
+  const investment_date = parseDate(cols[0])
   const cells = [cols[1], cols[3], cols[4]].map(readNumber)
+  if (index === 0 && !investment_date && cells.every((c) => distinct(c).length === 0)) {
+    return skippedRow(cols, 'header')
+  }
+
   const unreadable = cells.some((c) => distinct(c).length === 0)
   const resolved = unreadable ? null : resolveNumbers(cells, [readNumber(cols[2])])
   // An undecided cell stays NaN: showing either reading would be the guess.
@@ -112,16 +131,17 @@ function parseRow(cols: string[]): ParsedRow {
   else if (unreadable) error = 'badNumber'
   else if (!resolved) error = 'ambiguousNumber'
   else if (resolved.some((n) => n <= 0)) error = 'notPositive'
-  return { investment_date, amount_vnd, unit_price, units, error }
+  else if (!unitsMatch(amount_vnd, unit_price, units)) error = 'mismatch'
+  return { investment_date, amount_vnd, unit_price, units, cells: cols, error }
 }
 
+/** One result per non-blank line, so a row that can't be imported is never dropped unseen. */
 export function parseExcelPaste(raw: string): ParsedRow[] {
   // Drop blank lines rather than trimming the paste: a leading or trailing tab is an
   // empty cell, and losing it shifts every number into its neighbour's column.
   return raw
     .split('\n')
     .filter((line) => line.trim() !== '')
-    .map((line) => line.split('\t'))
-    .filter((cols) => cols.length >= 5)
+    .map((line) => line.split('\t').map((cell) => cell.trim()))
     .map(parseRow)
 }

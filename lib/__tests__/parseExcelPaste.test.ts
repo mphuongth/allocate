@@ -33,9 +33,10 @@ describe('parseExcelPaste', () => {
     expect(row.units).toBe(198.2)
   })
 
-  it('filters out rows with fewer than 5 columns', () => {
-    const raw = '2023-07-15\t5000000\t4900000'
-    expect(parseExcelPaste(raw)).toHaveLength(0)
+  it('keeps rows with fewer than 5 columns, marked as such', () => {
+    const [row] = parseExcelPaste('2023-07-15\t5000000\t4900000')
+    expect(row.error).toBe('tooFewColumns')
+    expect(row.cells).toEqual(['2023-07-15', '5000000', '4900000'])
   })
 
   it('sets error on rows with unparseable date', () => {
@@ -196,5 +197,53 @@ describe('parseExcelPaste — number formats (#821)', () => {
     ].join('\n'))
     expect(rows.map((r) => r.error)).toEqual([undefined, 'ambiguousNumber', undefined])
     expect(rows[2].unit_price).toBe(86000)
+  })
+})
+
+describe('parseExcelPaste — rows that need a second look (#822)', () => {
+  it.each([
+    ['exact', '1000000', '10000', '100', undefined],
+    ['a purchase fee inside 5%', '1000000', '10000', '98', undefined],
+    ['exactly 5% over', '1050000', '10000', '100', undefined],
+    ['exactly 5% under', '950000', '10000', '100', undefined],
+    ['just over 5%', '1051000', '10000', '100', 'mismatch'],
+    ['just under -5%', '949000', '10000', '100', 'mismatch'],
+    ['ten times off', '10000000', '23375.28', '42.78', 'mismatch'],
+    ['a clear style whose values still disagree', '1.000.000', '86.000,00', '1151', 'mismatch'],
+  ])('checks amount ÷ NAV against the units — %s', (_what, amount, nav, units, error) => {
+    expect(numbers(amount, nav, units).error).toBe(error)
+  })
+
+  it('keeps the values of a mismatched row, so the user can see what is off', () => {
+    expect(numbers('10000000', '10000', '100')).toEqual({ amount: 10000000, nav: 10000, units: 100, error: 'mismatch' })
+  })
+
+  it('marks a header row as skipped and still reads the rows under it', () => {
+    const rows = parseExcelPaste(['Tháng\tTiền chuyển\tTiền khớp\tNAV\tCCQ', makeRow('2023-07-15')].join('\n'))
+    expect(rows.map((r) => r.error)).toEqual(['header', undefined])
+  })
+
+  it('does not mistake a header spelled with slashes for a date', () => {
+    expect(parseExcelPaste('Ngày/Tháng/Năm\tTiền\tTiền khớp\tNAV\tCCQ')[0].error).toBe('header')
+  })
+
+  it('only calls the first row a header; text further down is an unreadable row', () => {
+    const rows = parseExcelPaste([makeRow('2023-07-15'), 'Tổng\tabc\t\tabc\tabc'].join('\n'))
+    expect(rows[1].error).toBe('badDate')
+  })
+
+  it('does not call a first row holding numbers a header', () => {
+    expect(parseExcelPaste(makeRow('Tháng 7'))[0].error).toBe('badDate')
+  })
+
+  it.each(['31/2/2023', '7/15/2023', '13/2023', '2023-02-30', '15/7/23', '1/2/3/4'])('refuses the impossible date %s', (date) => {
+    const [row] = parseExcelPaste(makeRow(date))
+    expect(row.error).toBe('badDate')
+    expect(row.investment_date).toBe('')
+  })
+
+  it('ignores blank lines, including a row of empty cells', () => {
+    const raw = [makeRow('2023-07-15'), '', '\t\t\t\t', makeRow('2023-08-15')].join('\r\n')
+    expect(parseExcelPaste(raw)).toHaveLength(2)
   })
 })
