@@ -396,3 +396,26 @@ describe('DesktopInsuranceDetail — settle via the payment modal', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 })
+
+// The detail view (desktop panel and the mobile full-screen sheet, which reuses
+// it) is where the user reads a member's numbers — show them in full, never the
+// lossy compact "12.0M ₫" used by the dense list rows.
+describe('DesktopInsuranceDetail — full amounts', () => {
+  it('shows the annual premium, saved and monthly amounts in full', () => {
+    const m = { ...ins, annualPremium: 12_345_678, amountSaved: 2_512_345 }
+    render(<DesktopInsuranceDetail ins={m} locale="vi" onClose={vi.fn()} />)
+    const kpis = screen.getByTestId('insurance-kpis')
+    expect(kpis).toHaveTextContent(/₫\s?12\.345\.678/)
+    expect(kpis).toHaveTextContent(/₫\s?2\.512\.345/)
+    expect(kpis).toHaveTextContent(/₫\s?1\.028\.807/) // 12,345,678 / 12, rounded
+    expect(kpis).not.toHaveTextContent(/[MK] ₫/)
+  })
+
+  it('shows the monthly contribution in full while editing', () => {
+    const m = { ...ins, annualPremium: 12_345_678 }
+    render(<DesktopInsuranceDetail ins={m} locale="vi" onClose={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('insurance-edit-btn'))
+    expect(screen.getByText(/₫\s?1\.028\.807 \/ tháng/)).toBeInTheDocument()
+    expect(screen.queryByText(/M ₫ \/ tháng/)).not.toBeInTheDocument()
+  })
+})
