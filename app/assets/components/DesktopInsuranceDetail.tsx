@@ -10,6 +10,8 @@ import PendingButton from '@/components/ui/PendingButton'
 import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import LogInsurancePaymentModal from './LogInsurancePaymentModal'
+import { PendingMonthRows, RecordedRow, type HistoryEntry } from './InsuranceHistoryRows'
+import type { InsurancePendingMonth } from '@/lib/finance'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { clickAway } from '@/components/ui/clickAway'
@@ -20,12 +22,6 @@ interface Props {
   locale: string
   onClose: () => void
   onChanged?: () => void
-}
-
-interface HistoryEntry {
-  id: string
-  amount: number
-  date: string          // YYYY-MM-DD
 }
 
 function initialsFor(name: string): string {
@@ -75,6 +71,10 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   useDialogA11y(deleteEntryRef, deleteEntryId !== null, () => { if (!deletingEntry) setDeleteEntryId(null) })
 
   const [history, setHistory] = useState<HistoryEntry[] | null>(null)
+  // What funded premiums already paid, and planned months nobody has confirmed.
+  const [past, setPast] = useState<HistoryEntry[]>([])
+  const [pendingMonths, setPendingMonths] = useState<InsurancePendingMonth[]>([])
+  const [confirming, setConfirming] = useState<string[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState(false)
 
@@ -98,6 +98,8 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
       if (res.ok) {
         const j = await res.json()
         setHistory(j.entries ?? [])
+        setPast(j.past ?? [])
+        setPendingMonths(j.pending ?? [])
       } else {
         setHistoryError(true)
       }
@@ -189,6 +191,29 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
     }
   }
 
+  async function handleConfirmMonths(months: InsurancePendingMonth[]) {
+    setConfirming(months.map((m) => m.month))
+    let recorded = 0
+    try {
+      for (const m of months) {
+        const res = await fetch('/api/v1/insurance-savings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ insurance_member_id: ins.insuranceId, amount_saved_vnd: m.amount, saved_date: `${m.month}-01` }),
+        })
+        if (!res.ok) throw new Error('confirm failed')
+        recorded++
+      }
+    } catch {
+      toast.error(isVi ? 'Chưa ghi nhận được, vui lòng thử lại' : "Couldn't record it — please try again")
+    }
+    // Read back before the buttons work again, also after a failure part-way: a
+    // month already recorded must be gone from the list, or it is recorded twice.
+    await loadHistory()
+    setConfirming([])
+    if (recorded > 0) onChanged?.()
+  }
+
   async function handleUndoMarkPaid() {
     setUndoingPaid(true)
     try {
@@ -205,6 +230,26 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
       setUndoingPaid(false)
     }
   }
+
+  const openPending = pendingMonths.filter((m) => !m.closed)
+  const closedPending = pendingMonths.filter((m) => m.closed)
+
+  const recordedRow = (p: HistoryEntry) => (
+    <RecordedRow key={p.id} entry={p} isVi={isVi}>
+      <button
+        data-testid={`insurance-delete-savings-${p.id}`}
+        onClick={() => setDeleteEntryId(p.id)}
+        aria-label={isVi ? 'Xoá khoản này' : 'Delete this payment'}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          width: 26, height: 26, borderRadius: 6, flexShrink: 0,
+          background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--c-muted)',
+        }}
+      >
+        <Trash2 size={13} />
+      </button>
+    </RecordedRow>
+  )
 
   return (
     <div data-testid="insurance-detail-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -447,68 +492,53 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               <TxRowsSkeleton rows={3} />
             ) : historyError ? (
               <LoadError isVI={isVi} onRetry={loadHistory} retrying={historyLoading} compact />
-            ) : !history || history.length === 0 ? (
-              <div style={{ padding: '14px 16px', fontSize: 12, color: 'var(--c-muted)' }}>
-                {isVi ? 'Chưa có giao dịch' : 'No payments yet'}
-              </div>
             ) : (
               <>
-                {history.map((p) => {
-                  // Parse the plain date as a local date so it never shifts across timezones.
-                  const [yy, mm, dd] = p.date.split('-').map(Number)
-                  const dt = new Date(yy, (mm ?? 1) - 1, dd ?? 1)
-                  const dateStr = dt.toLocaleDateString(isVi ? 'vi-VN' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-                  return (
-                    <div key={p.id} style={{
-                      display: 'flex', alignItems: 'center', gap: 10,
-                      padding: '11px 16px',
-                      borderBottom: '1px solid var(--c-line)',
-                    }}>
-                      <div style={{
-                        width: 28, height: 28, borderRadius: 7,
-                        background: 'var(--c-pos-tint)',
-                        color: 'var(--c-pos)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                      }}>
-                        <Check size={12} strokeWidth={2.5} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 500 }}>{dateStr}</div>
-                        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{isVi ? 'Đã ghi nhận' : 'Logged payment'}</div>
-                      </div>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>
-                        {fmt(p.amount)}
-                      </span>
-                      <button
-                        data-testid={`insurance-delete-savings-${p.id}`}
-                        onClick={() => setDeleteEntryId(p.id)}
-                        aria-label={isVi ? 'Xoá khoản này' : 'Delete this payment'}
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 26, height: 26, borderRadius: 6, flexShrink: 0,
-                          background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--c-muted)',
-                        }}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                <PendingMonthRows months={openPending} isVi={isVi} confirming={confirming} onConfirm={handleConfirmMonths} />
+                {!history || history.length === 0 ? (
+                  openPending.length === 0 && (
+                    <div style={{ padding: '14px 16px', fontSize: 12, color: 'var(--c-muted)' }}>
+                      {isVi ? 'Chưa có giao dịch' : 'No payments yet'}
                     </div>
                   )
-                })}
-                {/* Total — reconciles with the "Saved" KPI above */}
-                <div data-testid="insurance-history-total" style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '11px 16px', background: 'var(--c-card-2)',
-                }}>
-                  <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>
-                    {isVi ? 'Tổng đã tích lũy' : 'Total saved'}
-                  </span>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>
-                    {fmt(history.reduce((s, e) => s + e.amount, 0))}
-                  </span>
-                </div>
+                ) : (
+                  <>
+                    {history.map(recordedRow)}
+                    {/* Total — reconciles with the "Saved" KPI above */}
+                    <div data-testid="insurance-history-total" style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                      padding: '11px 16px', background: 'var(--c-card-2)',
+                    }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>
+                        {isVi ? 'Tổng đã tích lũy' : 'Total saved'}
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmt(history.reduce((s, e) => s + e.amount, 0))}
+                      </span>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>
+
+          {/* Earlier cycles: the money is spent, so it stays out of the total above */}
+          {!historyError && (past.length > 0 || closedPending.length > 0) && (
+            <details className="cn-card" data-testid="insurance-past-cycles" style={{ overflow: 'hidden' }}>
+              <summary style={{ padding: '12px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                {isVi ? 'Các kỳ đã đóng phí' : 'Cycles already paid'}
+                {ins.lastPaymentDate && (
+                  <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--c-muted)', marginTop: 2 }}>
+                    {isVi ? 'Lần đóng gần nhất' : 'Last paid'}: {formatInsuranceDueDate(ins.lastPaymentDate)}
+                  </span>
+                )}
+              </summary>
+              <div style={{ borderTop: '1px solid var(--c-line)' }}>
+                <PendingMonthRows months={closedPending} isVi={isVi} confirming={confirming} onConfirm={handleConfirmMonths} />
+                {past.map(recordedRow)}
+              </div>
+            </details>
+          )}
 
           {/* Remove member */}
           <button

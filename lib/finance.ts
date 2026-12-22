@@ -309,6 +309,40 @@ export function currentCycleSavings<T extends InsuranceSavingRow>(
     isInCurrentCycle(insuranceSavingDate(r), member.last_payment_date, r.created_at, member.last_payment_marked_at))
 }
 
+export interface InsurancePendingMonth {
+  month: string         // YYYY-MM
+  amount: number
+  /** The premium paid since then has closed the cycle this month belongs to. */
+  closed: boolean
+}
+
+/**
+ * Months the plan set money aside for that the user has not confirmed. Planned
+ * money is not saved money until they do (#845). A month partly recorded asks only
+ * for the rest; within 1% counts as all of it, since people round by hand.
+ */
+export function insurancePendingMonths({ plans, excludedPlanIds, overrides, recorded, member }: {
+  plans: readonly { id: string; year: number; month: number }[]
+  excludedPlanIds: readonly string[]
+  overrides: readonly { plan_id: string; monthly_amount_override_vnd: number }[]
+  recorded: readonly InsuranceSavingRow[]
+  member: { annual_payment_vnd: number; last_payment_date: string | null; created_at: string | null }
+}): InsurancePendingMonth[] {
+  const addedMonth = member.created_at ? todayIso(new Date(member.created_at)).slice(0, 7) : ''
+  const pending: InsurancePendingMonth[] = []
+  for (const plan of plans) {
+    const month = `${plan.year}-${String(plan.month).padStart(2, '0')}`
+    if (month < addedMonth || !isPlanMonthRealized(plan.year, plan.month) || excludedPlanIds.includes(plan.id)) continue
+    const planned = overrides.find((o) => o.plan_id === plan.id)?.monthly_amount_override_vnd
+      ?? Math.round(member.annual_payment_vnd / 12)
+    const missing = recorded.reduce((left, r) =>
+      insuranceSavingDate(r).startsWith(month) ? left - Number(r.amount_saved_vnd) : left, planned)
+    if (missing <= planned * 0.01) continue
+    pending.push({ month, amount: missing, closed: !isInCurrentCycle(`${month}-01`, member.last_payment_date) })
+  }
+  return pending.sort((x, y) => y.month.localeCompare(x.month))
+}
+
 /** How much is recorded toward the open cycle, in all and for the current business month. */
 export function insuranceCycleTotals(
   rows: readonly InsuranceSavingRow[],
