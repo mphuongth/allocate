@@ -154,6 +154,11 @@ export interface NonFundUnallocatedItem {
   transactionId: string
   type: string
   amount: number
+  // The part of `amount` that is interest earlier cycles earned and a renewal
+  // rolled in: held as principal, but not money the user put in (#855). Use
+  // lib/unallocatedSummary investedIn for profit figures. Optional for cached
+  // payloads predating the field.
+  rolledInterest?: number
   currentValue: number
   interestRate: number | null
   expiryDate: string | null

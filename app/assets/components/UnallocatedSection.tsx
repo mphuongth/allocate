@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { fmtCompact, fmtNav, fmtPct } from '@/lib/formatters'
+import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import { clickAway } from '@/components/ui/clickAway'
 
@@ -282,7 +283,7 @@ export default function UnallocatedSection({
   const actionGainPct = actionTarget?.kind === 'fund'
     ? actionTarget.fund.profitLossPercentage
     : actionTarget?.kind === 'nonFund'
-      ? actionTarget.item.amount > 0 ? ((actionTarget.item.currentValue - actionTarget.item.amount) / actionTarget.item.amount) * 100 : null
+      ? nonFundGainPct(actionTarget.item)
       : null
 
   const actionType = actionTarget?.kind === 'fund' ? 'fund' : actionTarget?.kind === 'nonFund' ? actionTarget.item.type : 'fund'
@@ -350,8 +351,7 @@ export default function UnallocatedSection({
         })}
 
         {nonFunds.map((item, i) => {
-          const pl = item.currentValue - item.amount
-          const plPct = item.amount > 0 ? (pl / item.amount) * 100 : 0
+          const plPct = nonFundGainPct(item) ?? 0
           const Icon = TYPE_ICON[item.type] ?? Building
           const color = TYPE_COLOR[item.type] ?? 'var(--c-muted)'
           const typeLabel = typeLabelMap[item.type] ?? item.type

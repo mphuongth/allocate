@@ -46,15 +46,27 @@ function nonFundName(it: NonFundUnallocatedItem, isVi: boolean): string {
   return it.type
 }
 
+/** What the user put into a holding: its principal minus the interest renewed into it. */
+export function investedIn(it: { amount: number; rolledInterest?: number }): number {
+  return it.amount - (it.rolledInterest ?? 0)
+}
+
+/** A holding's gain over what the user put in, or null when nothing was. */
+export function nonFundGainPct(it: { amount: number; rolledInterest?: number; currentValue: number }): number | null {
+  const invested = investedIn(it)
+  return invested > 0 ? pct(it.currentValue - invested, invested) : null
+}
+
 export function nonFundHolding(it: NonFundUnallocatedItem, isVi: boolean): UnallocatedHolding {
-  const profitLoss = it.currentValue - it.amount
+  const totalInvested = investedIn(it)
+  const profitLoss = it.currentValue - totalInvested
   return {
     id: it.transactionId,
     name: nonFundName(it, isVi),
-    totalInvested: it.amount,
+    totalInvested,
     currentValue: it.currentValue,
     profitLoss,
-    profitLossPercentage: pct(profitLoss, it.amount),
+    profitLossPercentage: pct(profitLoss, totalInvested),
   }
 }
 

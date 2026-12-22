@@ -72,6 +72,13 @@ describe('buildInvRows', () => {
     expect(buildInvRows([gold, sold(1, 9_200_000)], [], null, false)).toEqual([])
   })
 
+  it('counts interest renewed into a deposit as gain, not as money put in (#855)', () => {
+    const renewed = baseTx({ transaction_id: 'b1', asset_type: 'bank', amount_vnd: 10_500_000, interest_rate: 5, investment_date: todayIso(), expiry_date: addDaysIso(todayIso(), 365) })
+    const [row] = buildInvRows([renewed], [], null, false, {}, [{ transactionId: 'b1', rolledInterest: 500_000 }])
+    expect(row.principal).toBe(10_500_000)
+    expect(row.gainPct).toBeCloseTo(5, 1)
+  })
+
   it('values a bank deposit at principal + accrued interest and reports principal', () => {
     const rows = buildInvRows(
       [baseTx({ transaction_id: 'b1', asset_type: 'bank', amount_vnd: 5_000_000, interest_rate: 6 })],

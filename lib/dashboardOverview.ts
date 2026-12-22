@@ -14,7 +14,7 @@ import type { DashboardData } from '@/features/dashboard/contracts'
 import { isNavStale, insuranceStatus, insuranceNextDueDate, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
-import { valueNonFundHolding } from '@/lib/depositValuation'
+import { rolledInterestByDeposit, valueNonFundHolding } from '@/lib/depositValuation'
 import { persistSnapshot, shouldWriteSnapshot } from '@/lib/snapshots'
 import { createServerTiming, type ServerTiming } from '@/lib/serverTiming'
 import { todayIso } from '@/lib/dates'
@@ -46,6 +46,8 @@ type NonFundEntry = {
   expiryDate: string | null
   investmentDate: string
   units: number | null
+  // The part of `amount` that is interest earlier cycles earned (#855).
+  rolledInterest: number
   notes: string | null
   // Accumulating-book grouping: set on every tranche (anchor's = its own id).
   // The client groups holdings by it and excludes books from the maturity card.
@@ -72,6 +74,7 @@ function buildNonFund(
   amount: number,
   currentValue: number,
   units: number | null,
+  rolledInterest: number,
 ): NonFundEntry {
   return {
     transactionId: tx.transaction_id,
@@ -82,6 +85,7 @@ function buildNonFund(
     expiryDate: tx.expiry_date ?? null,
     investmentDate: tx.investment_date,
     units,
+    rolledInterest,
     notes: tx.notes ?? null,
     depositGroupId: tx.deposit_group_id ?? null,
     bankCode: tx.bank_code ?? null,
@@ -120,7 +124,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -167,6 +171,13 @@ export async function buildDashboardOverview(
       .from('loans_given')
       .select('loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, created_at)')
       .eq('user_id', userId),
+    // The closed cycles of renewed deposits — never holdings, only read to tell
+    // the interest rolled into a deposit from the money put into it.
+    supabase
+      .from('investment_transactions')
+      .select('transaction_id, renewed_from_transaction_id, amount_vnd, interest_earned_vnd, created_at')
+      .eq('user_id', userId)
+      .not('renewed_from_transaction_id', 'is', null),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -208,6 +219,8 @@ export async function buildDashboardOverview(
     // Lent money is in total assets and the snapshot: a missing read would
     // record a dip of everything lent out.
     loansGivenRes.error,
+    // Without it, renewed interest would read as money put in.
+    closedCyclesRes.error,
     insExclusionsRes.error,
     insOverridesRes.error,
     recOverridesRes.error,
@@ -248,6 +261,8 @@ export async function buildDashboardOverview(
   // DCA seed, which `investments` drops but which a withdrawal can still name
   // (#606). buildWithdrawalMaps ignores every non-fund-purchase row it is given.
   const { parentWdMap, fundWdMap, parentWdMapAll, fundWdMapAll } = buildWithdrawalMaps(withdrawals, allTxsRaw)
+
+  const rolledInterest = rolledInterestByDeposit(closedCyclesRes.data ?? [], investments, parentWdMapAll)
 
   const insuranceMembers = insuranceRes.data ?? []
   const goldPricePerChi: number | null = goldPriceRes.data?.price_per_chi ?? null
@@ -425,8 +440,12 @@ export async function buildDashboardOverview(
       if (!valued) continue // fully withdrawn / sold (net worth)
       const { effectiveAmount, currentValue, effectiveUnits } = valued
 
+      // A withdrawal takes the interest inside the principal out in proportion.
+      const rolled = Math.round((rolledInterest.get(tx.transaction_id) ?? 0) * (effectiveAmount / tx.amount_vnd))
+      const invested = effectiveAmount - rolled
+
       totalAssets += currentValue
-      totalInvestedGlobal += effectiveAmount
+      totalInvestedGlobal += invested
       if (tx.asset_type in nonFundByType) nonFundByType[tx.asset_type] += currentValue
       if (tx.asset_type === 'gold' && effectiveUnits != null && effectiveUnits > 0) {
         goldUnits += effectiveUnits
@@ -434,13 +453,13 @@ export async function buildDashboardOverview(
 
       if (tx.goal_id && goalMap.has(tx.goal_id)) {
         const goalEntry = goalMap.get(tx.goal_id)!
-        goalEntry.totalInvested += effectiveAmount
+        goalEntry.totalInvested += invested
         goalEntry.currentValue += currentValue
         goalEntry.transactionCount += 1
-        goalEntry.nonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits))
+        goalEntry.nonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled))
       } else {
         unallocatedNonFundValue += currentValue
-        unallocatedNonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits))
+        unallocatedNonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled))
       }
     }
   }

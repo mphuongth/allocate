@@ -211,7 +211,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
 
   // Build typed investment rows for the Investments tab, then drop any
   // optimistically-unassigned ones.
-  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVI, bookNames)
+  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVI, bookNames, goal.nonFunds)
     .filter((row) => !unassignedIds.includes(row.id))
 
   // Calculator (shared projection math — #467). `monthly` is parsed here (the

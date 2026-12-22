@@ -5,7 +5,8 @@
 // vocabulary is used across the app); GD_COLORS is the one value dependency.
 import { calcProjectedInterest } from '@/lib/finance'
 import { blendedRate } from '@/lib/accumulating'
-import type { FundBreakdownItem } from '@/features/dashboard/contracts'
+import { nonFundGainPct } from '@/lib/unallocatedSummary'
+import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { GD_COLORS, type CompositionSeg, type InvRow, type InvTranche, type GoalDetailTx, type RenewalSummary } from './goalDetailShared'
 
 // Build the goal-detail "Cơ cấu / Composition" segments. The asset segments come
@@ -58,6 +59,9 @@ export function buildInvRows(
   // of `transactions` on purpose: a closed row whose own closing withdrawal is
   // off the page would read here as a live deposit at full value.
   bookNames: Record<string, string> = {},
+  // The overview's entries for the same goal, which know how much of a renewed
+  // deposit's principal is interest it earned earlier (#855).
+  nonFunds: Pick<NonFundUnallocatedItem, 'transactionId' | 'rolledInterest'>[] = [],
 ): InvRow[] {
   // Aggregate withdrawals onto their parent holding. Bank/gold withdrawals are
   // stored as separate `withdrawal` rows linked via parent_transaction_id, so
@@ -105,6 +109,7 @@ export function buildInvRows(
       deduped.set(tx.transaction_id, tx)
     }
   })
+  const rolledById = new Map(nonFunds.map((n) => [n.transactionId, n.rolledInterest ?? 0]))
   const fundMap = new Map(funds.map((f) => [f.fundId, f]))
 
   const singleRows = Array.from(deduped.values()).map((tx): InvRow | null => {
@@ -140,7 +145,7 @@ export function buildInvRows(
         if (tx.asset_type === 'bank' && tx.interest_rate) {
           // Shared valuation: simple interest, capped at maturity (see lib/finance).
           value = Math.round(effectivePrincipal + calcProjectedInterest(effectivePrincipal, tx.interest_rate, tx.investment_date, tx.expiry_date))
-          gainPct = ((value - effectivePrincipal) / effectivePrincipal) * 100
+          gainPct = nonFundGainPct({ amount: effectivePrincipal, rolledInterest: rolledById.get(tx.transaction_id), currentValue: value })
           units = null
           principal = effectivePrincipal
         } else {
@@ -182,7 +187,7 @@ export function buildInvRows(
       name: anchor.notes ?? (isVi ? 'Tiền gửi' : 'Bank deposit'),
       type: 'bank',
       value,
-      gainPct: principal > 0 ? ((value - principal) / principal) * 100 : null,
+      gainPct: nonFundGainPct({ amount: principal, rolledInterest: tranches.reduce((s, t) => s + (rolledById.get(t.id) ?? 0), 0), currentValue: value }),
       units: null,
       principal,
       interestRate: blendedRate(tranches),

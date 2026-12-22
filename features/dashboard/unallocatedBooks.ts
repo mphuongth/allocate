@@ -13,6 +13,7 @@ export interface UnallocatedNonFund {
   transactionId: string
   type: string
   amount: number
+  rolledInterest?: number
   currentValue: number
   interestRate: number | null
   expiryDate: string | null
@@ -43,11 +44,13 @@ export function collapseUnallocatedBooks<T extends UnallocatedNonFund>(items: T[
   for (const [groupId, rows] of groups) {
     const anchor = rows.find((r) => r.transactionId === groupId) ?? rows[0]
     const amount = rows.reduce((s, r) => s + r.amount, 0)
+    const rolledInterest = rows.reduce((s, r) => s + (r.rolledInterest ?? 0), 0)
     const currentValue = rows.reduce((s, r) => s + r.currentValue, 0)
     const rate = blendedRate(rows.map((r) => ({ amount: r.amount, rate: r.interestRate })))
     books.push({
       ...anchor,
       amount,
+      rolledInterest,
       currentValue,
       interestRate: Math.round(rate * 10) / 10,
       units: null,

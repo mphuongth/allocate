@@ -1,5 +1,5 @@
 import type { GoalData, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
-import { fundHolding, nonFundHolding, pct, type UnallocatedHolding } from '@/lib/unallocatedSummary'
+import { fundHolding, investedIn, nonFundHolding, pct, type UnallocatedHolding } from '@/lib/unallocatedSummary'
 import { progressCredit } from '@/lib/withdrawalProgress'
 
 export interface GoalHoldingsSummary {
@@ -33,7 +33,7 @@ function nonFundLines(nonFunds: NonFundUnallocatedItem[], isVi: boolean): Unallo
     if (typeof line !== 'string') return line
     const tranches = books.get(line)!
     const anchor = tranches.find((t) => t.transactionId === line) ?? tranches[0]
-    const totalInvested = tranches.reduce((sum, t) => sum + t.amount, 0)
+    const totalInvested = tranches.reduce((sum, t) => sum + investedIn(t), 0)
     const currentValue = tranches.reduce((sum, t) => sum + t.currentValue, 0)
     const profitLoss = currentValue - totalInvested
     return {

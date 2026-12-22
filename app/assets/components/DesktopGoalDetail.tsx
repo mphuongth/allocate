@@ -141,7 +141,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   const creditedWithdrawn = progressCredit(goal.currentValue, goal.progressValue)
 
   // Build investment rows (shared with the mobile sheet's valuation logic).
-  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVi, bookNames)
+  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVi, bookNames, goal.nonFunds)
 
   // Composition segments — held-for-merge cash is folded back in (see helper) so the
   // bar reconciles with the headline instead of summing short.
