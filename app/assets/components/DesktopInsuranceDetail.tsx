@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, ChevronLeft, Edit2, Plus, Trash2, Calendar, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt, fmtCompact } from '@/lib/formatters'
+import { fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel } from './insuranceShared'
@@ -262,7 +262,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               style={{ fontVariantNumeric: 'tabular-nums' }}
             />
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
-              {fmtCompact(editPremium / 12)} / {isVi ? 'tháng' : 'month'}
+              {fmt(editPremium / 12)} / {isVi ? 'tháng' : 'month'}
             </div>
           </Field>
           <Field label={isVi ? 'Ngày đóng phí' : 'Payment date'}>
@@ -361,13 +361,14 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               <div style={{ height: '100%', width: `${progress}%`, background: barColor, borderRadius: 999, transition: 'width 400ms ease' }} />
             </div>
 
-            {/* KPIs — Annual / Saved / Progress / Monthly */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
+            {/* KPIs — Annual / Saved / Progress / Monthly. In full: this is where
+                the user reads the exact figures (the list rows stay compact). */}
+            <div data-testid="insurance-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
               {[
-                { l: paidThisYear ? (isVi ? `Phí ${paidYear! + 1}` : `${paidYear! + 1} premium`) : (isVi ? 'Phí hàng năm' : 'Annual premium'), v: fmtCompact(ins.annualPremium) },
-                { l: isVi ? 'Đã tích lũy' : 'Saved', v: fmtCompact(ins.amountSaved) },
+                { l: paidThisYear ? (isVi ? `Phí ${paidYear! + 1}` : `${paidYear! + 1} premium`) : (isVi ? 'Phí hàng năm' : 'Annual premium'), v: fmt(ins.annualPremium) },
+                { l: isVi ? 'Đã tích lũy' : 'Saved', v: fmt(ins.amountSaved) },
                 { l: isVi ? 'Tiến độ' : 'Progress', v: `${ins.savingsProgressPercentage.toFixed(1)}%` },
-                { l: isVi ? 'Hàng tháng' : 'Monthly', v: fmtCompact(ins.annualPremium / 12) },
+                { l: isVi ? 'Hàng tháng' : 'Monthly', v: fmt(ins.annualPremium / 12) },
               ].map((k, i) => (
                 <div key={i} style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
                   <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
