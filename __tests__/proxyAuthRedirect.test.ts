@@ -88,6 +88,12 @@ describe('proxy — a signed-out visitor', () => {
 
     expect(res.headers.get('location')).toBe('http://localhost/auth/login')
   })
+
+  it('comes back to the goal whose address was opened (#867)', async () => {
+    const res = await get('/dashboard?goal=g1')
+
+    expect(res.headers.get('location')).toBe('http://localhost/auth/login?next=%2Fdashboard%3Fgoal%3Dg1')
+  })
 })
 
 describe('proxy — the session check stays off the network', () => {

@@ -12,6 +12,7 @@ import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
 import { ghostBtn, inputStyle, labelStyle, ListLoadError, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
 import type { Goal } from '@/features/planning/contracts'
+import { newRecurringSaving, postRecurringSaving, recurringSavingBody } from '@/features/planning/recurringSaving'
 
 interface Saving {
   saving_id: string
@@ -36,12 +37,6 @@ interface LinkTarget {
   kind: 'term' | 'book'
 }
 
-// "2026-04-01" → "2026-04" for <input type="month">
-
-
-const emptyForm = { name: '', goal_id: '', amount_vnd: '', effective_from: '', effective_to: '', linked_deposit_tx_id: '' }
-
-
 interface Props {
   goals: Goal[]
   onChange: () => void
@@ -52,9 +47,13 @@ interface Props {
   editSavingId?: string | null
   /** The month the page shows (YYYY-MM): where an amount edit starts by default. */
   viewedMonth: string
+  /** Opened from this goal (#913): only the form for a new saving, no list. */
+  newForGoal?: Goal
+  /** With `newForGoal`: called once the form is done with, saved or not. */
+  onClose?: () => void
 }
 
-export default function RecurringSavingManager({ goals, onChange, onToast, variant = 'modal', editSavingId, viewedMonth }: Props) {
+export default function RecurringSavingManager({ goals, onChange, onToast, variant = 'modal', editSavingId, viewedMonth, newForGoal, onClose }: Props) {
   const tc = useTranslations('common')
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -62,9 +61,9 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
   const [items, setItems] = useState<Saving[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [mode, setMode] = useState<'list' | 'form'>('list')
+  const [mode, setMode] = useState<'list' | 'form'>(newForGoal ? 'form' : 'list')
   const [editing, setEditing] = useState<Saving | null>(null)
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState(() => newRecurringSaving(newForGoal))
   const [formError, setFormError] = useState('')
   const [amountScope, setAmountScope] = useState<'from' | 'all'>('from')
   const [saving, setSaving] = useState(false)
@@ -86,12 +85,14 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
   // Deep-link: open straight into the edit form for the requested saving once
   // the first load lands. (setState here runs after the await, not synchronously
   // in the effect, so it doesn't cascade-render the list first.)
+  const formOnly = !!newForGoal
   useEffect(() => {
+    if (formOnly) return
     fetchList().then((list) => {
       const item = editSavingId ? list.find((s) => s.saving_id === editSavingId) : undefined
       if (item) openEdit(item)
     })
-  }, [fetchList, editSavingId])
+  }, [fetchList, editSavingId, formOnly])
 
   // Deposits available to link to — bank holdings with a rate + maturity. A
   // single term deposit (combine at maturity) or an accumulating book's ANCHOR
@@ -115,10 +116,12 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
 
   function openCreate() {
     setEditing(null)
-    setForm(emptyForm)
+    setForm(newRecurringSaving())
     setFormError('')
     setMode('form')
   }
+
+  const leaveForm = () => { if (newForGoal) onClose?.(); else setMode('list') }
 
   function openEdit(s: Saving) {
     setEditing(s)
@@ -151,26 +154,20 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
 
     setSaving(true)
     try {
-      const url = editing ? `/api/v1/recurring-savings/${editing.saving_id}` : '/api/v1/recurring-savings'
-      const res = await fetch(url, {
-        method: editing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          goal_id: form.goal_id || null,
-          amount_vnd: Number(form.amount_vnd),
-          ...(fromViewed && { amount_from: viewedMonth }),
-          effective_from: form.effective_from || null,
-          effective_to: form.effective_to || null,
-          linked_deposit_tx_id: form.linked_deposit_tx_id || null,
-        }),
-      })
+      const res = editing
+        ? await fetch(`/api/v1/recurring-savings/${editing.saving_id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...recurringSavingBody(form), ...(fromViewed && { amount_from: viewedMonth }) }),
+        })
+        : await postRecurringSaving(form)
       if (!res.ok) {
         const { error } = await res.json().catch(() => ({ error: '' }))
         setFormError(error || tc('error'))
         return
       }
       onToast?.(editing ? (isVI ? 'Đã cập nhật' : 'Updated') : (isVI ? 'Đã thêm khoản định kỳ' : 'Recurring saving added'))
+      if (newForGoal) { onChange(); onClose?.(); return }
       // Show the saved row now: the list on hand predates it, so a first item
       // would come back to "nothing here yet" until the reload lands.
       const saved = await res.json().catch(() => null)
@@ -212,13 +209,13 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
   if (mode === 'form') {
     return (
       <div data-testid="recurring-saving-manager" style={{ display: 'grid', gap: 14 }}>
-        <button
+        {!newForGoal && <button
           type="button"
-          onClick={() => setMode('list')}
+          onClick={leaveForm}
           style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 6px', fontSize: 12, color: 'var(--c-muted)', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
         >
           <ChevronLeft size={14} />{isVI ? 'Danh sách' : 'Back to list'}
-        </button>
+        </button>}
 
         {formError && <p style={{ color: 'var(--c-neg)', fontSize: 13, margin: 0 }}>{formError}</p>}
 
@@ -319,12 +316,14 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
           onToChange={(v) => setForm({ ...form, effective_to: v })}
         />
 
-        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: -4 }}>
-          {isVI ? 'Tự động lặp lại mỗi tháng. Bỏ trống ngày kết thúc để áp dụng vô thời hạn.' : 'Auto-repeats every month. Leave end blank to apply indefinitely.'}
+        <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--c-muted)', marginTop: -4 }}>
+          {isVI
+            ? 'Khoản này nằm trong kế hoạch mỗi tháng. Gửi tiền xong, bấm “Ghi nhận” ở trang Kế hoạch. Bỏ trống tháng bắt đầu: tính cho mọi tháng, kể cả tháng đã qua. Bỏ trống tháng kết thúc: áp dụng vô thời hạn.'
+            : 'This is in your plan every month. Once the money is in, press “Record” on the Planning page. Leave the start blank to count every month, past ones included. Leave the end blank to run indefinitely.'}
         </div>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-          <button type="button" onClick={() => setMode('list')} style={ghostBtn}>{tc('cancel')}</button>
+          <button type="button" onClick={leaveForm} style={ghostBtn}>{tc('cancel')}</button>
           {/* Not dimmed while saving: the fill has to stay behind the loader. */}
           <PendingButton pending={saving} pendingLabel={tc('saving')} data-testid="rs-save" onClick={handleSave} style={{ ...primaryBtn, cursor: saving ? 'default' : 'pointer' }}>
             {tc('save')}

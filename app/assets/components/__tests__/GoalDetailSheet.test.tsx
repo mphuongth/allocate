@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GoalDetailSheet from '../GoalDetailSheet'
 import type { GoalData } from '@/features/dashboard/contracts'
-import { businessYearMonth } from '@/lib/dates'
+import { addMonths, businessYearMonth, todayIso } from '@/lib/dates'
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -98,6 +98,47 @@ describe('GoalDetailSheet — add-to-goal CTA', () => {
       onAddToGoal={vi.fn()}
     />)
     expect(screen.queryByTestId('goal-add-to-goal')).not.toBeInTheDocument()
+  })
+})
+
+describe('GoalDetailSheet — recurring saving from the goal (#913)', () => {
+  it('goal-add-recurring-saving', async () => {
+    localStorage.setItem('planningCache_1_2026', '{}')
+    const onDataChanged = vi.fn()
+    const { rerender } = render(<GoalDetailSheet {...baseProps} onDataChanged={onDataChanged} />)
+
+    await userEvent.click(await screen.findByTestId('goal-add-recurring'))
+    const dialog = screen.getByRole('dialog', { name: 'Add recurring saving' })
+    const { year, month } = businessYearMonth()
+    const thisMonth = `${year}-${String(month).padStart(2, '0')}`
+    expect(screen.getByTestId('rs-goal')).toHaveDisplayValue('House Fund')
+    expect(screen.getByTestId('rs-from')).toHaveValue(thisMonth)
+    expect(dialog).toHaveTextContent('Leave the start blank to count every month, past ones included.')
+
+    await userEvent.type(screen.getByTestId('rs-amount'), '5000000')
+    await userEvent.click(screen.getByTestId('rs-save'))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    const post = vi.mocked(global.fetch).mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(post[0]).toBe('/api/v1/recurring-savings')
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({
+      goal_id: 'goal-1', name: 'House Fund', amount_vnd: 5_000_000, effective_from: thisMonth, effective_to: null,
+    })
+    expect(onDataChanged).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem('planningCache_1_2026')).toBeNull()
+
+    rerender(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, completedAt: '2026-08-13T02:00:00Z', completionValue: 1, completionPercentage: 100 }} />)
+    expect(screen.queryByTestId('goal-add-recurring')).not.toBeInTheDocument()
+  })
+})
+
+describe('GoalDetailSheet — calculator in future prices (#854)', () => {
+  it('works the minimum out from the target after inflation once chosen', async () => {
+    const goal = { ...mockGoal, currentValue: 0, targetAmount: 60_000_000, targetDate: addMonths(todayIso(), 12).slice(0, 7) }
+    render(<GoalDetailSheet {...baseProps} goal={goal} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('radio', { name: /Future prices/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+    expect(screen.getByPlaceholderText('0')).toHaveValue('5.200.000')
   })
 })
 

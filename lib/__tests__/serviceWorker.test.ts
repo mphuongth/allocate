@@ -56,7 +56,11 @@ class FakeCache {
   store = new Map<string, FakeResponse>()
   async put(req: FakeRequest | string, res: FakeResponse) { await storageWrite(); this.store.set(keyOf(req), res) }
   async add(url: string) { this.store.set(url, new FakeResponse(`offline-fallback:${url}`, { status: 200 })) }
-  async match(req: FakeRequest | string) { return this.store.get(keyOf(req)) }
+  async match(req: FakeRequest | string, opts?: { ignoreSearch?: boolean }) {
+    if (!opts?.ignoreSearch) return this.store.get(keyOf(req))
+    const bare = (url: string) => url.split('?')[0]
+    return [...this.store].find(([url]) => bare(url) === bare(keyOf(req)))?.[1]
+  }
   async delete(req: FakeRequest | string) { await storageWrite(); return this.store.delete(keyOf(req)) }
 }
 
@@ -236,6 +240,15 @@ describe('service worker — authenticated cache isolation', () => {
     const offline = await sw.request({ url: DASHBOARD_URL, mode: 'navigate' })
 
     expect(await offline!.text()).not.toContain('user-a-dashboard')
+  })
+
+  it('opens a goal address offline from the cached Overview page (#867)', async () => {
+    await sw.install()
+    await sw.message({ type: 'SET_CACHE_OWNER', userId: 'user-a' })
+    await sw.request({ url: DASHBOARD_URL, mode: 'navigate' })
+    net.state.online = false
+    const offline = await sw.request({ url: `${DASHBOARD_URL}?goal=g1`, mode: 'navigate' })
+    expect(await offline!.text()).toContain('user-a-dashboard')
   })
 
   it('falls back to the offline page rather than a cached page when no account is known', async () => {
