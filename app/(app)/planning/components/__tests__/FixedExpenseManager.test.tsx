@@ -10,10 +10,11 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: toastErrorMock
 
 // Keys by default; a test about the wording swaps in a real catalogue.
 const copy = vi.hoisted(() => ({ current: {} as Record<string, string> }))
+const i18n = vi.hoisted(() => ({ locale: 'en' }))
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
     key in copy.current ? copy.current[key] : params ? `${key}:${JSON.stringify(params)}` : key,
-  useLocale: () => 'en',
+  useLocale: () => i18n.locale,
 }))
 
 vi.mock('@/lib/formatters', () => ({
@@ -325,5 +326,29 @@ describe('FixedExpenseManager — loading, empty, failed and listed are four sta
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('FixedExpenseManager — categories (#881)', () => {
+  afterEach(() => { i18n.locale = 'en' })
+
+  it('expense-categories-food-subscriptions', async () => {
+    i18n.locale = 'vi'
+    mockFetch((url, init) => init?.method ? undefined : {
+      ok: true, json: async () => ({ expenses: [{ ...expenses[0], expense_name: 'Netflix', category: 'Subscriptions' }] }),
+    })
+    render(<FixedExpenseManager onChange={vi.fn()} />)
+    // An expense saved before the rename still carries the same stored category.
+    const row = await screen.findByTestId('fe-row-fe1')
+    expect(row).toHaveTextContent('Dịch vụ thuê bao')
+
+    await userEvent.click(within(row).getByTestId('fe-edit'))
+    const select = screen.getByTestId('fe-category')
+    expect(select).toHaveValue('Subscriptions')
+    expect(within(select).queryByText('Đăng ký')).not.toBeInTheDocument()
+    await userEvent.selectOptions(select, 'Ăn uống')
+    await userEvent.click(screen.getByTestId('fe-save'))
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(put[1].body).category).toBe('Food')
   })
 })

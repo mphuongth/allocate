@@ -11,15 +11,15 @@ import PlanningDeleteConfirm from './PlanningDeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
 import { ghostBtn, inputStyle, labelStyle, ListLoadError, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
 
-// Master fixed-expense definitions. Categories mirror the Settings tab and the
-// API's accepted values; labels are localised for display only.
-const CATEGORIES = ['Housing', 'Utilities', 'Transportation', 'Insurance', 'Parents', 'Education', 'Subscriptions', 'Other'] as const
+// Master fixed-expense definitions. The key is what is stored, so it never
+// changes; labels are localised for display only.
+const CATEGORIES = ['Housing', 'Food', 'Utilities', 'Transportation', 'Insurance', 'Parents', 'Education', 'Subscriptions', 'Other'] as const
 const CATEGORIES_VI: Record<string, string> = {
-  Housing: 'Nhà ở', Utilities: 'Tiện ích', Transportation: 'Đi lại', Insurance: 'Bảo hiểm',
-  Parents: 'Cha mẹ', Education: 'Giáo dục', Subscriptions: 'Đăng ký', Other: 'Khác',
+  Housing: 'Nhà ở', Food: 'Ăn uống', Utilities: 'Tiện ích', Transportation: 'Đi lại', Insurance: 'Bảo hiểm',
+  Parents: 'Cha mẹ', Education: 'Giáo dục', Subscriptions: 'Dịch vụ thuê bao', Other: 'Khác',
 }
 const CATEGORY_COLORS: Record<string, string> = {
-  Housing: '#b45309', Utilities: '#0369a1', Transportation: '#4338ca', Insurance: '#7c3aed',
+  Housing: '#b45309', Food: '#4d7c0f', Utilities: '#0369a1', Transportation: '#4338ca', Insurance: '#7c3aed',
   Parents: '#be185d', Education: '#047857', Subscriptions: '#0d9488', Other: '#475569',
 }
 
