@@ -419,3 +419,32 @@ describe('DesktopInsuranceDetail — full amounts', () => {
     expect(screen.queryByText(/M ₫ \/ tháng/)).not.toBeInTheDocument()
   })
 })
+
+// The due date used to appear only inside the edit form. The detail view (and
+// the mobile sheet that reuses it) shows it read-only, red once missed, and from
+// the same dueDate the status is judged against.
+describe('DesktopInsuranceDetail — due date', () => {
+  it('shows the due date in Vietnamese without opening the edit form', () => {
+    render(<DesktopInsuranceDetail ins={{ ...ins, dueDate: '2027-01-05' }} locale="vi" onClose={vi.fn()} />)
+    const el = screen.getByTestId('insurance-due-date')
+    expect(el).toHaveTextContent('Hạn đóng 05/01/2027')
+    expect(el).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+
+  it('paints a missed due date red, in English', () => {
+    render(<DesktopInsuranceDetail ins={{ ...ins, status: 'overdue', dueDate: '2026-12-01' }} locale="en" onClose={vi.fn()} />)
+    const el = screen.getByTestId('insurance-due-date')
+    expect(el).toHaveTextContent('Due 01/12/2026')
+    expect(el).toHaveStyle({ color: 'var(--c-neg)' })
+  })
+
+  it('falls back to the stored payment date for a cached payload without dueDate', () => {
+    render(<DesktopInsuranceDetail ins={ins} locale="vi" onClose={vi.fn()} />)
+    expect(screen.getByTestId('insurance-due-date')).toHaveTextContent('Hạn đóng 01/08/2026')
+  })
+
+  it('shows no due line when there is no date at all', () => {
+    render(<DesktopInsuranceDetail ins={{ ...ins, nextPaymentDate: null, dueDate: null }} locale="vi" onClose={vi.fn()} />)
+    expect(screen.queryByTestId('insurance-due-date')).not.toBeInTheDocument()
+  })
+})
