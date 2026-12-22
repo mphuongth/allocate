@@ -3,28 +3,16 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { isAuthRetryableFetchError, isAuthSessionMissingError, type AuthError } from '@supabase/supabase-js'
 import { useTranslations } from 'next-intl'
-import { Eye, EyeOff } from 'lucide-react'
+import PasswordInput from '@/components/ui/PasswordInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { announceCacheOwner } from '@/lib/clientCache'
 import { RECOVERY_COOKIE, RESET_PASSWORD_PATH } from '../recovery'
-
-const MIN_LENGTH = 8
-
-function failureMessage(error: AuthError): string {
-  if (isAuthSessionMissingError(error) || error.status === 401 || error.status === 403) return 'resetLinkInvalid'
-  if (isAuthRetryableFetchError(error)) return 'cannotConnect'
-  if (error.status === 429) return 'tooManyRequests'
-  if (error.code === 'same_password') return 'passwordSameAsOld'
-  if (error.code === 'weak_password') return 'passwordTooWeak'
-  return 'cannotUpdatePassword'
-}
+import { MIN_PASSWORD_LENGTH, passwordFailure } from '../passwordRules'
 
 export function ResetPasswordForm({ userId, email }: { userId: string; email: string }) {
   const t = useTranslations('auth')
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   // A key of the `auth` messages, so the dead-link case can offer a new link.
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -39,7 +27,7 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (password.length < MIN_LENGTH) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
       setError('passwordTooShort')
       return
     }
@@ -61,7 +49,7 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
 
       const { error } = await supabase.auth.updateUser({ password })
       if (error) {
-        setError(failureMessage(error))
+        setError(passwordFailure(error, 'resetLinkInvalid'))
         setSaving(false)
         return
       }
@@ -111,34 +99,16 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
           >
             {t('newPasswordLabel')}
           </label>
-          <div style={{ position: 'relative' }}>
-            <input
-              id="new-password"
-              type={showPassword ? 'text' : 'password'}
-              name="new-password"
-              autoComplete="new-password"
-              required
-              minLength={MIN_LENGTH}
-              aria-describedby="new-password-hint"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="cn-input"
-              style={{ paddingRight: 40 }}
-            />
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setShowPassword((v) => !v)}
-              style={{
-                position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                color: 'var(--c-muted)', display: 'flex',
-              }}
-            >
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
+          <PasswordInput
+            id="new-password"
+            name="new-password"
+            autoComplete="new-password"
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            aria-describedby="new-password-hint"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
           <p id="new-password-hint" style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('passwordHint')}</p>
         </div>
 

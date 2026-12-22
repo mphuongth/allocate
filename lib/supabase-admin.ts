@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-// Service-role Supabase client for the cron routes — the only paths that
-// legitimately bypass RLS to write across every user's rows.
+// Service-role Supabase client, for the only paths that legitimately bypass RLS:
+// the cron routes, which write across every user's rows, and account deletion,
+// which Supabase Auth offers to an administrator only (app/api/v1/account).
 //
 // Deliberately a function, never a module-scope constant. Next evaluates every
 // route module while collecting page data, so a top-level createClient() made
