@@ -34,6 +34,11 @@ describe('GoalCard', () => {
     expect(screen.getByText('60%')).toBeInTheDocument()
   })
 
+  it('shows 0% for a goal with nothing in it yet (#900)', () => {
+    render(<GoalCard {...baseProps} currentValue={0} progressValue={0} profitLoss={0} profitLossPercentage={0} progressPercentage={0} transactionCount={0} />)
+    expect(screen.getByText('0%')).toBeInTheDocument()
+  })
+
   it('shows positive P&L in pos color', () => {
     render(<GoalCard {...baseProps} />)
     const plSpan = screen.getByText(/\+.*9\.09%/)

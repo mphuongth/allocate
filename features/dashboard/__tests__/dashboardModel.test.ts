@@ -4,6 +4,7 @@ import type { DashboardData, GoalData, NonFundUnallocatedItem, FundBreakdownItem
 import {
   estimateToEditable,
   isDashboardEmpty,
+  needsFirstInvestment,
   sortGoals,
   tagNonFunds,
   maturingCount,
@@ -54,6 +55,21 @@ const dash = (over: Partial<DashboardData> = {}): DashboardData => ({
   },
   goals: [], unallocated: { totalValue: 0, funds: [], nonFunds: [] },
   byType: { bank: 0, gold: 0, stock: 0 }, insurance: [], ...over,
+})
+
+describe('needsFirstInvestment (#900)', () => {
+  const emptyGoal = goal({ currentValue: 0, transactionCount: 0, progressPercentage: 0 })
+  const holding = { transactionId: 'd1' } as NonFundUnallocatedItem
+
+  it('is true for goals with nothing in them', () => {
+    expect(needsFirstInvestment(dash({ goals: [emptyGoal] }))).toBe(true)
+  })
+  it('is false once there is money anywhere, or no goal left to fund', () => {
+    expect(needsFirstInvestment(dash({ goals: [emptyGoal, goal()] }))).toBe(false)
+    expect(needsFirstInvestment(dash({ goals: [emptyGoal], unallocated: { totalValue: 1, funds: [], nonFunds: [holding] } }))).toBe(false)
+    expect(needsFirstInvestment(dash({ goals: [{ ...emptyGoal, completedAt: '2026-01-01' }] }))).toBe(false)
+    expect(needsFirstInvestment(dash())).toBe(false)
+  })
 })
 
 describe('isDashboardEmpty', () => {

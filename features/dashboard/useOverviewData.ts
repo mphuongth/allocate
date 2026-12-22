@@ -8,6 +8,7 @@ import {
   setCachedOverview,
   overviewCacheGeneration,
   onOverviewChanged,
+  clearOverviewCache,
 } from './overviewData'
 import type { DashboardData } from './contracts'
 
@@ -18,6 +19,13 @@ const PWA_STALE_MS = 30_000
 
 // How far the user must pull before the gesture triggers a refresh.
 const PULL_THRESHOLD = 65
+
+// Loads are numbered in the order they start, across every mount: leaving the page
+// and coming back starts a second one while the first may still be on its way.
+let loadsStarted = 0
+// The newest load whose answer was cached. An older one that lands later must not
+// put its figures back as a fresh snapshot (#900).
+let newestCached = 0
 
 /** Standalone display mode — an installed PWA rather than a browser tab. */
 function isStandalone(): boolean {
@@ -36,18 +44,21 @@ export interface OverviewState {
    * while a refresh runs, or left there because that refresh failed.
    */
   stale: boolean
+  /** Something was saved, and the reload that will show it is still running. */
+  updating: boolean
   error: string
   /** Pull-to-refresh travel in px (PWA only); 0 when not pulling. */
   pullY: number
   /** Bumped on every successful load, so the net-worth chart refetches with it. */
   historyKey: number
-  /**
-   * Force the chart to refetch without reloading the overview. Saving a
-   * transaction changes the net-worth history whether or not the overview
-   * reload that follows happens to succeed.
-   */
-  bumpHistoryKey: () => void
   refresh: (opts?: { force?: boolean }) => Promise<void>
+  /**
+   * Call after a successful save on this page. Reloads like a forced refresh, but
+   * until an answer that includes the save arrives, the old figures are treated as
+   * wrong rather than merely old: they are not cached, not exportable, and a
+   * failed reload says so instead of passing silently (#900).
+   */
+  refreshAfterSave: () => void
 }
 
 /**
@@ -65,12 +76,15 @@ export interface OverviewState {
  *
  * @param errorText Localised fallback message for a load that fails with no
  *   cache to fall back on. Passed in because this layer doesn't do i18n.
+ * @param savedErrorText Localised message for when the reload after a save fails:
+ *   the save itself went through, only the figures are behind.
  */
-export function useOverviewData(userId: string, errorText: string): OverviewState {
+export function useOverviewData(userId: string, errorText: string, savedErrorText: string = errorText): OverviewState {
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [stale, setStale] = useState(false)
+  const [unconfirmedSave, setUnconfirmedSave] = useState(false)
   const [error, setError] = useState('')
   const [pullY, setPullY] = useState(0)
   const [historyKey, setHistoryKey] = useState(0)
@@ -78,6 +92,8 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
   const hasDataRef = useRef(false)
   // Number of the newest load; an older one that lands later is ignored.
   const latestLoad = useRef(0)
+  // The render-free twin of unconfirmedSave, for the load to read when it lands.
+  const savePending = useRef(false)
   // The gesture and visibility listeners are bound once, so they read the
   // current refresh through a ref rather than re-binding on every identity change.
   const refreshRef = useRef<(opts?: { force?: boolean }) => Promise<void>>(async () => {})
@@ -116,12 +132,15 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     // Resilient load: retries once on a transient failure (e.g. the service
     // worker's synthetic "Offline" 503 from a slow cold start) and falls back to
     // the last cached snapshot before ever surfacing an error banner.
-    const load = ++latestLoad.current
+    const load = ++loadsStarted
+    latestLoad.current = load
     const generation = overviewCacheGeneration()
     const result = await loadOverview({
       getCache: (allowStale) => getCachedOverview(userId, { allowStale }),
       setCache: (json) => {
-        if (overviewCacheGeneration() === generation) setCachedOverview(userId, json)
+        if (overviewCacheGeneration() !== generation || load < newestCached) return
+        newestCached = load
+        setCachedOverview(userId, json)
       },
     })
 
@@ -141,22 +160,35 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
       }
     }
     setStale(!result.data || result.fromCache || outdated)
-    setError(overviewErrorText(result, errorText) ?? '')
+    if (result.data && !result.fromCache && !outdated) {
+      savePending.current = false
+      setUnconfirmedSave(false)
+    }
+    const failure = overviewErrorText(result, errorText)
+    setError(failure && savePending.current ? savedErrorText : failure ?? '')
     setLoading(false)
     setRefreshing(false)
-  }, [userId, errorText])
-
-  const bumpHistoryKey = useCallback(() => setHistoryKey((k) => k + 1), [])
+  }, [userId, errorText, savedErrorText])
 
   useEffect(() => { refreshRef.current = refresh }, [refresh])
 
-  // A save from a sheet outside this page (the bottom tabs' "+"): the figures on
-  // screen predate it until the reload lands.
-  useEffect(() => onOverviewChanged(() => {
+  const reloadAfterSave = useCallback(() => {
+    savePending.current = true
+    setUnconfirmedSave(true)
     setStale(true)
     refreshRef.current({ force: true })
-    bumpHistoryKey()
-  }), [bumpHistoryKey])
+    // The net-worth history changed whether or not this reload succeeds.
+    setHistoryKey((k) => k + 1)
+  }, [])
+
+  const refreshAfterSave = useCallback(() => {
+    clearOverviewCache()
+    reloadAfterSave()
+  }, [reloadAfterSave])
+
+  // A save from a sheet outside this page (the bottom tabs' "+"). It has already
+  // dropped the cache.
+  useEffect(() => onOverviewChanged(reloadAfterSave), [reloadAfterSave])
 
   // Initial load. In a PWA, bust the cache if the last fetch was over 30s ago —
   // that covers force-quit + reopen, where the process resumes with stale state.
@@ -220,5 +252,8 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     }
   }, [])
 
-  return { data, loading, refreshing, stale, error, pullY, historyKey, bumpHistoryKey, refresh }
+  return {
+    data, loading, refreshing, stale, error, pullY, historyKey, refresh, refreshAfterSave,
+    updating: unconfirmedSave && (loading || refreshing),
+  }
 }
