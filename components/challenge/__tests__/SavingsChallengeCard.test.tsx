@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { NextIntlClientProvider } from 'next-intl'
 import messages from '@/messages/vi.json'
 import SavingsChallengeCard from '../SavingsChallengeCard'
+import ChallengeTodayCard from '../ChallengeTodayCard'
 import { challengeMonthState } from '@/lib/savingsChallenge'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
@@ -196,6 +197,25 @@ describe('the running total', () => {
     show(stateFor({ unitVnd: 1000, days: [1] }))
     // 30,000 of 465,000 — 6.45%, shown rounded.
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '6')
+  })
+})
+
+describe('what the money is', () => {
+  // The amount sits beside real balances, so the card itself has to say it is not one.
+  it('challenge-is-a-tracker', () => {
+    const { unmount } = show(stateFor({ unitVnd: 1000, days: [1, 2] }))
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
+    unmount()
+    const picker = show(stateFor({ unitVnd: null }))
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
+    picker.unmount()
+    // The Overview card too: that one sits right under the net worth.
+    render(
+      <NextIntlClientProvider locale="vi" messages={messages}>
+        <ChallengeTodayCard state={stateFor({ unitVnd: 1000 })} />
+      </NextIntlClientProvider>,
+    )
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
   })
 })
 

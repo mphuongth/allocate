@@ -863,6 +863,7 @@
     "pickPrompt": "Pick this month's step. It locks as soon as you tick the first day.",
     "graceNote": "This month is over — you can still fill in its days through {month}/{day}.",
     "monthClosedEmpty": "No challenge ran this month.",
+    "trackerNote": "This is only a tracker. The amount is not added to your assets.",
     "stepTotal": "{total}/month",
     "stepOf": "{step} a step · {total}/month",
     "changeStep": "Change the amount",

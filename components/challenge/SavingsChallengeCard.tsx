@@ -82,6 +82,7 @@ export default function SavingsChallengeCard({
         {view.isCurrentMonth && (
           <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} t={t} />
         )}
+        {view.isCurrentMonth && <TrackerNote t={t} />}
       </section>
     )
   }
@@ -159,6 +160,7 @@ export default function SavingsChallengeCard({
       )}
 
       <Progress view={view} t={t} />
+      <TrackerNote t={t} />
 
       {/* Last month, still open for a few days: say until when, so the grace
           reads as a deadline to catch up by rather than as the month never
@@ -234,6 +236,11 @@ function Header({ title, subtitle }: { title: string; subtitle: string }) {
       <p style={{ margin: '3px 0 0', fontSize: 12.5, color: 'var(--c-muted)' }}>{subtitle}</p>
     </div>
   )
+}
+
+// Said on the card because the total looks like a balance, and is not one.
+function TrackerNote({ t }: { t: ReturnType<typeof useTranslations<'challenge'>> }) {
+  return <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('trackerNote')}</p>
 }
 
 function Progress({
