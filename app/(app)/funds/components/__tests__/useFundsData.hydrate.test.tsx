@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
-import { hydrateRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { useFundsData } from '../useFundsData'
 
@@ -79,5 +79,29 @@ describe('useFundsData — cache survives hydration ordering (#560)', () => {
     const last = renders[renders.length - 1]
     expect(last.error).toBe(true)
     expect(last.ids, 'the cached list was discarded on a failed refetch').toEqual(['cached-1'])
+  })
+})
+
+describe('useFundsData — retry after a failed first load (#903)', () => {
+  it('goes back to loading, not to an empty library', async () => {
+    localStorage.clear()
+    renders = []
+    function RetryProbe() {
+      const data = useFundsData()
+      return <button onClick={() => data.reload()}>{data.loading ? 'loading' : data.error ? 'error' : `count ${data.funds.length}`}</button>
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+    const container = document.body.appendChild(document.createElement('div'))
+    try {
+      const root = createRoot(container)
+      await act(async () => { root.render(<RetryProbe />) })
+      expect(container.textContent).toBe('error')
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+      await act(async () => { container.querySelector('button')!.click() })
+      expect(container.textContent).toBe('loading')
+      await act(async () => { root.unmount() })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds,
-  type PreviewHolding, type TxForm,
+  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, lastRecording, sameTermMaturity,
+  type PreviewHolding, type TxForm, type BookCandidateRow,
 } from '../addTransactionModel'
 
 // The Add-transaction sheet's preview math (#467): pure derivations that feed the
@@ -565,5 +565,36 @@ describe('recording a recurring saving', () => {
       expect(recordFolds(rec, 'b1', '103.000.000')).toBe(false)
       expect(recordFolds(rec, 'b2', '103.000.000')).toBe(false)
     })
+  })
+})
+
+describe('lastRecording / sameTermMaturity (#861)', () => {
+  const banks = [{ code: 'VCB', name: 'Vietcombank' }, { code: 'MB', name: 'MB Bank' }]
+  const row = (over: Partial<BookCandidateRow>): BookCandidateRow => ({
+    transaction_id: 't', goal_id: 'g', asset_type: 'bank', transaction_type: 'investment', deposit_group_id: null,
+    successor_deposit_tx_id: null, expiry_date: '2027-01-05', top_up_lock_days: null, notes: null, interest_rate: 5,
+    amount_vnd: 2_000_000, bank_code: 'MB', investment_date: '2026-07-05', ...over,
+  })
+
+  it('takes the newest deposit of the same amount, and none of another amount', () => {
+    const rows = [row({}), row({ bank_code: 'VCB', investment_date: '2026-08-05' }), row({ amount_vnd: 9_000_000, investment_date: '2026-09-05' })]
+    expect(lastRecording({ name: 'Quỹ Tết', amount: 2_000_000 }, rows, banks)?.deposit?.date).toBe('2026-08-05')
+    expect(lastRecording({ name: 'Quỹ Tết', amount: 5_000_000 }, rows, banks)).toBeNull()
+  })
+
+  it('keeps to the bank the recurring is named after, even before the first recording or after an edited amount', () => {
+    expect(lastRecording({ name: 'Gửi VCB', amount: 2_000_000 }, [row({})], banks)).toEqual({ bankCode: 'VCB', deposit: null })
+    expect(lastRecording({ name: 'Vietcombank', amount: 2_500_000 }, [row({ bank_code: 'VCB' })], banks)?.deposit?.rate).toBe(5)
+    // Letters inside a word are not a bank.
+    expect(lastRecording({ name: 'Combo', amount: 1 }, [], banks)).toBeNull()
+  })
+
+  it('leaves out withdrawals and books', () => {
+    expect(lastRecording({ name: 'x', amount: 2_000_000 }, [row({ deposit_group_id: 't' }), row({ transaction_type: 'withdrawal' })], banks)).toBeNull()
+  })
+
+  it('repeats the term in months, or in days when it is not a whole number of them', () => {
+    expect(sameTermMaturity({ date: '2026-08-31', expiry: '2027-02-28' }, '2026-09-30')).toBe('2027-03-30')
+    expect(sameTermMaturity({ date: '2026-07-01', expiry: '2026-07-15' }, '2026-12-25')).toBe('2027-01-08')
   })
 })

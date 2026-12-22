@@ -1398,6 +1398,46 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(postTo(m)!.body).not.toHaveProperty('folds_recurring_saving_id')
   })
 
+  it('recurring-saving-remembers-bank', async () => {
+    const term = (id: string, over: Record<string, unknown>) => anchor(id, { deposit_group_id: null, amount_vnd: 3_000_000, ...over })
+    const m = vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }, { code: 'TCB', name: 'Techcombank' }]) })
+      : fetchWith([
+        term('older', { bank_code: 'VCB', interest_rate: 4.9, investment_date: '2026-09-04', expiry_date: '2026-12-04' }),
+        term('last', { bank_code: 'VCB', interest_rate: 5.2, investment_date: '2026-10-04', expiry_date: '2027-04-04' }),
+        // Another recurring of the same goal and amount, recorded later.
+        term('other', { bank_code: 'TCB', interest_rate: 6, investment_date: '2026-10-09', expiry_date: '2027-10-09' }),
+      ])(url, init))
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, name: 'VCB', linkedBookId: null }} />)
+
+    await screen.findByTestId('record-prefilled')
+    await waitFor(() => expect(screen.getByPlaceholderText('5,5')).toHaveValue('5,2'))
+    expect(m.mock.calls.some((c) => (c[1] as RequestInit)?.method === 'POST')).toBe(false)
+    // Nothing left to fill in: six months again, from this deposit's own date.
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m as ReturnType<typeof fetchWith>)).toBeTruthy())
+    expect(postTo(m as ReturnType<typeof fetchWith>)!.body).toMatchObject({
+      bank_code: 'VCB', interest_rate: 5.2, investment_date: '2026-11-04', expiry_date: '2027-05-04', plan_id: 'plan-1',
+    })
+  })
+
+  // A flexible deposit can carry a rate (#870), so only its maturity tells it apart.
+  it('repeats a flexible deposit as flexible, with its rate', async () => {
+    const m = vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }]) })
+      : fetchWith([
+        anchor('last', { deposit_group_id: null, amount_vnd: 3_000_000, bank_code: 'VCB', interest_rate: 0.5, investment_date: '2026-10-04', expiry_date: null }),
+      ])(url, init))
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, name: 'VCB', linkedBookId: null }} />)
+
+    await screen.findByTestId('record-prefilled')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m as ReturnType<typeof fetchWith>)).toBeTruthy())
+    expect(postTo(m as ReturnType<typeof fetchWith>)!.body).toMatchObject({ bank_code: 'VCB', interest_rate: 0.5, expiry_date: null })
+  })
+
   it('will not file a tranche without its rate', async () => {
     const m = fetchWith([anchor('b1', { interest_rate: null })])
     vi.stubGlobal('fetch', m)
