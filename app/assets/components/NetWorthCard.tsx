@@ -127,11 +127,19 @@ export default function NetWorthCard({
   const t = useTranslations('dashboard')
   const plPositive = overallProfitLoss >= 0
 
+  // The API reports one figure under both names, so the grid says it once (#852).
+  const sameValue = Math.round(currentValue) === Math.round(totalAssets)
   const kpis = [
     { label: t('invested'),     value: totalInvested },
-    { label: t('currentValue'), value: currentValue },
+    ...(sameValue ? [] : [{ label: t('currentValue'), value: currentValue }]),
     { label: t('totalAssets'),  value: totalAssets },
-    { label: t('liabilities'),  value: totalLiabilities },
+    ...(sameValue ? [] : [{ label: t('liabilities'), value: totalLiabilities }]),
+  ]
+  // Full-width rows under the grid. Money lent out is part of total assets; its
+  // row says how much, so the day of lending doesn't read as a jump from nowhere.
+  const rows = [
+    ...(sameValue ? [{ label: t('liabilities'), value: totalLiabilities }] : []),
+    ...(totalLent > 0 ? [{ label: t('lentOut'), value: totalLent }] : []),
   ]
 
   return (
@@ -222,7 +230,7 @@ export default function NetWorthCard({
         ))}
       </div>
 
-      {/* KPI 2×2 grid */}
+      {/* KPI grid */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
         gap: 1, marginTop: 16,
@@ -239,14 +247,12 @@ export default function NetWorthCard({
             </div>
           </div>
         ))}
-        {/* Money lent out is part of total assets; a full-width row says how
-            much, so the day of lending doesn't read as a jump from nowhere. */}
-        {totalLent > 0 && (
-          <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('lentOut')}</div>
-            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(totalLent)}</div>
+        {rows.map((r) => (
+          <div key={r.label} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{r.label}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(r.value)}</div>
           </div>
-        )}
+        ))}
       </div>
 
       {/* Allocation bar */}

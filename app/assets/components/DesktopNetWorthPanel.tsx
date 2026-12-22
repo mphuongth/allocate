@@ -83,11 +83,20 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
       }))
   })() : []
 
+  // The API reports one figure under both names, so the grid says it once (#852).
+  const sameValue = Math.round(netWorth.currentValue) === Math.round(netWorth.totalAssets)
+  const liabilities = { l: isVi ? 'Nợ' : 'Liabilities', v: netWorth.totalLiabilities }
+  const totalLent = netWorth.totalLent ?? 0
   const kpis = [
     { l: isVi ? 'Đã đầu tư'       : 'Invested',     v: netWorth.totalInvested },
-    { l: isVi ? 'Giá trị hiện tại' : 'Current value', v: netWorth.currentValue },
+    ...(sameValue ? [] : [{ l: isVi ? 'Giá trị hiện tại' : 'Current value', v: netWorth.currentValue }]),
     { l: isVi ? 'Tổng tài sản'     : 'Total Assets',  v: netWorth.totalAssets },
-    { l: isVi ? 'Nợ'               : 'Liabilities',  v: netWorth.totalLiabilities },
+    ...(sameValue ? [] : [liabilities]),
+  ]
+  // Full-width rows under the grid.
+  const rows = [
+    ...(sameValue ? [liabilities] : []),
+    ...(totalLent > 0 ? [{ l: isVi ? 'Đang cho vay' : 'Lent out', v: totalLent }] : []),
   ]
 
   return (
@@ -154,7 +163,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           ))}
         </div>
 
-        {/* KPI 2×2 grid */}
+        {/* KPI grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 16, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
           {kpis.map((k, i) => (
             <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
@@ -162,12 +171,12 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
               <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}><Amount value={k.v} /></div>
             </div>
           ))}
-          {(netWorth.totalLent ?? 0) > 0 && (
-            <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{isVi ? 'Đang cho vay' : 'Lent out'}</div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount value={netWorth.totalLent ?? 0} /></div>
+          {rows.map((r) => (
+            <div key={r.l} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{r.l}</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}><Amount value={r.v} /></div>
             </div>
-          )}
+          ))}
         </div>
 
         {/* Allocation bar + breakdown */}
