@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useAdoptCacheOnce } from '@/lib/useHydrated'
 
@@ -80,14 +80,19 @@ export function useFundsData(): FundsData {
     setLoading(false)
   })
 
+  // Until the list has been read once there is nothing to keep on screen: a
+  // Retry goes back to the skeleton, not to an empty library.
+  const loadedOnce = useRef(false)
   const reload = useCallback(async () => {
     bustCache()
     setError(false)
+    if (!loadedOnce.current) setLoading(true)
     try {
       const res = await fetch('/api/funds')
       if (!res.ok) throw new Error()
       const { funds: data } = await res.json()
       setCache(data)
+      loadedOnce.current = true
       setFunds(data)
     } catch {
       setError(true)

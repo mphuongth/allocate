@@ -24,7 +24,7 @@ import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './g
 import { computeGoalCalculator, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
-import { fmtTxDate } from './transactionUtils'
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'

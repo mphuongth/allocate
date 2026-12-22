@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import React from 'react'
-import type { DashboardData, GoalData } from '@/features/dashboard/contracts'
+import type { DashboardData, DebtData, GoalData, LoanGivenData } from '@/features/dashboard/contracts'
+import viMessages from '@/messages/vi.json'
+import type { ReportTransactions } from '@/lib/reportTransactions'
 import { PortfolioReport } from '@/components/report/PortfolioReport'
 
 vi.mock('@react-pdf/renderer', () => ({
@@ -117,6 +119,20 @@ describe('PortfolioReport — brand and number format', () => {
   })
 })
 
+// The monthly plan and insurance are in the app but not in the file, so a reader
+// must not take the file for everything (#876).
+describe('PortfolioReport — scope', () => {
+  afterEach(cleanup)
+
+  it('pdf-scope-note', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
+    expect(screen.getByText('Báo cáo này chỉ gồm tài sản và nợ, không gồm bảo hiểm và kế hoạch tháng.')).toBeInTheDocument()
+    cleanup()
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'en' }))
+    expect(screen.getByText('This report covers assets and debts only. It does not include insurance or the monthly plan.')).toBeInTheDocument()
+  })
+})
+
 // A reader who adds the allocation rows up has to land on the current value
 // printed above them (#837). ETFs are funds, so they are in the fund row.
 describe('PortfolioReport — asset allocation', () => {
@@ -173,8 +189,8 @@ describe('PortfolioReport — asset allocation', () => {
         expect(rows.reduce((s, r) => s + digits(r[2]), 0), label).toBe(digits(currentValue))
         expect(rows.reduce((s, r) => s + digits(r[1]), 0), label).toBe(1000)
         expect(rows.map((r) => r[0]), label).toEqual([
-          ...(v.fund || v.etf ? ['Quỹ đầu tư'] : []),
-          ...(v.bank ? ['Tiền gửi ngân hàng'] : []),
+          ...(v.fund || v.etf ? ['Quỹ'] : []),
+          ...(v.bank ? ['Ngân hàng'] : []),
           ...(v.gold ? ['Vàng'] : []),
           ...(v.stock ? ['Cổ phiếu'] : []),
           ...(v.lent ? ['Đang cho vay'] : []),
@@ -184,7 +200,7 @@ describe('PortfolioReport — asset allocation', () => {
 
     const en = allocationLines(dataFor({ fund: 3_000_000, etf: 0, bank: 0, gold: 0, stock: 0, lent: 1_000_000, owed: 0 }), 'en')
     expect(en.lines).toEqual([
-      ['Mutual Funds', '75.0%', '₫ 3.000.000'],
+      ['Fund', '75.0%', '₫ 3.000.000'],
       ['Lent out', '25.0%', '₫ 1.000.000'],
       ['Total', '100.0%', '₫ 4.000.000'],
     ])
@@ -263,7 +279,8 @@ describe('PortfolioReport — unallocated holdings', () => {
     }
     render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
 
-    expect(screen.getByText('Tiền gửi')).toBeInTheDocument()
+    // Once in the asset allocation, once as the deposit's name.
+    expect(screen.getAllByText('Ngân hàng')).toHaveLength(2)
   })
 
   it('omits the section entirely when nothing is unallocated', () => {
@@ -280,7 +297,7 @@ describe('PortfolioReport — unallocated holdings', () => {
     render(React.createElement(PortfolioReport, { data, locale: 'en' }))
 
     expect(screen.getByText('Unallocated Investments')).toBeInTheDocument()
-    expect(screen.getByText('Bank deposit')).toBeInTheDocument()
+    expect(screen.getAllByText('Bank')).toHaveLength(2)
     expect(screen.getAllByText('Total')).toHaveLength(2)
   })
 })
@@ -326,6 +343,53 @@ describe('PortfolioReport — what each goal holds', () => {
     expect(screen.getByText('Sổ VCB 6 th.')).toBeInTheDocument()
     expect(screen.getByText('₫ 51.000.000')).toBeInTheDocument()
     expect(screen.getByText('+₫ 1.000.000 (+2,00%)')).toBeInTheDocument()
+  })
+
+  it('pdf-holding-details', () => {
+    // A book is rolled up into one line, at its amount-weighted rate.
+    const book = [
+      { ...goalDeposit, transactionId: 'b1', depositGroupId: 'b1', notes: 'Sổ tích lũy', amount: 10_000_000, interestRate: 5, expiryDate: '2027-02-01' },
+      { ...goalDeposit, transactionId: 'b2', depositGroupId: 'b1', amount: 30_000_000, interestRate: 6, expiryDate: '2027-02-01' },
+    ]
+    const goal: GoalData = { ...mockGoal, targetDate: '2028-06', funds: [goalFund], nonFunds: [goalDeposit, ...book] }
+    const data: DashboardData = {
+      ...mockData,
+      goals: [goal],
+      byType: { bank: 100_000_000, gold: 5_000_000, stock: 5_000_000 },
+      unallocated: {
+        totalValue: 0,
+        funds: [{ ...goalFund, fundId: 'f2', fundName: 'VESAF', quantity: 12.5, currentNAV: 31_250.42, goalId: null }],
+        nonFunds: [
+          { ...goalDeposit, transactionId: 'd2', notes: null, interestRate: 4.75, expiryDate: '2027-03-31' },
+          { ...goalDeposit, transactionId: 's1', type: 'stock', notes: null, interestRate: null, expiryDate: null },
+        ],
+      },
+    }
+    render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
+
+    // In a goal…
+    expect(screen.getByText('1.000 CCQ · NAV ₫ 30.000,00')).toBeInTheDocument()
+    expect(screen.getByText('Lãi suất 6%/năm · Đáo hạn 01/04/2027')).toBeInTheDocument()
+    expect(screen.getByText('Lãi suất 5,75%/năm · Đáo hạn 01/02/2027')).toBeInTheDocument()
+    expect(screen.getByText('Hạn')).toBeInTheDocument()
+    expect(screen.getByText('06/2028')).toBeInTheDocument()
+    // …and outside one.
+    expect(screen.getByText('12,5 CCQ · NAV ₫ 31.250,42')).toBeInTheDocument()
+    expect(screen.getByText('Lãi suất 4,75%/năm · Đáo hạn 31/03/2027')).toBeInTheDocument()
+
+    // The app's own names, in the allocation and for a holding with no note.
+    const tx = viMessages.transactions
+    expect(screen.getByText(tx.assetFund)).toBeInTheDocument()
+    expect(screen.getAllByText(tx.assetBank)).toHaveLength(2)
+    expect(screen.getByText(tx.assetGold)).toBeInTheDocument()
+    expect(screen.getAllByText(tx.assetStock)).toHaveLength(2)
+    expect(document.body).not.toHaveTextContent('Tiền gửi')
+    cleanup()
+
+    render(React.createElement(PortfolioReport, { data, locale: 'en' }))
+    expect(screen.getByText('1.000 units · NAV ₫ 30.000,00')).toBeInTheDocument()
+    expect(screen.getByText('Interest 4.75%/year · Matures 31/03/2027')).toBeInTheDocument()
+    expect(screen.getAllByText('Bank')).toHaveLength(2)
   })
 
   it('names the recurring savings the plan credited, so the lines add up to the goal value', () => {
@@ -401,6 +465,101 @@ describe('PortfolioReport — liabilities', () => {
   it('leaves them out for a user who owes nothing', () => {
     render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
     expect(screen.queryByText('Nợ')).not.toBeInTheDocument()
+  })
+})
+
+describe('PortfolioReport — debts and loans', () => {
+  afterEach(cleanup)
+  const debt: DebtData = {
+    debtId: 'd1', debtName: 'Vay mua xe', kind: 'loan', lender: null, principal: 300_000_000, interestMethod: 'reducing',
+    annualRatePct: 8, termMonths: 36, monthlyPayment: 9_000_000, firstDueDate: '2026-01-05',
+    outstanding: 210_000_000, unpaidInterest: 0, principalPaid: 90_000_000, interestPaid: 18_000_000, paidCount: 10,
+    nextDueDate: '2027-01-05', daysUntilDue: 14, status: 'on_track', progressPct: 30, payments: [],
+  }
+  const paidOff: DebtData = {
+    ...debt, debtId: 'd2', debtName: 'Mua điện thoại', kind: 'installment', termMonths: 12,
+    outstanding: 0, principalPaid: 24_000_000, interestPaid: 0, status: 'paid_off',
+  }
+  const loan: LoanGivenData = {
+    loanId: 'l1', borrowerName: 'Nam', note: null, principal: 50_000_000, annualRatePct: 8, termMonths: 6,
+    totalDue: 52_000_000, lentDate: '2026-09-01', dueDate: '2027-03-01', received: 26_000_000, remaining: 26_000_000,
+    principalRecovered: 25_000_000, interestReceived: 1_000_000, principalOutstanding: 25_000_000,
+    daysUntilDue: 69, status: 'on_track', progressPct: 50, receipts: [],
+  }
+  const data: DashboardData = {
+    ...mockData,
+    netWorth: { ...baseNetWorth, totalLiabilities: 210_000_000, netWorth: 290_000_000, totalLent: 25_000_000 },
+    debts: [debt, paidOff], loansGiven: [loan],
+  }
+  const textAfter = (title: string, count: number) => {
+    const texts = [...document.body.querySelectorAll('span')].map((s) => s.textContent)
+    const at = texts.indexOf(title) + 1
+    return texts.slice(at, at + count)
+  }
+
+  it('pdf-debts-and-loans-table', () => {
+    render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
+    expect(textAfter('Khoản nợ', 16)).toEqual([
+      'Tên', 'Kỳ hạn', 'Đã trả', 'Còn nợ',
+      'Vay mua xe', '36 tháng', '₫ 108.000.000', '₫ 210.000.000',
+      'Mua điện thoại', '12 tháng', '₫ 24.000.000', '₫ 0',
+      // The total is the debt taken off net worth in the overview.
+      'Tổng cộng', '', '₫ 132.000.000', '₫ 210.000.000',
+    ])
+    expect(textAfter('Cho vay', 8)).toEqual([
+      'Tên', 'Kỳ hạn', 'Đã nhận', 'Còn phải thu',
+      'Nam', '6 tháng', '₫ 26.000.000', '₫ 26.000.000',
+    ])
+    // The overview counts principal only, so the difference is explained.
+    expect(screen.getByText(/gồm cả lãi/)).toBeInTheDocument()
+    cleanup()
+
+    render(React.createElement(PortfolioReport, { data, locale: 'en' }))
+    expect(textAfter('Debts', 8)).toEqual([
+      'Name', 'Term', 'Paid', 'Owed', 'Vay mua xe', '36 months', '₫ 108.000.000', '₫ 210.000.000',
+    ])
+    expect(textAfter('Money lent', 4)).toEqual(['Name', 'Term', 'Received', 'Still to receive'])
+    cleanup()
+
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
+    expect(screen.queryByText('Kỳ hạn')).not.toBeInTheDocument()
+  })
+})
+
+describe('PortfolioReport — transactions', () => {
+  afterEach(cleanup)
+  const rows: ReportTransactions['rows'] = [
+    { id: '1', date: '2026-12-20', kind: 'investment', assetType: 'fund', name: 'VESAF', amount: 5_000_000 },
+    { id: '2', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', name: 'Sổ ACB', amount: 2_000_000 },
+    { id: '3', date: '2026-11-30', kind: 'held', assetType: 'bank', name: null, amount: 3_000_000 },
+    { id: '4', date: '2026-11-01', kind: 'withdrawal', assetType: null, name: null, amount: 1_000_000 },
+  ]
+  const texts = () => [...document.body.querySelectorAll('span')].map((s) => s.textContent)
+
+  it('pdf-transaction-history', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi', transactions: { rows, total: 4 } }))
+    const at = texts().indexOf('Lịch sử giao dịch') + 1
+    expect(texts().slice(at, at + 20)).toEqual([
+      'Ngày', 'Loại', 'Tên khoản', 'Số tiền',
+      '20/12/2026', 'Đầu tư · Quỹ', 'VESAF', '+₫ 5.000.000',
+      '01/12/2026', 'Rút tiền · Ngân hàng', 'Sổ ACB', '−₫ 2.000.000',
+      '30/11/2026', 'Chờ gộp · Ngân hàng', 'Ngân hàng', '₫ 3.000.000',
+      '01/11/2026', 'Rút tiền', '—', '−₫ 1.000.000',
+    ])
+    expect(screen.queryByText(/gần nhất/)).not.toBeInTheDocument()
+  })
+
+  it('says so when only the newest transactions are printed', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi', transactions: { rows, total: 1234 } }))
+    expect(screen.getByText('Chỉ in 4 giao dịch gần nhất trong tổng số 1.234. Xem đầy đủ trong app.')).toBeInTheDocument()
+    cleanup()
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'en', transactions: { rows, total: 1234 } }))
+    expect(screen.getByText('Only the latest 4 of 1,234 transactions are printed. See them all in the app.')).toBeInTheDocument()
+  })
+
+  it('leaves the section out when there are none', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi', transactions: { rows: [], total: 0 } }))
+    expect(screen.queryByText('Lịch sử giao dịch')).not.toBeInTheDocument()
   })
 })
 

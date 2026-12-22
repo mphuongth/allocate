@@ -25,7 +25,7 @@ function MenuBtn({ icon, label, onClick, danger, noBorder }: {
 }
 
 export function DPlanRow({ primary, secondary, amount, relationship, defaultAmount, muted, last, isVI, readOnly, onSkip, onRestore, onOverride }: {
-  primary: string; secondary?: string | null; amount: number; relationship?: string; defaultAmount?: number; muted?: boolean
+  primary: string; secondary?: React.ReactNode; amount: number; relationship?: string; defaultAmount?: number; muted?: boolean
   last?: boolean; isVI: boolean
   // No skip/override menu: a line edited somewhere else (a debt's installment).
   // The cell stays so the amount column lines up with its neighbours.

@@ -1,5 +1,6 @@
 import type { GoalData, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { fundHolding, nonFundHolding, pct, type UnallocatedHolding } from '@/lib/unallocatedSummary'
+import { blendedRate } from '@/lib/accumulating'
 import { progressCredit } from '@/lib/withdrawalProgress'
 
 export interface GoalHoldingsSummary {
@@ -43,6 +44,13 @@ function nonFundLines(nonFunds: NonFundUnallocatedItem[], isVi: boolean): Unallo
       currentValue,
       profitLoss,
       profitLossPercentage: pct(profitLoss, totalInvested),
+      // The rate goal detail shows for a book: its tranches', weighted by amount.
+      deposit: {
+        interestRate: tranches.some((t) => t.interestRate != null)
+          ? blendedRate(tranches.map((t) => ({ amount: t.amount, rate: t.interestRate })))
+          : null,
+        expiryDate: anchor.expiryDate,
+      },
     }
   })
 }

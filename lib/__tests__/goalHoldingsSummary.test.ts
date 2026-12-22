@@ -158,6 +158,6 @@ describe('goalHoldingsSummary', () => {
       heldForMerge: [{ transactionId: 'h1', amount: 5_000_000, anchorInvId: null, name: null }],
     }), false)
 
-    expect(s.items.map((i) => i.name)).toEqual(['Bank deposit', 'Held deposit · Held for merge'])
+    expect(s.items.map((i) => i.name)).toEqual(['Bank', 'Held deposit · Held for merge'])
   })
 })

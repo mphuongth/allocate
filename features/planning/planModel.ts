@@ -12,6 +12,7 @@
 // the markup that shows it.
 
 import type { GoalItem, GoalRow } from '@/lib/planning'
+import { fmtCompact } from '@/lib/formatters'
 import { insuranceNextDueDate } from '@/lib/finance'
 import type { FixedExpense, InsuranceMember } from './contracts'
 
@@ -193,4 +194,20 @@ export function planRemaining(salaryVnd: number, allocatedVnd: number, challenge
 export function savedPercent(saved: { goals: number; insurance: number; challenge: number }, salaryVnd: number): number | null {
   if (salaryVnd <= 0) return null
   return Math.round(((saved.goals + saved.insurance + saved.challenge) / salaryVnd) * 100)
+}
+
+/**
+ * What the saved share counts, in words, beside the figure itself. Insurance
+ * raising "% saved" is a choice of this app, not something a reader can guess
+ * (#844), so the parts are named with their amounts.
+ */
+export function savedPercentNote(saved: { goals: number; insurance: number; challenge: number }, isVI: boolean): string {
+  const parts = [
+    { l: isVI ? 'mục tiêu' : 'goals', v: saved.goals },
+    { l: isVI ? 'bảo hiểm' : 'insurance', v: saved.insurance },
+    { l: isVI ? 'thử thách tiết kiệm' : 'savings challenge', v: saved.challenge },
+  ]
+  const counted = parts.filter((p) => p.v > 0)
+  const list = (counted.length ? counted.map((p) => `${p.l} ${fmtCompact(p.v)}`) : parts.map((p) => p.l)).join(' + ')
+  return isVI ? `Tỷ lệ tiết kiệm = (${list}) ÷ thu nhập` : `Savings rate = (${list}) ÷ income`
 }

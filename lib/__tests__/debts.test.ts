@@ -497,6 +497,20 @@ describe('debtInstallmentsForMonth', () => {
     ])
   })
 
+  it('marks the month paid once its installment is recorded, as the dashboard counts them', () => {
+    const pays = (...dates: string[]) => dates.map((d, i) => ({ payment_id: `p${i}`, paid_date: d, amount_vnd: 2_000_000 }))
+    const paid = (over: Partial<DebtRow>, ym: string) => !!debtInstallmentsForMonth([row(over)], ym)[0].paid
+    expect(paid({}, '2027-01')).toBe(false)
+    // Paid a week early, in December: that is January's installment.
+    expect(paid({ debt_payments: pays('2026-12-29') }, '2027-01')).toBe(true)
+    expect(paid({ debt_payments: pays('2027-01-04') }, '2027-02')).toBe(false)
+    // January never recorded: a payment in February settles January first.
+    expect(paid({ debt_payments: pays('2027-02-05') }, '2027-01')).toBe(true)
+    expect(paid({ debt_payments: pays('2027-02-05') }, '2027-02')).toBe(false)
+    // One payment that clears the debt settles the month it was made in.
+    expect(paid({ debt_payments: [{ payment_id: 'p', paid_date: '2027-03-20', amount_vnd: 24_000_000 }] }, '2027-03')).toBe(true)
+  })
+
   it('returns nothing for no debts', () => {
     expect(debtInstallmentsForMonth([], '2027-01')).toEqual([])
   })
