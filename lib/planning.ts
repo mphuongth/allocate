@@ -18,6 +18,9 @@ const UNALLOCATED = '__unallocated__'
 export interface MonthFulfillment {
   amount: number
   countedAsDeposit: boolean
+  // The deposit that settled the month, when the fulfillment names one. If it is
+  // among the plan's own deposits its money is counted there, not again here.
+  depositTxId?: string | null
 }
 
 // Fulfillment `source` values whose path also logs a plan-scoped deposit — used
@@ -315,11 +318,17 @@ export function buildByGoal(
   // recurring saving that happens to share its amount — matched by the live
   // id, or, after a renewal, by the first cycle that now carries the month.
   const parkedIds = new Set(investments.flatMap((inv) => (inv.parked ? [inv.parked.transactionId] : [])))
+  // Likewise a deposit a fulfillment names: it settled that saving, even if the
+  // saving's amount or goal was edited since (#899).
+  const settlingIds = new Set([...(fulfillments?.values() ?? [])].flatMap((f) => f.depositTxId ?? []))
+  const settledHere = new Set<string>()
   for (const sav of directSavings) {
     const row = ensure(sav.goal_id, sav.savings_goals?.goal_name)
     row.contributed += sav.amount_vnd
-    if ((sav.transaction_id && parkedIds.has(sav.transaction_id))
-      || (sav.renewed_from_transaction_id && parkedIds.has(sav.renewed_from_transaction_id))) continue
+    const ids = [sav.transaction_id, sav.renewed_from_transaction_id].filter((id): id is string => !!id)
+    const settling = ids.find((id) => settlingIds.has(id))
+    if (settling) settledHere.add(settling)
+    if (settling || ids.some((id) => parkedIds.has(id))) continue
     const key = sav.goal_id ?? UNALLOCATED
     const pool = depositPool.get(key)
     if (pool) pool.push(sav.amount_vnd)
@@ -342,7 +351,8 @@ export function buildByGoal(
       const fulfilled = fulfillments?.get(r.id)
       if (fulfilled) {
         recorded = true
-        if (!fulfilled.countedAsDeposit) row.contributed += fulfilled.amount
+        const counted = fulfilled.countedAsDeposit || (!!fulfilled.depositTxId && settledHere.has(fulfilled.depositTxId))
+        if (!counted) row.contributed += fulfilled.amount
       } else {
         const pool = depositPool.get(r.goalId ?? UNALLOCATED)
         const i = pool ? pool.indexOf(r.amount) : -1
