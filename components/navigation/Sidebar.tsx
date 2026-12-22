@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Calendar, TrendingUp, Settings } from 'lucide-react'
+import { ArrowLeftRight, Calendar, TrendingUp, Settings } from 'lucide-react'
 import { useNavigation } from './NavigationContext'
 import { useMaturingDepositsCount } from './useMaturingDepositsCount'
 import { useTranslations } from 'next-intl'
@@ -60,7 +60,7 @@ interface SidebarProps {
 
 export default function Sidebar({ email, initials, onNavClick, hideLogo = false }: SidebarProps) {
   const pathname = usePathname()
-  const { sidebarCollapsed, setSidebarCollapsed, userName } = useNavigation()
+  const { sidebarCollapsed, setSidebarCollapsed, userName, transactionsOpen, openTransactions } = useNavigation()
   const t = useTranslations('nav')
   const maturingCount = useMaturingDepositsCount()
 
@@ -79,6 +79,51 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
   ]
 
   const w = sidebarCollapsed ? 64 : 220
+
+  // One look for every row of the menu, whether it is a page or opens a dialog.
+  const itemStyle = (active: boolean): React.CSSProperties => ({
+    display: 'flex', alignItems: 'center',
+    gap: 10,
+    padding: sidebarCollapsed ? '11px 0' : '10px 12px',
+    justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+    borderRadius: sidebarCollapsed ? 0 : 8,
+    background: active ? 'var(--c-navy-tint)' : 'transparent',
+    color: active ? 'var(--c-navy)' : 'var(--c-muted)',
+    textDecoration: 'none',
+    fontSize: 13, fontWeight: active ? 600 : 400,
+    transition: 'background 120ms, color 120ms',
+    whiteSpace: 'nowrap',
+    position: 'relative',
+  })
+  const itemHover = (active: boolean) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
+      if (active) return
+      e.currentTarget.style.background = 'var(--c-card-2)'
+      e.currentTarget.style.color = 'var(--c-ink)'
+    },
+    onMouseLeave: (e: React.MouseEvent<HTMLElement>) => {
+      if (active) return
+      e.currentTarget.style.background = 'transparent'
+      e.currentTarget.style.color = 'var(--c-muted)'
+    },
+  })
+  const transactionsItem = (
+    <button
+      key="transactions"
+      type="button"
+      data-testid="nav-transactions"
+      aria-haspopup="dialog"
+      aria-expanded={transactionsOpen}
+      onClick={() => { onNavClick?.(); openTransactions('desktop') }}
+      title={sidebarCollapsed ? t('transactions') : undefined}
+      aria-label={sidebarCollapsed ? t('transactions') : undefined}
+      style={{ ...itemStyle(false), border: 'none', cursor: 'pointer', fontFamily: 'inherit', width: '100%' }}
+      {...itemHover(false)}
+    >
+      <ArrowLeftRight size={18} strokeWidth={1.6} />
+      {!sidebarCollapsed && <span>{t('transactions')}</span>}
+    </button>
+  )
 
   return (
     <aside data-testid="desktop-sidebar" style={{
@@ -118,42 +163,18 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
         padding: sidebarCollapsed ? '12px 0' : '12px 8px',
         display: 'flex', flexDirection: 'column', gap: 2,
       }}>
-        {NAV_ITEMS.map(({ label, href, renderIcon }) => {
+        {NAV_ITEMS.flatMap(({ label, href, renderIcon }) => {
           const active = pathname === href
           const badge = href === '/dashboard' && maturingCount > 0 ? maturingCount : 0
-          return (
+          const link = (
             <Link
               key={href}
               href={href}
               onClick={onNavClick}
               aria-current={active ? 'page' : undefined}
               title={sidebarCollapsed ? label : undefined}
-              style={{
-                display: 'flex', alignItems: 'center',
-                gap: 10,
-                padding: sidebarCollapsed ? '11px 0' : '10px 12px',
-                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
-                borderRadius: sidebarCollapsed ? 0 : 8,
-                background: active ? 'var(--c-navy-tint)' : 'transparent',
-                color: active ? 'var(--c-navy)' : 'var(--c-muted)',
-                textDecoration: 'none',
-                fontSize: 13, fontWeight: active ? 600 : 400,
-                transition: 'background 120ms, color 120ms',
-                whiteSpace: 'nowrap',
-                position: 'relative',
-              }}
-              onMouseEnter={(e) => {
-                if (active) return
-                const el = e.currentTarget as HTMLElement
-                el.style.background = 'var(--c-card-2)'
-                el.style.color = 'var(--c-ink)'
-              }}
-              onMouseLeave={(e) => {
-                if (active) return
-                const el = e.currentTarget as HTMLElement
-                el.style.background = 'transparent'
-                el.style.color = 'var(--c-muted)'
-              }}
+              style={itemStyle(active)}
+              {...itemHover(active)}
             >
               {active && (
                 <span style={{
@@ -184,6 +205,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
               )}
             </Link>
           )
+          return href === '/dashboard' ? [link, transactionsItem] : [link]
         })}
       </nav>
 

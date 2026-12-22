@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
 import { Plus, Download, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
-import { fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import { parseExcelPaste, type ParsedRow } from '@/lib/parseExcelPaste'
 import AddTransactionSheet from './AddTransactionSheet'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txKind, txPrimaryName, fmtTxDate } from './transactionUtils'
@@ -137,9 +137,12 @@ interface Props {
   locale: string
   onClose: () => void
   onChanged?: () => void
+  /** One transaction shown on its own, with its edit and delete, without the list (#862). */
+  detail?: LedgerTransaction | null
+  onDetailClose?: () => void
 }
 
-export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged }: Props) {
+export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, detail = null, onDetailClose }: Props) {
   const t = useTranslations('transactions')
   const tc = useTranslations('common')
   const td = useTranslations('deleteTransaction')
@@ -273,6 +276,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }, [])
 
   const fetchTransactions = useCallback(async () => {
+    if (!open) return
     setLoading(true)
     const params = new URLSearchParams({ page: String(page) })
     if (filters.asset_type) params.set('asset_type', filters.asset_type)
@@ -286,23 +290,24 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setTransactions(data.transactions ?? [])
     setTotal(data.total ?? 0)
     setLoading(false)
-  }, [page, filters])
+  }, [open, page, filters])
 
   // Load only while open — avoids fetching for every dashboard render.
   // Both fetchers set their loading flag before awaiting. Opening the ledger is
   // the trigger for the request, and the result can't be derived from anything
   // already rendered, so an effect is the right home even though the rule can't
   // tell this from a state sync.
-  useEffect(() => { if (open) { fetchGoals(); fetchFunds() } }, [open, fetchGoals, fetchFunds])
-  useEffect(() => { if (open) fetchTransactions() }, [open, fetchTransactions])
+  const active = open || detail != null
+  useEffect(() => { if (active) { fetchGoals(); fetchFunds() } }, [active, fetchGoals, fetchFunds])
+  useEffect(() => { fetchTransactions() }, [fetchTransactions])
 
   // Lock background scroll while the ledger is open. Re-assert when a nested
   // sheet (add/import/edit) closes, since those clear body.overflow on unmount.
   useEffect(() => {
-    if (!open) return
+    if (!active) return
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = '' }
-  }, [open, showAdd, editExisting, showImport, formMode, wdTx])
+  }, [active, showAdd, editExisting, showImport, formMode, wdTx])
 
   function setSelectFilter(key: 'asset_type' | 'goal_id', value: string) {
     setFilters((prev) => ({ ...prev, [key]: value }))
@@ -389,6 +394,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   function notifyChanged() {
     clearOverviewCache()
+    // What the detail shows is the row as it was.
+    onDetailClose?.()
     onChanged?.()
   }
 
@@ -535,20 +542,43 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     )
   }
 
+  // A plain withdrawal gets the narrow received-amount form (#705). A held
+  // settlement and a consumed one do not: their cash is a claim on a merge
+  // pool that other rows are already measured against.
+  const editorOf = (tx: LedgerTransaction) => (
+    txKind(tx) === 'withdrawal' ? () => openWithdrawEdit(tx)
+      : isWithdrawal(tx) ? null
+      : tx.asset_type === 'stock' ? () => openEdit(tx)
+      : () => setEditExisting(tx)
+  )
+
   const rowActions = (tx: LedgerTransaction) => (
     <span style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}>
       {!isWithdrawal(tx) && (
-        <button onClick={() => (tx.asset_type === 'stock' ? openEdit(tx) : setEditExisting(tx))} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
+        <button onClick={() => editorOf(tx)?.()} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
       )}
-      {/* A plain withdrawal gets the narrow received-amount form (#705). A held
-          settlement and a consumed one do not: their cash is a claim on a merge
-          pool that other rows are already measured against. */}
       {txKind(tx) === 'withdrawal' && (
         <button data-testid="tx-ledger-withdraw-edit" onClick={() => openWithdrawEdit(tx)} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
       )}
       <button data-testid="tx-ledger-delete" onClick={() => askDelete(tx)} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('delete')}><Trash size={14} color="var(--c-neg)" /></button>
     </span>
   )
+
+  // Only what this row has: a deposit has no units, a fund has no maturity.
+  const detailRows = (tx: LedgerTransaction): [string, string][] => {
+    const units = isWithdrawal(tx) ? tx.units_withdrawn : tx.units
+    const rows: [string, string | false][] = [
+      [t('colDate'), fmtTxDate(tx.investment_date, locale)],
+      [t('colGoal'), tx.savings_goals?.goal_name ?? t('noGoal')],
+      [tx.asset_type === 'fund' ? t('navAtBuy') : t('unitPrice'), tx.unit_price != null && fmtNav(tx.unit_price)],
+      [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && fmtUnits(units)],
+      [t('colInterest'), tx.interest_rate != null && `${tx.interest_rate.toLocaleString('vi-VN')}%`],
+      [t('colExpiry'), !!tx.expiry_date && fmtTxDate(tx.expiry_date, locale)],
+      // For most rows the note is the name already shown on top.
+      [t('colNotes'), tx.notes?.trim() !== txPrimaryName(tx, '') && (tx.notes?.trim() || false)],
+    ]
+    return rows.filter((r): r is [string, string] => !!r[1])
+  }
 
   return (
     <>
@@ -727,6 +757,33 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             </>
           )}
         </div>
+      </Shell>
+
+      {/* One transaction on its own, opened from Recent activity. */}
+      <Shell open={!!detail} onClose={() => onDetailClose?.()} title={t('detailTitle')} desktop={desktop} width={420} testId="tx-detail">
+        {detail && (
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
+              <TxBadge tx={detail} />
+              <div style={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{txPrimaryName(detail, assetLabelOf(detail.asset_type))}</div>
+              <div className="tabular" style={{ fontSize: 22, fontWeight: 700 }}>{fmt(detail.amount_vnd)}</div>
+            </div>
+            <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '8px 16px', fontSize: 13 }}>
+              {detailRows(detail).map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+                  <dd className="tabular" style={{ margin: 0, textAlign: 'right', fontWeight: 500, overflowWrap: 'anywhere' }}>{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => askDelete(detail)} className="cn-btn" style={{ flex: 1, justifyContent: 'center', color: 'var(--c-neg)' }}><Trash size={14} />{tc('delete')}</button>
+              {editorOf(detail) && (
+                <button type="button" onClick={() => editorOf(detail)?.()} className="cn-btn primary" style={{ flex: 1, justifyContent: 'center' }}><Edit2 size={14} />{tc('edit')}</button>
+              )}
+            </div>
+          </div>
+        )}
       </Shell>
 
       {/* Add / edit */}
