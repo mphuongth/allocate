@@ -1069,3 +1069,13 @@ describe('GoalDetailSheet — a deadline that has passed (#825)', () => {
     expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
   })
 })
+
+describe('GoalDetailSheet — a return that rounds to zero (#833)', () => {
+  it('zero-percent-has-no-sign: reads 0.00% in a neutral colour', () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    render(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, funds: [], profitLoss: -90, profitLossPercentage: -0.001 }} />)
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

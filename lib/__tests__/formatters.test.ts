@@ -69,8 +69,14 @@ describe('fmtPct', () => {
   it('does not prefix negative values', () => {
     expect(fmtPct(-3.75)).toBe('-3.75%')
   })
-  it('prefixes zero with +', () => {
-    expect(fmtPct(0)).toBe('+0.00%')
+  it('zero-percent-has-no-sign', () => {
+    expect(fmtPct(0)).toBe('0.00%')
+    expect(fmtPct(-0.001)).toBe('0.00%')
+    expect(fmtPct(0.001)).toBe('0.00%')
+    // The smallest figures that still print as something keep their sign.
+    expect(fmtPct(-0.01)).toBe('-0.01%')
+    expect(fmtPct(1.5)).toBe('+1.50%')
+    expect(fmtPct(-1.5)).toBe('-1.50%')
   })
   it('always shows 2 decimal places', () => {
     expect(fmtPct(1)).toBe('+1.00%')

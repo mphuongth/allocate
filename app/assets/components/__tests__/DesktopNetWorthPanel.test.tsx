@@ -179,3 +179,11 @@ describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => 
     expect(screen.getByTestId('allocation-value-bank')).toHaveTextContent('₫ 487.600.789')
   })
 })
+
+describe('DesktopNetWorthPanel — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral chip', () => {
+    const flat = { netWorth: { ...data.netWorth, overallProfitLoss: -90, overallProfitLossPercentage: -0.001 } } as unknown as DashboardData
+    renderPanel({ data: flat })
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

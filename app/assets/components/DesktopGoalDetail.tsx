@@ -5,6 +5,7 @@ import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownR
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
@@ -270,7 +271,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             {[
               { l: isVi ? 'Đã đầu tư' : 'Invested', v: fmtCompact(goal.totalInvested), c: 'var(--c-ink)' },
               { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
-              { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
+              { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
                 <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
@@ -423,7 +424,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
                     {inv.gainPct != null && (
-                      <div style={{ fontSize: 10, color: inv.gainPct >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontSize: 10, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                         {fmtPct(inv.gainPct)}
                       </div>
                     )}
@@ -787,8 +788,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
               {inv.gainPct != null && (
                 <span style={{
                   fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 999,
-                  background: inv.gainPct >= 0 ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-                  color: inv.gainPct >= 0 ? 'var(--c-pos)' : 'var(--c-neg)',
+                  ...gainTone(inv.gainPct),
                 }}>
                   {fmtPct(inv.gainPct)}
                 </span>

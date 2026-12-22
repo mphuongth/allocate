@@ -829,3 +829,13 @@ describe('DesktopGoalDetail — what deleting a goal does to its assets (#828)',
     localeRef.current = 'en'
   })
 })
+
+describe('DesktopGoalDetail — a return that rounds to zero (#833)', () => {
+  it('zero-percent-has-no-sign: reads 0.00% in a neutral colour', () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    render(<DesktopGoalDetail {...baseProps} goal={{ ...mockGoal, funds: [], profitLoss: -90, profitLossPercentage: -0.001 }} />)
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

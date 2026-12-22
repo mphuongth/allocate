@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { ChevronLeft, ArrowUpRight, ArrowDownRight, Plus } from 'lucide-react'
 import { useLocale } from 'next-intl'
 import { fmtCompact, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useDialogMount } from '@/components/ui/useDialogMount'
@@ -125,8 +126,7 @@ export default function TransactionHistorySheet({
             <span style={{
               display: 'inline-flex', alignItems: 'center', gap: 3,
               padding: '2px 7px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-              background: isPositive ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-              color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)',
+              ...gainTone(profitLossPercentage),
               fontVariantNumeric: 'tabular-nums',
             }}>
               {isPositive

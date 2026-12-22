@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { useLocale } from 'next-intl'
 import { ChevronRight, RefreshCw, Trash2, Edit2, Download, Calendar, ArrowDownRight, CheckCircle2, RotateCcw } from 'lucide-react'
 import { fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
@@ -457,7 +458,6 @@ export function InvestmentActionSheet({
 
   const typeColor = GD_COLORS[inv.type] ?? 'var(--c-muted)'
   const isBank = inv.type === 'bank'
-  const isPos = (inv.gainPct ?? 0) >= 0
   // A matured term deposit renews; a matured accumulating book collapses — both
   // open the same "Handle maturity" sheet (it branches internally).
   const needsMaturity = needsMaturityAction(inv, isVI) || needsBookMaturityAction(inv)
@@ -526,8 +526,7 @@ export function InvestmentActionSheet({
                 {inv.gainPct != null && (
                   <span style={{
                     fontSize: 10, padding: '1px 6px', borderRadius: 999, fontWeight: 600,
-                    background: isPos ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-                    color: isPos ? 'var(--c-pos)' : 'var(--c-neg)',
+                    ...gainTone(inv.gainPct),
                     fontVariantNumeric: 'tabular-nums',
                   }}>
                     {fmtPct(inv.gainPct)}

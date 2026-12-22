@@ -2,6 +2,7 @@
 
 import { ArrowDownToLine } from 'lucide-react'
 import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
@@ -107,8 +108,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           <span style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
             padding: '3px 7px', borderRadius: 999, fontSize: 11, fontWeight: 600,
-            background: isPos ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-            color: isPos ? 'var(--c-pos)' : 'var(--c-neg)',
+            ...gainTone(netWorth.overallProfitLossPercentage),
           }}>
             {fmtPct(netWorth.overallProfitLossPercentage)}
           </span>

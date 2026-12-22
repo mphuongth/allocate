@@ -135,3 +135,10 @@ describe('GoalCard — goal-deadline-in-past (#825)', () => {
     expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
   })
 })
+
+describe('GoalCard — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral colour', () => {
+    render(<GoalCard {...baseProps} profitLoss={-90} profitLossPercentage={-0.001} />)
+    expect(screen.getByText(/· 0\.00%/)).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

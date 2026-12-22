@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from 'next-intl'
 const TITLE_ID = 'goal-detail-title'
 import { toast } from 'sonner'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
 import TransactionHistorySheet, { type PurchaseHistoryRow } from './TransactionHistorySheet'
@@ -362,7 +363,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               {[
                 { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(goal.totalInvested), color: 'var(--c-ink)' },
                 { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
-                { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage), color: goal.profitLossPercentage >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
                   <p style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</p>
@@ -564,7 +565,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
                       {inv.gainPct != null && (
-                        <div style={{ fontSize: 11, color: inv.gainPct >= 0 ? 'var(--c-pos)' : 'var(--c-neg)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                           {fmtPct(inv.gainPct)}
                         </div>
                       )}

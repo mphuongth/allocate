@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import { fmt, fmtCompact, fmtGoldUnits, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
 import Sparkline from './Sparkline'
@@ -168,8 +169,7 @@ export default function NetWorthCard({
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: 4,
           fontSize: 11, fontWeight: 500, padding: '3px 8px', borderRadius: 999,
-          background: plPositive ? 'var(--c-pos-tint)' : 'var(--c-neg-tint)',
-          color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)',
+          ...gainTone(overallProfitLossPercentage),
         }}>
           {plPositive
             ? <TrendingUp size={12} strokeWidth={2.2} />

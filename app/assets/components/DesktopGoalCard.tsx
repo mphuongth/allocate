@@ -1,6 +1,7 @@
 'use client'
 
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
@@ -90,7 +91,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
           overview recomputes them to zero (#650). */}
       {!completion && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 11, color: 'var(--c-muted)' }}>
-          <span style={{ color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
+          <span style={{ color: gainTone(goal.profitLossPercentage).color, fontWeight: 500 }}>
             {isPos ? '+' : ''}{fmtCompact(goal.profitLoss)} · {fmtPct(goal.profitLossPercentage)}
           </span>
           {goal.transactionCount > 0 && (

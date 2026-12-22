@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { gainTone } from '@/lib/gainTone'
 import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
@@ -33,7 +34,6 @@ export default function GoalCard({
 }: Props) {
   const t = useTranslations('dashboard')
   const creditedWithdrawn = progressCredit(currentValue, progressValue)
-  const plPositive = profitLoss >= 0
   // A finished goal reads its snapshot: the holdings it is "worth" are gone, so
   // deriving the bar from them would show a completed goal at 0%.
   const completion = goalCompletion({ completedAt, completionValue, completionPercentage })
@@ -128,7 +128,7 @@ export default function GoalCard({
         marginTop: 10, fontSize: 11, color: 'var(--c-muted)',
       }}>
         <span style={{
-          color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)',
+          color: gainTone(profitLossPercentage).color,
           fontWeight: 500, fontVariantNumeric: 'tabular-nums',
         }}>
           {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss)} · {fmtPct(profitLossPercentage)}
