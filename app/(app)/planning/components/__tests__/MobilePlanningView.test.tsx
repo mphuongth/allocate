@@ -218,6 +218,14 @@ describe('MobilePlanningView — with plan', () => {
     expect(screen.getByRole('button', { name: 'Plan options' })).toBeInTheDocument()
   })
 
+  it('income-currency-no-wrap', () => {
+    render(<MobilePlanningView {...defaultProps} plan={{ ...basePlan, salary_vnd: 123_456_789 }} />)
+    // One element holds both the number and its ₫, and may not break between them.
+    const income = screen.getByText(/123[.,]?456[.,]?789/)
+    expect(income).toHaveTextContent('₫')
+    expect(income).toHaveStyle({ whiteSpace: 'nowrap' })
+  })
+
   it('gives the salary-card edit/menu buttons a ≥44px touch target', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
     expect(screen.getByLabelText('Edit income')).toHaveStyle({ minWidth: '44px', minHeight: '44px' })

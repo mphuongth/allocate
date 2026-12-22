@@ -120,11 +120,14 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
         <div style={{ fontSize: 11, color: 'var(--c-muted)', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 600 }}>
           {isVI ? 'Thu nhập tháng' : 'Monthly income'}
         </div>
-        <div style={{ fontSize: 20, fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+        {/* fmt() puts a breakable space after the ₫. */}
+        <div style={{ fontSize: 'clamp(16px, 5.3vw, 20px)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', marginTop: 2, whiteSpace: 'nowrap' }}>
           {fmt(amount)}
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 4 }}>
+      {/* The 44px targets are mostly padding: pulled into the card's own, they
+          leave a nine-digit income its line on a 375px phone. */}
+      <div style={{ display: 'flex', marginRight: -10 }}>
         <button
           onClick={onEdit}
           aria-label="Edit income"

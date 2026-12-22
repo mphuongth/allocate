@@ -83,7 +83,7 @@ export function MobilePlanningSkeleton({ income, isVI }: Props) {
             ? <div style={{ fontSize: 11, color: 'var(--c-muted)', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 600 }}>{isVI ? 'Thu nhập tháng' : 'Monthly income'}</div>
             : <Skeleton width={64} height={10} style={{ marginBottom: 8 }} />}
           {income != null
-            ? <div style={{ fontSize: 20, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmt(income)}</div>
+            ? <div style={{ fontSize: 'clamp(16px, 5.3vw, 20px)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmt(income)}</div>
             : <Skeleton width={120} height={22} />}
         </div>
         <Skeleton width={28} height={28} style={{ borderRadius: 8 }} />
