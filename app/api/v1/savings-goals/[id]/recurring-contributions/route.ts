@@ -77,7 +77,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     // pool from the same snapshot-excluded set — keep them consistent.
     supabase
       .from('investment_transactions')
-      .select('goal_id, amount_vnd, investment_date')
+      .select('transaction_id, goal_id, amount_vnd, investment_date')
       .eq('user_id', user.id)
       .eq('goal_id', goalId)
       .eq('asset_type', 'bank')
@@ -89,7 +89,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     // and the goal detail must agree or the goal shows the contribution twice.
     supabase
       .from('recurring_saving_fulfillments')
-      .select('recurring_saving_id, ym')
+      .select('recurring_saving_id, ym, amount_vnd, deposit_tx_id')
       .eq('user_id', user.id),
   ])
 
@@ -115,6 +115,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const loggedDeposits = (depositsRes.data ?? []).map((d) => ({
+    id: d.transaction_id,
     month: String(d.investment_date).slice(0, 7),
     goalId: d.goal_id,
     amount: d.amount_vnd,
