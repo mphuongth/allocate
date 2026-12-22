@@ -82,4 +82,18 @@ describe('theme colours', () => {
         .map(() => file))
     expect(whiteOnTextColour).toEqual([])
   })
+
+  it('muted-text-contrast: secondary text is readable in both themes', () => {
+    const muted = ['--c-muted', '--c-muted-2']
+    expect({ light: failures('light', muted), dark: failures('dark', muted) }).toEqual({ light: [], dark: [] })
+    // The "not chosen yet" badge puts it on the divider colour.
+    for (const { '--c-muted': text, '--c-line': line } of [tokens.light, tokens.dark]) {
+      expect(contrast(parse(text).rgb, parse(line).rgb)).toBeGreaterThanOrEqual(4.5)
+    }
+
+    // Fading a muted label further takes it back below the line.
+    const faded = ['app', 'components', 'features'].flatMap(sources).filter((file) =>
+      /color: 'var\(--c-muted(-2)?\)'[^\n]*<span style=\{\{ opacity: 0\./.test(readFileSync(path.join(root, file), 'utf8')))
+    expect(faded).toEqual([])
+  })
 })

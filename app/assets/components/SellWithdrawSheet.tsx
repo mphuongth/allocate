@@ -625,7 +625,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             {isBank && numAmount > 0 && !isOverMax && numReceived > 0 && (
               <div data-testid="sell-summary-strip" style={{ background: 'var(--c-card-2)', borderRadius: 12, overflow: 'hidden' }}>
                 <div data-testid="sell-bank-principal" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
-                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Tiền gốc' : 'Principal'}{bankPct < 0.999 && <span style={{ opacity: 0.7 }}> · {Math.round(bankPct * 100)}%</span>}</span>
+                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Tiền gốc' : 'Principal'}{bankPct < 0.999 && <span> · {Math.round(bankPct * 100)}%</span>}</span>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(bankPreview.principal, locale)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
@@ -700,12 +700,12 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             {numUnits > 0 && !isOverUnits && numSalePrice > 0 && (
               <div data-testid="sell-summary-strip" style={{ background: 'var(--c-card-2)', borderRadius: 12, overflow: 'hidden' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
-                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Tổng tiền nhận được' : 'Total received'}<span style={{ opacity: 0.7 }}> · {numUnits.toLocaleString('vi-VN')} chỉ × {fmtVND(numSalePrice, locale)}</span></span>
+                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Tổng tiền nhận được' : 'Total received'}<span> · {numUnits.toLocaleString('vi-VN')} chỉ × {fmtVND(numSalePrice, locale)}</span></span>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(goldProceeds, locale)}</span>
                 </div>
                 {goldCostSold != null && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
-                    <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Giá vốn' : 'Your cost'}{goldBuyUnit != null && <span style={{ opacity: 0.7 }}> · {numUnits.toLocaleString('vi-VN')} chỉ × {fmtVND(goldBuyUnit, locale)}</span>}</span>
+                    <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Giá vốn' : 'Your cost'}{goldBuyUnit != null && <span> · {numUnits.toLocaleString('vi-VN')} chỉ × {fmtVND(goldBuyUnit, locale)}</span>}</span>
                     <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(goldCostSold, locale)}</span>
                   </div>
                 )}
