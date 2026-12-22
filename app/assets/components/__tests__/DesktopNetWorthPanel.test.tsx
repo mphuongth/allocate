@@ -39,6 +39,14 @@ function renderPanel(over: Partial<React.ComponentProps<typeof DesktopNetWorthPa
   )
 }
 
+describe('DesktopNetWorthPanel — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral chip', () => {
+    const flat = { netWorth: { ...data.netWorth, overallProfitLoss: -90, overallProfitLossPercentage: -0.001 } } as unknown as DashboardData
+    renderPanel({ data: flat })
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})
+
 describe('DesktopNetWorthPanel', () => {
   it('renders the Net worth label', () => {
     renderPanel()
@@ -177,13 +185,5 @@ describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => 
     renderPanel({ data: exact, allocationTotals: { fundTotal: 409_700_456, bankTotal: 487_600_789, goldTotal: 0, stockTotal: 0 } as unknown as AllocationTotals })
     pair('409.7M ₫', '₫ 409.700.456')
     expect(screen.getByTestId('allocation-value-bank')).toHaveTextContent('₫ 487.600.789')
-  })
-})
-
-describe('DesktopNetWorthPanel — zero-percent-has-no-sign (#833)', () => {
-  it('shows a return that rounds to zero in a neutral chip', () => {
-    const flat = { netWorth: { ...data.netWorth, overallProfitLoss: -90, overallProfitLossPercentage: -0.001 } } as unknown as DashboardData
-    renderPanel({ data: flat })
-    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
   })
 })
