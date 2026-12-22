@@ -64,7 +64,9 @@ describe('insurance: only recorded money is saved money (#845)', () => {
   it('insurance-saved-only-when-recorded', async () => {
     await openDetail()
 
-    expect(await screen.findByText('Chưa có giao dịch')).toBeInTheDocument()
+    // The planned month waits to be confirmed; it is not money saved.
+    expect(await screen.findByText('Chưa xác nhận')).toBeInTheDocument()
+    expect(screen.queryByText('Đã ghi nhận')).not.toBeInTheDocument()
     expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy0\s?₫Tiến độ0\.0%/)
   })
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import DesktopInsuranceDetail from '../DesktopInsuranceDetail'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 
@@ -438,5 +438,68 @@ describe('DesktopInsuranceDetail — due date', () => {
   it('shows no due line when there is no date at all', () => {
     render(<DesktopInsuranceDetail ins={{ ...ins, nextPaymentDate: null, dueDate: null }} locale="vi" onClose={vi.fn()} />)
     expect(screen.queryByTestId('insurance-due-date')).not.toBeInTheDocument()
+  })
+})
+
+describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycles', () => {
+  const posted: unknown[] = []
+  let refuse = false
+  const answer = {
+    entries: [{ id: 's1', amount: 500_000, date: '2026-03-15' }],
+    past: [{ id: 'old1', amount: 900_000, date: '2025-11-02' }],
+    pending: [
+      { month: '2026-03', amount: 500_000, closed: false },
+      { month: '2026-02', amount: 1_000_000, closed: false },
+      { month: '2025-10', amount: 800_000, closed: true },
+    ],
+  }
+  beforeEach(() => {
+    posted.length = 0
+    refuse = false
+    toastErrorMock.mockClear()
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return { ok: true, json: async () => answer }
+      posted.push(JSON.parse(String(init.body)))
+      return { ok: !refuse, json: async () => ({}) }
+    }))
+  })
+
+  it('confirm-planned-month: shows it as unconfirmed, outside the total, and records it on one press', async () => {
+    const onChanged = vi.fn()
+    render(<DesktopInsuranceDetail ins={ins} locale="vi" onClose={vi.fn()} onChanged={onChanged} />)
+    const february = await screen.findByTestId('insurance-pending-2026-02')
+    expect(february).toHaveTextContent('Tháng 2/2026')
+    expect(february).toHaveTextContent('Chưa xác nhận')
+    expect(screen.getByTestId('insurance-history-total')).toHaveTextContent(/500\.000\s?₫/)
+
+    fireEvent.click(within(february).getByRole('button', { name: 'Xác nhận Tháng 2/2026' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(posted).toEqual([{ insurance_member_id: 'ins-1', amount_saved_vnd: 1_000_000, saved_date: '2026-02-01' }])
+  })
+
+  it('confirms every open month at once, not the closed ones', async () => {
+    render(<DesktopInsuranceDetail ins={ins} locale="en" onClose={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm all 2 months' }))
+    await waitFor(() => expect(posted).toHaveLength(2))
+    expect(posted).toEqual([expect.objectContaining({ saved_date: '2026-03-01' }), expect.objectContaining({ saved_date: '2026-02-01' })])
+  })
+
+  it('says so when it could not be recorded', async () => {
+    refuse = true
+    render(<DesktopInsuranceDetail ins={ins} locale="vi" onClose={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận Tháng 2/2026' }))
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith('Chưa ghi nhận được, vui lòng thử lại'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận Tháng 2/2026' })).toBeEnabled())
+  })
+
+  it('past-cycle-history: folds earlier cycles away from the open one', async () => {
+    render(<DesktopInsuranceDetail ins={{ ...ins, lastPaymentDate: '2025-12-20' }} locale="vi" onClose={vi.fn()} />)
+    const past = await screen.findByTestId('insurance-past-cycles')
+    expect(past).not.toHaveAttribute('open')
+    expect(past).toHaveTextContent('Các kỳ đã đóng phí')
+    expect(past).toHaveTextContent('Lần đóng gần nhất: 20/12/2025')
+    expect(past).toHaveTextContent(/900\.000\s?₫/)
+    expect(within(past).getByTestId('insurance-pending-2025-10')).toBeInTheDocument()
+    expect(screen.getByTestId('insurance-history-total')).not.toHaveTextContent('900')
   })
 })

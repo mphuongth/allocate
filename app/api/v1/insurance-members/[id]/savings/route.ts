@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
-import { currentCycleSavings, insuranceSavingDate } from '@/lib/finance'
+import { currentCycleSavings, insurancePendingMonths, insuranceSavingDate } from '@/lib/finance'
 
 type HistoryEntry = {
   id: string
@@ -25,8 +25,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   // Only what the user recorded is saved money; the monthly plan is an intention
-  // (#845). Must reconcile with the "Saved" amount in lib/dashboardOverview.ts.
-  const [memberRes, savingsRes] = await Promise.all([
+  // (#845), listed apart as months to confirm. The total must reconcile with the
+  // "Saved" amount in lib/dashboardOverview.ts.
+  const [memberRes, savingsRes, plansRes, excludedRes, overridesRes] = await Promise.all([
     supabase
       .from('insurance_members')
       // '*': last_payment_marked_at is not there until its migration has run (#907).
@@ -38,21 +39,37 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       .select('id, amount_saved_vnd, saved_date, created_at')
       .eq('insurance_member_id', memberId)
       .eq('user_id', user.id),
+    supabase.from('monthly_plans').select('id, year, month').eq('user_id', user.id),
+    supabase.from('plan_excluded_insurance_members').select('plan_id').eq('member_id', memberId),
+    supabase.from('plan_insurance_member_overrides').select('plan_id, monthly_amount_override_vnd').eq('member_id', memberId),
   ])
 
   if (memberRes.error || !memberRes.data) return NextResponse.json({ error: 'Insurance member not found' }, { status: 404 })
   if (memberRes.data.user_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  if (savingsRes.error) return NextResponse.json({ error: 'Failed to fetch savings' }, { status: 500 })
+  // A failed plan read would offer the wrong months or amounts to record.
+  if (savingsRes.error || plansRes.error || excludedRes.error || overridesRes.error) {
+    return NextResponse.json({ error: 'Failed to fetch savings' }, { status: 500 })
+  }
 
-  // Limited to the current cycle (after the last settlement).
-  const entries: HistoryEntry[] = currentCycleSavings(savingsRes.data ?? [], memberRes.data).map((s) => ({
-    id: s.id,
-    amount: Number(s.amount_saved_vnd ?? 0),
-    date: insuranceSavingDate(s),
-  }))
+  const member = memberRes.data
+  const recorded = savingsRes.data ?? []
+  const openRows = new Set(currentCycleSavings(recorded, member))
+  const list = (rows: typeof recorded): HistoryEntry[] => rows
+    .map((s) => ({ id: s.id, amount: Number(s.amount_saved_vnd ?? 0), date: insuranceSavingDate(s) }))
+    .sort((a, b) => b.date.localeCompare(a.date))
 
-  entries.sort((a, b) => b.date.localeCompare(a.date))
-  const totalSaved = entries.reduce((sum, e) => sum + e.amount, 0)
-
-  return NextResponse.json({ entries, totalSaved })
+  const entries = list([...openRows])
+  return NextResponse.json({
+    entries,
+    totalSaved: entries.reduce((sum, e) => sum + e.amount, 0),
+    // What funded the premiums already paid.
+    past: list(recorded.filter((s) => !openRows.has(s))),
+    pending: insurancePendingMonths({
+      plans: plansRes.data ?? [],
+      excludedPlanIds: (excludedRes.data ?? []).map((e) => e.plan_id),
+      overrides: overridesRes.data ?? [],
+      recorded,
+      member,
+    }),
+  })
 }

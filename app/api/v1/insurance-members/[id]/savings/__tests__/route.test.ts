@@ -41,7 +41,7 @@ const call = () =>
     params: Promise.resolve({ id: MEMBER_ID }),
   })
 
-const member = { user_id: 'user-1', last_payment_date: null }
+const member = { user_id: 'user-1', last_payment_date: null as string | null, annual_payment_vnd: 12_000_000, created_at: '2025-06-01T00:00:00Z' }
 
 function seedHappyPath() {
   h.results.insurance_members = { data: member, error: null }
@@ -87,13 +87,41 @@ describe('GET /api/v1/insurance-members/[id]/savings', () => {
     expect(body.totalSaved).toBe(500_000)
   })
 
+  it('lists money that funded a paid premium apart from the open total', async () => {
+    seedHappyPath()
+    h.results.insurance_members = { data: { ...member, last_payment_date: '2026-02-01' }, error: null }
+    const body = await (await call()).json()
+    expect(body.entries).toEqual([])
+    expect(body.totalSaved).toBe(0)
+    expect(body.past).toEqual([{ id: 'saving-1', amount: 500_000, date: '2026-01-15' }])
+    expect(body.pending).toEqual([{ month: '2026-01', amount: 500_000, closed: true }])
+  })
+
+  it('leaves out a month skipped in the plan and uses its changed amount', async () => {
+    seedHappyPath()
+    h.results.insurance_savings = { data: [], error: null }
+    h.results.plan_insurance_member_overrides = { data: [{ plan_id: PLAN_ID, monthly_amount_override_vnd: 700_000 }], error: null }
+    expect((await (await call()).json()).pending).toEqual([{ month: '2026-01', amount: 700_000, closed: false }])
+    h.results.plan_excluded_insurance_members = { data: [{ plan_id: PLAN_ID }], error: null }
+    expect((await (await call()).json()).pending).toEqual([])
+  })
+
+  // Any of these missing would offer the wrong months or amounts to record.
+  it.each(['monthly_plans', 'plan_excluded_insurance_members', 'plan_insurance_member_overrides'])('fails closed with 500 when %s cannot be read', async (table) => {
+    seedHappyPath()
+    h.results[table] = { data: null, error: { message: 'timeout' } }
+    expect((await call()).status).toBe(500)
+  })
+
   it('returns a valid empty history for a member with no savings, plan or not', async () => {
     h.results.insurance_members = { data: member, error: null }
     h.results.insurance_savings = { data: [], error: null }
     h.results.monthly_plans = { data: [{ id: PLAN_ID, month: 1, year: 2026 }], error: null }
     const res = await call()
     expect(res.status).toBe(200)
-    await expect(res.json()).resolves.toEqual({ entries: [], totalSaved: 0 })
+    await expect(res.json()).resolves.toEqual({
+      entries: [], totalSaved: 0, past: [], pending: [{ month: '2026-01', amount: 1_000_000, closed: false }],
+    })
   })
 
   it('fails closed with 500 when the manual-savings read errors', async () => {
