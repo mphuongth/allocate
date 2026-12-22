@@ -895,7 +895,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                         <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.amount_vnd) ? '—' : Math.round(r.amount_vnd).toLocaleString('vi-VN')}</td>
                         <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.unit_price) ? '—' : fmtNav(r.unit_price)}</td>
                         <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.units) ? '—' : fmtUnits(r.units)}</td>
-                        <td style={{ padding: '7px 10px', textAlign: 'right' }}>{r.error ? <span style={{ color: 'var(--c-neg)', fontSize: 11 }}>{r.error}</span> : <span style={{ color: 'var(--c-pos)' }}>✓</span>}</td>
+                        <td style={{ padding: '7px 10px', textAlign: 'right' }}>{r.error ? <span style={{ color: 'var(--c-neg)', fontSize: 11 }}>{t(`importError_${r.error}`)}</span> : <span style={{ color: 'var(--c-pos)' }}>✓</span>}</td>
                       </tr>
                     ))}
                   </tbody>
