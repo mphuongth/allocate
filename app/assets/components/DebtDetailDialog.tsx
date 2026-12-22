@@ -123,6 +123,7 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
             <Field id={`${uid}-date`} label={t('paymentDate')}>
               <input id={`${uid}-date`} type="date" className="cn-input" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
             </Field>
+            <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTracked')}</p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setPaying(false)}>
                 {t('cancel')}

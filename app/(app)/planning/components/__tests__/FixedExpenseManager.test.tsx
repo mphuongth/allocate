@@ -2,13 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FixedExpenseManager from '../FixedExpenseManager'
+import enMessages from '@/messages/en.json'
+import viMessages from '@/messages/vi.json'
 
 const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: toastErrorMock, success: vi.fn() }) }))
 
+// Keys by default; a test about the wording swaps in a real catalogue.
+const copy = vi.hoisted(() => ({ current: {} as Record<string, string> }))
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
-    params ? `${key}:${JSON.stringify(params)}` : key,
+    key in copy.current ? copy.current[key] : params ? `${key}:${JSON.stringify(params)}` : key,
   useLocale: () => 'en',
 }))
 
@@ -261,4 +265,21 @@ describe('FixedExpenseManager — delete confirmation dialog contract (#688)', (
       })
     })
   }
+})
+
+describe('FixedExpenseManager — category not chosen yet', () => {
+  afterEach(() => { copy.current = {} })
+
+  // "e.g., Housing" in a select reads as Housing already chosen, and the save
+  // then complains that the category is missing (#839).
+  it('expense-category-placeholder', async () => {
+    for (const [messages, expected] of [[enMessages, 'Select a category'], [viMessages, 'Chọn danh mục']] as const) {
+      copy.current = messages.expenses
+      const { unmount } = render(<FixedExpenseManager onChange={vi.fn()} />)
+      await screen.findByText('Rent')
+      await userEvent.click(screen.getByTestId('fe-add'))
+      expect(screen.getByTestId('fe-category')).toHaveDisplayValue(expected)
+      unmount()
+    }
+  })
 })

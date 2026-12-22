@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { SellWithdrawSheet } from '../SellWithdrawSheet'
+import viMessages from '../../../../messages/vi.json'
+import enMessages from '../../../../messages/en.json'
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -120,6 +122,38 @@ describe('SellWithdrawSheet — partial bank withdrawal where value != principal
     expect(Number(amount.value.replace(/\./g, ''))).toBe(20_239_452)
     expect(Number(received.value.replace(/\./g, ''))).toBe(20_385_398)
     expect(screen.getByTestId('sell-confirm-btn')).not.toBeDisabled()
+  })
+})
+
+// The app has no cash account, so money taken out of a holding leaves net worth.
+// Both sheets used to promise it would move to Unallocated or a "linked" bank
+// account; neither happens (#818).
+describe('SellWithdrawSheet — says cash is not tracked (#818)', () => {
+  it('cash-not-tracked-copy', () => {
+    const fund = { type: 'fund' as const, name: 'DCDS', currentValue: 2_000_000, units: 100, navPerUnit: 20_000, fundId: 'f1' }
+    const bank = { type: 'bank' as const, name: 'VCB', currentValue: 5_200_000, transactionId: 't1', purchasePrice: 5_000_000 }
+    for (const item of [fund, bank]) {
+      for (const context of ['goal', 'unallocated'] as const) {
+        const { unmount } = render(<SellWithdrawSheet item={item} open context={context} onClose={vi.fn()} onSuccess={vi.fn()} />)
+        expect(screen.getByText('cashNotTracked')).toBeInTheDocument()
+        expect(screen.queryByText(/move to Unallocated|linked bank account/)).not.toBeInTheDocument()
+        unmount()
+      }
+    }
+
+    // What each form says, in both languages, and which way net worth goes.
+    expect(JSON.stringify([viMessages, enMessages])).not.toMatch(/Tiền chuyển về mục Chưa phân bổ|Proceeds move to Unallocated/)
+    const says = (copy: string, ...parts: RegExp[]) => parts.forEach((p) => expect(copy).toMatch(p))
+    const [viDown, enDown] = [[/không theo dõi tiền mặt/, /tài sản ròng sẽ giảm/], [/doesn't track cash/, /net worth will go down/]]
+    const [viUp, enUp] = [[/không theo dõi tiền mặt/, /tài sản ròng sẽ tăng/], [/doesn't track cash/, /net worth will go up/]]
+    says(viMessages.addTx.cashNotTracked, ...viDown)
+    says(enMessages.addTx.cashNotTracked, ...enDown)
+    says(viMessages.debts.cashNotTracked, ...viUp)
+    says(enMessages.debts.cashNotTracked, ...enUp)
+    says(viMessages.loansGiven.cashNotTrackedLent, ...viUp)
+    says(enMessages.loansGiven.cashNotTrackedLent, ...enUp)
+    says(viMessages.loansGiven.cashNotTrackedReceived, ...viDown)
+    says(enMessages.loansGiven.cashNotTrackedReceived, ...enDown)
   })
 })
 
@@ -457,24 +491,51 @@ describe('SellWithdrawSheet — a fund sale records the cash separately from the
     })
   })
 
-  it('prefills the cash with the full sale value, so an untouched field changes nothing', async () => {
+  // The app shows a 0.1% tax, so the cash it prefills is what is left after it (#824).
+  it('fund-sale-received-net-of-tax', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    const fund = { ...etf, currentValue: 2_000_000, units: 100, navPerUnit: 20_000, costBasis: 1_800_000 }
+    render(<SellWithdrawSheet item={fund} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+    const received = () => (screen.getByTestId('sell-received-input') as HTMLInputElement).value
+
+    // However the sale is entered: by quantity, all of it, or by amount.
+    fireEvent.change(screen.getByTestId('sell-units-input'), { target: { value: '50' } })
+    expect(received()).toBe('999.000')
+    fireEvent.click(screen.getByTestId('sell-all-btn'))
+    expect(received()).toBe('1.998.000')
+    fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '1000000' } })
+    expect(received()).toBe('999.000')
+    expect(screen.getByTestId('sell-tax-row')).toHaveTextContent('1.000')
+    // 999,000 received on 900,000 of basis: the tax comes off once.
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('+₫ 99.000')
+
+    // Still the user's to correct.
+    fireEvent.change(screen.getByTestId('sell-received-input'), { target: { value: '990000' } })
+    expect(received()).toBe('990.000')
+    fireEvent.click(screen.getByTestId('sell-confirm-btn'))
+    await waitFor(() => expect(postBody(fetchMock))
+      .toMatchObject({ amount_vnd: 990_000, units_withdrawn: 50, principal_withdrawn: 900_000 }))
+  })
+
+  it('records the sale value less the tax when the cash is left as prefilled', async () => {
     const fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
     vi.stubGlobal('fetch', fetchMock)
     render(<SellWithdrawSheet item={etf} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
 
     fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '3438000' } })
     expect(Number((screen.getByTestId('sell-received-input') as HTMLInputElement).value.replace(/\./g, '')))
-      .toBe(3_438_000)
+      .toBe(3_434_562)
 
     fireEvent.click(screen.getByTestId('sell-confirm-btn'))
-    await waitFor(() => expect(postBody(fetchMock).amount_vnd).toBe(3_438_000))
+    await waitFor(() => expect(postBody(fetchMock).amount_vnd).toBe(3_434_562))
   })
 
   it('tracks the cash when the quantity is what was typed', async () => {
     render(<SellWithdrawSheet item={etf} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
     fireEvent.change(screen.getByTestId('sell-units-input'), { target: { value: '100' } })
     expect(Number((screen.getByTestId('sell-received-input') as HTMLInputElement).value.replace(/\./g, '')))
-      .toBe(3_438_000)
+      .toBe(3_434_562)
   })
 
   it('takes the fee and tax out of the gain, since that is what they cost', async () => {
@@ -526,7 +587,7 @@ describe('SellWithdrawSheet — a holding worth a fraction of a đồng', () => 
 
     fireEvent.click(screen.getByTestId('sell-all-btn'))
     expect(value('sell-amount-input')).toBe('44.644.088')
-    expect(value('sell-received-input')).toBe('44.644.088')
+    expect(value('sell-received-input')).toBe('44.599.444')
 
     // Rounded up, it is above the raw value: that must not read as over the max.
     expect(screen.getByTestId('sell-confirm-btn')).toBeEnabled()
@@ -534,7 +595,7 @@ describe('SellWithdrawSheet — a holding worth a fraction of a đồng', () => 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions'))
       expect(JSON.parse(String(post![1]!.body))).toMatchObject({
-        amount_vnd: 44_644_088, units_withdrawn: 517.331, principal_withdrawn: 44_187_928,
+        amount_vnd: 44_599_444, units_withdrawn: 517.331, principal_withdrawn: 44_187_928,
       })
     })
   })

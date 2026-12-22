@@ -22,7 +22,7 @@ import { useFundMutations } from './useFundMutations'
 // Fund/Goal/FundType are shared with the mobile view via useFundsData.
 
 import type { SortKey, TypeFilter } from '@/features/funds/contracts'
-import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm } from '@/features/funds/fundListModel'
+import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 
 // ─── Design constants ─────────────────────────────────────────────────────────
 
@@ -220,6 +220,7 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
           <input
             autoFocus
             data-testid={`dca-amount-input-${fund.id}`}
+            aria-label={t('dcaAmountLabel')}
             type="text"
             inputMode="numeric"
             placeholder={tc('amount')}
@@ -427,7 +428,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
           code: formCode.trim(),
           fund_type: formType,
           // Omitted, not zero: absent is what tells the route to go and price it.
-          ...(priceFromSource ? {} : { nav: navNum }),
+          // An untouched price is left out too: the stored one may be newer than
+          // the one this form opened on (#829).
+          ...(priceFromSource || navNum === editTarget?.nav ? {} : { nav: navNum }),
           nav_auto_sync: formAutoSync,
         }),
       })
@@ -466,6 +469,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       // server has it (#2). Turning DCA off is done via the toggle.
       if (dcaEditIsNew) {
         setFunds(p => p.map(f => f.id === fund.id ? { ...f, is_dca: false, dca_monthly_amount_vnd: null } : f))
+        // Say why, or the switch just flips itself back (#830).
+        addToast(t('toastDcaAmountRequired'), false)
       }
       setDcaEditId(null)
       setDcaEditIsNew(false)
@@ -671,8 +676,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                           {fmtNav(fund.nav)}
                         </span>
-                        {fund.nav_auto_sync && fund.updated_at && (
-                          <FundNavAge isoStr={fund.updated_at} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 2 }} />
+                        {fund.nav_auto_sync && priceUpdatedAt(fund) && (
+                          <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 2 }} />
                         )}
                       </td>
 

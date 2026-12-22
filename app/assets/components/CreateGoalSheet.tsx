@@ -8,7 +8,7 @@ import { fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
-import { monthsUntilYm } from '@/lib/dates'
+import { isPastYm, monthsUntilYm } from '@/lib/dates'
 import { clickAway } from '@/components/ui/clickAway'
 
 interface Props {
@@ -56,13 +56,14 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
 
   const perMonth = (() => {
     const amount = Number(target)
-    if (!amount || !targetDate) return null
+    if (!amount || !targetDate || isPastYm(targetDate)) return null
     return Math.round(amount / monthsUntilYm(targetDate))
   })()
   const months = targetDate ? monthsUntilYm(targetDate) : null
 
   async function handleSave() {
     if (!name.trim()) { setError(tg('nameRequired')); return }
+    if (targetDate && isPastYm(targetDate)) { setError(tg('targetDatePast')); return }
     setSaving(true)
     setError('')
     try {

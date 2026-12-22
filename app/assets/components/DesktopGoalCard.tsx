@@ -1,7 +1,9 @@
 'use client'
 
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
-import { ProgressCreditNote } from './goalDetailShared'
+import { gainTone } from '@/lib/gainTone'
+import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
 import type { GoalData } from '@/features/dashboard/contracts'
@@ -48,6 +50,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
             </div>
           )}
         </div>
+        {isGoalOverdue(goal) && <OverdueBadge isVi={isVi} />}
         {(goal.progressPercentage !== null || completion) && (
           <span data-testid={completion ? 'goal-completed-badge' : undefined} style={{
             display: 'inline-flex',
@@ -88,7 +91,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
           overview recomputes them to zero (#650). */}
       {!completion && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 11, color: 'var(--c-muted)' }}>
-          <span style={{ color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
+          <span style={{ color: gainTone(goal.profitLossPercentage).color, fontWeight: 500 }}>
             {isPos ? '+' : ''}{fmtCompact(goal.profitLoss)} · {fmtPct(goal.profitLossPercentage)}
           </span>
           {goal.transactionCount > 0 && (

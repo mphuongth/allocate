@@ -8,7 +8,7 @@
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankWithdrawal'
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
-import { fundSaleFigures } from '@/lib/fundWithdrawal'
+import { fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 
 export type AssetType = 'fund' | 'bank' | 'gold'
 
@@ -21,6 +21,8 @@ export interface PreviewHolding {
   gainPct: number | null
   purchasePrice?: number | null
   units?: number | null
+  /** Fund only: the bucket's remaining cost basis, which the gain is measured from. */
+  costBasis?: number | null
 }
 
 export interface FundPricing {
@@ -103,13 +105,17 @@ export function computeSellPreview(input: {
   const sellOverMax = numSell > sellMax && sellMax > 0
   const sellRemaining = Math.max(0, sellMax - numSell)
   const sellNav = h?.navPerUnit ?? null
-  const sellGainLoss = (numSell && assetType === 'fund' && h?.gainPct != null)
-    ? numSell * h.gainPct / (100 + h.gainPct) : null
-  const sellTax = assetType === 'fund' && numSell > 0 ? Math.round(numSell * 0.001) : null
+  const numReceived = Number(received) || 0
+  // Cash received less the basis sold, as SellWithdrawSheet shows it; the average
+  // percentage only stands in when the basis is unknown.
+  const fundGain = h?.costBasis != null
+    ? fundSaleFigures({ gross: numSell, navPerUnit: sellNav, heldUnits: h.units, totalBasis: h.costBasis, received: numReceived }).gain
+    : h?.gainPct != null ? numSell * h.gainPct / (100 + h.gainPct) : null
+  const sellGainLoss = numSell && assetType === 'fund' ? fundGain : null
+  const sellTax = assetType === 'fund' && numSell > 0 ? fundSaleTax(numSell) : null
 
   // Bank withdrawal: received cash is editable (early withdrawal can cut
   // interest), and the gain is simply what the bank paid above the principal.
-  const numReceived = Number(received) || 0
   const bankView = previewBankWithdrawal({ currentPrincipal: bankPrincipal, amount: numSell, received: numReceived })
   const bankWithdrawPrincipal = bankView.principal
   const bankPctOfPrincipal = bankPrincipal > 0 ? Math.min(1, numSell / bankPrincipal) : 0
@@ -198,10 +204,31 @@ export interface TxForm {
   goldPrice: string
 }
 
+/** What the edited row held before: a gap saved long ago does not block its next edit. */
+export interface StoredTerm {
+  bank_code?: string | null
+  interest_rate: number | null
+  expiry_date: string | null
+}
+
+// Why a deposit cannot be saved yet (#815). A term deposit names its bank, rate
+// and maturity: without them it has no name and earns nothing. Whatever has a
+// maturity matures after the day it was opened; ISO dates compare as strings.
+function depositGap(form: TxForm, stored?: StoredTerm): string | null {
+  if (form.depositType === 'flex') return null
+  if (form.depositType === 'term') {
+    const wasTerm = stored?.interest_rate != null
+    if (!form.bankCode && !(wasTerm && !stored?.bank_code)) return 'bankRequired'
+    if (!form.rate) return 'termRateRequired'
+    if (!form.maturity && !(wasTerm && !stored?.expiry_date)) return 'maturityRequired'
+  }
+  return form.maturity && form.maturity <= form.date ? 'maturityNotAfterDeposit' : null
+}
+
 // Only a single term deposit has a target fund (20261001000001): a book's
-// tranches are settled by the book flows, a flex deposit never matures. A
-// "term" deposit still missing its rate or maturity is not one yet — the server
-// would refuse the target, and with it a save that is otherwise fine.
+// tranches are settled by the book flows, a flex deposit never matures. An old
+// "term" deposit saved without a maturity is not one either — the server would
+// refuse the target, and with it an edit that is otherwise fine.
 function targetFund(form: TxForm): string | null {
   const isTerm = form.depositType === 'term' && Boolean(form.rate) && Boolean(form.maturity)
   return isTerm ? form.targetFundId || null : null
@@ -226,7 +253,7 @@ function normalizeGold(goldQty: string, goldPrice: string, goldUnit: 'chi' | 'lu
 
 // Edit an existing investment (PUT). No transaction_type / plan_id; bank & gold
 // carry an explicit fund_id: null.
-export function buildEditPayload(form: TxForm): BuildResult {
+export function buildEditPayload(form: TxForm, stored?: StoredTerm): BuildResult {
   const { assetType, date, goalId, note } = form
   if (assetType === 'fund') {
     const amt = Number(form.amount.replace(/\./g, ''))
@@ -242,6 +269,8 @@ export function buildEditPayload(form: TxForm): BuildResult {
   if (assetType === 'bank') {
     const amt = Number(form.bankAmount.replace(/\./g, ''))
     if (!amt) return { ok: false, errorKey: 'amountRequired' }
+    const gap = depositGap(form, stored)
+    if (gap) return { ok: false, errorKey: gap }
     return { ok: true, payload: {
       asset_type: 'bank', fund_id: null, investment_date: date, amount_vnd: amt,
       interest_rate: form.rate ? Number(form.rate) : null, expiry_date: form.maturity || null,
@@ -296,10 +325,15 @@ export function buildBuyPayload(form: TxForm, planId: string | null): BuildResul
         tops_up_deposit_id: form.topUpBookId,
       } }
     }
+    const gap = depositGap(form)
+    if (gap) return { ok: false, errorKey: gap }
+    // A flex deposit asks for neither; a rate or maturity typed before switching
+    // to it is out of sight, so it is not sent.
+    const isFlex = form.depositType === 'flex'
     return { ok: true, payload: {
       ...base, amount_vnd: amt, notes: form.selectedBankName || note || null,
-      bank_code: form.bankCode || null, interest_rate: form.rate ? Number(form.rate) : null,
-      expiry_date: form.maturity || null,
+      bank_code: form.bankCode || null, interest_rate: form.rate && !isFlex ? Number(form.rate) : null,
+      expiry_date: isFlex ? null : form.maturity || null,
       ...(form.depositType === 'term' ? { target_fund_id: targetFund(form) } : {}),
       // An accumulating book: the route self-groups this anchor row for later top-ups.
       ...(form.depositType === 'accumulating' ? { accumulating: true } : {}),

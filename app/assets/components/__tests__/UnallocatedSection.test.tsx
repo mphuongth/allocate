@@ -201,3 +201,10 @@ describe('UnallocatedSection — desktop assign success flash', () => {
     expect(onAssigned).not.toHaveBeenCalled()
   })
 })
+
+describe('UnallocatedSection — zero-percent-has-no-sign (#833)', () => {
+  it('shows a return that rounds to zero in a neutral colour', () => {
+    render(<UnallocatedSection {...baseProps} funds={[fundItem({ profitLoss: -90, profitLossPercentage: -0.001 })]} />)
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

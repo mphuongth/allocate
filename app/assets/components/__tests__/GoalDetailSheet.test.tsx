@@ -1023,3 +1023,59 @@ describe('GoalDetailSheet — purchasing power', () => {
     expect(screen.getAllByTestId('inflation-outlook')).toHaveLength(1)
   })
 })
+
+describe('GoalDetailSheet — the Min button (#816)', () => {
+  it('goal-minimum-rounds-up: paying exactly the minimum reaches the goal on time', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    // 42,639,014₫ short over 12 months = 3,553,251.17₫ a month. Rounded to the
+    // nearest đồng that is 2₫ short of the target, i.e. a 13th month.
+    const { year, month } = businessYearMonth()
+    const goal: GoalData = {
+      ...mockGoal, targetAmount: 60_000_000, currentValue: 17_360_986,
+      targetDate: `${year + 1}-${String(month).padStart(2, '0')}`, funds: [],
+    }
+    render(<GoalDetailSheet {...baseProps} goal={goal} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+
+    expect(screen.getByPlaceholderText('0')).toHaveValue('3.554.000')
+    expect(await screen.findByText(/In 12 months/)).toBeInTheDocument()
+    expect(screen.queryByText(/late/)).not.toBeInTheDocument()
+  })
+})
+
+describe('GoalDetailSheet — a deadline that has passed (#825)', () => {
+  it('goal-deadline-in-past: marks an unreached goal overdue and stops claiming a month is left', async () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    const overdue: GoalData = { ...mockGoal, targetDate: '2020-01', funds: [] }
+    const { rerender } = render(<GoalDetailSheet {...baseProps} goal={overdue} />)
+    expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
+
+    // The calculator's floor of one month is arithmetic, not time remaining.
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+    expect(screen.getByText('Months left').nextSibling).toHaveTextContent('0')
+    expect(screen.queryByText(/early/)).not.toBeInTheDocument()
+
+    // Reached, or due this month: not overdue.
+    rerender(<GoalDetailSheet {...baseProps} goal={{ ...overdue, progressPercentage: 100 }} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+    const { year, month } = businessYearMonth()
+    rerender(<GoalDetailSheet {...baseProps} goal={{ ...overdue, targetDate: `${year}-${String(month).padStart(2, '0')}` }} />)
+    expect(screen.queryByTestId('goal-overdue-badge')).not.toBeInTheDocument()
+  })
+})
+
+describe('GoalDetailSheet — a return that rounds to zero (#833)', () => {
+  it('zero-percent-has-no-sign: reads 0.00% in a neutral colour', () => {
+    global.fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve({ ok: true, json: async () => ({ transactions: [] }) }),
+    )
+    render(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, funds: [], profitLoss: -90, profitLossPercentage: -0.001 }} />)
+    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})

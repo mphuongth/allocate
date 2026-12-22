@@ -7,6 +7,7 @@
 import { useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import LoadError from './LoadError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
@@ -40,10 +41,17 @@ export function BuyFundFields({
       <div>
         <label style={labelStyle}>{t('fund')}</label>
         <select
-          value={fundId}
-          onChange={(e) => { setFundId(e.target.value); setUnits(''); setNav('') }}
+          value={selectedFund ? fundId : ''}
+          onChange={(e) => {
+            setFundId(e.target.value)
+            // Another fund has another price. Naming the fund of a transaction that
+            // lost its own keeps the units and price it was recorded with (#820).
+            if (selectedFund) { setUnits(''); setNav('') }
+          }}
           style={{ ...inputStyle }}
         >
+          {/* Without this the browser shows the first fund as if it were chosen. */}
+          {funds.length > 0 && !selectedFund && <option value="">{t('fundNone')}</option>}
           {funds.map(f => (
             <option key={f.id} value={f.id}>
               {f.code ? `${f.code} — ` : ''}{f.name}
@@ -459,7 +467,7 @@ export function BuyGoldFields({
 // computes; the sheet keeps the submit + payload logic.
 export function SellForm({
   sell, assetType, isVI,
-  holdingsError, setHoldingsError, setHoldingsReload,
+  holdingsLoading, holdingsError, setHoldingsError, setHoldingsReload,
   sellHoldings, selectedHolding, setHoldingKey,
   sellAmount, setSellAmount, fundSellUnits, setFundSellUnits,
   received, setReceived, goldSellQty, setGoldSellQty, goldSellPrice, setGoldSellPrice,
@@ -468,6 +476,7 @@ export function SellForm({
   sell: SellPreview
   assetType: AssetType
   isVI: boolean
+  holdingsLoading: boolean
   holdingsError: boolean
   setHoldingsError: (v: boolean) => void
   setHoldingsReload: (fn: (n: number) => number) => void
@@ -488,6 +497,7 @@ export function SellForm({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const tc = useTranslations('common')
   const {
     sellMax, numSell, sellOverMax, sellRemaining, sellNav, sellGainLoss, sellTax,
     numReceived, bankPctOfPrincipal, bankWithdrawPrincipal, bankGain,
@@ -499,13 +509,17 @@ export function SellForm({
               <div style={{ padding: '8px 16px', background: 'var(--c-card-2)', borderRadius: 12, border: '1px dashed var(--c-line)' }}>
                 <LoadError isVI={isVI} onRetry={() => { setHoldingsError(false); setHoldingsReload((n) => n + 1) }} compact />
               </div>
+            ) : holdingsLoading ? (
+              <div role="status" style={{ padding: '24px 16px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)', background: 'var(--c-card-2)', borderRadius: 12, border: '1px dashed var(--c-line)' }}>
+                {tc('loading')}
+              </div>
             ) : sellHoldings.length === 0 ? (
               <div style={{ padding: '24px 16px', textAlign: 'center', background: 'var(--c-card-2)', borderRadius: 12, border: '1px dashed var(--c-line)' }}>
                 <div style={{ width: 40, height: 40, borderRadius: 20, background: 'var(--c-card)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)', marginBottom: 10 }}>
                   <Wallet size={18} />
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{t('noHoldings')}</div>
-                <div style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('switchToBuy')}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{t(assetType === 'bank' ? 'noHoldingsBank' : 'noHoldings')}</div>
+                <div style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t(assetType === 'bank' ? 'switchToDeposit' : 'switchToBuy')}</div>
               </div>
             ) : (
               <>
@@ -518,7 +532,7 @@ export function SellForm({
                   >
                     {sellHoldings.map(h => (
                       <option key={h.key} value={h.key}>
-                        {h.name} · {h.currentValue.toLocaleString('vi-VN')} ₫ · {h.source}
+                        {h.name} · {Math.round(h.currentValue).toLocaleString('vi-VN')} ₫ · {h.source}
                       </option>
                     ))}
                   </select>
@@ -537,7 +551,7 @@ export function SellForm({
                             figure you can't enter is what made the old cap
                             misleading. */}
                         <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(sellMax).toLocaleString('vi-VN')} ₫</span></span>
-                        {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.currentValue.toLocaleString('vi-VN')} ₫</span></span>}
+                        {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedHolding.currentValue).toLocaleString('vi-VN')} ₫</span></span>}
                         {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t('unitsShort')}</span>}
                         {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}%/yr</span>}
                       </div>
@@ -566,11 +580,11 @@ export function SellForm({
                               // The amount is principal, so the prefill adds the
                               // interest accrued on that slice back on top (#578).
                               if (assetType === 'bank') setReceived(n ? String(bankReceivedPrefill(selectedHolding, n)) : '')
-                              // Fund: the cash starts equal to the sale value and
+                              // Fund: the cash starts at the sale value less tax and
                               // is edited down to what the broker paid. Its own
                               // field, because the amount is what decides how
                               // many units go (lib/fundWithdrawal).
-                              if (assetType === 'fund') setReceived(v)
+                              if (assetType === 'fund') setReceived(n ? String(fundReceivedPrefill(n)) : '')
                             }}
                             data-testid="sell-amount-input"
                             placeholder="0"
@@ -581,7 +595,7 @@ export function SellForm({
                           setSellAmount(String(Math.round(sellMax)))
                           if (assetType === 'fund') setFundSellUnits(selectedHolding?.units != null ? selectedHolding.units.toFixed(2) : '')
                           if (assetType === 'bank') setReceived(String(bankReceivedPrefill(selectedHolding, sellMax)))
-                          if (assetType === 'fund') setReceived(String(Math.round(sellMax)))
+                          if (assetType === 'fund') setReceived(String(fundReceivedPrefill(sellMax)))
                         }} style={{ padding: '8px 12px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>{t('all')}</button>
                       </div>
                       {sellOverMax && (
@@ -605,11 +619,9 @@ export function SellForm({
                               const v = parseDecimalVN(e.target.value)
                               setFundSellUnits(v)
                               const u = Number(v) || 0
-                              {
-                                const gross = sellNav && u ? String(Math.round(u * sellNav)) : ''
-                                setSellAmount(gross)
-                                setReceived(gross)
-                              }
+                              const gross = sellNav && u ? Math.round(u * sellNav) : 0
+                              setSellAmount(gross ? String(gross) : '')
+                              setReceived(gross ? String(fundReceivedPrefill(gross)) : '')
                             }}
                             placeholder="0,00"
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
@@ -775,7 +787,7 @@ export function SellForm({
                 <div style={{ display: 'grid', gap: 6 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', background: 'var(--c-card-2)', borderRadius: 8 }}>
                     <Wallet size={14} color="var(--c-muted)" style={{ marginTop: 1, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('proceedsUnallocated')}</span>
+                    <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('cashNotTracked')}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', background: 'var(--c-card-2)', borderRadius: 8 }}>
                     <ArrowDownToLine size={14} color="var(--c-muted)" style={{ marginTop: 1, flexShrink: 0 }} />

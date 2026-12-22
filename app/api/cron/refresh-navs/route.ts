@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { priceAutoSyncFunds } from '@/lib/fundPricing'
+import { priceAutoSyncFunds, writeRefreshedPrice } from '@/lib/fundPricing'
 import { verifyCronAuth } from '@/lib/cron-auth'
 import { createSupabaseAdminClient } from '@/lib/supabase-admin'
 
@@ -63,10 +63,10 @@ export async function GET(request: Request) {
   let updated = 0
   await Promise.all(
     Array.from(byPrice.entries()).map(async ([nav, ids]) => {
-      const { error } = await supabaseAdmin
+      const { error } = await writeRefreshedPrice((stamp) => supabaseAdmin
         .from('funds')
-        .update({ nav, updated_at: new Date().toISOString() })
-        .in('id', ids)
+        .update({ nav, updated_at: new Date().toISOString(), ...stamp })
+        .in('id', ids))
 
       if (error) {
         failed += ids.length

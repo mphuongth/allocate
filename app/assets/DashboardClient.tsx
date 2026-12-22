@@ -48,7 +48,8 @@ import {
   type MaturingDep,
   estimateToEditable,
 } from '@/features/dashboard/dashboardModel'
-import { fetchNetWorthHistory, type TimeRange, type ChartPoint } from './components/netWorthHistory'
+import { type TimeRange } from './components/netWorthHistory'
+import { useNetWorthHistory } from './components/useNetWorthHistory'
 import { fmtTimeAgo } from '@/lib/formatters'
 import { assignInvestmentToGoal } from '@/lib/assignToGoal'
 
@@ -127,7 +128,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const [showAddInsurance, setShowAddInsurance] = useState(false)
   // Data loading — cache-first paint, silent refresh, the error banner and the
   // three PWA-only staleness rules — all belongs to useOverviewData now (#602).
-  const { data, loading, refreshing, error, pullY, historyKey, bumpHistoryKey, refresh: fetchData } =
+  const { data, loading, refreshing, stale, error, pullY, historyKey, bumpHistoryKey, refresh: fetchData } =
     useOverviewData(userId, tc('error'))
 
   const selectedGoal = data?.goals.find((g) => g.goalId === selectedGoalId) ?? null
@@ -151,12 +152,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // cards) so the range the user picks survives a desktop↔mobile breakpoint
   // switch — each card used to own its own range and reset to 1Y on remount (#5).
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y')
-  const [history, setHistory] = useState<ChartPoint[]>([])
-  useEffect(() => {
-    let cancelled = false
-    fetchNetWorthHistory(timeRange).then((h) => { if (!cancelled) setHistory(h) })
-    return () => { cancelled = true }
-  }, [timeRange, historyKey])
+  const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
 
   async function handleGenerateReport() {
     if (!data || isGeneratingReport) return
@@ -550,6 +546,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     navUpdatedAt={data.netWorth.navUpdatedAt}
                     onDownloadReport={() => setShowReportSheet(true)}
                     history={history}
+                    historyLoading={historyLoading}
                     timeRange={timeRange}
                     onRangeChange={setTimeRange}
                   />
@@ -566,6 +563,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   {...data.netWorth}
                   refreshing={refreshing}
                   history={history}
+                  historyLoading={historyLoading}
                   timeRange={timeRange}
                   onRangeChange={setTimeRange}
                   allocationBar={allocationTotals ? {
@@ -890,6 +888,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onClose={() => setShowReportSheet(false)}
         data={data ? reportPreviewStats(data.netWorth, allSortedGoals) : null}
         onExport={handleGenerateReport}
+        refreshing={loading || refreshing}
+        stale={stale}
+        onRefresh={() => fetchData({ force: true })}
         desktop={isDesktop}
       />
 

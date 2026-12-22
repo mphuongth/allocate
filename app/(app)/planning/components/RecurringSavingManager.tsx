@@ -165,8 +165,9 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
       }
       onToast?.(editing ? (isVI ? 'Đã cập nhật' : 'Updated') : (isVI ? 'Đã thêm khoản định kỳ' : 'Recurring saving added'))
       setMode('list')
-      await fetchList()
+      // Before the reload: the write has landed even if re-reading the list fails.
       onChange()
+      await fetchList()
     } catch {
       setFormError(tc('error'))
     } finally {
@@ -181,8 +182,8 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
       if (res?.ok) {
         setConfirmDelete(null)
         onToast?.(isVI ? 'Đã xoá khoản' : 'Saving deleted')
-        await fetchList()
         onChange()
+        await fetchList()
       } else {
         toast.error(isVI ? 'Không thể xoá, vui lòng thử lại' : "Couldn't delete — please try again")
       }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-// "Last synced" reduces the newest updated_at across two sources (funds NAV and
+// "Last synced" reduces the newest price time across two sources (funds NAV and
 // gold settings). Both queries dropped their error, so a failed source silently
 // contributed nothing to the reduce — the card then showed the *other* source's
 // older timestamp, or "never synced", as if that were the truth (#533).
@@ -12,16 +12,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const h = vi.hoisted(() => ({
   user: { id: 'user-1' } as { id: string } | null,
   results: {} as Record<string, { data: unknown; error: unknown }>,
+  /** Answers for one selected column, where the column asked for is the point. */
+  byColumn: {} as Record<string, { data: unknown; error: unknown }>,
 }))
 
 vi.mock('@/lib/supabase-server', () => {
   const chainFor = (table: string) => {
+    let column = ''
     const chain: Record<string, unknown> = {
-      select: () => chain,
+      select: (c: string) => { column = c; return chain },
       eq: () => chain,
       order: () => chain,
       limit: () => chain,
-      maybeSingle: async () => h.results[table] ?? { data: null, error: null },
+      maybeSingle: async () => h.byColumn[`${table}.${column}`] ?? h.results[table] ?? { data: null, error: null },
     }
     return chain
   }
@@ -42,6 +45,7 @@ describe('GET /api/v1/prices/last-sync', () => {
   beforeEach(() => {
     h.user = { id: 'user-1' }
     h.results = {}
+    h.byColumn = {}
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -56,11 +60,27 @@ describe('GET /api/v1/prices/last-sync', () => {
   })
 
   it('returns the newest timestamp across both sources', async () => {
-    h.results.funds = { data: { updated_at: FUNDS_SYNC }, error: null }
+    h.results.funds = { data: { nav_updated_at: FUNDS_SYNC }, error: null }
     h.results.gold_price_settings = { data: { updated_at: GOLD_SYNC }, error: null }
     const res = await GET()
     expect(res.status).toBe(200)
     await expect(res.json()).resolves.toEqual({ lastSync: GOLD_SYNC })
+  })
+
+  it('last-sync-ignores-dca-edits', async () => {
+    // The fund's row was edited after its price was fetched.
+    h.byColumn['funds.updated_at'] = { data: { updated_at: '2026-07-27T10:00:00.000Z' }, error: null }
+    h.byColumn['funds.nav_updated_at'] = { data: { nav_updated_at: FUNDS_SYNC }, error: null }
+    const res = await GET()
+    await expect(res.json()).resolves.toEqual({ lastSync: FUNDS_SYNC })
+  })
+
+  it('falls back to updated_at while the release is live ahead of its migration', async () => {
+    h.byColumn['funds.nav_updated_at'] = { data: null, error: { code: '42703', message: 'no such column' } }
+    h.byColumn['funds.updated_at'] = { data: { updated_at: FUNDS_SYNC }, error: null }
+    const res = await GET()
+    expect(res.status).toBe(200)
+    await expect(res.json()).resolves.toEqual({ lastSync: FUNDS_SYNC })
   })
 
   it('returns null when the user has neither funds nor gold settings', async () => {
@@ -72,7 +92,7 @@ describe('GET /api/v1/prices/last-sync', () => {
   })
 
   it('still returns 200 when only one source has data', async () => {
-    h.results.funds = { data: { updated_at: FUNDS_SYNC }, error: null }
+    h.results.funds = { data: { nav_updated_at: FUNDS_SYNC }, error: null }
     h.results.gold_price_settings = { data: null, error: null }
     const res = await GET()
     expect(res.status).toBe(200)
@@ -82,7 +102,7 @@ describe('GET /api/v1/prices/last-sync', () => {
   // The dangerous shape: gold is genuinely newer, but its read failed. Reducing
   // over the survivors reports the stale funds timestamp as the last sync.
   it('fails closed with 500 when the gold read errors', async () => {
-    h.results.funds = { data: { updated_at: FUNDS_SYNC }, error: null }
+    h.results.funds = { data: { nav_updated_at: FUNDS_SYNC }, error: null }
     h.results.gold_price_settings = { data: null, error: { message: 'timeout' } }
     const res = await GET()
     expect(res.status).toBe(500)

@@ -17,6 +17,7 @@ vi.mock('@/lib/supabase-server', () => {
     select: () => chain,
     eq: () => chain,
     order: () => chain,
+    limit: () => chain,
     or: () => chain,
     maybeSingle: async () => ({ data: h.plan, error: h.planError }),
   }

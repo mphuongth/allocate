@@ -4,6 +4,8 @@ const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: toastErrorMock, success: vi.fn() }) }))
 
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
+import { setCachedOverview } from '@/features/dashboard/overviewData'
+import type { DashboardData } from '@/features/dashboard/contracts'
 import type { GoalItem } from '@/lib/planning'
 
 // usePlanningActions uses no React hooks internally — it returns plain async
@@ -199,5 +201,50 @@ describe('usePlanningActions (#467 shared planning actions)', () => {
       // An explicit prefill still wins.
       expect(buildContributionPrefill({ goalId: 'g1', isUnallocated: false, items: [bank] }, null, { asset_type: 'gold' }).asset_type).toBe('gold')
     })
+  })
+})
+
+// The Overview paints from a localStorage snapshot for up to two minutes, so a
+// write made on the Plan page has to drop it or the next visit shows the net
+// worth from before the save (#814).
+describe('usePlanningActions — the Overview snapshot after a Plan write', () => {
+  const overviewKeys = () => Object.keys(localStorage).filter((k) => k.startsWith('dashboardOverviewCache'))
+  const parked = {
+    name: 'VFMVN30 ETF', type: 'fund', amount: 5_000_000, isFundDca: true, fundId: 'f-e1',
+    parkedIn: { transactionId: 'dep-1', name: 'Sổ VCB', amount: 5_000_000 },
+  } as GoalItem
+
+  beforeEach(() => {
+    localStorage.clear()
+    setCachedOverview('u1', {} as DashboardData)
+  })
+
+  it('overview-cache-after-plan-save', async () => {
+    const { actions, onRefresh } = setup()
+
+    // A refused delete changed nothing, so the snapshot is still right.
+    mockFetch(() => ({ ok: false }))
+    await actions.unparkDca(parked)
+    expect(overviewKeys()).toHaveLength(1)
+
+    mockFetch(() => ({ ok: true }))
+    await actions.unparkDca(parked)
+    expect(overviewKeys()).toEqual([])
+
+    // What both views hand to every sheet they open (deposit, record, park,
+    // managers, insurance): it drops the snapshot, then reloads the plan.
+    setCachedOverview('u1', {} as DashboardData)
+    onRefresh.mockClear()
+    actions.refreshAfterWrite()
+    expect(overviewKeys()).toEqual([])
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the snapshot when a two-step restore lands only its first write', async () => {
+    const { actions } = setup()
+    mockFetch((url) => ({ ok: !url.includes('/insurance-overrides') }))
+    await actions.restoreInsurance({ member_id: 'm1', member_name: 'Me' } as never)
+    expect(toastErrorMock).toHaveBeenCalled()
+    expect(overviewKeys()).toEqual([])
   })
 })
