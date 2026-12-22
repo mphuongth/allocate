@@ -106,12 +106,12 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   useEffect(() => { loadHistory() }, [loadHistory])
 
   // Two independent actions:
-  // - "Mark as paid" (shown until the year's premium is settled) → confirm the
+  // - "Annual premium paid" (shown until the year's premium is settled) → confirm the
   //   transfer to the insurer → "Paid for {year}" + advance the renewal.
-  // - "Log payment" (always shown) → record a contribution toward the premium
+  // - "Set aside more" (always shown) → record a contribution toward the premium
   //   (nothing counts as saved until it is recorded, #845). Never renews.
   const showMarkPaid = !paidThisYear
-  const markPaidLabel = isVi ? 'Đánh dấu đã thanh toán' : 'Mark as paid'
+  const markPaidLabel = isVi ? 'Đã đóng phí năm' : 'Annual premium paid'
 
   function handleMarkPaid() {
     setSettleMode(true)
@@ -400,7 +400,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               </div>
             )}
 
-            {/* Actions: "Mark as paid" (until settled) + always-available "Log payment" */}
+            {/* Actions: "Annual premium paid" (until settled) + always-available "Set aside more" */}
             {showMarkPaid && (
               <button
                 data-testid="insurance-cta-status"
@@ -425,7 +425,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               style={{ width: '100%', justifyContent: 'center', marginTop: showMarkPaid ? 8 : 12, gap: 6, fontSize: 12 }}
             >
               <Plus size={13} strokeWidth={2.4} />
-              {isVi ? 'Ghi nhận thanh toán' : 'Log payment'}
+              {isVi ? 'Để dành thêm' : 'Set aside more'}
             </button>
           </div>
 

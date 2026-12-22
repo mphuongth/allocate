@@ -63,9 +63,9 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
   const settleYear = Number(date.slice(0, 4))
 
   const t = isVi
-    ? { title: settle ? 'Đánh dấu đã thanh toán' : 'Ghi nhận thanh toán', amount: 'Số tiền (₫)', date: 'Ngày thanh toán',
+    ? { title: settle ? 'Đã đóng phí năm' : 'Để dành thêm', amount: 'Số tiền (₫)', date: 'Ngày thanh toán',
         suggest: 'Gợi ý', cancel: 'Hủy', save: 'Xác nhận', saving: 'Đang xử lý...', doneMsg: settle ? 'Đã đánh dấu thanh toán!' : 'Đã ghi nhận!' }
-    : { title: settle ? 'Mark as paid' : 'Log payment', amount: 'Amount (₫)', date: 'Payment date',
+    : { title: settle ? 'Annual premium paid' : 'Set aside more', amount: 'Amount (₫)', date: 'Payment date',
         suggest: 'Suggested', cancel: 'Cancel', save: 'Confirm', saving: 'Processing...', doneMsg: settle ? 'Marked as paid!' : 'Payment logged!' }
 
   // An emptied date field settles on the business day, like the route.
