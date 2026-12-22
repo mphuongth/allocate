@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateDate, validateEnum, validateNotes, validateRate, validateUUID } from '@/lib/validation'
 import { BULK_MAX_BODY_BYTES, readJsonBody } from '@/lib/apiBody'
+import { isFutureInvestmentDate } from '@/lib/dates'
 import { archivedGoalError, completedGoalError, ownershipError } from '@/lib/assertOwned'
 
 interface BatchTransaction {
@@ -93,6 +94,7 @@ export async function POST(request: NextRequest) {
     try {
       const assetType = validateEnum(tx.asset_type ?? 'fund', ['fund', 'bank', 'gold'] as const, 'asset_type')
       const investmentDate = validateDate(tx.investment_date, 'investment_date')
+      if (isFutureInvestmentDate(investmentDate)) throw new ValidationError('Investment date cannot be in the future.')
       const amount = validateAmount(tx.amount_vnd, 'amount_vnd')
       if (amount <= 0) throw new ValidationError('amount_vnd must be > 0')
 

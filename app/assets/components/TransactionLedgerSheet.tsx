@@ -412,6 +412,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setFormError('')
     if (!txForm.amount_vnd || Number(txForm.amount_vnd) <= 0) { setFormError(t('amountRequired')); return }
     if (!txForm.investment_date) { setFormError(t('dateRequired')); return }
+    if (txForm.asset_type === 'bank' && txForm.expiry_date && txForm.expiry_date <= txForm.investment_date) {
+      setFormError(t('maturityNotAfterDeposit'))
+      return
+    }
 
     const payload = {
       asset_type: txForm.asset_type,

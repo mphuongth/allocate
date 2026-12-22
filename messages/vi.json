@@ -505,6 +505,7 @@
     "importError_header": "Bỏ qua: dòng tiêu đề",
     "importError_tooFewColumns": "Bỏ qua: thiếu cột cần có",
     "importError_badDate": "Không đọc được ngày",
+    "importError_futureDate": "Ngày giao dịch không được ở tương lai",
     "importError_badNumber": "Không đọc được số",
     "importError_ambiguousNumber": "Không rõ dấu . hay , là phần thập phân",
     "importError_notPositive": "Số tiền, giá và số lượng phải lớn hơn 0",

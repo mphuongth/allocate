@@ -399,6 +399,19 @@ describe('TransactionLedgerSheet — editing a transaction under a finished goal
     expect(within(select).getByRole('option', { name: 'Emergency' })).toBeEnabled()
     expect(within(select).queryByRole('option', { name: 'Car' })).toBeNull()
   })
+
+  it('refuses a maturity that is not after the deposit date, without a request (#927)', async () => {
+    render(<TransactionLedgerSheet open desktop locale="en" onClose={() => {}} />)
+    ;(await screen.findByRole('button', { name: 'edit' })).click()
+    const form = await screen.findByRole('dialog', { name: 'editTitle' })
+    fireEvent.click(within(form).getByRole('button', { name: /bank/i }))
+    const maturity = [...form.querySelectorAll('input[type="date"]')].at(-1)!
+    fireEvent.change(maturity, { target: { value: '2026-06-01' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'save' }))
+
+    expect(await within(form).findByText('maturityNotAfterDeposit')).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
 })
 
 
