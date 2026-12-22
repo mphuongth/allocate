@@ -7,6 +7,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import DecimalInput from '@/components/ui/DecimalInput'
+import { TermHints } from '@/components/ui/TermHint'
 import { formatIntVN, parseIntVN, formatDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import { TYPE_META } from '@/features/funds/fundListModel'
@@ -103,6 +104,7 @@ export function BuyFundFields({
           />
         </div>
       </div>
+      <TermHints terms={['nav', 'ccq']} />
     </>
   )
 }

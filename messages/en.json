@@ -157,6 +157,16 @@
     "expandMenu": "Expand menu",
     "collapseMenu": "Collapse menu"
   },
+  "terms": {
+    "title": "What is:",
+    "explain": "{term}, see what it means",
+    "dca": "DCA",
+    "dcaHint": "DCA (dollar-cost averaging) means investing the same amount every period, for example monthly, whether prices are high or low.",
+    "nav": "NAV",
+    "navHint": "NAV (net asset value) is the price of one fund unit.",
+    "ccq": "Units",
+    "ccqHint": "Units are the shares of a fund that you own. The amount you invest divided by the NAV gives the number of units."
+  },
   "nav": {
     "dashboard": "Overview",
     "planning": "Plan",

@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { ChevronDown, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { fmtCompact, fmtNav } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
+import { TermHints } from '@/components/ui/TermHint'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { SyncPill } from '@/components/ui/SyncPill'
@@ -602,8 +603,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
         </div>
 
         {/* Fund count */}
-        <div style={{ fontSize: 12, color: 'var(--c-muted)', marginBottom: 10 }}>
-          {loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: displayFunds.length })}
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--c-muted)', marginBottom: 10 }}>
+          <span>{loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: displayFunds.length })}</span>
+          <TermHints terms={['dca', 'nav', 'ccq']} />
         </div>
 
         {/* Table or states */}

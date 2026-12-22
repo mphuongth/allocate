@@ -12,6 +12,7 @@ import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
 import { goalItemSublabel, goalProgress } from '@/features/planning/planModel'
 import { EditIcon } from './planningIcons'
 import { LinkLostBadge } from './LinkLostBadge'
+import TermHint from '@/components/ui/TermHint'
 
 export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecOverride, onRecEdit, onRecordBuy, onRecordDeposit, onLogContribution, onDcaSkip, onDcaRestore, onDcaPark, onDcaUnpark }: {
   entry: GoalRow; isVI: boolean
@@ -233,13 +234,14 @@ function GoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onReco
         </span>
       </div>
       <div data-row="foot" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 10, color: item.overridden ? 'var(--c-navy)' : recorded ? 'var(--c-pos)' : 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ flex: item.isDCA ? '0 1 auto' : 1, minWidth: 0, fontSize: 10, color: item.overridden ? 'var(--c-navy)' : recorded ? 'var(--c-pos)' : 'var(--c-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {sublabel}
-          {item.isDCA && (
-            <span style={{ marginLeft: 4, fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontWeight: 600 }}>DCA</span>
-          )}
           {item.linkLost && <span style={{ marginLeft: 4 }}><LinkLostBadge item={item} isVI={isVI} /></span>}
         </div>
+        {/* Outside the line that clips, which would cut its tap area to 15px. */}
+        {item.isDCA && (
+          <span style={{ margin: '0 auto 0 -4px', fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontWeight: 600 }}><TermHint term="dca" /></span>
+        )}
         {actions}
       </div>
     </div>

@@ -157,6 +157,16 @@
     "expandMenu": "Mở rộng menu",
     "collapseMenu": "Thu gọn menu"
   },
+  "terms": {
+    "title": "Giải thích:",
+    "explain": "{term}, xem giải thích",
+    "dca": "DCA",
+    "dcaHint": "DCA là đầu tư một số tiền bằng nhau vào mỗi kỳ, ví dụ mỗi tháng, dù giá đang cao hay thấp.",
+    "nav": "NAV",
+    "navHint": "NAV là giá của một chứng chỉ quỹ (CCQ).",
+    "ccq": "CCQ",
+    "ccqHint": "CCQ là chứng chỉ quỹ, đơn vị bạn sở hữu khi mua quỹ. Số tiền mua chia cho NAV ra số CCQ."
+  },
   "nav": {
     "dashboard": "Tổng quan",
     "planning": "Kế hoạch",

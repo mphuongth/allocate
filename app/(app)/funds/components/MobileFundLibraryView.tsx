@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { SyncPill } from '@/components/ui/SyncPill'
 import { fmtNav, fmtCompact } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
+import { TermHints } from '@/components/ui/TermHint'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
 // the Plan feature today; reused here so Funds sheets behave the same.
@@ -786,8 +787,9 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
         </div>
 
         {/* Count */}
-        <div style={{ fontSize: 12, color: 'var(--c-muted)', paddingLeft: 2 }}>
-          {loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: sortedFunds.length })}
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--c-muted)', paddingLeft: 2 }}>
+          <span>{loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: sortedFunds.length })}</span>
+          <TermHints terms={['dca', 'nav', 'ccq']} />
         </div>
 
         {/* Loading skeleton */}

@@ -12,6 +12,7 @@ import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
 import { goalItemSublabel } from '@/features/planning/planModel'
 import { EditIcon } from './planningIcons'
 import { LinkLostBadge } from './LinkLostBadge'
+import TermHint from '@/components/ui/TermHint'
 
 function MenuBtn({ icon, label, onClick, danger, noBorder }: {
   icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean; noBorder?: boolean
@@ -127,7 +128,7 @@ export function DGoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit
         <div style={{ fontSize: 12, fontWeight: 500, textDecoration: skipped ? 'line-through' : 'none' }}>{item.name}</div>
         <div style={{ fontSize: 10, color: item.overridden ? 'var(--c-navy)' : recorded ? 'var(--c-pos)' : 'var(--c-muted)', marginTop: 1 }}>
           {sublabel}
-          {item.isDCA && <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontSize: 9, fontWeight: 700 }}>DCA</span>}
+          {item.isDCA && <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontSize: 9, fontWeight: 700 }}><TermHint term="dca" /></span>}
           {item.linkLost && <span style={{ marginLeft: 6 }}><LinkLostBadge item={item} isVI={isVI} /></span>}
         </div>
       </td>
