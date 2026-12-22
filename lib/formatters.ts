@@ -8,12 +8,18 @@ export const fmtNav = (n: number) =>
 export const fmtUnits = (n: number) =>
   n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 
-// A gold holding's quantity: "9.2 chỉ" / "12 units". One decimal under 10.
+// A gold holding's quantity, never rounded to a figure the user didn't enter:
+// "0,25 chỉ" / "0.25 chỉ" in English (#902, #884).
 export const fmtGoldUnits = (units: number, isVi: boolean) => {
-  const u = units.toFixed(units < 10 ? 1 : 0)
-  if (isVi) return `${u} chỉ`
-  return `${u} ${units === 1 ? 'unit' : 'units'}`
+  const u = units.toLocaleString(isVi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 3 })
+  return `${u} chỉ`
 }
+
+/** The quantity on a goal's holding row. */
+export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
+  type === 'gold' && !isVi
+    ? fmtGoldUnits(units, isVi)
+    : `${units.toLocaleString('vi-VN')} ${isVi ? 'phần' : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
 export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`
@@ -35,6 +41,16 @@ export function fmtTimeAgo(isoString: string, locale: string): string {
   if (hours > 0) return isVi ? `${hours} giờ trước` : `${hours}h ago`
   return isVi ? `${mins} phút trước` : `${mins}m ago`
 }
+
+/**
+ * Where a gold row's value comes from. Every brand is valued at DOJI's price
+ * (lib/scrape-gold), so an SJC holding needs telling. With no price stored the
+ * row is valued at what was paid (#856).
+ */
+export const fmtGoldPriceSource = (updatedAt: string | null, isVi: boolean) =>
+  updatedAt
+    ? `${isVi ? 'Giá DOJI' : 'DOJI price'} · ${fmtTimeAgo(updatedAt, isVi ? 'vi' : 'en')}`
+    : isVi ? 'Theo giá mua · chưa có giá vàng' : 'At cost · no gold price yet'
 
 // Compact money for dense lists: 15.5M ₫, 350K ₫, 1.2B ₫
 export const fmtCompact = (n: number) => {

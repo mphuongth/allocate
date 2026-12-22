@@ -1,15 +1,20 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, Edit2, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import PendingButton from '@/components/ui/PendingButton'
 import { SUCCESS_FLASH_MS } from '../successFlash'
 import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
-import { fmtCompact, fmtNav, fmtPct } from '@/lib/formatters'
+import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
+import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
+import AssignGoalSheet from './AssignGoalSheet'
+import { assignHoldingsToGoal, type AssignKind } from '@/lib/assignToGoal'
+import type { EditHoldingTarget } from './EditHoldingSheet'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
 function DesktopAssignPicker({
@@ -143,11 +148,14 @@ interface Props {
   unallocatedAmount: number
   funds: FundBreakdownItem[]
   nonFunds: NonFundUnallocatedItem[]
+  /** When the gold price was read; null when there is none (rows sit at cost). */
+  goldPriceUpdatedAt?: string | null
   onFundClick: (fundId: string) => void
   onAssignToGoal: (fundId: string, name: string, value: number, type: string) => void
   onSellFund: (fund: FundBreakdownItem) => void
   onAssignNonFundToGoal: (transactionId: string, name: string, value: number, type: string) => void
   onSellNonFund: (item: NonFundUnallocatedItem) => void
+  onEdit?: (target: EditHoldingTarget) => void
   /** Desktop-only: called when user confirms assignment in the inline two-step modal */
   onDesktopAssign?: (kind: 'fund' | 'nonFund', id: string, goalId: string) => Promise<void>
   /**
@@ -157,23 +165,32 @@ interface Props {
    * early when the dashboard ran its own timer of the same length (#567).
    */
   onDesktopAssigned?: () => void
+  /** Several holdings were assigned at once: refresh. Offers the selection when set. */
+  onAssignedMany?: () => void
   desktopCard?: boolean
 }
 
 export default function UnallocatedSection({
-  unallocatedAmount, funds, nonFunds,
+  unallocatedAmount, funds, nonFunds, goldPriceUpdatedAt,
   onFundClick, onAssignToGoal, onSellFund,
-  onAssignNonFundToGoal, onSellNonFund,
+  onAssignNonFundToGoal, onSellNonFund, onEdit,
   onDesktopAssign,
   onDesktopAssigned,
+  onAssignedMany,
   desktopCard = false,
 }: Props) {
   const t = useTranslations('dashboard')
   const tt = useTranslations('transactions')
   const tg = useTranslations('goals')
+  const tc = useTranslations('common')
   const isVI = useLocale() === 'vi'
   const [open, setOpen] = useState(true)
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null)
+
+  // Choosing several holdings to assign together (#863); null when not choosing.
+  const [chosen, setChosen] = useState<string[] | null>(null)
+  const [assigningChosen, setAssigningChosen] = useState(false)
+  const chosenAssigned = useRef(false)
 
   // Desktop two-step assign flow
   const [desktopStep, setDesktopStep] = useState<'actions' | 'assign'>('actions')
@@ -217,6 +234,8 @@ export default function UnallocatedSection({
     setAssignError('')
     setAssignSuccess(false)
   }
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, actionTarget !== null, () => { if (!assignConfirming) closeAction() })
 
   function startDesktopAssign() {
     setDesktopStep('assign')
@@ -282,7 +301,7 @@ export default function UnallocatedSection({
   const actionGainPct = actionTarget?.kind === 'fund'
     ? actionTarget.fund.profitLossPercentage
     : actionTarget?.kind === 'nonFund'
-      ? actionTarget.item.amount > 0 ? ((actionTarget.item.currentValue - actionTarget.item.amount) / actionTarget.item.amount) * 100 : null
+      ? nonFundGainPct(actionTarget.item)
       : null
 
   const actionType = actionTarget?.kind === 'fund' ? 'fund' : actionTarget?.kind === 'nonFund' ? actionTarget.item.type : 'fund'
@@ -291,6 +310,79 @@ export default function UnallocatedSection({
 
   const isBank = actionTarget?.kind === 'nonFund' && actionTarget.item.type === 'bank'
   const SellIcon = isBank ? ArrowDownToLine : ArrowDownRight
+
+  const choosable = [
+    ...funds.map((f) => ({ key: `fund:${f.fundId}`, kind: 'fund' as AssignKind, id: f.fundId, value: f.currentValue })),
+    ...nonFunds.map((n) => ({ key: `tx:${n.transactionId}`, kind: 'nonFund' as AssignKind, id: n.transactionId, value: n.currentValue })),
+  ]
+  const chosenHoldings = choosable.filter((c) => chosen?.includes(c.key))
+
+  // While choosing, a row is a checkbox instead of the opener of its menu.
+  const rowProps = (key: string, openMenu: () => void) => chosen === null ? { onClick: openMenu } : {
+    role: 'checkbox',
+    'aria-checked': chosen.includes(key),
+    onClick: () => setChosen(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]),
+  }
+  const rowEnd = (key: string) => {
+    if (chosen === null) return <ChevronRight size={14} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />
+    const on = chosen.includes(key)
+    return (
+      <span style={{
+        width: 20, height: 20, borderRadius: 6, flexShrink: 0,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: on ? 'var(--c-btn-primary)' : 'transparent',
+        border: `1.5px solid ${on ? 'var(--c-btn-primary)' : 'var(--c-line-strong)'}`,
+      }}>
+        {on && <Check size={12} strokeWidth={3} color="#fff" />}
+      </span>
+    )
+  }
+
+  function renderChooser(padding: string) {
+    if (chosen === null) {
+      if (!onAssignedMany || choosable.length < 2) return null
+      return (
+        <div style={{ padding, borderTop: '1px solid var(--c-line)' }}>
+          <button type="button" className="cn-btn" onClick={() => setChosen([])} style={{ width: '100%', minHeight: 44, justifyContent: 'center', border: '1px solid var(--c-line)' }}>
+            {t('selectSeveral')}
+          </button>
+        </div>
+      )
+    }
+    const none = chosenHoldings.length === 0
+    return (
+      <div style={{ padding, borderTop: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span aria-live="polite" style={{ flex: 1, minWidth: 0, fontSize: 13, color: none ? 'var(--c-muted)' : 'var(--c-ink)' }}>
+          {none ? t('selectHint') : t('selectedCount', { count: chosenHoldings.length })}
+        </span>
+        <button type="button" className="cn-btn" onClick={() => setChosen(null)} style={{ minHeight: 44, border: '1px solid var(--c-line)' }}>
+          {tc('cancel')}
+        </button>
+        <button type="button" data-testid="assign-selected" className="cn-btn primary" disabled={none} onClick={() => setAssigningChosen(true)} style={{ minHeight: 44, opacity: none ? 0.5 : 1 }}>
+          {t('assignSelected')}
+        </button>
+      </div>
+    )
+  }
+
+  const chosenSheet = (
+    <AssignGoalSheet
+      open={assigningChosen}
+      desktop={desktopCard}
+      item={{ name: t('selectedHoldings', { count: chosenHoldings.length }), value: chosenHoldings.reduce((s, c) => s + c.value, 0), type: 'fund' }}
+      onConfirm={async (goalId) => {
+        await assignHoldingsToGoal(chosenHoldings, goalId)
+        chosenAssigned.current = true
+      }}
+      onClose={() => {
+        setAssigningChosen(false)
+        if (!chosenAssigned.current) return
+        chosenAssigned.current = false
+        setChosen(null)
+        onAssignedMany?.()
+      }}
+    />
+  )
 
   // Shared rows renderer — padding differs between mobile and desktop
   function renderRows(rowPadding: string) {
@@ -302,7 +394,7 @@ export default function UnallocatedSection({
             <button
               key={fund.fundId}
               data-testid="unallocated-row"
-              onClick={() => setActionTarget({ kind: 'fund', fund })}
+              {...rowProps(`fund:${fund.fundId}`, () => setActionTarget({ kind: 'fund', fund }))}
               onMouseEnter={desktopCard ? (e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card-2)' } : undefined}
               onMouseLeave={desktopCard ? (e) => { (e.currentTarget as HTMLElement).style.background = 'transparent' } : undefined}
               style={{
@@ -344,14 +436,13 @@ export default function UnallocatedSection({
                   {fmtPct(fund.profitLossPercentage)}
                 </div>
               </div>
-              <ChevronRight size={14} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />
+              {rowEnd(`fund:${fund.fundId}`)}
             </button>
           )
         })}
 
         {nonFunds.map((item, i) => {
-          const pl = item.currentValue - item.amount
-          const plPct = item.amount > 0 ? (pl / item.amount) * 100 : 0
+          const plPct = nonFundGainPct(item) ?? 0
           const Icon = TYPE_ICON[item.type] ?? Building
           const color = TYPE_COLOR[item.type] ?? 'var(--c-muted)'
           const typeLabel = typeLabelMap[item.type] ?? item.type
@@ -360,7 +451,7 @@ export default function UnallocatedSection({
             <button
               key={item.transactionId}
               data-testid="unallocated-row"
-              onClick={() => setActionTarget({ kind: 'nonFund', item })}
+              {...rowProps(`tx:${item.transactionId}`, () => setActionTarget({ kind: 'nonFund', item }))}
               onMouseEnter={desktopCard ? (e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card-2)' } : undefined}
               onMouseLeave={desktopCard ? (e) => { (e.currentTarget as HTMLElement).style.background = 'transparent' } : undefined}
               style={{
@@ -388,9 +479,12 @@ export default function UnallocatedSection({
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {typeLabel}
                   {item.interestRate != null && ` · ${item.interestRate}${t('perYear')}`}
-                  {item.type === 'gold' && item.units != null && ` · ${item.units.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${isVI ? 'chỉ' : 'chi'}`}
+                  {item.type === 'gold' && item.units != null && ` · ${fmtGoldUnits(item.units, isVI)}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>
+                {item.type === 'gold' && goldPriceUpdatedAt !== undefined && (
+                  <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVI)}</div>
+                )}
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue)}</div>
@@ -398,7 +492,7 @@ export default function UnallocatedSection({
                   {fmtPct(plPct)}
                 </div>
               </div>
-              <ChevronRight size={14} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />
+              {rowEnd(`tx:${item.transactionId}`)}
             </button>
           )
         })}
@@ -507,6 +601,36 @@ export default function UnallocatedSection({
           </button>
         )}
 
+        {/* A stock has no edit form in the transaction sheet. */}
+        {onEdit && !(actionTarget.kind === 'nonFund' && actionTarget.item.type === 'stock') && (
+          <button
+            data-testid="action-edit"
+            onClick={() => {
+              closeAction()
+              onEdit(actionTarget.kind === 'fund'
+                ? { fundId: actionTarget.fund.fundId, goalId: null }
+                : { transactionIds: actionTarget.item.trancheIds ?? [actionTarget.item.transactionId] })
+            }}
+            style={{
+              width: '100%', textAlign: 'left', padding: '14px 16px',
+              background: 'var(--c-card)', border: '1px solid var(--c-line)',
+              borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
+              display: 'flex', alignItems: 'center', gap: 14, transition: 'background 120ms',
+            }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card-2)' }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card)' }}
+          >
+            <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)' }}>
+              <Edit2 size={20} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{t('actionEdit')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2 }}>{t('actionEditSub')}</div>
+            </div>
+            <ChevronRight size={16} color="var(--c-muted)" />
+          </button>
+        )}
+
         {actionTarget.kind === 'fund' && (
           <button
             data-testid="action-history"
@@ -580,9 +704,12 @@ export default function UnallocatedSection({
                 {t('unallocatedHint')}
               </p>
               {renderRows('12px 16px')}
+              {renderChooser('12px 16px')}
             </div>
           )}
         </div>
+
+        {chosenSheet}
 
         {/* Desktop: centered modal overlay */}
         {actionTarget && (
@@ -602,6 +729,7 @@ export default function UnallocatedSection({
             }}
           >
             <div
+              ref={dialogRef}
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
@@ -701,9 +829,12 @@ export default function UnallocatedSection({
               {t('unallocatedHint')}
             </p>
             {renderRows('12px 0')}
+            {renderChooser('12px 0')}
           </div>
         )}
       </section>
+
+      {chosenSheet}
 
       {/* Mobile: bottom sheet overlay */}
       {actionTarget && (
@@ -721,6 +852,10 @@ export default function UnallocatedSection({
           }}
         >
           <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={actionName}
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',

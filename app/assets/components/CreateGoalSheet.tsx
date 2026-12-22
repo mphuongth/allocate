@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { X, Mountain, Home, Shield, ShoppingCart, Target } from 'lucide-react'
 import { iconHit } from './iconHit'
@@ -10,6 +10,7 @@ import PendingButton from '@/components/ui/PendingButton'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { isPastYm, monthsUntilYm } from '@/lib/dates'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 
 interface Props {
   open: boolean
@@ -41,6 +42,8 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
 
   // The form used to be wiped after the exit animation finished; clearing it on
   // the way back in is equivalent to the user and doesn't need its own timer.
@@ -298,6 +301,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
         }}
       >
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           onClick={(e) => e.stopPropagation()}
@@ -336,6 +340,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

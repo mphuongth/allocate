@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from 'next-intl'
 // The goal name already on screen is the dialog's accessible name (#688).
 const TITLE_ID = 'goal-detail-title'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
@@ -28,6 +28,7 @@ import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
+import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment } from './goalActions'
@@ -51,9 +52,11 @@ interface Props {
   /** Opens the Add-transaction flow prefilled with this goal, so a new
    *  contribution is logged straight to it (the sheet was otherwise a dead end). */
   onAddToGoal?: () => void
+  /** Opens the edit form of a holding's own transaction (#858). */
+  onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal }: Props) {
+export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal, onEditHolding }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
   const isVI = useLocale() === 'vi'
   const td = useTranslations('deleteTransaction')
@@ -79,7 +82,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   const [unassignedIds, setUnassignedIds] = useState<string[]>([])
   // Transactions + gold price load (shared with DesktopGoalDetail, #467). The
   // sheet only loads while open; each load clears the optimistic unassign filter.
-  const { transactions, bookNames, txLoading, txError, goldPricePerChi, userInflationRatePct } = useGoalDetailData({
+  const { transactions, bookNames, txLoading, txError, goldPricePerChi, goldPriceUpdatedAt, userInflationRatePct } = useGoalDetailData({
     goalId: goal?.goalId,
     enabled: open && !!goal,
     refreshKey,
@@ -211,7 +214,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
 
   // Build typed investment rows for the Investments tab, then drop any
   // optimistically-unassigned ones.
-  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVI, bookNames)
+  const editTarget = actionInv && editTargetFor(actionInv, goal.goalId)
+  const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVI, bookNames, goal.nonFunds)
     .filter((row) => !unassignedIds.includes(row.id))
 
   // Calculator (shared projection math — #467). `monthly` is parsed here (the
@@ -511,7 +515,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 // reads as intent rather than a gap.
                 const readOnly = !!inv.isRecurring
                 const meta = inv.units != null
-                  ? `${inv.units.toLocaleString('vi-VN')} ${isVI ? 'phần' : inv.units === 1 ? 'unit' : 'units'}`
+                  ? fmtHoldingUnits(inv.units, inv.type, isVI)
                   : readOnly
                     ? (isVI ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                     : inv.principal != null
@@ -530,6 +534,9 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                       {meta}
                     </div>
+                    {inv.type === 'gold' && goldPriceUpdatedAt !== undefined && (
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVI)}</div>
+                    )}
                   </>
                 )
                 return (
@@ -844,6 +851,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         onUnassign={() => setUnassignConfirmOpen(true)}
         onResolve={() => setResolveOpen(true)}
         onChanged={onDataChanged}
+        onEdit={editTarget && onEditHolding ? () => onEditHolding(editTarget) : undefined}
       />
 
       <MaturityResolveSheet

@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, TrendingUp, Wallet, X } from 'lucide-react'
 import { iconHit } from './iconHit'
-import { fmt } from '@/lib/formatters'
+import { fmt, fmtGoldUnits } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
@@ -17,6 +17,7 @@ import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankW
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
 import { fundReceivedPrefill, fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 const fmtVND = (n: number, _locale?: string) => fmt(n)
 
 interface Props {
@@ -97,6 +98,8 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   const [soldAmount, setSoldAmount] = useState(0)
   const [affectsProgress, setAffectsProgress] = useState(true)
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
 
   // The form used to be wiped after the exit animation finished; clearing it on
   // the way back in is equivalent to the user and doesn't need its own timer.
@@ -421,6 +424,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -491,7 +495,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                         misleading. */}
                     <span>{isBank ? (isVI ? 'Gốc khả dụng' : 'Principal available') : (isVI ? 'Khả dụng' : 'Available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(isBank ? bankPrincipal : maxAmount, locale)}</span></span>
                     {isBank && <span>{isVI ? 'Giá trị' : 'Value'}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(maxAmount, locale)}</span></span>}
-                    {item.units != null && <span>{item.units.toLocaleString()} {isVI ? 'phần' : 'units'}</span>}
+                    {item.units != null && <span>{isGold && !isVI ? fmtGoldUnits(item.units, isVI) : `${item.units.toLocaleString()} ${isVI ? 'phần' : 'units'}`}</span>}
                     {isBank && item.interestRate && <span>{item.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                   </div>
                 </div>
@@ -670,7 +674,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
               {isOverUnits && (
                 <div style={{ fontSize: 11, color: 'var(--c-neg, #dc2626)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <X size={12} strokeWidth={2.5} />
-                  {isVI ? 'Vượt quá số lượng đang giữ' : 'Exceeds quantity held'} · {isVI ? 'Tối đa' : 'Max'} {goldMaxUnits} chỉ
+                  {isVI ? 'Vượt quá số lượng đang giữ' : 'Exceeds quantity held'} · {isVI ? 'Tối đa' : 'Max'} {fmtGoldUnits(goldMaxUnits, isVI)}
                 </div>
               )}
             </div>
@@ -700,12 +704,12 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             {numUnits > 0 && !isOverUnits && numSalePrice > 0 && (
               <div data-testid="sell-summary-strip" style={{ background: 'var(--c-card-2)', borderRadius: 12, overflow: 'hidden' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
-                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Tổng tiền nhận được' : 'Total received'}<span> · {numUnits.toLocaleString('vi-VN')} chỉ × {fmtVND(numSalePrice, locale)}</span></span>
+                  <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Tổng tiền nhận được' : 'Total received'}<span> · {fmtGoldUnits(numUnits, isVI)} × {fmtVND(numSalePrice, locale)}</span></span>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(goldProceeds, locale)}</span>
                 </div>
                 {goldCostSold != null && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--c-line)' }}>
-                    <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Giá vốn' : 'Your cost'}{goldBuyUnit != null && <span> · {numUnits.toLocaleString('vi-VN')} chỉ × {fmtVND(goldBuyUnit, locale)}</span>}</span>
+                    <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Giá vốn' : 'Your cost'}{goldBuyUnit != null && <span> · {fmtGoldUnits(numUnits, isVI)} × {fmtVND(goldBuyUnit, locale)}</span>}</span>
                     <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(goldCostSold, locale)}</span>
                   </div>
                 )}
@@ -718,7 +722,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                 {goldRemUnits != null && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
                     <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{isVI ? 'Còn lại sau giao dịch' : 'Remaining after transaction'}</span>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{Math.max(0, goldRemUnits).toLocaleString('vi-VN')} chỉ</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{fmtGoldUnits(Math.max(0, goldRemUnits), isVI)}</span>
                   </div>
                 )}
               </div>

@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, act, fireEvent } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import UnallocatedSection from '../UnallocatedSection'
 import { SUCCESS_FLASH_MS } from '../../successFlash'
+import { SellWithdrawSheet } from '../SellWithdrawSheet'
+import { buildInvRows } from '../goalDetailRows'
+import { fmtGoldUnits, fmtHoldingUnits } from '@/lib/formatters'
 
 // Resolve real copy from the catalogs so the assertion checks rendered text.
 let mockLocale = 'en'
@@ -18,7 +21,8 @@ vi.mock('next-intl', () => {
       (o == null ? undefined : o[k] as Record<string, unknown>), dict) ?? key
   }
   return {
-    useTranslations: (ns?: string) => (key: string) => resolve(ns, key),
+    useTranslations: (ns?: string) => (key: string, values: Record<string, unknown> = {}) =>
+      String(resolve(ns, key)).replace(/\{(\w+)\}/g, (_, k) => String(values[k])),
     useLocale: () => mockLocale,
   }
 })
@@ -62,6 +66,90 @@ describe('UnallocatedSection — an ETF row says what its price is', () => {
     render(<UnallocatedSection {...baseProps} funds={[fundItem({ fundType: 'etf', quantity: 100 })]} />)
     expect(screen.getByText(/\b100\b/)).toBeInTheDocument()
     expect(screen.queryByText(/100[.,]00/)).not.toBeInTheDocument()
+  })
+})
+
+// English said "0,5 chi" here, "0.5 units" on the Overview and "0,5 units" in a
+// goal. One unit — the one gold is bought in — and English decimals (#884).
+describe('gold quantities in English', () => {
+  const gold = { transactionId: 'g1', type: 'gold', amount: 4_000_000, currentValue: 4_600_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes: 'PNJ', units: 0.5 }
+
+  it('gold-unit-english: reads "0.5 chỉ" on every holding surface', () => {
+    const list = render(<UnallocatedSection {...baseProps} nonFunds={[gold]} />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('0.5 chỉ')
+    list.unmount()
+
+    const item = { type: 'gold' as const, name: 'PNJ', currentValue: 4_600_000, units: 0.5, navPerUnit: 9_200_000, purchasePrice: 4_000_000, transactionId: 'g1' }
+    render(<SellWithdrawSheet item={item} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+    expect(screen.getByTestId('sell-body')).toHaveTextContent('0.5 chỉ')
+    fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '0,2' } })
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('0.2 chỉ')
+    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('0.3 chỉ')
+    fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '0,6' } })
+    expect(screen.getByText(/Exceeds quantity held/)).toHaveTextContent('Max 0.5 chỉ')
+
+    // The goal's holding rows and the Overview allocation go through these two.
+    const [row] = buildInvRows([{ transaction_id: 'g1', transaction_type: 'investment', asset_type: 'gold', amount_vnd: 4_000_000, units: 0.5, investment_date: '2026-01-01' } as never], [], 9_200_000, false)
+    expect(fmtHoldingUnits(row.units!, row.type, false)).toBe('0.5 chỉ')
+    expect(fmtGoldUnits(0.5, false)).toBe('0.5 chỉ')
+  })
+})
+
+describe('UnallocatedSection — where a gold price comes from', () => {
+  const gold = { transactionId: 'g1', type: 'gold', amount: 7_000_000, currentValue: 6_500_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes: 'SJC', units: 1 }
+
+  it('gold-price-source: names the source and the age of the price on a gold row', () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString()
+    const { rerender } = render(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={twoHoursAgo} />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · 2h ago')
+
+    rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={twoHoursAgo} desktopCard />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · 2h ago')
+
+    // No price stored: the row is valued at what was paid, so no source is claimed.
+    rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={null} />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('At cost · no gold price yet')
+  })
+})
+
+describe('UnallocatedSection — assigning several holdings at once', () => {
+  const holding = (id: string, notes: string) => ({ transactionId: id, type: 'bank', amount: 5_000_000, currentValue: 5_000_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes, units: null })
+  const nonFunds = [holding('t1', 'ACB'), holding('t2', 'VCB'), holding('t3', 'Left alone')]
+
+  it('assign-many-holdings: sends the three chosen in one request, and says so when none was assigned', async () => {
+    const onAssignedMany = vi.fn()
+    let ok = false
+    const posts: { url: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') {
+        return { ok: true, json: async () => ({ goals: [{ goal_id: 'goal-1', goal_name: 'House Fund' }] }) }
+      }
+      posts.push({ url, body: JSON.parse(String(init.body)) })
+      return { ok, json: async () => (ok ? {} : { error: 'One of these holdings has already been moved.' }) }
+    }))
+    render(<UnallocatedSection {...baseProps} funds={[fundItem()]} nonFunds={nonFunds} onAssignedMany={onAssignedMany} />)
+
+    fireEvent.click(screen.getByText('Select several'))
+    for (const name of ['VESAF', 'ACB', 'VCB']) fireEvent.click(screen.getByText(name))
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(3)
+
+    fireEvent.click(screen.getByTestId('assign-selected'))
+    fireEvent.click(await screen.findByText('House Fund'))
+    fireEvent.click(screen.getByText('Confirm assignment'))
+    // Refused: the reason is shown, the choice is kept, and nothing is refreshed.
+    expect(await screen.findByText('One of these holdings has already been moved.')).toBeInTheDocument()
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    expect(onAssignedMany).not.toHaveBeenCalled()
+
+    ok = true
+    fireEvent.click(screen.getByText('Confirm assignment'))
+    expect(await screen.findByText('Assigned to')).toBeInTheDocument()
+    await waitFor(() => expect(onAssignedMany).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    const request = { url: '/api/v1/investment-transactions/assign', body: { goal_id: 'goal-1', fund_ids: ['f1'], transaction_ids: ['t1', 't2'] } }
+    expect(posts).toEqual([request, request])
+    expect(screen.queryByText('3 selected')).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })
 
