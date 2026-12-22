@@ -33,6 +33,8 @@ interface Props {
   month: number
   year: number
   plan: MonthlyPlan | null
+  // The last income before a month with no plan; the income sheet opens on it.
+  suggestedIncome?: number | null
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
@@ -70,7 +72,7 @@ type SheetState =
 // ─── Main MobilePlanningView ──────────────────────────────────────────────────
 
 export default function MobilePlanningView({
-  month, year, plan, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
+  month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
   onRetry, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
@@ -449,6 +451,7 @@ export default function MobilePlanningView({
         open={sheet?.type === 'salary'}
         onClose={() => setSheet(null)}
         plan={plan}
+        suggestedIncome={suggestedIncome}
         month={month}
         year={year}
         onPlanCreated={onPlanCreated}

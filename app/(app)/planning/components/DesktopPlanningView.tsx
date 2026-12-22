@@ -55,6 +55,8 @@ interface Props {
   month: number
   year: number
   plan: MonthlyPlan | null
+  // The last income before a month with no plan; the income form opens on it.
+  suggestedIncome?: number | null
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
@@ -84,7 +86,7 @@ interface Props {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function DesktopPlanningView({
-  month, year, plan, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
+  month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
   onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
@@ -97,7 +99,10 @@ export default function DesktopPlanningView({
   const [showDelete, setShowDelete] = useState(false)
   const [overrideModal, setOverrideModal] = useState<{ id: string; name: string; defaultAmount: number; type: 'fe' | 'ins' | 'rec' } | null>(null)
   const [overrideVal, setOverrideVal] = useState('')
-  const [incomeVal, setIncomeVal] = useState('')
+  // null = not touched yet: the field shows the suggestion, including one that
+  // arrives while the form is already open.
+  const [typedIncome, setIncomeVal] = useState<string | null>(null)
+  const incomeVal = typedIncome ?? (suggestedIncome ? String(suggestedIncome) : '')
   const [saving, setSaving] = useState(false)
   const [otherModal, setOtherModal] = useState<OtherExpense | Record<string, never> | null>(null)
   const [otherDesc, setOtherDesc] = useState('')
@@ -355,7 +360,7 @@ export default function DesktopPlanningView({
                 {isVI ? 'Nhập thu nhập để bắt đầu phân bổ.' : 'Enter your income to start allocating.'}
               </p>
               <button
-                onClick={() => { setIncomeVal(''); setShowIncome(true) }}
+                onClick={() => { setIncomeVal(null); setShowIncome(true) }}
                 className="cn-btn primary"
                 style={{ padding: '10px 18px' }}
               >

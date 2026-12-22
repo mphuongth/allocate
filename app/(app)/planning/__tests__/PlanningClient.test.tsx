@@ -282,3 +282,79 @@ describe('PlanningClient — the Overview snapshot', () => {
     }
   })
 })
+
+describe('PlanningClient — income of a month with no plan', () => {
+  /** The month has no plan until one is POSTed; the 404 names the last income. */
+  function stubEmptyMonth(previous: number | null) {
+    localStorage.clear()
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (String(url).includes('/api/v1/monthly-plans?')) {
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none', previous_salary_vnd: previous }) })
+      }
+      if (init?.method === 'POST') return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve(FULL_PLAN) })
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+  const posts = (m: ReturnType<typeof stubEmptyMonth>) => m.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+  it('prefill-previous-income', async () => {
+    try {
+      // AC1: both editors open on the last income, and nothing is saved by opening.
+      let fetchMock = stubEmptyMonth(45_000_000)
+      const { unmount } = render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      const [mobileOpen] = (await screen.findAllByRole('button', { name: 'Set income' })).filter((b) => !desktop.contains(b))
+      await userEvent.click(mobileOpen)
+      expect(screen.getByTestId('mobile-salary-input')).toHaveValue('45.000.000')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Set income' }))
+      const input = within(desktop).getByPlaceholderText('e.g. 45.000.000')
+      expect(input).toHaveValue('45.000.000')
+      expect(posts(fetchMock)).toHaveLength(0)
+
+      // AC2: the user can change it, and the changed figure is what is saved.
+      await userEvent.clear(input)
+      expect(input).toHaveValue('')
+      await userEvent.type(input, '50000000')
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(posts(fetchMock)).toHaveLength(1))
+      expect(JSON.parse(String(posts(fetchMock)[0][1]?.body)).salary_vnd).toBe(50_000_000)
+      unmount()
+
+      // AC3: no earlier month → an empty field.
+      fetchMock = stubEmptyMonth(null)
+      render(<PlanningClient />)
+      const again = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(again).findByRole('button', { name: 'Set income' }))
+      expect(within(again).getByPlaceholderText('e.g. 45.000.000')).toHaveValue('')
+      expect(posts(fetchMock)).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('offers the earlier income again once the month\'s plan is deleted', async () => {
+    localStorage.clear()
+    let exists = true
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') exists = false
+      if (String(url).includes('/api/v1/monthly-plans?') && !exists) {
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none', previous_salary_vnd: 30_000_000 }) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(FULL_PLAN) })
+    }))
+    try {
+      render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Delete plan' }))
+      await userEvent.click(within(within(desktop).getByRole('dialog')).getByRole('button', { name: 'Delete plan' }))
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Set income' }))
+      await waitFor(() => expect(within(desktop).getByPlaceholderText('e.g. 45.000.000')).toHaveValue('30.000.000'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

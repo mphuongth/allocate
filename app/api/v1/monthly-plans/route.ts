@@ -38,7 +38,23 @@ export async function GET(request: NextRequest) {
     .maybeSingle()
 
   if (error) return NextResponse.json({ error: 'Failed to fetch plan' }, { status: 500 })
-  if (!plan) return NextResponse.json({ error: 'Plan not found for this month' }, { status: 404 })
+  if (!plan) {
+    const notFound = { error: 'Plan not found for this month' }
+    if (searchParams.get('full') !== 'true') return NextResponse.json(notFound, { status: 404 })
+    // The page offers the last income as a starting figure for the new month
+    // (#817). Only a suggestion, so a failed lookup leaves it out rather than
+    // turning an empty month into an error.
+    const { data: previous } = await supabase
+      .from('monthly_plans')
+      .select('salary_vnd')
+      .eq('user_id', user.id)
+      .or(`year.lt.${yearNum},and(year.eq.${yearNum},month.lt.${monthNum})`)
+      .order('year', { ascending: false })
+      .order('month', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    return NextResponse.json({ ...notFound, previous_salary_vnd: previous?.salary_vnd ?? null }, { status: 404 })
+  }
 
   if (searchParams.get('full') === 'true') {
     // Auto-seed this plan's DCA rows and sync pending ones to the fund's current
