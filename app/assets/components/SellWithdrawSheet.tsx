@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, TrendingUp, Wallet, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { fmt } from '@/lib/formatters'
@@ -14,7 +14,7 @@ import type { SellItem } from '@/features/dashboard/contracts'
 export type { SellItem } from '@/features/dashboard/contracts'
 import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankWithdrawal'
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
-import { fundSaleFigures } from '@/lib/fundWithdrawal'
+import { fundReceivedPrefill, fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 import { clickAway } from '@/components/ui/clickAway'
 const fmtVND = (n: number, _locale?: string) => fmt(n)
 
@@ -67,6 +67,7 @@ function maturityCloseAmount(item: SellItem | null, receivedPrefill?: number | n
 
 export function SellWithdrawSheet({ item, open, context, goalId, goalProgressValue, goalTargetAmount, onClose, onSuccess, receivedPrefill, desktop }: Props) {
   const locale = useLocale()
+  const t = useTranslations('addTx')
   // Generic fallback shown when the API fails without a message. Inline-localized
   // to match the rest of this file (no next-intl t() here).
   const sellError = locale === 'vi'
@@ -195,7 +196,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
 
   const taxAmount = useMemo(() => {
     if (!isFund || !numAmount) return null
-    return Math.round(numAmount * 0.001)
+    return fundSaleTax(numAmount)
   }, [isFund, numAmount])
 
   const showUnits = isFund && item?.units != null
@@ -231,11 +232,11 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
         ? String(estimateReceivedForPrincipal({ currentPrincipal: bankPrincipal, currentValue: maxAmount, amount: Number(raw) }))
         : '')
     }
-    // Fund: the cash starts out equal to the amount being sold and the user
-    // edits it down to whatever the broker actually paid. It has to be its own
+    // Fund: the cash starts out as the amount being sold less the tax, and the
+    // user edits it down to whatever the broker actually paid. It has to be its own
     // field rather than the amount itself, because the amount is what decides
     // how many units go — see lib/fundWithdrawal.fundSaleFigures.
-    if (isFund) setReceived(raw)
+    if (isFund) setReceived(Number(raw) ? String(fundReceivedPrefill(Number(raw))) : '')
     if (navPerUnit && raw) {
       const u = Number(raw) / navPerUnit
       setUnits(u > 0 ? u.toFixed(2) : '')
@@ -252,7 +253,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
       const a = Number(v) * navPerUnit
       const rounded = a > 0 ? Math.round(a).toString() : ''
       setAmount(rounded)
-      if (isFund) setReceived(rounded)
+      if (isFund) setReceived(rounded ? String(fundReceivedPrefill(Number(rounded))) : '')
     } else {
       setAmount('')
       if (isFund) setReceived('')
@@ -272,7 +273,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
     if (isBank) {
       setReceived(String(estimateReceivedForPrincipal({ currentPrincipal: bankPrincipal, currentValue: maxAmount, amount: bankPrincipal })))
     }
-    if (isFund) setReceived(String(maxAmount))
+    if (isFund) setReceived(String(fundReceivedPrefill(maxAmount)))
     if (navPerUnit && item?.units != null) setUnits(item.units.toFixed(2))
     setError('')
   }
@@ -396,9 +397,6 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   const settlementCopy = isFund
     ? (isVI ? 'Tiền về tài khoản sau T+3 ngày làm việc' : 'Proceeds arrive in T+3 business days')
     : (isVI ? 'Tiền về tài khoản trong 1 ngày làm việc' : 'Proceeds arrive within 1 business day')
-  const moneyGoesCopy = context === 'goal'
-    ? (isVI ? 'Tiền sẽ chuyển về mục "Chưa phân bổ"' : 'Proceeds move to Unallocated')
-    : (isVI ? 'Tiền sẽ về tài khoản ngân hàng liên kết' : 'Proceeds go to your linked bank account')
 
   if (!mounted) return null
 
@@ -564,15 +562,15 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
                   {/* Bank: not the whole current value any more — the prefill is
                       the principal entered plus the interest accrued on that
-                      slice. Fund: the prefill is the full sale value, and
+                      slice. Fund: the prefill is the sale value less tax, and
                       editing it changes only the cash, never the units sold. */}
                   {isBank
                     ? (isVI
                       ? 'Ước tính từ giá trị hiện tại — hãy đối chiếu với số tiền ngân hàng thực trả, nhất là khi rút trước hạn.'
                       : "Estimated from the current value — verify it against the bank's actual payout, especially for an early withdrawal.")
                     : (isVI
-                      ? 'Sửa cho khớp sổ xác nhận lệnh sau phí và thuế. Số CCQ bán không đổi.'
-                      : 'Adjust to match your confirmation after fees and tax. The quantity sold is unchanged.')}
+                      ? 'Đã trừ thuế 0,1%, chưa trừ phí. Sửa cho khớp sổ xác nhận lệnh. Số CCQ bán không đổi.'
+                      : 'After the 0.1% tax, before fees. Adjust to match your confirmation. The quantity sold is unchanged.')}
                 </div>
               </div>
             )}
@@ -756,11 +754,11 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
               </div>
             )}
 
-            {/* Where money goes + settlement */}
+            {/* What happens to net worth + settlement */}
             <div style={{ display: 'grid', gap: 6 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', background: 'var(--c-card-2)', borderRadius: 8 }}>
                 <Wallet size={14} color="var(--c-muted)" style={{ marginTop: 1, flexShrink: 0 }} />
-                <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{moneyGoesCopy}</span>
+                <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('cashNotTracked')}</span>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', background: 'var(--c-card-2)', borderRadius: 8 }}>
                 <ArrowDownToLine size={14} color="var(--c-muted)" style={{ marginTop: 1, flexShrink: 0 }} />

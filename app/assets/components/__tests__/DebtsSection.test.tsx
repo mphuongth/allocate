@@ -77,6 +77,7 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
     expect(screen.getByLabelText('Số tiền (₫)')).toHaveValue('2.000.000')
+    expect(screen.getByText(viMessages.debts.cashNotTracked)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())

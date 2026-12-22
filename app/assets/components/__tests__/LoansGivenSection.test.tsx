@@ -87,6 +87,7 @@ describe('LoansGivenSection — detail and money received', () => {
     const { onChanged } = renderSection([nam])
     await userEvent.click(screen.getByRole('button', { name: /Nam/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận tiền nhận' }))
+    expect(screen.getByText(viMessages.loansGiven.cashNotTrackedReceived)).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Số tiền nhận (₫)'), '20000000')
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
@@ -185,6 +186,7 @@ describe('LoansGivenSection — adding a loan', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Thêm' }))
     const dialog = screen.getByRole('dialog', { name: 'Thêm khoản cho vay' })
 
+    expect(within(dialog).getByText(viMessages.loansGiven.cashNotTrackedLent)).toBeInTheDocument()
     await userEvent.type(within(dialog).getByLabelText('Người vay'), 'Nam')
     await userEvent.type(within(dialog).getByLabelText('Số tiền cho vay (₫)'), '100000000')
     await userEvent.type(within(dialog).getByLabelText('Lãi suất (%/năm)'), '10')

@@ -56,6 +56,20 @@ export function fundCostBasis(input: {
   return Math.round((sellUnits * totalBasis) / totalUnits)
 }
 
+/** The 0.1% personal income tax both sell forms show on a fund sale. */
+export function fundSaleTax(gross: number): number {
+  return Math.round(gross * 0.001)
+}
+
+/**
+ * What "cash received" starts at: the sale less the tax shown beside it (#824).
+ * Only a starting point — fundSaleFigures takes the field as it is and deducts
+ * nothing itself, so the tax comes off once.
+ */
+export function fundReceivedPrefill(gross: number): number {
+  return Math.round(gross) - fundSaleTax(gross)
+}
+
 /**
  * The three figures a fund sale posts, which are three different numbers:
  *
@@ -74,8 +88,8 @@ export function fundCostBasis(input: {
  *
  * So the quantity comes from the gross (units × current price, the field that
  * decides how much of the holding is going), the basis comes from the quantity,
- * and only the cash comes from what the user says they received. The app does
- * not compute the fee or the tax: brokerage rates are tiered, odd lots fill at
+ * and only the cash comes from what the user says they received. The app only
+ * prefills it less the flat tax and never computes the fee: brokerage rates are tiered, odd lots fill at
  * their own price, and only the confirmation slip knows the real figure — the
  * same reason a bank withdrawal has had an editable "received" since #578.
  */

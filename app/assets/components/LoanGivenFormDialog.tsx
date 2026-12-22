@@ -125,6 +125,7 @@ export default function LoanGivenFormDialog({ loan, desktop, onClose, onSaved }:
         <Field id={id('note')} label={t('note')}>
           <input id={id('note')} className="cn-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
         </Field>
+        {!loan && <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTrackedLent')}</p>}
         {error && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button type="button" onClick={onClose} className="cn-btn ghost"
