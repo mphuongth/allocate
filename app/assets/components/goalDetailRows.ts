@@ -127,9 +127,10 @@ export function buildInvRows(
       const wd = wdByParent.get(tx.transaction_id)
       const effectivePrincipal = tx.amount_vnd - (wd?.principal ?? 0)
 
-      if (tx.asset_type === 'gold' && goldPricePerChi && tx.units) {
-        const effectiveUnits = tx.units - (wd?.units ?? 0)
-        if (effectiveUnits <= 0) return null // fully sold
+      const effectiveUnits = tx.units == null ? null : tx.units - (wd?.units ?? 0)
+      if (tx.asset_type === 'gold' && tx.units && effectiveUnits! <= 0) return null // fully sold
+
+      if (tx.asset_type === 'gold' && goldPricePerChi && effectiveUnits) {
         value = effectiveUnits * goldPricePerChi
         gainPct = effectivePrincipal > 0 ? ((value - effectivePrincipal) / effectivePrincipal) * 100 : null
         units = effectiveUnits
@@ -145,7 +146,7 @@ export function buildInvRows(
         } else {
           value = effectivePrincipal
           gainPct = null
-          units = tx.units
+          units = effectiveUnits
           principal = effectivePrincipal
         }
       }

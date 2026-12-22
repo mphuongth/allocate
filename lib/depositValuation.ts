@@ -43,19 +43,17 @@ export function valueNonFundHolding(
   const withdrawnPrincipal = wd?.principal ?? 0
   const withdrawnUnits = wd?.units ?? 0
 
-  let effectiveUnits: number | null = tx.units ?? null
+  const effectiveAmount = tx.amount_vnd - withdrawnPrincipal
+  // What is left after sales, whether or not there is a price to value it at (#902).
+  const effectiveUnits = tx.units == null ? null : tx.units - withdrawnUnits
 
-  if (tx.asset_type === 'gold' && goldPricePerChi && tx.units) {
-    effectiveUnits = tx.units - withdrawnUnits
+  if (tx.asset_type === 'gold' && tx.units && effectiveUnits != null) {
     if (effectiveUnits <= 0) return null // fully sold
-    return {
-      effectiveAmount: tx.amount_vnd - withdrawnPrincipal,
-      currentValue: effectiveUnits * goldPricePerChi,
-      effectiveUnits,
+    if (goldPricePerChi) {
+      return { effectiveAmount, currentValue: effectiveUnits * goldPricePerChi, effectiveUnits }
     }
   }
 
-  const effectiveAmount = tx.amount_vnd - withdrawnPrincipal
   if (effectiveAmount <= 0) return null // fully withdrawn
   const interest = calcProjectedInterest(effectiveAmount, tx.interest_rate, tx.investment_date, tx.expiry_date, asOf)
   return { effectiveAmount, currentValue: effectiveAmount + interest, effectiveUnits }

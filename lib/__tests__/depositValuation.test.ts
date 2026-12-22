@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { valueNonFundHolding, type NonFundHoldingRow } from '../depositValuation'
+import { fmtGoldUnits } from '../formatters'
 import { buildWithdrawalMaps, type WithdrawalRow } from '../withdrawalProgress'
 
 // A fixed instant so the pro-rated interest is deterministic regardless of the
@@ -233,6 +234,24 @@ describe('valueNonFundHolding', () => {
       expect(v.effectiveAmount).toBe(15_000_000)
       expect(v.currentValue).toBe(15_000_000) // no rate, no price → principal only
       expect(v.effectiveUnits).toBe(5)        // unchanged
+    })
+
+    it('gold-units-without-price: the quantity left is net of what was sold, priced or not (#902)', () => {
+      const { parentWdMap } = buildWithdrawalMaps([
+        withdrawal({ units_withdrawn: 0.1, principal_withdrawn: 920_000 }),
+      ])
+      const gold = bank({ asset_type: 'gold', amount_vnd: 9_200_000, units: 1 })
+      const unpriced = valueNonFundHolding(gold, parentWdMap, null, ASOF)!
+      expect(unpriced).toEqual({ effectiveAmount: 8_280_000, currentValue: 8_280_000, effectiveUnits: 0.9 })
+      expect(fmtGoldUnits(unpriced.effectiveUnits!, true)).toBe('0,9 chỉ')
+      expect(valueNonFundHolding(gold, parentWdMap, 9_200_000, ASOF)!.effectiveUnits).toBe(0.9)
+    })
+
+    it('drops gold with no units left even when a rounding đồng of cost remains and there is no price', () => {
+      const { parentWdMap } = buildWithdrawalMaps([
+        withdrawal({ units_withdrawn: 1, principal_withdrawn: 9_199_999 }),
+      ])
+      expect(valueNonFundHolding(bank({ asset_type: 'gold', amount_vnd: 9_200_000, units: 1 }), parentWdMap, null, ASOF)).toBeNull()
     })
   })
 })

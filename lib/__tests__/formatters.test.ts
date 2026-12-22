@@ -50,14 +50,14 @@ describe('fmtUnits', () => {
 })
 
 describe('fmtGoldUnits', () => {
-  it('keeps one decimal under 10', () => {
-    expect(fmtGoldUnits(9.2, true)).toBe('9.2 chỉ')
-  })
-  it('rounds to whole units from 10 up', () => {
-    expect(fmtGoldUnits(12.4, true)).toBe('12 chỉ')
+  it('shows the quantity as it is, without rounding it', () => {
+    expect(fmtGoldUnits(9.2, true)).toBe('9,2 chỉ')
+    expect(fmtGoldUnits(0.25, true)).toBe('0,25 chỉ')
+    expect(fmtGoldUnits(12.5, true)).toBe('12,5 chỉ')
+    expect(fmtGoldUnits(1 - 0.9, true)).toBe('0,1 chỉ')
   })
   it('says unit / units in English', () => {
-    expect(fmtGoldUnits(1, false)).toBe('1.0 unit')
+    expect(fmtGoldUnits(1, false)).toBe('1 unit')
     expect(fmtGoldUnits(12, false)).toBe('12 units')
   })
 })

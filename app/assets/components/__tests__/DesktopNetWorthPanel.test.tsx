@@ -113,7 +113,7 @@ describe('DesktopNetWorthPanel', () => {
       goldUnits: 9.2,
     })
     expect(screen.getByTestId('allocation-value-gold')).toHaveTextContent('9.2M ₫')
-    expect(screen.getByTestId('allocation-units-gold')).toHaveTextContent('9.2 chỉ')
+    expect(screen.getByTestId('allocation-units-gold')).toHaveTextContent('9,2 chỉ')
   })
 })
 

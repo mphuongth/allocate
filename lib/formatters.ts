@@ -8,9 +8,10 @@ export const fmtNav = (n: number) =>
 export const fmtUnits = (n: number) =>
   n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 
-// A gold holding's quantity: "9.2 chỉ" / "12 units". One decimal under 10.
+// A gold holding's quantity, never rounded to a figure the user didn't enter:
+// "0,25 chỉ" / "12.5 units" (#902).
 export const fmtGoldUnits = (units: number, isVi: boolean) => {
-  const u = units.toFixed(units < 10 ? 1 : 0)
+  const u = units.toLocaleString(isVi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 3 })
   if (isVi) return `${u} chỉ`
   return `${u} ${units === 1 ? 'unit' : 'units'}`
 }
