@@ -493,10 +493,9 @@ begin
     (user_id, goal_id, asset_type, transaction_type, investment_date, amount_vnd, parent_transaction_id, principal_withdrawn)
   values (v_user, v_goal, 'bank', 'withdrawal', '2026-03-01', 100000000, v_dep, 100000000);
 
-  -- Deleting the FUND is the same story as deleting a deposit: fund_id is also
-  -- ON DELETE SET NULL, so the sells are orphaned by an update that lands here.
-  -- Only the FK may do it — detaching a sell from a fund that still exists puts
-  -- the units back and files the sell under no key at all.
+  -- A sell can lose its fund neither way: detaching it by hand puts the units back
+  -- and files the sell under no key at all, and deleting the fund under it is
+  -- refused by the foreign key (#819).
   insert into public.investment_transactions (user_id, goal_id, fund_id, asset_type, transaction_type, investment_date, amount_vnd, units, unit_price)
   values (v_user, v_goal, v_fund, 'fund', 'investment', '2026-01-01', 2000000, 100, 20000);
   insert into public.investment_transactions
@@ -510,10 +509,14 @@ begin
   exception when sqlstate '23514' then null;
   end;
 
-  delete from public.funds where id = v_fund;
+  begin
+    delete from public.funds where id = v_fund;
+    raise exception 'a fund with a sell on it must not be deletable';
+  exception when foreign_key_violation then null;
+  end;
 
-  if (select fund_id from public.investment_transactions where transaction_id = v_sell) is not null then
-    raise exception 'deleting the fund should have orphaned its sell';
+  if (select fund_id from public.investment_transactions where transaction_id = v_sell) is distinct from v_fund then
+    raise exception 'the refused delete must leave the sell on its fund';
   end if;
 
   raise notice 'withdrawal bucket asset type + negative amounts + fund deletion: ok';
@@ -623,9 +626,8 @@ begin
   end;
 
   -- A sell carrying BOTH a fund and a parent is measured against the fund bucket
-  -- (mirroring buildWithdrawalMaps). Delete the fund and the same row starts
-  -- drawing on its parent instead — which may be far smaller, so losing the fund
-  -- has to re-measure rather than wave the row through.
+  -- (mirroring buildWithdrawalMaps). Without the fund the same row would draw on
+  -- its parent instead — which may be far smaller — so the fund must not go (#819).
   insert into public.investment_transactions (user_id, goal_id, asset_type, transaction_type, investment_date, amount_vnd)
   values (v_user, v_goal, 'bank', 'investment', '2026-01-01', 1000000) returning transaction_id into v_small;
 
@@ -637,11 +639,11 @@ begin
 
   begin
     delete from public.funds where id = v_fund;
-    raise exception 'losing the fund must re-measure the sell against its parent';
-  exception when sqlstate '23514' then null;
+    raise exception 'a fund with a sell on it must not be deletable';
+  exception when foreign_key_violation then null;
   end;
 
-  raise notice 'fund sell deltas + re-measure on fund loss: ok';
+  raise notice 'fund sell deltas + fund kept under a sell: ok';
 end;
 $$;
 
@@ -1376,11 +1378,9 @@ begin
      parent_transaction_id, principal_withdrawn)
   values (v_user, v_goal, 'bank', 'withdrawal', '2026-02-01', 4000000, v_dep, 4000000);
 
-  -- Deleting a fund must still work for a sell that named BOTH its fund and a
-  -- purchase in it. The FK clears fund_id on both sides, the orphan path re-measures
-  -- the row, and it lands in the parent branch — where the parent is fund-typed but
-  -- no longer carries a fund, so it is no bucket and nothing is refused. Asking only
-  -- about asset_type turned an ordinary fund deletion into an error.
+  -- A sell that names BOTH its fund and a purchase in it blocks the fund's delete
+  -- like any other row (#819). It used to be re-measured against that purchase
+  -- once ON DELETE SET NULL had cleared the fund.
   insert into public.investment_transactions
     (user_id, goal_id, fund_id, asset_type, transaction_type, investment_date, amount_vnd, units, unit_price)
   values (v_user, v_goal, v_fund, 'fund', 'investment', '2026-04-01', 1000000, 40, 25000)
@@ -1390,20 +1390,11 @@ begin
      parent_transaction_id, units_withdrawn, principal_withdrawn)
   values (v_user, v_goal, v_fund, 'fund', 'withdrawal', '2026-04-02', 250000, v_buy2, 10, 250000);
 
-  -- ...and in the order that used to decide it. ON DELETE SET NULL clears every
-  -- referencing row in ONE statement, in no defined order, so the sell can be
-  -- re-measured before its parent has been cleared — and then the parent still
-  -- shows the fund that is already gone. Touching the purchase moves it behind the
-  -- sell in the heap, which is the ordering that raised. What settles it is that
-  -- the fund ROW is gone by then, whichever row the cascade reaches first.
-  update public.investment_transactions set notes = 'moved behind the sell'
-   where transaction_id = v_buy2;
-
-  delete from public.funds where id = v_fund;
-
-  if exists (select 1 from public.investment_transactions where transaction_id = v_buy2 and fund_id is not null) then
-    raise exception 'deleting the fund should have cleared the purchase''s fund_id';
-  end if;
+  begin
+    delete from public.funds where id = v_fund;
+    raise exception 'a fund with transactions must not be deletable';
+  exception when foreign_key_violation then null;
+  end;
 
   -- A goal holding a LEGACY row of this shape must still be deletable. Deleting a
   -- goal clears goal_id on every transaction (ON DELETE SET NULL) and the deferred
@@ -1432,9 +1423,6 @@ begin
   if exists (select 1 from public.investment_transactions where transaction_id = v_buy3 and goal_id is not null) then
     raise exception 'deleting the goal should have cleared the purchase''s goal_id';
   end if;
-
-  -- Deleting the FUND out from under the same legacy row is fine too.
-  delete from public.funds where id = v_fund2;
 
   -- The same shape assembled from the OTHER end: the child's trigger cannot see a
   -- statement that only touches the parent, and PUT lets a holding change its asset

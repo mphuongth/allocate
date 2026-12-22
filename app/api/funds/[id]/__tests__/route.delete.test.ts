@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const h = vi.hoisted(() => ({
   user: { id: 'user-1' } as { id: string } | null,
   existing: { id: 'f1' } as { id: string } | null,
-  deleteError: null as { code?: string } | null,
+  deleteError: null as { code?: string; message: string } | null,
 }))
 
 vi.mock('@/lib/supabase-server', () => {
@@ -48,15 +48,30 @@ describe('DELETE /api/funds/[id] — hard-block deleting a fund that is in use (
   })
 
   it('maps a foreign-key violation (23503) to a 409 the UI can act on', async () => {
-    h.deleteError = { code: '23503' }
+    h.deleteError = {
+      code: '23503',
+      message: 'update or delete on table "funds" violates foreign key constraint "fund_investments_fund_id_fkey" on table "fund_investments"',
+    }
     const res = await DELETE(req, ctx)
     expect(res.status).toBe(409)
     const body = await res.json()
     expect(body.code).toBe('fund_in_use')
   })
 
+  // #819: the plan message ("remove it from the plan first") would send the user
+  // to the wrong place, so a fund that still has transactions gets its own code.
+  it('block-fund-delete-with-transactions', async () => {
+    h.deleteError = {
+      code: '23503',
+      message: 'update or delete on table "funds" violates foreign key constraint "investment_transactions_fund_id_fkey" on table "investment_transactions"',
+    }
+    const res = await DELETE(req, ctx)
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('fund_has_transactions')
+  })
+
   it('still returns 500 for an unexpected delete error', async () => {
-    h.deleteError = { code: 'XX000' }
+    h.deleteError = { code: 'XX000', message: 'boom' }
     const res = await DELETE(req, ctx)
     expect(res.status).toBe(500)
   })
