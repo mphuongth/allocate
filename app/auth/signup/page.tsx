@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useTranslations } from 'next-intl'
 import { AuthLayout } from '../AuthLayout'
+import { MIN_PASSWORD_LENGTH } from '../passwordRules'
 import PasswordInput from '@/components/ui/PasswordInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { announceCacheOwner } from '@/lib/clientCache'
@@ -28,7 +29,7 @@ type Field = 'name' | 'email' | 'password'
 function fieldProblem(field: Field, input: HTMLInputElement): string | null {
   if (input.validity.valueMissing) return `${field}Missing`
   if (input.validity.typeMismatch) return 'emailInvalid'
-  if (field === 'password' && input.value.length < 8) return 'passwordTooShort'
+  if (field === 'password' && input.value.length < MIN_PASSWORD_LENGTH) return 'passwordTooShort'
   return null
 }
 
@@ -55,7 +56,7 @@ export default function SignupPage() {
   }
 
   function handlePasswordBlur() {
-    if (password && password.length < 8) setProblem('password', 'passwordTooShort')
+    if (password && password.length < MIN_PASSWORD_LENGTH) setProblem('password', 'passwordTooShort')
   }
 
   async function handleSignup(e: React.FormEvent<HTMLFormElement>) {
@@ -204,7 +205,7 @@ export default function SignupPage() {
               id="password"
               name="password"
               required
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
               aria-invalid={!!problems.password}
               aria-describedby={problems.password ? 'password-error password-hint' : 'password-hint'}
               value={password}

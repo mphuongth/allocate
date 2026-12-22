@@ -3,23 +3,12 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { isAuthRetryableFetchError, isAuthSessionMissingError, type AuthError } from '@supabase/supabase-js'
 import { useTranslations } from 'next-intl'
 import PasswordInput from '@/components/ui/PasswordInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { announceCacheOwner } from '@/lib/clientCache'
 import { RECOVERY_COOKIE, RESET_PASSWORD_PATH } from '../recovery'
-
-const MIN_LENGTH = 8
-
-function failureMessage(error: AuthError): string {
-  if (isAuthSessionMissingError(error) || error.status === 401 || error.status === 403) return 'resetLinkInvalid'
-  if (isAuthRetryableFetchError(error)) return 'cannotConnect'
-  if (error.status === 429) return 'tooManyRequests'
-  if (error.code === 'same_password') return 'passwordSameAsOld'
-  if (error.code === 'weak_password') return 'passwordTooWeak'
-  return 'cannotUpdatePassword'
-}
+import { MIN_PASSWORD_LENGTH, passwordFailure } from '../passwordRules'
 
 export function ResetPasswordForm({ userId, email }: { userId: string; email: string }) {
   const t = useTranslations('auth')
@@ -38,7 +27,7 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (password.length < MIN_LENGTH) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
       setError('passwordTooShort')
       return
     }
@@ -60,7 +49,7 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
 
       const { error } = await supabase.auth.updateUser({ password })
       if (error) {
-        setError(failureMessage(error))
+        setError(passwordFailure(error, 'resetLinkInvalid'))
         setSaving(false)
         return
       }
@@ -115,7 +104,7 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
             name="new-password"
             autoComplete="new-password"
             required
-            minLength={MIN_LENGTH}
+            minLength={MIN_PASSWORD_LENGTH}
             aria-describedby="new-password-hint"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

@@ -36,6 +36,7 @@ export default async function SettingsPage() {
       email={email}
       initials={getInitials(email)}
       displayName={getDisplayName(email, user?.user_metadata?.display_name || user?.user_metadata?.full_name)}
+      canChangePassword={user?.app_metadata?.providers?.includes('email') ?? false}
     />
   )
 }

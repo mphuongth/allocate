@@ -5,11 +5,12 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 import { clickAway } from '@/components/ui/clickAway'
-import { RefreshCw, LogOut, Download, X, Check, Edit2 } from 'lucide-react'
+import { RefreshCw, LogOut, Download, X, Check, Edit2, KeyRound } from 'lucide-react'
 import DownloadReportSheet from '@/app/assets/components/DownloadReportSheet'
 import { useSettingsController } from '../useSettingsController'
 import InflationRateCard from './InflationRateCard'
 import RenewThresholdCard from './RenewThresholdCard'
+import ChangePasswordForm from './ChangePasswordForm'
 import { useProfileEditor } from '@/features/settings/useProfileEditor'
 import {
   themeOptions, localeOptions, priceSources, type SettingsViewProps,
@@ -123,7 +124,7 @@ function SettingRow({ icon, label, onClick, last = false }: {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export default function DesktopSettingsView({ email, initials, displayName }: SettingsViewProps) {
+export default function DesktopSettingsView({ email, initials, displayName, canChangePassword }: SettingsViewProps) {
   const locale = useLocale()
   const t = useTranslations('settings')
   const c = useSettingsController({ initials, displayName })
@@ -131,6 +132,7 @@ export default function DesktopSettingsView({ email, initials, displayName }: Se
   // Modal state — the desktop's own chrome. The editor's draft and save-flash
   // sequence is the shared hook; what lives here is the modal that wraps it.
   const [showProfile, setShowProfile] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const profile = useProfileEditor(c.displayName, c.saveProfile, () => setShowProfile(false))
 
   function handleOpenProfile() {
@@ -341,6 +343,19 @@ export default function DesktopSettingsView({ email, initials, displayName }: Se
               />
             </Card>
 
+            {/* Account */}
+            {canChangePassword && (
+              <Card>
+                <CardLabel style={{ marginBottom: 4 }}>{t('account')}</CardLabel>
+                <SettingRow
+                  icon={<KeyRound size={15} />}
+                  label={t('changePassword')}
+                  onClick={() => setShowPassword(true)}
+                  last
+                />
+              </Card>
+            )}
+
           </div>
         </div>
       </div>
@@ -413,6 +428,10 @@ export default function DesktopSettingsView({ email, initials, displayName }: Se
             </div>
           </div>
         )}
+      </DModal>
+
+      <DModal open={showPassword} onClose={() => setShowPassword(false)} title={t('changePassword')} dismissOnBackdrop={false}>
+        <ChangePasswordForm email={email} idPrefix="desktop" onClose={() => setShowPassword(false)} />
       </DModal>
 
       {/* ─── Download report sheet ──────────────────────────────────────────── */}
