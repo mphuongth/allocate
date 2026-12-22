@@ -99,22 +99,20 @@ export function insurancePaidYear(lastPaymentDate: string | null): number | null
   return paid.getFullYear() === businessYearMonth().year ? paid.getFullYear() : null
 }
 
-// A monthly plan exists only once income is set for that month, and its
-// insurance allocation counts as saved once the month has arrived — the current
-// month or any past month. A future month's allocation is not saved yet.
+// A monthly plan exists only once income is set for that month. Its recurring
+// savings count once the month has arrived — the current month or any past one.
 export function isPlanMonthRealized(year: number, month: number): boolean {
   const { year: nowYear, month: nowMonth } = businessYearMonth()
   return year < nowYear || (year === nowYear && month <= nowMonth)
 }
 
 // ─── Recurring savings — realized-saved expansion ──────────────────────────────
-// Recurring savings are plan definitions, not logged transactions. Mirroring the
-// insurance real-saved model, a recurring saving counts toward its goal once the
-// month it applies to has arrived. This expands the definitions into one
-// contribution per (realized plan-month × active saving), so the same result
-// feeds both the goal progress (dashboard) and the goal history (synthesized
-// read-only rows). A month qualifies only when a monthly plan exists for it AND
-// the month is realized — matching how insurance allocations are counted.
+// Recurring savings are plan definitions, not logged transactions. A recurring
+// saving counts toward its goal once the month it applies to has arrived. This
+// expands the definitions into one contribution per (realized plan-month × active
+// saving), so the same result feeds both the goal progress (dashboard) and the
+// goal history (synthesized read-only rows). A month qualifies only when a monthly
+// plan exists for it AND the month is realized.
 
 export interface RecurringSavingDef {
   saving_id: string

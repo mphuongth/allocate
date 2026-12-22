@@ -25,7 +25,6 @@ interface HistoryEntry {
   id: string
   amount: number
   date: string          // YYYY-MM-DD
-  kind: 'logged' | 'plan'
 }
 
 function initialsFor(name: string): string {
@@ -65,8 +64,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   const [settleMode, setSettleMode] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  // Per-row reversal of an ad-hoc logged payment (kind:'logged'). Plan entries are
-  // computed, not stored, so they have no row to delete.
+  // Per-row reversal of a logged payment.
   const [deleteEntryId, setDeleteEntryId] = useState<string | null>(null)
   const [deletingEntry, setDeletingEntry] = useState(false)
   const [undoingPaid, setUndoingPaid] = useState(false)
@@ -111,8 +109,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   // - "Mark as paid" (shown until the year's premium is settled) → confirm the
   //   transfer to the insurer → "Paid for {year}" + advance the renewal.
   // - "Log payment" (always shown) → record a contribution toward the premium
-  //   (most saving accrues automatically from monthly plans; this is for ad-hoc
-  //   amounts). Never renews.
+  //   (nothing counts as saved until it is recorded, #845). Never renews.
   const showMarkPaid = !paidThisYear
   const markPaidLabel = isVi ? 'Đánh dấu đã thanh toán' : 'Mark as paid'
 
@@ -453,13 +450,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                   // Parse the plain date as a local date so it never shifts across timezones.
                   const [yy, mm, dd] = p.date.split('-').map(Number)
                   const dt = new Date(yy, (mm ?? 1) - 1, dd ?? 1)
-                  const isPlan = p.kind === 'plan'
-                  const dateStr = isPlan
-                    ? dt.toLocaleDateString(isVi ? 'vi-VN' : 'en-GB', { month: 'short', year: 'numeric' })
-                    : dt.toLocaleDateString(isVi ? 'vi-VN' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-                  const sub = isPlan
-                    ? (isVi ? 'Kế hoạch hàng tháng' : 'Monthly plan')
-                    : (isVi ? 'Đã ghi nhận' : 'Logged payment')
+                  const dateStr = dt.toLocaleDateString(isVi ? 'vi-VN' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
                   return (
                     <div key={p.id} style={{
                       display: 'flex', alignItems: 'center', gap: 10,
@@ -468,35 +459,31 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     }}>
                       <div style={{
                         width: 28, height: 28, borderRadius: 7,
-                        background: isPlan ? 'var(--c-navy-tint)' : 'var(--c-pos-tint)',
-                        color: isPlan ? 'var(--c-navy)' : 'var(--c-pos)',
+                        background: 'var(--c-pos-tint)',
+                        color: 'var(--c-pos)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                       }}>
-                        {isPlan ? <Calendar size={12} strokeWidth={2.2} /> : <Check size={12} strokeWidth={2.5} />}
+                        <Check size={12} strokeWidth={2.5} />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 500 }}>{dateStr}</div>
-                        <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>{sub}</div>
+                        <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>{isVi ? 'Đã ghi nhận' : 'Logged payment'}</div>
                       </div>
                       <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>
                         {fmt(p.amount)}
                       </span>
-                      {/* Only ad-hoc logged payments are individually reversible; plan
-                          contributions are computed from the monthly plan, not stored. */}
-                      {!isPlan && (
-                        <button
-                          data-testid={`insurance-delete-savings-${p.id}`}
-                          onClick={() => setDeleteEntryId(p.id)}
-                          aria-label={isVi ? 'Xoá khoản này' : 'Delete this payment'}
-                          style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 26, height: 26, borderRadius: 6, flexShrink: 0,
-                            background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--c-muted)',
-                          }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
+                      <button
+                        data-testid={`insurance-delete-savings-${p.id}`}
+                        onClick={() => setDeleteEntryId(p.id)}
+                        aria-label={isVi ? 'Xoá khoản này' : 'Delete this payment'}
+                        style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          width: 26, height: 26, borderRadius: 6, flexShrink: 0,
+                          background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--c-muted)',
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </div>
                   )
                 })}

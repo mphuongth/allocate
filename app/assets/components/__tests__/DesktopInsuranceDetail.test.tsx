@@ -24,8 +24,8 @@ beforeEach(() => {
         ok: true,
         json: () => Promise.resolve({
           entries: [
-            { id: 's1', amount: 1_500_000, date: '2026-03-15', kind: 'logged' },
-            { id: 'plan-p1', amount: 1_000_000, date: '2026-03-01', kind: 'plan' },
+            { id: 's1', amount: 1_500_000, date: '2026-03-15' },
+            { id: 's2', amount: 1_000_000, date: '2026-03-01' },
           ],
           totalSaved: 2_500_000,
         }),
@@ -42,13 +42,11 @@ describe('DesktopInsuranceDetail — payment history (issue #223)', () => {
     expect(screen.queryByText('1.5M ₫')).not.toBeInTheDocument()
   })
 
-  it('itemizes the auto monthly plan contribution alongside logged payments', async () => {
+  it('lists each logged payment under its own date', async () => {
     render(<DesktopInsuranceDetail ins={ins} locale="en" onClose={vi.fn()} />)
-    expect(await screen.findByText('Logged payment')).toBeInTheDocument()
-    expect(screen.getByText('Monthly plan')).toBeInTheDocument()
-    // logged uses its saved date (15 Mar), plan shows month/year
+    expect(await screen.findAllByText('Logged payment')).toHaveLength(2)
     expect(screen.getByText('15 Mar 2026')).toBeInTheDocument()
-    expect(screen.getByText('Mar 2026')).toBeInTheDocument()
+    expect(screen.getByText('01 Mar 2026')).toBeInTheDocument()
   })
 
   it('shows a total that reconciles with the Saved amount', async () => {
@@ -77,7 +75,7 @@ describe('DesktopInsuranceDetail — history load error vs empty', () => {
         if (call === 1) return Promise.resolve({ ok: false, json: () => Promise.resolve({}) })
         return Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ entries: [{ id: 's1', amount: 1_500_000, date: '2026-03-15', kind: 'logged' }] }),
+          json: () => Promise.resolve({ entries: [{ id: 's1', amount: 1_500_000, date: '2026-03-15' }] }),
         })
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
@@ -105,7 +103,7 @@ describe('DesktopInsuranceDetail — delete a logged payment', () => {
       if (typeof url === 'string' && url.includes('/savings')) {
         savingsCall += 1
         const entries = savingsCall === 1
-          ? [{ id: 's1', amount: 1_500_000, date: '2026-03-15', kind: 'logged' }]
+          ? [{ id: 's1', amount: 1_500_000, date: '2026-03-15' }]
           : []
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries, totalSaved: savingsCall === 1 ? 1_500_000 : 0 }) })
       }
@@ -131,7 +129,7 @@ describe('DesktopInsuranceDetail — delete a logged payment', () => {
         return Promise.resolve({ ok: false, json: () => Promise.resolve({}) })
       }
       if (typeof url === 'string' && url.includes('/savings')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ id: 's1', amount: 1_500_000, date: '2026-03-15', kind: 'logged' }], totalSaved: 1_500_000 }) })
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ id: 's1', amount: 1_500_000, date: '2026-03-15' }], totalSaved: 1_500_000 }) })
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     }))
@@ -143,19 +141,6 @@ describe('DesktopInsuranceDetail — delete a logged payment', () => {
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalled())
     expect(screen.getByText('Logged payment')).toBeInTheDocument()
-  })
-
-  it('does not offer delete on an auto monthly-plan entry (not a stored row)', async () => {
-    vi.stubGlobal('fetch', vi.fn((url: string) => {
-      if (typeof url === 'string' && url.includes('/savings')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ entries: [{ id: 'plan-p1', amount: 1_000_000, date: '2026-03-01', kind: 'plan' }], totalSaved: 1_000_000 }) })
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-    }))
-    render(<DesktopInsuranceDetail ins={ins} locale="en" onClose={vi.fn()} onChanged={vi.fn()} />)
-
-    await screen.findByText('Monthly plan')
-    expect(screen.queryByTestId('insurance-delete-savings-plan-p1')).not.toBeInTheDocument()
   })
 })
 

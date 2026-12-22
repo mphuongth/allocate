@@ -11,7 +11,7 @@
 import { isFundSoldOut } from '@/lib/fundWithdrawal'
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
-import { isNavStale, insuranceStatus, insuranceNextDueDate, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
+import { isNavStale, insuranceStatus, insuranceNextDueDate, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
 import { valueNonFundHolding } from '@/lib/depositValuation'
@@ -172,13 +172,7 @@ export async function buildDashboardOverview(
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
   const planIds = plans.map((p) => p.id)
 
-  const [insExclusionsRes, insOverridesRes, recOverridesRes, recFulfillmentsRes] = await timing.measure('plan-reads', () => Promise.all([
-    planIds.length > 0
-      ? supabase.from('plan_excluded_insurance_members').select('plan_id, member_id').in('plan_id', planIds)
-      : Promise.resolve({ data: [], error: null }),
-    planIds.length > 0
-      ? supabase.from('plan_insurance_member_overrides').select('plan_id, member_id, monthly_amount_override_vnd').in('plan_id', planIds)
-      : Promise.resolve({ data: [], error: null }),
+  const [recOverridesRes, recFulfillmentsRes] = await timing.measure('plan-reads', () => Promise.all([
     planIds.length > 0
       ? supabase.from('recurring_saving_overrides').select('plan_id, recurring_saving_id, monthly_amount_override_vnd').in('plan_id', planIds)
       : Promise.resolve({ data: [], error: null }),
@@ -208,8 +202,6 @@ export async function buildDashboardOverview(
     // Lent money is in total assets and the snapshot: a missing read would
     // record a dip of everything lent out.
     loansGivenRes.error,
-    insExclusionsRes.error,
-    insOverridesRes.error,
     recOverridesRes.error,
     recFulfillmentsRes.error,
   ]
@@ -261,15 +253,6 @@ export async function buildDashboardOverview(
     // history endpoint so the "Saved" amount and history reconcile.
     rows.push({ amount: s.amount_saved_vnd ?? 0, date: String(s.saved_date ?? s.created_at ?? '') })
     insuranceSavingsByMember.set(s.insurance_member_id, rows)
-  }
-
-  const excludedSet = new Set<string>()
-  for (const e of (insExclusionsRes.data ?? [])) {
-    excludedSet.add(`${e.plan_id}::${e.member_id}`)
-  }
-  const overrideMap = new Map<string, number>()
-  for (const o of (insOverridesRes.data ?? [])) {
-    overrideMap.set(`${o.plan_id}::${o.member_id}`, o.monthly_amount_override_vnd)
   }
 
   let navStale = false
@@ -620,20 +603,11 @@ export async function buildDashboardOverview(
   const insuranceOutput = insuranceMembers.map((m) => {
     const annualPremium = m.annual_payment_vnd
     const lastPaymentDate = m.last_payment_date ?? null
-    const defaultMonthly = Math.round(annualPremium / 12)
-    // Saved toward the CURRENT cycle only: logged contributions + plan
-    // allocations for months that have arrived — both limited to dates after the
-    // last settlement, so progress resets once a premium is marked paid.
-    const lumpSumSaved = (insuranceSavingsByMember.get(m.member_id) ?? []).reduce(
+    // What the user recorded toward the CURRENT cycle, so progress resets once a
+    // premium is marked paid. The monthly plan is an intention, never saved money
+    // (#845).
+    const amountSaved = (insuranceSavingsByMember.get(m.member_id) ?? []).reduce(
       (sum, s) => (isInCurrentCycle(s.date, lastPaymentDate) ? sum + s.amount : sum), 0)
-    const monthlySavedFromPlanning = plans.reduce((sum, p) => {
-      if (excludedSet.has(`${p.id}::${m.member_id}`)) return sum
-      if (!isPlanMonthRealized(p.year, p.month)) return sum
-      const planMonthStart = `${p.year}-${String(p.month).padStart(2, '0')}-01`
-      if (!isInCurrentCycle(planMonthStart, lastPaymentDate)) return sum
-      return sum + (overrideMap.get(`${p.id}::${m.member_id}`) ?? defaultMonthly)
-    }, 0)
-    const amountSaved = lumpSumSaved + monthlySavedFromPlanning
     const savingsProgressPercentage = annualPremium > 0 ? (amountSaved / annualPremium) * 100 : 0
     const status = insuranceStatus(m.payment_date, m.last_payment_date)
 
