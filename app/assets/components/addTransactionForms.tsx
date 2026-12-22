@@ -6,7 +6,8 @@
 // relevant state down. Business math stays in addTransactionModel.ts.
 import { useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN, formatDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import LoadError from './LoadError'
 import { useFormField } from './formFieldError'
@@ -89,12 +90,10 @@ export function BuyFundFields({
         </div>
         <div>
           <label style={labelStyle}>{t('nav')}</label>
-          <input
+          <DecimalInput
             data-testid="buy-fund-nav-input"
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(displayNav)}
-            onChange={(e) => { setNav(parseDecimalVN(e.target.value)); setUnits('') }}
+            value={displayNav}
+            onChange={(v) => { setNav(v); setUnits('') }}
             placeholder={selectedFund ? formatDecimalVN(String(selectedFund.nav)) : '0'}
             style={inputStyle}
           />
@@ -102,11 +101,9 @@ export function BuyFundFields({
         </div>
         <div>
           <label style={labelStyle}>{t('units')}</label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(units || autoUnits || '')}
-            onChange={(e) => { const v = parseDecimalVN(e.target.value); setUnits(v); setAmount(navNum > 0 && v ? String(Math.round(Number(v) * navNum)) : amount) }}
+          <DecimalInput
+            value={units || autoUnits || ''}
+            onChange={(v) => { setUnits(v); setAmount(navNum > 0 && v ? String(Math.round(Number(v) * navNum)) : amount) }}
             placeholder={t('unitsAuto')}
             style={inputStyle}
           />
@@ -292,12 +289,11 @@ export function BuyBankFields({
         </div>
         <div>
           <label htmlFor={rateField.id} style={labelStyle}>{t('rate')}</label>
-          <input
+          <DecimalInput
             {...rateField.input}
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(rate)}
-            onChange={(e) => setRate(parseDecimalVN(e.target.value))}
+            rate
+            value={rate}
+            onChange={setRate}
             placeholder="5,5"
             style={inputStyle}
           />
@@ -447,12 +443,10 @@ export function BuyGoldFields({
         </div>
         <div>
           <label htmlFor={qtyField.id} style={labelStyle}>{t('qty')}</label>
-          <input
+          <DecimalInput
             {...qtyField.input}
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(goldQty)}
-            onChange={(e) => setGoldQty(parseDecimalVN(e.target.value))}
+            value={goldQty}
+            onChange={setGoldQty}
             placeholder="1"
             style={inputStyle}
           />
@@ -646,14 +640,11 @@ export function SellForm({
                     {assetType === 'fund' && (
                       <div>
                         <label style={labelStyle}>{t('unitsToSell')}</label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
-                          <input
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
+                          <DecimalInput
                             data-testid="sell-fund-units-input"
-                            type="text"
-                            inputMode="decimal"
-                            value={formatDecimalVN(fundSellUnits)}
-                            onChange={(e) => {
-                              const v = parseDecimalVN(e.target.value)
+                            value={fundSellUnits}
+                            onChange={(v) => {
                               setFundSellUnits(v)
                               const u = Number(v) || 0
                               const gross = sellNav && u ? Math.round(u * sellNav) : 0
@@ -748,14 +739,12 @@ export function SellForm({
                     <div>
                       <label htmlFor={qtyField.id} style={labelStyle}>{t('quantityToSell')}</label>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
-                          <input
+                        <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
+                          <DecimalInput
                             {...qtyField.input}
                             {...(isOverUnits ? over(qtyField.id) : null)}
-                            type="text"
-                            inputMode="decimal"
-                            value={formatDecimalVN(goldSellQty)}
-                            onChange={(e) => setGoldSellQty(parseDecimalVN(e.target.value))}
+                            value={goldSellQty}
+                            onChange={setGoldSellQty}
                             placeholder="0,00"
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: isOverUnits ? 'var(--c-neg)' : 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                           />

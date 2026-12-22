@@ -12,7 +12,7 @@
 // the purchase is flagged so the user can correct it later.
 
 import { fmt, fmtUnits } from '@/lib/formatters'
-import { formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
 import { fieldLabel, moneyInput, MoneyField } from './maturityResolveFields'
 
 export interface MoveFund { id: string; name: string; code: string | null; nav: number }
@@ -46,12 +46,10 @@ export function RenewOrMoveAdvisor({
           {isVi ? 'Lãi suất 12 tháng hiện tại' : "Today's 12-month rate"}
         </label>
         <div style={{ position: 'relative' }}>
-          <input
+          <DecimalInput
             id="maturity-current-rate"
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(currentRate)}
-            onChange={(e) => setCurrentRate(parseDecimalVN(e.target.value))}
+            rate value={currentRate}
+            onChange={setCurrentRate}
             placeholder="7,5"
             style={moneyInput}
           />
@@ -105,8 +103,8 @@ export function MoveToFundSection({
         <MoneyField label={isVi ? 'Tiền thực nhận' : 'Cash received'} value={received} onChange={setReceived} testId="move-received" />
         <div>
           <label htmlFor="move-nav" style={fieldLabel}>NAV</label>
-          <input id="move-nav" data-testid="move-nav" type="text" inputMode="decimal"
-            value={formatDecimalVN(nav)} onChange={(e) => setNav(parseDecimalVN(e.target.value))} style={moneyInput} />
+          <DecimalInput id="move-nav" data-testid="move-nav"
+            value={nav} onChange={setNav} style={moneyInput} />
         </div>
       </div>
       <div style={{ padding: '10px 14px', background: 'var(--c-navy-tint)', borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -166,8 +164,8 @@ export function MultiMoveToFundSection({
               <MoneyField label={isVi ? 'Số tiền' : 'Amount'} value={l.received} onChange={(v) => setLegReceived(l.fund.id, v)} testId={`move-leg-received-${l.fund.id}`} />
               <div>
                 <label htmlFor={`move-leg-nav-${l.fund.id}`} style={fieldLabel}>NAV</label>
-                <input id={`move-leg-nav-${l.fund.id}`} data-testid={`move-leg-nav-${l.fund.id}`} type="text" inputMode="decimal"
-                  value={formatDecimalVN(l.nav)} onChange={(e) => setLegNav(l.fund.id, parseDecimalVN(e.target.value))} style={moneyInput} />
+                <DecimalInput id={`move-leg-nav-${l.fund.id}`} data-testid={`move-leg-nav-${l.fund.id}`}
+                  value={l.nav} onChange={(v) => setLegNav(l.fund.id, v)} style={moneyInput} />
               </div>
             </div>
           </div>
