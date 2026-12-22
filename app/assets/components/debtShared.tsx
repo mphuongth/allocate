@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import DialogShell from '@/components/ui/DialogShell'
 import { iconHit } from './iconHit'
 import type { DebtData } from '@/features/dashboard/contracts'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 // Shared bits of the debts UI: status colour and label key, the date format the
 // rest of the dashboard shows (dd/mm/yyyy), and the dialog chrome.
@@ -47,7 +48,7 @@ const SHEET_PANEL: CSSProperties = {
   background: 'var(--c-card)', borderTopLeftRadius: 20, borderTopRightRadius: 20,
   display: 'flex', flexDirection: 'column', overflow: 'hidden',
   animation: 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
-  boxShadow: '0 -8px 24px rgba(0,0,0,0.12)',
+  boxShadow: `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.12)`,
 }
 
 /**

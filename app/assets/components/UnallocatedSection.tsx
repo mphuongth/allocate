@@ -16,6 +16,7 @@ import { assignHoldingsToGoal, type AssignKind } from '@/lib/assignToGoal'
 import type { EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 function DesktopAssignPicker({
   goals, loading, selected, onSelect, confirming, error, success, successName,
@@ -865,7 +866,7 @@ export default function UnallocatedSection({
               borderRadius: '20px 20px 0 0',
               padding: '12px 16px calc(env(safe-area-inset-bottom) + 20px)',
               animation: 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
-              boxShadow: '0 -8px 24px rgba(0,0,0,0.08)',
+              boxShadow: `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.08)`,
             }}
           >
             <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--c-line)', margin: '0 auto 16px' }} />

@@ -16,6 +16,7 @@ import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPic
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 export interface Fund { id: string; name: string; nav: number; code: string | null; fund_type?: string; is_dca?: boolean; dca_goal_id?: string | null }
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
@@ -1051,7 +1052,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           borderTopLeftRadius: 20, borderTopRightRadius: 20,
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
           animation: open ? 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'slide-down 180ms ease forwards',
-          boxShadow: '0 -8px 24px rgba(0,0,0,0.12)',
+          boxShadow: `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.12)`,
         }}
       >
         {/* Drag handle */}

@@ -20,6 +20,7 @@ import {
 } from '@/features/settings/settingsOptions'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 // ─── Bottom sheet wrapper ──────────────────────────────────────────────────────
 
@@ -62,6 +63,7 @@ function BottomSheet({ open, onClose, title, dismissOnBackdrop = true, children 
           background: 'var(--c-card)',
           borderRadius: '16px 16px 0 0',
           padding: '0 0 env(safe-area-inset-bottom,0)',
+          boxShadow: SHEET_FILL,
           animation: open
             ? 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)'
             : 'slide-down 180ms ease forwards',

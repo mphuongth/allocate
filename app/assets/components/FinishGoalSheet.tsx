@@ -27,6 +27,7 @@ import {
   buildFinishHoldings, finishPlanFrom, isFinishPlanComplete, realizedFor, totalRealized,
   type FinishHolding, type FinishInput, type ServerHolding,
 } from '@/lib/finishGoal'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 export interface Blocker { code: string; label: string }
 
@@ -277,7 +278,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
           animation: open
             ? (desktop ? 'modal-in 200ms cubic-bezier(0.2,0.8,0.2,1)' : 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)')
             : (desktop ? 'fade-out 150ms ease forwards' : 'slide-down 180ms ease forwards'),
-          boxShadow: desktop ? '0 24px 48px rgba(15,23,42,0.18)' : '0 -8px 24px rgba(0,0,0,0.12)',
+          boxShadow: desktop ? '0 24px 48px rgba(15,23,42,0.18)' : `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.12)`,
         }}
       >
         {!desktop && <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '6px auto 14px', flexShrink: 0 }} />}
