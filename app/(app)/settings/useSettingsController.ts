@@ -9,7 +9,7 @@ import { useTheme, type ThemeChoice } from '@/components/layout/ThemeProvider'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import { useManagedTimeout } from '@/components/ui/useManagedTimeout'
-import { cancelSelfSignOut, markSelfSignOut } from '@/lib/sessionExpiry'
+import { cancelSelfSignOut, markSelfSignOut, reportSessionExpired } from '@/lib/sessionExpiry'
 import {
   clearAppCaches, setLocaleCookie, refreshPrices, fetchOverview,
   exportPortfolioReport, fetchLastSync, formatLastSync,
@@ -72,6 +72,10 @@ export interface SettingsController {
   exportReport: () => Promise<void>
 
   signOut: () => Promise<void>
+
+  deletingAccount: boolean
+  /** Resolves to null once the account is gone, else to a `settings` message key. */
+  deleteAccount: (confirm: string) => Promise<string | null>
 }
 
 // Read the persisted theme *choice* (not the resolved theme) from localStorage,
@@ -249,6 +253,45 @@ export function useSettingsController({ initials, displayName }: {
     router.push('/auth/login')
   }, [supabase, t, router])
 
+  // ─── Account deletion ─────────────────────────────────────────────────────
+
+  const [deletingAccount, setDeletingAccount] = useState(false)
+
+  const deleteAccount = useCallback(async (confirm: string): Promise<string | null> => {
+    setDeletingAccount(true)
+    // Before the request: once the account is gone, any other call this tab has
+    // in flight answers 401 and would raise the "session ended" dialog.
+    markSelfSignOut()
+    const failed = (message: string) => {
+      cancelSelfSignOut()
+      setDeletingAccount(false)
+      return message
+    }
+
+    let res: Response
+    try {
+      res = await fetch('/api/v1/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm }),
+      })
+    } catch {
+      return failed('deleteAccountUnknown')
+    }
+    if (!res.ok) {
+      const message = failed('deleteAccountFailed')
+      if (res.status === 401) reportSessionExpired()
+      return message
+    }
+
+    // The server already cleared the cookies; this tells the other open tabs.
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    await clearAppCaches()
+    toast.success(t('accountDeleted'))
+    router.replace('/')
+    return null
+  }, [supabase, t, router])
+
   return {
     displayName: localDisplayName,
     initials: initialsOf(localDisplayName, initials),
@@ -267,5 +310,7 @@ export function useSettingsController({ initials, displayName }: {
     reportSummary,
     exportReport,
     signOut,
+    deletingAccount,
+    deleteAccount,
   }
 }

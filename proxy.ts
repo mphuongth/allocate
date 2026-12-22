@@ -4,6 +4,8 @@ import { buildContentSecurityPolicy, localSupabaseConnectExtra } from '@/lib/csp
 import { safeNextPath } from '@/lib/nextPath'
 import { getSessionUser } from '@/lib/sessionUser'
 
+const PUBLIC_PAGES = new Set(['/', '/privacy', '/terms'])
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -36,11 +38,11 @@ export async function proxy(request: NextRequest) {
   // the rest of the public routes these still cost a getUser() below.
   const isAuthEntry = pathname === '/auth/login' || pathname === '/auth/signup'
 
-  // Public routes (landing + the rest of the auth flow): no session gate, but
+  // Public routes (landing, the legal pages + the rest of the auth flow): no session gate, but
   // still nonce'd + CSP'd. /auth/callback in particular must run its code
   // exchange even when a session is already present, and /auth/auth-code-error
   // has to stay reachable to explain why one wasn't.
-  if (pathname === '/' || (pathname.startsWith('/auth/') && !isAuthEntry)) {
+  if (PUBLIC_PAGES.has(pathname) || (pathname.startsWith('/auth/') && !isAuthEntry)) {
     return withCsp(NextResponse.next({ request: { headers: requestHeaders } }))
   }
 

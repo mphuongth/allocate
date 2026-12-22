@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server'
 import { ScrollRevealInit } from '@/components/layout/ScrollRevealInit'
 import { LandingLangToggle } from '@/features/landing/LandingLangToggle'
 import { LandingAppMockup } from '@/features/landing/LandingAppMockup'
+import { LandingPhoneMockup } from '@/features/landing/LandingPhoneMockup'
 import { LandingPlanMockup } from '@/features/landing/LandingPlanMockup'
 import { LandingProductTour } from '@/features/landing/LandingProductTour'
 
@@ -114,24 +115,10 @@ html, body { overflow-x: clip; }
   .lp-hero-ctas { gap: 8px !important; flex-wrap: wrap !important; }
   .lp-hero-ctas > a { flex: 1 !important; justify-content: center !important; min-width: 140px !important; }
 
-  /* Mockup — scale to fit, clip taller content */
+  /* Mockup — the phone layout, at sizes that can be read without zooming (#910) */
   .lp-mockup-wrap { width: 100% !important; }
-  .lp-mockup {
-    width: calc(100% - 20px) !important;
-    margin: 0 10px !important;
-    border-radius: 10px 10px 0 0 !important;
-  }
-  .lp-mockup-chrome { padding: 8px 12px !important; }
-  .lp-chrome-url { font-size: 9.5px !important; padding: 2px 8px !important; }
-  .lp-mockup-app { height: 360px !important; }
-  /* Sidebar keeps its labels (that is the shell the app actually has); it just gets
-     narrower. Below ~380px the labels are dropped rather than wrapped — see below. */
-  .lp-m-sidebar { width: 92px !important; }
-  .lp-m-nav-item { padding: 6px !important; gap: 6px !important; }
-  .lp-m-content { padding: 12px 12px !important; }
-  .lp-m-page-title { font-size: 14px !important; }
-  .lp-m-kpi-val { font-size: 17px !important; }
-  .lp-m-page-header { padding-bottom: 10px !important; margin-bottom: 10px !important; }
+  .lp-mockup { display: none !important; }
+  .lp-phone-mockup { display: block !important; }
 
   /* Product tour — tabs stay on one scrollable row rather than wrapping to two,
      which would push the screenshot below the fold on a phone. */
@@ -201,7 +188,23 @@ html, body { overflow-x: clip; }
   .lp-footer { padding: 22px 0 !important; }
   .lp-footer-inner {
     padding: 0 20px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
   }
+}
+
+/* ── Responsive: nav on narrow phones ───────────────────────────────────────
+   In Vietnamese the logo, the toggle and both buttons need 376px at the sizes
+   above, and the overflow is clipped rather than scrollable (#901). */
+@media (max-width: 400px) {
+  .lp-nav-inner { padding: 0 14px !important; }
+  .lp-nav-actions { gap: 4px !important; }
+  .lp-nav-login,
+  .lp-nav-signup { padding: 6px 8px !important; }
+  .lp-lang-toggle { margin-right: 0 !important; }
+  .lp-lang-toggle > button { padding: 5px 8px !important; }
+  .lp-logo { gap: 6px !important; }
 }
 
 /* ── Responsive: small phone polish ─────────────────────────────────────── */
@@ -209,15 +212,6 @@ html, body { overflow-x: clip; }
   .lp-hero-h1 { font-size: 32px !important; }
   .lp-section-h2 { font-size: 26px !important; }
   .lp-cta-h2 { font-size: 28px !important; }
-  .lp-mockup-app { height: 320px !important; }
-  /* Too narrow for the labelled sidebar — collapse it to the icon rail, which is exactly
-     what the real Sidebar does at its collapsed width. */
-  .lp-m-sidebar { width: 40px !important; }
-  .lp-m-nav-label,
-  .lp-m-wordmark,
-  .lp-m-user span:last-child { display: none !important; }
-  .lp-m-nav-item { justify-content: center !important; }
-  .lp-m-user { justify-content: center !important; }
 }
 `
 
@@ -229,6 +223,7 @@ export default async function HomePage() {
   if (user) redirect('/dashboard')
 
   const t = await getTranslations('landing')
+  const tLegal = await getTranslations('legal')
 
   const features = [
     {
@@ -345,6 +340,7 @@ export default async function HomePage() {
                 keys and money formatter the app itself uses (see LandingAppMockup). */}
             <div className="lp-mockup-wrap" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
               <LandingAppMockup />
+              <LandingPhoneMockup />
             </div>
           </div>
         </section>
@@ -460,6 +456,10 @@ export default async function HomePage() {
               <span style={{ opacity: 0.45 }}><CairnLogo width={22} height={19} /></span>
               <span className="lp-footer-copy" style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.35)' }}>{t('footerCopy')}</span>
             </div>
+            <nav aria-label={tLegal('linksLabel')} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <Link href="/privacy" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{tLegal('privacyTitle')}</Link>
+              <Link href="/terms" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{tLegal('termsTitle')}</Link>
+            </nav>
           </div>
         </footer>
 
