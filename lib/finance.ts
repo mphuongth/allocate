@@ -316,10 +316,15 @@ export interface InsurancePendingMonth {
   closed: boolean
 }
 
+/** When #917 went live. Before it the plan counted by itself, so logged payments were extra. */
+const PLAN_NEEDS_CONFIRMING_SINCE = Date.parse('2026-12-22T10:33:15Z')
+
 /**
  * Months the plan set money aside for that the user has not confirmed. Planned
  * money is not saved money until they do (#845). A month partly recorded asks only
  * for the rest; within 1% counts as all of it, since people round by hand.
+ * Payments logged before confirming existed came on top of the plan, so they
+ * leave their month to be confirmed in full.
  */
 export function insurancePendingMonths({ plans, excludedPlanIds, overrides, recorded, member }: {
   plans: readonly { id: string; year: number; month: number }[]
@@ -329,12 +334,14 @@ export function insurancePendingMonths({ plans, excludedPlanIds, overrides, reco
   member: { annual_payment_vnd: number; last_payment_date: string | null }
 }): InsurancePendingMonth[] {
   const pending: InsurancePendingMonth[] = []
+  const towardPlan = recorded.filter((r) =>
+    !r.created_at || Date.parse(r.created_at) >= PLAN_NEEDS_CONFIRMING_SINCE)
   for (const plan of plans) {
     const month = `${plan.year}-${String(plan.month).padStart(2, '0')}`
     if (!isPlanMonthRealized(plan.year, plan.month) || excludedPlanIds.includes(plan.id)) continue
     const planned = overrides.find((o) => o.plan_id === plan.id)?.monthly_amount_override_vnd
       ?? Math.round(member.annual_payment_vnd / 12)
-    const missing = recorded.reduce((left, r) =>
+    const missing = towardPlan.reduce((left, r) =>
       insuranceSavingDate(r).startsWith(month) ? left - Number(r.amount_saved_vnd) : left, planned)
     if (missing <= planned * 0.01) continue
     pending.push({ month, amount: missing, closed: !isInCurrentCycle(`${month}-01`, member.last_payment_date) })
