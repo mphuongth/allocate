@@ -866,6 +866,7 @@
     "signupSubtitle": "Start managing your investment goals.",
     "emailLabel": "Email",
     "passwordLabel": "Password",
+    "passwordHint": "At least 8 characters",
     "fullNameLabel": "Full name",
     "confirmPasswordLabel": "Confirm password",
     "loginBtn": "Sign in",

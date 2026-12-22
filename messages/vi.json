@@ -866,6 +866,7 @@
     "signupSubtitle": "Bắt đầu quản lý mục tiêu đầu tư của bạn.",
     "emailLabel": "Email",
     "passwordLabel": "Mật khẩu",
+    "passwordHint": "Ít nhất 8 ký tự",
     "fullNameLabel": "Họ và tên",
     "confirmPasswordLabel": "Xác nhận mật khẩu",
     "loginBtn": "Đăng nhập",
