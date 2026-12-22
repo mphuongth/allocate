@@ -223,7 +223,7 @@ test.describe('withdrawal balance enforcement (#587)', () => {
     }
   })
 
-  test('a fund that has been sold from can still be deleted', async ({ request }) => {
+  test('a fund that has been sold from can be deleted once its transactions are gone', async ({ request }) => {
     const fund = await api.createFund({
       name: `E2E WdBalance Del ${Date.now()}`,
       code: `WBD${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
@@ -245,8 +245,16 @@ test.describe('withdrawal balance enforcement (#587)', () => {
     expect(sell.status()).toBe(201)
 
     try {
+      // Deleting a fund used to take its transactions with it (#819).
+      const refused = await request.delete(`/api/funds/${fund.id}`)
+      expect(refused.status()).toBe(409)
+      expect((await refused.json()).code).toBe('fund_has_transactions')
+
+      // The sale first: the buy cannot go while something was sold from it.
+      await api.deleteAllTransactionsByNotes('E2E wd balance fund')
+      await api.deleteTransactionCascade(buy.transaction_id)
       const del = await request.delete(`/api/funds/${fund.id}`)
-      expect(del.ok()).toBeTruthy()
+      expect(del.status()).toBe(204)
     } finally {
       await api.deleteTransactionCascade(buy.transaction_id)
       await api.deleteAllTransactionsByNotes('E2E wd balance fund')

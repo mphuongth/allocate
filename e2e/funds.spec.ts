@@ -23,7 +23,7 @@ test('mobile funds shows header with title and action buttons', async ({ page })
   await page.waitForLoadState('networkidle')
 
   const topBar = page.getByTestId('mobile-top-bar')
-  await expect(topBar.getByText(/quỹ đầu tư|fund library/i)).toBeVisible({ timeout: 10_000 })
+  await expect(topBar.getByRole('heading', { name: /quỹ đầu tư|fund library/i })).toBeVisible({ timeout: 10_000 })
   await expect(topBar.getByRole('button', { name: /add fund|thêm quỹ/i })).toBeVisible()
   await expect(topBar.getByRole('button', { name: /refresh nav|làm mới/i })).toBeVisible()
 })
