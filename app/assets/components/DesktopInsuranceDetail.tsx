@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
-import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import LogInsurancePaymentModal from './LogInsurancePaymentModal'
 import { TxRowsSkeleton } from './Skeletons'
@@ -47,6 +47,9 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   const paidThisYear = paidYear !== null
   const barColor = BAR_COLOR_DETAIL[effectiveStatus] ?? 'var(--c-warn)'
   const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
+  // The due date the status is judged against; the stored date for a cached
+  // payload predating dueDate. Shown read-only, not only inside the edit form.
+  const due = ins.dueDate ?? ins.nextPaymentDate ?? null
 
   const [editing, setEditing] = useState(false)
   const [editName, setEditName] = useState(ins.insuranceName)
@@ -301,6 +304,11 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 </div>
                 {ins.coverageType && (
                   <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 1 }}>{ins.coverageType}</div>
+                )}
+                {due && (
+                  <div data-testid="insurance-due-date" style={{ fontSize: 12, marginTop: 1, color: insuranceDueColor(effectiveStatus), fontVariantNumeric: 'tabular-nums' }}>
+                    {isVi ? 'Hạn đóng' : 'Due'} {formatInsuranceDueDate(due)}
+                  </div>
                 )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
