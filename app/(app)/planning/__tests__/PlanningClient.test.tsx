@@ -609,3 +609,29 @@ describe('PlanningClient — deleting the plan (#866)', () => {
     }
   })
 })
+
+describe('PlanningClient — what "% saved" counts (#844)', () => {
+  it('savings-rate-explained', async () => {
+    localStorage.clear()
+    i18n.locale = 'vi'
+    // The reported month: 25% with savings alone, 30% once insurance joins.
+    const plan = {
+      ...FULL_PLAN, salary_vnd: 20_000_000,
+      recurring_savings: [{ saving_id: 'rs1', name: 'VCB', goal_id: null, amount_vnd: 5_000_000, effective_from: null, effective_to: null, savings_goals: null }],
+      insurance_members: [{ member_id: 'm1', member_name: 'An', relationship: 'self', annual_payment_vnd: 12_000_000, payment_date: null }],
+      fixed_expenses: [{ expense_id: 'fe1', expense_name: 'Thuê nhà', amount_vnd: 16_000_000 }],
+    }
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({
+      ok: true, status: 200, json: () => Promise.resolve(String(url).includes('/api/v1/monthly-plans?') ? plan : {}),
+    })))
+    try {
+      render(<PlanningClient />)
+      expect(await screen.findAllByText('30%')).toHaveLength(2)
+      // Desktop and phone: the parts of the figure, so the insurance is no surprise.
+      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm = \(mục tiêu 5(\.0)?M ₫ \+ bảo hiểm 1(\.0)?M ₫\) ÷ thu nhập$/)).toHaveLength(2)
+    } finally {
+      i18n.locale = 'en'
+      vi.unstubAllGlobals()
+    }
+  })
+})

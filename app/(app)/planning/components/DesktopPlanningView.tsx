@@ -27,7 +27,7 @@ import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards
 import { type GoalItem, type GoalRow } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import { businessYearMonth } from '@/lib/dates'
@@ -142,7 +142,8 @@ export default function DesktopPlanningView({
     ym: `${year}-${String(month).padStart(2, '0')}`,
     challengeSavedVnd: challenge.view.savedVnd,
   })
-  const savedPct = (plan && savedPercent({ goals: totalGoalAmount, insurance: insTotal, challenge: challenge.view.savedVnd }, plan.salary_vnd)) ?? 0
+  const saved = { goals: totalGoalAmount, insurance: insTotal, challenge: challenge.view.savedVnd }
+  const savedPct = (plan && savedPercent(saved, plan.salary_vnd)) ?? 0
 
   const monthLabel = formatMonthLabel(month, year, isVI)
   const shortLabel = formatMonthLabel(month, year, isVI, { short: true })
@@ -412,6 +413,9 @@ export default function DesktopPlanningView({
                     {k.extra}
                   </div>
                 ))}
+                <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '8px 18px', fontSize: 11, color: 'var(--c-muted)' }}>
+                  {savedPercentNote(saved, isVI)}
+                </div>
               </div>
 
               {/* By goal */}

@@ -19,7 +19,7 @@ import { Sheet, SalarySheet, DeletePlanSheet, OtherExpenseSheet, SimpleOverrideS
 import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import { MobilePlanningSkeleton } from './PlanningSkeleton'
 import type {
@@ -112,7 +112,8 @@ export default function MobilePlanningView({
     challengeSavedVnd: challenge.view.savedVnd,
   })
   const fixedLineCount = fixedExpenses.length + debtInstallments.length
-  const savedPct = plan ? savedPercent({ goals: totalGoals, insurance: totalInsurance, challenge: challenge.view.savedVnd }, plan.salary_vnd) : null
+  const saved = { goals: totalGoals, insurance: totalInsurance, challenge: challenge.view.savedVnd }
+  const savedPct = plan ? savedPercent(saved, plan.salary_vnd) : null
 
   // ─── Skip/restore handlers ─────────────────────────────────────────────────
   // Shared with the desktop view via usePlanningActions so both surfaces stay
@@ -218,6 +219,9 @@ export default function MobilePlanningView({
                   </div>
                 </div>
               ))}
+              <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '8px 12px', fontSize: 11, color: 'var(--c-muted)' }}>
+                {savedPercentNote(saved, isVI)}
+              </div>
             </div>
 
             {/* Allocation summary card */}
