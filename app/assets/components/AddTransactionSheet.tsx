@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { X, TrendingUp, Building2, Coins, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
@@ -9,7 +9,7 @@ import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
-import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, lastRecording, sameTermMaturity, displayIsoDate, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker } from './addTransactionForms'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 
@@ -398,6 +398,31 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     const b = books.find((x) => x.id === choice)
     if (b?.rate != null) setRate(String(b.rate))
   }
+
+  // Recording a recurring as a new deposit starts from the last one: same bank,
+  // rate and term (#861). Only empty fields are filled. It waits for the banks:
+  // without them a recurring named after one could be lent another's deposit.
+  const last = record && asksTarget && bookChoice === 'new' && banks.length > 0 ? lastRecording(record, bookRows, banks) : null
+  const lastKey = last ? `${last.bankCode}:${last.deposit?.date ?? ''}` : ''
+  const suggestedMaturity = last?.deposit?.expiry ? sameTermMaturity({ date: last.deposit.date, expiry: last.deposit.expiry }, date) : ''
+  useEffect(() => {
+    if (!last) return
+    setBankCode((v) => v || last.bankCode)
+    if (!last.deposit) return
+    const { rate: lastRate } = last.deposit
+    if (lastRate != null) setRate((v) => v || String(lastRate))
+    else setDepositType('flex')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastKey])
+  // The term is what is remembered, so the maturity moves with the deposit date
+  // until the user enters their own.
+  const autoMaturity = useRef('')
+  useEffect(() => {
+    if (!suggestedMaturity) return
+    setMaturity((v) => (v === '' || v === autoMaturity.current ? suggestedMaturity : v))
+    autoMaturity.current = suggestedMaturity
+  }, [suggestedMaturity])
+
   const effectiveRate = chosenBook && rate === '' && chosenBook.rate != null ? String(chosenBook.rate) : rate
 
   function openSuccessor(b: TopUpBook) {
@@ -745,6 +770,12 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               lockType={Boolean(existing?.deposit_group_id)}
               inputStyle={inputStyle} labelStyle={labelStyle}
             />
+          )}
+
+          {last?.deposit && (
+            <p data-testid="record-prefilled" style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--c-muted)' }}>
+              {t('recordPrefilled', { date: displayIsoDate(last.deposit.date) })}
+            </p>
           )}
 
           {recordWillCount != null && record && (
