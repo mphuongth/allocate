@@ -466,7 +466,7 @@ export function BuyGoldFields({
 // computes; the sheet keeps the submit + payload logic.
 export function SellForm({
   sell, assetType, isVI,
-  holdingsError, setHoldingsError, setHoldingsReload,
+  holdingsLoading, holdingsError, setHoldingsError, setHoldingsReload,
   sellHoldings, selectedHolding, setHoldingKey,
   sellAmount, setSellAmount, fundSellUnits, setFundSellUnits,
   received, setReceived, goldSellQty, setGoldSellQty, goldSellPrice, setGoldSellPrice,
@@ -475,6 +475,7 @@ export function SellForm({
   sell: SellPreview
   assetType: AssetType
   isVI: boolean
+  holdingsLoading: boolean
   holdingsError: boolean
   setHoldingsError: (v: boolean) => void
   setHoldingsReload: (fn: (n: number) => number) => void
@@ -495,6 +496,7 @@ export function SellForm({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const tc = useTranslations('common')
   const {
     sellMax, numSell, sellOverMax, sellRemaining, sellNav, sellGainLoss, sellTax,
     numReceived, bankPctOfPrincipal, bankWithdrawPrincipal, bankGain,
@@ -506,13 +508,17 @@ export function SellForm({
               <div style={{ padding: '8px 16px', background: 'var(--c-card-2)', borderRadius: 12, border: '1px dashed var(--c-line)' }}>
                 <LoadError isVI={isVI} onRetry={() => { setHoldingsError(false); setHoldingsReload((n) => n + 1) }} compact />
               </div>
+            ) : holdingsLoading ? (
+              <div role="status" style={{ padding: '24px 16px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)', background: 'var(--c-card-2)', borderRadius: 12, border: '1px dashed var(--c-line)' }}>
+                {tc('loading')}
+              </div>
             ) : sellHoldings.length === 0 ? (
               <div style={{ padding: '24px 16px', textAlign: 'center', background: 'var(--c-card-2)', borderRadius: 12, border: '1px dashed var(--c-line)' }}>
                 <div style={{ width: 40, height: 40, borderRadius: 20, background: 'var(--c-card)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)', marginBottom: 10 }}>
                   <Wallet size={18} />
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{t('noHoldings')}</div>
-                <div style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('switchToBuy')}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{t(assetType === 'bank' ? 'noHoldingsBank' : 'noHoldings')}</div>
+                <div style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t(assetType === 'bank' ? 'switchToDeposit' : 'switchToBuy')}</div>
               </div>
             ) : (
               <>
@@ -525,7 +531,7 @@ export function SellForm({
                   >
                     {sellHoldings.map(h => (
                       <option key={h.key} value={h.key}>
-                        {h.name} · {h.currentValue.toLocaleString('vi-VN')} ₫ · {h.source}
+                        {h.name} · {Math.round(h.currentValue).toLocaleString('vi-VN')} ₫ · {h.source}
                       </option>
                     ))}
                   </select>
@@ -544,7 +550,7 @@ export function SellForm({
                             figure you can't enter is what made the old cap
                             misleading. */}
                         <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(sellMax).toLocaleString('vi-VN')} ₫</span></span>
-                        {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.currentValue.toLocaleString('vi-VN')} ₫</span></span>}
+                        {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedHolding.currentValue).toLocaleString('vi-VN')} ₫</span></span>}
                         {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t('unitsShort')}</span>}
                         {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}%/yr</span>}
                       </div>

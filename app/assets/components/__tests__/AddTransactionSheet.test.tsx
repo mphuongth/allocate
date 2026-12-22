@@ -94,6 +94,40 @@ describe('AddTransactionSheet — sell holdings load error vs empty', () => {
   })
 })
 
+describe('AddTransactionSheet — the holding picker while loading, and its figures (#827)', () => {
+  it('sell-picker-loading-and-rounding', async () => {
+    let answer: (overview: unknown) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn((url: string, _init?: RequestInit) => {
+      if (String(url).includes('/dashboard/overview')) {
+        return new Promise((resolve) => { answer = (d) => resolve({ ok: true, json: () => Promise.resolve(d) }) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
+    }))
+    const { unmount } = render(<AddTransactionSheet open onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Bank'))
+    fireEvent.click(screen.getByText('withdraw'))
+
+    // Not known yet is not "you have nothing".
+    expect(screen.getByText('loading')).toBeInTheDocument()
+    expect(screen.queryByText(/noHoldings/)).not.toBeInTheDocument()
+
+    answer({ goals: [], unallocated: { funds: [], nonFunds: [{ transactionId: 't1', type: 'bank', amount: 12_000_000, currentValue: 12_360_986.301, interestRate: 6, units: null, notes: 'Techcombank' }] } })
+    expect(await screen.findByRole('option', { name: /12\.360\.986 ₫/ })).toBeInTheDocument()
+    expect(screen.queryByText('loading')).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('986,301')
+    unmount()
+
+    // A genuinely empty bank list speaks of withdrawing, not selling.
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Bank'))
+    fireEvent.click(screen.getByText('withdraw'))
+    answer({})
+    expect(await screen.findByText('noHoldingsBank')).toBeInTheDocument()
+    expect(screen.getByText('switchToDeposit')).toBeInTheDocument()
+    expect(screen.queryByText('noHoldings')).not.toBeInTheDocument()
+  })
+})
+
 describe('AddTransactionSheet — goal selector (issue #232)', () => {
   // /api/v1/savings-goals returns { goals: [...] }, not a bare array — the goal
   // selector must read that shape or it stays empty/hidden.

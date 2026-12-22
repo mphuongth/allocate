@@ -782,7 +782,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {dir === 'sell' && (
             <SellForm
               sell={sell} assetType={assetType} isVI={isVI}
-              holdingsError={holdingsError} setHoldingsError={setHoldingsError} setHoldingsReload={setHoldingsReload}
+              holdingsLoading={!holdingsLoaded} holdingsError={holdingsError} setHoldingsError={setHoldingsError} setHoldingsReload={setHoldingsReload}
               sellHoldings={sellHoldings} selectedHolding={selectedHolding} setHoldingKey={setHoldingKey}
               sellAmount={sellAmount} setSellAmount={setSellAmount}
               fundSellUnits={fundSellUnits} setFundSellUnits={setFundSellUnits}
