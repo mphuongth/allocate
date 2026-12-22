@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Plus, ArrowDownToLine } from 'lucide-react'
 import { useTranslations, useLocale } from 'next-intl'
+import { toast } from 'sonner'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import { CreateGoalSheet } from './components/CreateGoalSheet'
 import { DashboardSkeleton, DesktopDashboardSkeleton } from './components/Skeletons'
@@ -16,6 +17,7 @@ import DebtsSection from './components/DebtsSection'
 import LoansGivenSection from './components/LoansGivenSection'
 import { SellWithdrawSheet, type SellItem } from './components/SellWithdrawSheet'
 import GoalDetailSheet from './components/GoalDetailSheet'
+import { useGoalUrl } from './components/useGoalUrl'
 import AssignGoalSheet from './components/AssignGoalSheet'
 import DownloadReportSheet from './components/DownloadReportSheet'
 import EditHoldingSheet, { type EditHoldingTarget } from './components/EditHoldingSheet'
@@ -109,8 +111,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // selectedGoal automatically picks up the new GoalData with updated funds
   // so the goal detail panel/sheet shows the new investment without a hard
   // page reload.
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null)
-  const [goalDetailOpen, setGoalDetailOpen] = useState(false)
+  const { goalId: selectedGoalId, openGoal, closeGoal, sheetGoalId, sheetKey } = useGoalUrl()
   const [resolveDep, setResolveDep] = useState<MaturingDep | null>(null)
   // Goal-context withdraw triggered from the maturity flow — a dedicated
   // SellWithdrawSheet so a goal-assigned deposit withdraws in one tap (linked to
@@ -137,20 +138,36 @@ export default function DashboardClient({ userId }: { userId: string }) {
     useOverviewData(userId, tc('error'), t('savedNotUpdated'))
 
   const selectedGoal = data?.goals.find((g) => g.goalId === selectedGoalId) ?? null
+  const sheetGoal = data?.goals.find((g) => g.goalId === sheetGoalId) ?? null
+
+  // The address names a goal that is not in the figures. They may be a cached copy
+  // from before it was created, so ask the server once before saying it is gone.
+  const goalMissing = !!selectedGoalId && !!data && !selectedGoal && !loading && !refreshing && !stale
+  const askedForGoal = useRef<string | null>(null)
+  const [recheckedGoal, setRecheckedGoal] = useState<string | null>(null)
+  useEffect(() => {
+    if (!goalMissing) return
+    if (recheckedGoal !== selectedGoalId) {
+      if (askedForGoal.current === selectedGoalId) return
+      askedForGoal.current = selectedGoalId
+      fetchData({ force: true }).then(() => setRecheckedGoal(selectedGoalId))
+      return
+    }
+    toast.error(t('goalNotFound'))
+    closeGoal()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goalMissing, recheckedGoal, selectedGoalId])
   // Derive the selected insurance from fresh data (mirrors selectedGoal) so the
   // detail panel reflects updates after mark-paid / log-payment refetches
   // instead of rendering a stale snapshot.
   const selectedInsurance = data?.insurance.find((i) => i.insuranceId === selectedInsuranceId) ?? null
 
-  // Goal/insurance selection is rendered differently per breakpoint — desktop
-  // shows a right-side panel, mobile a sheet gated by separate state. Crossing
-  // the 768px boundary (resize/rotate) would otherwise leave a desktop goal
-  // selection set-but-invisible (then pop back open on the next resize) or
-  // unexpectedly auto-open the mobile insurance sheet. Clear selection on flip.
+  // Insurance selection is rendered differently per breakpoint — desktop shows a
+  // right-side panel, mobile a sheet. Crossing the 768px boundary (resize/rotate)
+  // would otherwise unexpectedly auto-open the mobile sheet. Clear it on flip. A
+  // goal stays: it is in the address, and opens in the other layout.
   useEffect(() => {
-    setSelectedGoalId(null)
     setSelectedInsuranceId(null)
-    setGoalDetailOpen(false)
   }, [isDesktop])
 
   // Net-worth history + selected range live here (not inside the two net-worth
@@ -440,7 +457,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                           key={goal.goalId}
                           goal={goal}
                           locale={locale}
-                          onClick={() => { setSelectedGoalId(goal.goalId); setSelectedInsuranceId(null) }}
+                          onClick={() => { openGoal(goal.goalId); setSelectedInsuranceId(null) }}
                         />
                       ))}
                     </div>
@@ -460,7 +477,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                           key={goal.goalId}
                           goal={goal}
                           locale={locale}
-                          onClick={() => { setSelectedGoalId(goal.goalId); setSelectedInsuranceId(null) }}
+                          onClick={() => { openGoal(goal.goalId); setSelectedInsuranceId(null) }}
                         />
                       ))}
                     </div>
@@ -502,7 +519,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     // unprotected, and with every goal finished this counted them
                     // all as needing cover (#650).
                     goalCount={sortedGoals.length}
-                    onOpen={(ins) => { setSelectedGoalId(null); setSelectedInsuranceId(selectedInsuranceId === ins.insuranceId ? null : ins.insuranceId) }}
+                    onOpen={(ins) => { closeGoal(); setSelectedInsuranceId(selectedInsuranceId === ins.insuranceId ? null : ins.insuranceId) }}
                     onAdd={() => setShowAddInsurance(true)}
                   />
                 </section>
@@ -535,8 +552,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   <DesktopGoalDetail
                     goal={selectedGoal}
                     locale={locale}
-                    onClose={() => setSelectedGoalId(null)}
-                    onDataChanged={() => { setSelectedGoalId(null); refreshAfterSave() }}
+                    onClose={closeGoal}
+                    onDataChanged={() => { closeGoal(); refreshAfterSave() }}
                     // A renewal keeps the deposit in this goal — refresh in place
                     // so the panel stays open and the renewal summary is visible.
                     onRenewed={refreshAfterSave}
@@ -649,7 +666,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                         key={goal.goalId}
                         {...goal}
                         locale={locale}
-                        onClick={() => { setSelectedGoalId(goal.goalId); setGoalDetailOpen(true) }}
+                        onClick={() => openGoal(goal.goalId)}
                       />
                     ))}
                   </div>
@@ -670,7 +687,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                         key={goal.goalId}
                         {...goal}
                         locale={locale}
-                        onClick={() => { setSelectedGoalId(goal.goalId); setGoalDetailOpen(true) }}
+                        onClick={() => openGoal(goal.goalId)}
                       />
                     ))}
                   </div>
@@ -875,16 +892,17 @@ export default function DashboardClient({ userId }: { userId: string }) {
         />
       )}
 
-      {/* Goal Detail Sheet */}
-      <GoalDetailSheet
-        goal={selectedGoal}
-        open={goalDetailOpen}
-        onClose={() => setGoalDetailOpen(false)}
+      {/* Goal Detail Sheet — mobile only; the desktop panel sits in the rail above */}
+      {!isDesktop && <GoalDetailSheet
+        key={sheetKey}
+        goal={sheetGoal}
+        open={!!selectedGoal}
+        onClose={closeGoal}
         onDataChanged={refreshAfterSave}
         refreshKey={historyKey}
-        onAddToGoal={selectedGoal ? () => { setAddTxPrefill({ goal_id: selectedGoal.goalId }); setDesktopAddTxOpen(true) } : undefined}
+        onAddToGoal={sheetGoal ? () => { setAddTxPrefill({ goal_id: sheetGoal.goalId }); setDesktopAddTxOpen(true) } : undefined}
         onEditHolding={setEditHolding}
-      />
+      />}
 
       {/* Add Transaction Sheet — opened by the desktop button (blank) or by a
           goal detail's "Add to this goal" CTA (prefilled). Renders as a bottom
