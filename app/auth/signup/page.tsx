@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useTranslations } from 'next-intl'
-import { Eye, EyeOff } from 'lucide-react'
 import { AuthLayout } from '../AuthLayout'
+import { MIN_PASSWORD_LENGTH } from '../passwordRules'
+import PasswordInput from '@/components/ui/PasswordInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { announceCacheOwner } from '@/lib/clientCache'
 
@@ -18,33 +19,61 @@ const fieldLabelStyle: React.CSSProperties = {
   color: 'var(--c-muted)',
 }
 
+type Field = 'name' | 'email' | 'password'
+
+/**
+ * What is wrong with a field, as a key of the `auth` messages. The rules are the
+ * browser's own (required, a real email); only the wording is ours, because its
+ * bubble speaks the browser's language rather than the app's (#883).
+ */
+function fieldProblem(field: Field, input: HTMLInputElement): string | null {
+  if (input.validity.valueMissing) return `${field}Missing`
+  if (input.validity.typeMismatch) return 'emailInvalid'
+  if (field === 'password' && input.value.length < MIN_PASSWORD_LENGTH) return 'passwordTooShort'
+  return null
+}
+
+function FieldError({ id, children }: { id: string; children: string | null }) {
+  if (!children) return null
+  return <p id={id} style={{ margin: 0, fontSize: 12, color: 'var(--c-neg)' }}>{children}</p>
+}
+
 export default function SignupPage() {
   const t = useTranslations('auth')
+  const tLegal = useTranslations('legal')
   const router = useRouter()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [passwordError, setPasswordError] = useState<string | null>(null)
+  // Keys of the `auth` messages.
+  const [problems, setProblems] = useState<Partial<Record<Field, string | null>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [confirmSent, setConfirmSent] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
 
-  function handlePasswordBlur() {
-    if (password && password.length < 8) {
-      setPasswordError(t('passwordTooShort'))
-    } else {
-      setPasswordError(null)
-    }
+  function setProblem(field: Field, problem: string | null) {
+    setProblems((prev) => ({ ...prev, [field]: problem }))
   }
 
-  async function handleSignup(e: React.FormEvent) {
+  function handlePasswordBlur() {
+    if (password && password.length < MIN_PASSWORD_LENGTH) setProblem('password', 'passwordTooShort')
+  }
+
+  async function handleSignup(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setFormError(null)
 
-    if (password.length < 8) {
-      setPasswordError(t('passwordTooShort'))
+    const form = e.currentTarget
+    const inputs = (['name', 'email', 'password'] as const).map((field) => ({
+      field,
+      input: form.elements.namedItem(field) as HTMLInputElement,
+    }))
+    const found = Object.fromEntries(inputs.map(({ field, input }) => [field, fieldProblem(field, input)]))
+    setProblems(found)
+    const firstWrong = inputs.find(({ field }) => found[field])
+    if (firstWrong) {
+      firstWrong.input.focus()
       return
     }
 
@@ -136,7 +165,7 @@ export default function SignupPage() {
           </div>
         )}
 
-        <form onSubmit={handleSignup} style={{ display: 'grid', gap: 12 }}>
+        <form onSubmit={handleSignup} noValidate style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'grid', gap: 6 }}>
             <label htmlFor="name" style={fieldLabelStyle}>{t('fullNameLabel')}</label>
             <input
@@ -144,11 +173,14 @@ export default function SignupPage() {
               type="text"
               name="name"
               required
+              aria-invalid={!!problems.name}
+              aria-describedby={problems.name ? 'name-error' : undefined}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setProblem('name', null) }}
               placeholder="Minh Nguyen"
               className="cn-input"
             />
+            <FieldError id="name-error">{problems.name ? t(problems.name) : null}</FieldError>
           </div>
 
           <div style={{ display: 'grid', gap: 6 }}>
@@ -158,47 +190,31 @@ export default function SignupPage() {
               type="email"
               name="email"
               required
+              aria-invalid={!!problems.email}
+              aria-describedby={problems.email ? 'email-error' : undefined}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setProblem('email', null) }}
               placeholder="you@example.com"
               className="cn-input"
             />
+            <FieldError id="email-error">{problems.email ? t(problems.email) : null}</FieldError>
           </div>
 
           <div style={{ display: 'grid', gap: 6 }}>
             <label htmlFor="password" style={fieldLabelStyle}>{t('passwordLabel')}</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                required
-                minLength={8}
-                aria-describedby="password-hint"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onBlur={handlePasswordBlur}
-                placeholder="••••••••"
-                className="cn-input"
-                style={{ paddingRight: 40 }}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => setShowPassword((v) => !v)}
-                style={{
-                  position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                  color: 'var(--c-muted)', display: 'flex',
-                }}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
+            <PasswordInput
+              id="password"
+              name="password"
+              required
+              minLength={MIN_PASSWORD_LENGTH}
+              aria-invalid={!!problems.password}
+              aria-describedby={problems.password ? 'password-error password-hint' : 'password-hint'}
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setProblem('password', null) }}
+              onBlur={handlePasswordBlur}
+            />
             <p id="password-hint" style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('passwordHint')}</p>
-            {passwordError && (
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#dc2626' }}>{passwordError}</p>
-            )}
+            <FieldError id="password-error">{problems.password ? t(problems.password) : null}</FieldError>
           </div>
 
           <PendingButton
@@ -224,6 +240,12 @@ export default function SignupPage() {
         <Link href="/auth/login" style={{ color: 'var(--c-navy)', fontWeight: 600, textDecoration: 'none' }}>
           {t('loginLink')}
         </Link>
+      </p>
+      {/* A new tab: leaving the form would lose what was typed. */}
+      <p style={{ margin: 0, textAlign: 'center', fontSize: 12.5, color: 'var(--c-muted)' }}>
+        <Link href="/privacy" target="_blank" style={{ color: 'inherit', textDecoration: 'underline' }}>{tLegal('privacyTitle')}</Link>
+        {' · '}
+        <Link href="/terms" target="_blank" style={{ color: 'inherit', textDecoration: 'underline' }}>{tLegal('termsTitle')}</Link>
       </p>
     </AuthLayout>
   )

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SignupPage from '../page'
+import LoginPage from '../../login/page'
 import enMessages from '../../../../messages/en.json'
 import viMessages from '../../../../messages/vi.json'
 
@@ -18,6 +19,7 @@ vi.mock('next-intl', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock, refresh: refreshMock }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 vi.mock('@supabase/ssr', () => ({
@@ -86,5 +88,31 @@ describe('SignupPage — password rule', () => {
 
     expect(viMessages.auth.passwordHint).toBe('Ít nhất 8 ký tự')
     expect(enMessages.auth.passwordHint).toBe('At least 8 characters')
+  })
+})
+
+describe('auth pages — password toggle and logo (#912)', () => {
+  it('auth-password-toggle-and-home-link', async () => {
+    for (const Page of [SignupPage, LoginPage]) {
+      const { unmount } = render(<Page />)
+      const password = screen.getByLabelText(/^passwordLabel/i)
+
+      // The next Tab stop after the field, and it says what pressing it does.
+      await userEvent.click(password)
+      await userEvent.tab()
+      const toggle = screen.getByRole('button', { name: 'revealInput' })
+      expect(toggle).toHaveFocus()
+      await userEvent.keyboard('{Enter}')
+      expect(password).toHaveAttribute('type', 'text')
+      expect(toggle).toHaveAccessibleName('concealInput')
+      await userEvent.keyboard('{Enter}')
+      expect(password).toHaveAttribute('type', 'password')
+
+      expect(screen.getByRole('link', { name: 'Cairn' })).toHaveAttribute('href', '/')
+      unmount()
+    }
+
+    expect([viMessages.auth.revealInput, viMessages.auth.concealInput]).toEqual(['Hiện mật khẩu', 'Ẩn mật khẩu'])
+    expect([enMessages.auth.revealInput, enMessages.auth.concealInput]).toEqual(['Show password', 'Hide password'])
   })
 })

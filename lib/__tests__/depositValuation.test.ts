@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { valueNonFundHolding, type NonFundHoldingRow } from '../depositValuation'
+import { rolledInterestByDeposit, valueNonFundHolding, type ClosedCycleRow, type NonFundHoldingRow } from '../depositValuation'
+import { fmtGoldUnits } from '../formatters'
 import { buildWithdrawalMaps, type WithdrawalRow } from '../withdrawalProgress'
 
 // A fixed instant so the pro-rated interest is deterministic regardless of the
@@ -234,5 +235,60 @@ describe('valueNonFundHolding', () => {
       expect(v.currentValue).toBe(15_000_000) // no rate, no price → principal only
       expect(v.effectiveUnits).toBe(5)        // unchanged
     })
+
+    it('gold-units-without-price: the quantity left is net of what was sold, priced or not (#902)', () => {
+      const { parentWdMap } = buildWithdrawalMaps([
+        withdrawal({ units_withdrawn: 0.1, principal_withdrawn: 920_000 }),
+      ])
+      const gold = bank({ asset_type: 'gold', amount_vnd: 9_200_000, units: 1 })
+      const unpriced = valueNonFundHolding(gold, parentWdMap, null, ASOF)!
+      expect(unpriced).toEqual({ effectiveAmount: 8_280_000, currentValue: 8_280_000, effectiveUnits: 0.9 })
+      expect(fmtGoldUnits(unpriced.effectiveUnits!, true)).toBe('0,9 chỉ')
+      expect(valueNonFundHolding(gold, parentWdMap, 9_200_000, ASOF)!.effectiveUnits).toBe(0.9)
+    })
+
+    it('drops gold with no units left even when a rounding đồng of cost remains and there is no price', () => {
+      const { parentWdMap } = buildWithdrawalMaps([
+        withdrawal({ units_withdrawn: 1, principal_withdrawn: 9_199_999 }),
+      ])
+      expect(valueNonFundHolding(bank({ asset_type: 'gold', amount_vnd: 9_200_000, units: 1 }), parentWdMap, null, ASOF)).toBeNull()
+    })
+  })
+})
+
+describe('rolledInterestByDeposit', () => {
+  const cycle = (n: number, amount_vnd: number, interest_earned_vnd: number | null, over: Partial<ClosedCycleRow> = {}): ClosedCycleRow => ({
+    transaction_id: `snap-${n}`, renewed_from_transaction_id: 'dep', amount_vnd, interest_earned_vnd,
+    created_at: `2026-0${n}-01T00:00:00Z`, ...over,
+  })
+  const rolled = (now: number, cycles: ClosedCycleRow[], withdrawals: WithdrawalRow[] = []) =>
+    rolledInterestByDeposit(cycles, [{ transaction_id: 'dep', amount_vnd: now }, { transaction_id: 'other', amount_vnd: 1 }],
+      buildWithdrawalMaps(withdrawals).parentWdMapAll).get('dep') ?? 0
+
+  it('is the interest a renewal added to the principal, over every cycle, in any order', () => {
+    expect(rolled(105, [cycle(1, 100, 5)])).toBe(5)
+    expect(rolled(110, [cycle(2, 105, 5), cycle(1, 100, 5)])).toBe(10)
+  })
+
+  it('is nothing when the interest was paid out, not recorded, or there was no renewal', () => {
+    expect(rolled(100, [cycle(1, 100, 5)])).toBe(0)
+    expect(rolled(105, [cycle(1, 100, null)])).toBe(0)
+    expect(rolled(100, [cycle(1, 100, 5, { renewed_from_transaction_id: null })])).toBe(0)
+  })
+
+  it('counts money added at renewal as put in', () => {
+    expect(rolled(155, [cycle(1, 100, 5)])).toBe(5)
+  })
+
+  it('takes money out in proportion: a withdrawal during a cycle, and a renewal for less', () => {
+    const wd = withdrawal({ parent_transaction_id: 'snap-2', principal_withdrawn: 550 })
+    expect(rolled(550, [cycle(1, 1000, 100), cycle(2, 1100, 0)], [wd])).toBe(50)
+    expect(rolled(550, [cycle(1, 1000, 100), cycle(2, 1100, 0)])).toBe(50)
+  })
+
+  it('treats a collapsed book, or a cycle that was emptied, as new money', () => {
+    expect(rolled(210, [cycle(1, 100, 5), cycle(1, 100, 5, { transaction_id: 'snap-1b' })])).toBe(0)
+    const all = withdrawal({ parent_transaction_id: 'snap-1', principal_withdrawn: 100 })
+    expect(rolled(80, [cycle(1, 100, 5)], [all])).toBe(0)
   })
 })

@@ -136,6 +136,37 @@ describe('landing page — nav', () => {
   })
 })
 
+describe('landing page — narrow phones', () => {
+  // jsdom has no layout, so this pins the rules; the widths were measured in
+  // Chromium. In Vietnamese the bar needed 376 px and lost its right edge (#901).
+  it('landing-nav-fits-360', async () => {
+    const { container } = await renderLanding('vi')
+    const css = container.querySelector('style')!.textContent!
+    const narrow = css.match(/@media \(max-width: 400px\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
+    expect(narrow).toMatch(/\.lp-nav-inner \{ padding: 0 14px !important; \}/)
+    expect(narrow).toMatch(/\.lp-nav-actions \{ gap: 4px !important; \}/)
+    expect(narrow).toMatch(/\.lp-nav-login,\s*\.lp-nav-signup \{ padding: 6px 8px !important; \}/)
+    expect(narrow).toMatch(/\.lp-lang-toggle > button \{ padding: 5px 8px !important; \}/)
+
+    // Those rules have to reach what is on the page, with nothing hidden to fit.
+    const nav = within(container.querySelector('nav')!)
+    expect(nav.getByRole('button', { name: 'vi' }).parentElement).toHaveClass('lp-lang-toggle')
+    expect(nav.getByRole('link', { name: 'Đăng nhập' })).toHaveClass('lp-nav-login')
+    expect(nav.getByRole('link', { name: 'Bắt đầu ngay' })).toHaveClass('lp-nav-signup')
+    expect(css).not.toMatch(/\.lp-(nav-login|nav-signup|lang-toggle)[^{]*\{[^}]*display: none/)
+  })
+
+  it('shows the phone picture of the app instead of the shrunken desktop one', async () => {
+    const { container } = await renderLanding('vi')
+    const css = container.querySelector('style')!.textContent!
+    const phone = css.match(/@media \(max-width: 640px\) \{([\s\S]*?)\n\}/)![1]
+    expect(phone).toMatch(/\.lp-mockup \{ display: none !important; \}/)
+    expect(phone).toMatch(/\.lp-phone-mockup \{ display: block !important; \}/)
+    expect(container.querySelector('.lp-mockup')).toBeVisible()
+    expect(container.querySelector('.lp-phone-mockup')).not.toBeVisible()
+  })
+})
+
 describe('landing page — hero', () => {
   it('leads with the headline, in the page locale', async () => {
     await renderLanding('en')

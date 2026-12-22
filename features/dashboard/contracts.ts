@@ -154,6 +154,11 @@ export interface NonFundUnallocatedItem {
   transactionId: string
   type: string
   amount: number
+  // The part of `amount` that is interest earlier cycles earned and a renewal
+  // rolled in: held as principal, but not money the user put in (#855). Use
+  // lib/unallocatedSummary investedIn for profit figures. Optional for cached
+  // payloads predating the field.
+  rolledInterest?: number
   currentValue: number
   interestRate: number | null
   expiryDate: string | null
@@ -163,6 +168,8 @@ export interface NonFundUnallocatedItem {
   // Set on a tranche of an accumulating book — keeps the book out of the
   // maturity "needs attention" card (it isn't renewed via the single-row flow).
   depositGroupId?: string | null
+  // Every tranche of a book rolled up into one row (unallocatedBooks).
+  trancheIds?: string[]
   // Structured bank (FK) + currency + pledged flag — null/false on legacy
   // deposits. Drive the merge destination-bank default and the eligibility
   // "same currency" / "not pledged" rules (see lib/mergeEligibility).
@@ -197,6 +204,9 @@ export interface DashboardData {
   unallocated: { totalValue: number; funds: FundBreakdownItem[]; nonFunds: NonFundUnallocatedItem[] }
   byType: { bank: number; gold: number; stock: number }
   goldUnits?: number
+  // When the gold price was read; null when there is none and gold sits at cost.
+  // Optional for cached payloads predating the field.
+  goldPriceUpdatedAt?: string | null
   insurance: InsuranceData[]
   // Loans and installment purchases, open first (lib/debts). Their outstanding
   // principal is netWorth.totalLiabilities. Optional for cached payloads

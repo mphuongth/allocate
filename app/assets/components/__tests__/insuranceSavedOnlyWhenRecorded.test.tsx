@@ -19,7 +19,7 @@ vi.mock('@/lib/supabase-server', () => {
       return { data: Array.isArray(data) ? (data[0] ?? null) : data, error: null }
     }
     const chain: Record<string, unknown> = {
-      select: () => chain, eq: () => chain, in: () => chain,
+      select: () => chain, eq: () => chain, in: () => chain, not: () => chain,
       single: one, maybeSingle: one,
       upsert: async () => ({ error: null }),
       then: (resolve: (v: unknown) => void) => resolve(result()),
