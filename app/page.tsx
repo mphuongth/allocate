@@ -204,6 +204,19 @@ html, body { overflow-x: clip; }
   }
 }
 
+/* ── Responsive: nav on narrow phones ───────────────────────────────────────
+   In Vietnamese the logo, the toggle and both buttons need 376px at the sizes
+   above, and the overflow is clipped rather than scrollable (#901). */
+@media (max-width: 400px) {
+  .lp-nav-inner { padding: 0 14px !important; }
+  .lp-nav-actions { gap: 4px !important; }
+  .lp-nav-login,
+  .lp-nav-signup { padding: 6px 8px !important; }
+  .lp-lang-toggle { margin-right: 0 !important; }
+  .lp-lang-toggle > button { padding: 5px 8px !important; }
+  .lp-logo { gap: 6px !important; }
+}
+
 /* ── Responsive: small phone polish ─────────────────────────────────────── */
 @media (max-width: 380px) {
   .lp-hero-h1 { font-size: 32px !important; }
