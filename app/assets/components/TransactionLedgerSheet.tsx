@@ -936,7 +936,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 pendingLabel={tc('loading')}
                 icon={<Trash size={14} />}
                 onClick={() => handleDelete(confirmTx)}
-                style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg-fill)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 {tc('delete')}
               </PendingButton>

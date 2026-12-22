@@ -7,6 +7,7 @@
 @variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   /* Cairn brand — navy primary, emerald accent. See also:
      - app/layout.tsx (viewport.themeColor)
      - app/manifest.ts (theme_color / background_color)
@@ -23,8 +24,8 @@
   --c-line-strong: #d8d3c5;
   --c-ink: #18181b;
   --c-ink-2: #3f3f46;
-  --c-muted: #78716c;
-  --c-muted-2: #a8a29e;
+  --c-muted: #68625d;
+  --c-muted-2: #6e6862;
   --c-navy: #0F2A4A;
   --c-navy-2: #1e3a63;
   --c-navy-tint: #eef2f8;
@@ -32,6 +33,11 @@
   --c-pos-tint: #ecfdf5;
   --c-neg: #b91c1c;
   --c-neg-tint: #fef2f2;
+  /* Solid fills under white text — the same in both modes, unlike the text
+     colours above, which lighten on dark surfaces. */
+  --c-pos-fill: #047857;
+  --c-neg-fill: #b91c1c;
+  --c-warn-fill: #b45309;
   --c-warn: #b45309;
   --c-warn-tint: #fef7e6;
   --c-accent-fund: #2563eb;
@@ -144,6 +150,7 @@
 }
 
 .dark {
+  color-scheme: dark; /* native scrollbars, date pickers, selects */
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   /* Dark-mode brand. `--brand` flips to cream (matches the icon peak stone)
@@ -162,7 +169,7 @@
   --c-ink: #f5f5f5;
   --c-ink-2: #d4d4d4;
   --c-muted: #a3a3a3;
-  --c-muted-2: #737373;
+  --c-muted-2: #949494;
   --c-navy: #f8fafc;
   --c-navy-tint: #1a2540;
   /* Fund-type palette — lightened accents on translucent tints for dark mode */
@@ -175,8 +182,11 @@
   --c-tab-bg: rgba(22, 22, 22, 0.92);
   /* Skeleton shimmer — lighter sweep over the dark card-2 surface */
   --c-skeleton-mid: #2c2c2c;
+  --c-pos: #34d399;
   --c-pos-tint: rgba(4, 120, 87, 0.15);
+  --c-neg: #f87171;
   --c-neg-tint: rgba(185, 28, 28, 0.15);
+  --c-warn: #fbbf24;
   --c-warn-tint: rgba(180, 83, 9, 0.15);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
@@ -208,6 +218,9 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+
+/* The landing page is light in both modes, so its scrollbar is too. */
+html:has(.lp-root) { color-scheme: light; }
 
 @layer base {
   * {

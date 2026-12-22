@@ -68,7 +68,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
             style={{
               position: 'absolute', top: 2, right: '50%', marginRight: -18,
               minWidth: 16, height: 16, padding: '0 4px', borderRadius: 999,
-              background: 'var(--c-warn)', color: '#fff', fontSize: 9.5, fontWeight: 700,
+              background: 'var(--c-warn-fill)', color: '#fff', fontSize: 9.5, fontWeight: 700,
               display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1,
             }}
           >

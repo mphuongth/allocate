@@ -47,7 +47,7 @@ beforeEach(() => {
   window.history.pushState = function (...args) { realPush.apply(window.history, args); notify() }
   window.history.replaceState = function (...args) { realReplace.apply(window.history, args); notify() }
   window.addEventListener('popstate', notify)
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('48rem') && window.innerWidth >= 768, addEventListener: () => {}, removeEventListener: () => {} }))
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (String(url).includes('dashboard/overview')) { overviewLoads++; return { ok: true, status: 200, json: async () => overview } }
     return { ok: true, status: 200, json: async () => ({}) }

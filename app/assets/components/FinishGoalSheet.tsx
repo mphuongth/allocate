@@ -393,7 +393,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
                 disabled={!complete}
                 style={{
                   width: '100%', padding: '14px 16px', borderRadius: 12, border: 'none',
-                  background: !complete ? 'var(--c-card-2)' : 'var(--c-pos)',
+                  background: !complete ? 'var(--c-card-2)' : 'var(--c-pos-fill)',
                   color: !complete ? 'var(--c-muted)' : '#fff',
                   fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
                   cursor: !complete || saving ? 'not-allowed' : 'pointer',

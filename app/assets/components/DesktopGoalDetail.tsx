@@ -884,7 +884,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
             icon={<UnlinkSvg size={14} />}
             onClick={onConfirm}
             style={{
-              flex: 2, padding: '10px 14px', background: 'var(--c-warn,#b45309)', color: '#fff',
+              flex: 2, padding: '10px 14px', background: 'var(--c-warn-fill)', color: '#fff',
               border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600,
               cursor: unassigning ? 'default' : 'pointer', fontFamily: 'inherit',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
@@ -987,7 +987,7 @@ function DeleteGoalModal({ goalName, isDeleting, onCancel, onConfirm, isVi }: {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={onCancel} className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }}>{isVi ? 'Hủy' : 'Cancel'}</button>
-          <PendingButton pending={isDeleting} pendingLabel={isVi ? 'Đang xoá…' : 'Deleting…'} icon={<Trash2 size={14} />} onClick={onConfirm} style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: isDeleting ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <PendingButton pending={isDeleting} pendingLabel={isVi ? 'Đang xoá…' : 'Deleting…'} icon={<Trash2 size={14} />} onClick={onConfirm} style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg-fill)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: isDeleting ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
             {isVi ? 'Xoá mục tiêu' : 'Delete goal'}
           </PendingButton>
         </div>
