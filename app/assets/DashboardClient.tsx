@@ -472,6 +472,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                       unallocatedAmount={data.unallocated.totalValue}
                       funds={data.unallocated.funds}
                       nonFunds={unallocatedNonFunds}
+                      goldPriceUpdatedAt={data.goldPriceUpdatedAt}
                       onFundClick={fundHistory.open}
                       onAssignToGoal={(fundId, name, value, type) => { setGoalPickerFundId(fundId); setGoalPickerFundItem({ name, value, type }) }}
                       onSellFund={openSellFund}
@@ -675,6 +676,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   unallocatedAmount={data.unallocated.totalValue}
                   funds={data.unallocated.funds}
                   nonFunds={unallocatedNonFunds}
+                  goldPriceUpdatedAt={data.goldPriceUpdatedAt}
                   onFundClick={fundHistory.open}
                   onAssignToGoal={(fundId, name, value, type) => { setGoalPickerFundId(fundId); setGoalPickerFundItem({ name, value, type }) }}
                   onSellFund={openSellFund}

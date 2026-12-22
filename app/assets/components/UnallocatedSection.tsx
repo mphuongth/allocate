@@ -8,7 +8,7 @@ import { SUCCESS_FLASH_MS } from '../successFlash'
 import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
-import { fmtCompact, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
+import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import { clickAway } from '@/components/ui/clickAway'
@@ -144,6 +144,8 @@ interface Props {
   unallocatedAmount: number
   funds: FundBreakdownItem[]
   nonFunds: NonFundUnallocatedItem[]
+  /** When the gold price was read; null when there is none (rows sit at cost). */
+  goldPriceUpdatedAt?: string | null
   onFundClick: (fundId: string) => void
   onAssignToGoal: (fundId: string, name: string, value: number, type: string) => void
   onSellFund: (fund: FundBreakdownItem) => void
@@ -162,7 +164,7 @@ interface Props {
 }
 
 export default function UnallocatedSection({
-  unallocatedAmount, funds, nonFunds,
+  unallocatedAmount, funds, nonFunds, goldPriceUpdatedAt,
   onFundClick, onAssignToGoal, onSellFund,
   onAssignNonFundToGoal, onSellNonFund,
   onDesktopAssign,
@@ -391,6 +393,9 @@ export default function UnallocatedSection({
                   {item.type === 'gold' && item.units != null && ` · ${fmtGoldUnits(item.units, isVI)}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>
+                {item.type === 'gold' && goldPriceUpdatedAt !== undefined && (
+                  <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVI)}</div>
+                )}
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue)}</div>

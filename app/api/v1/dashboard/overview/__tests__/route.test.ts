@@ -544,6 +544,14 @@ describe('GET /api/v1/dashboard/overview — optional gold price (#513)', () => 
     expect(h.upsertCalls).toHaveLength(1)
   })
 
+  it('says when the gold price was read, and nothing when there is none', async () => {
+    h.tables.gold_price_settings = { data: { price_per_chi: 9_000_000, updated_at: '2026-06-01T02:00:00Z' }, error: null }
+    expect((await (await GET()).json()).goldPriceUpdatedAt).toBe('2026-06-01T02:00:00Z')
+
+    h.tables.gold_price_settings = { data: null, error: { code: 'PGRST116' } }
+    expect((await (await GET()).json()).goldPriceUpdatedAt).toBeNull()
+  })
+
   it('returns 500 for a real gold_price_settings error (not a missing row)', async () => {
     h.tables.gold_price_settings = { data: null, error: ERR }
     const res = await GET()

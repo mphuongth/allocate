@@ -485,7 +485,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
     expect(screen.queryByText(/months early/)).not.toBeInTheDocument()
   })
 
-  it('shows a gold holding quantity in chỉ, not units', async () => {
+  it('shows a gold holding in chỉ, with the source and age of its price', async () => {
     const oneUnitGold = {
       transaction_id: 'tx-gold-1',
       transaction_type: 'investment',
@@ -505,7 +505,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
         return Promise.resolve({ ok: true, json: async () => ({ transactions: [oneUnitGold] }) })
       }
       if (url.includes('gold-price')) {
-        return Promise.resolve({ ok: true, json: async () => ({ price_per_chi: 9_200_000 }) })
+        return Promise.resolve({ ok: true, json: async () => ({ price_per_chi: 9_200_000, updated_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }) })
       }
       return Promise.resolve({ ok: true, json: async () => ({}) })
     })
@@ -513,6 +513,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
     render(<DesktopGoalDetail {...baseProps} />)
     await waitFor(() => screen.getByText('PNJ Gold'))
 
+    expect(await screen.findByText('DOJI price · 2h ago')).toBeInTheDocument()
     expect(screen.getByText('1 chỉ')).toBeInTheDocument()
     expect(screen.queryByText(/units?$/)).not.toBeInTheDocument()
   })

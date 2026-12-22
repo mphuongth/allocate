@@ -152,7 +152,7 @@ export async function buildDashboardOverview(
       .eq('user_id', userId),
     supabase
       .from('gold_price_settings')
-      .select('price_per_chi')
+      .select('price_per_chi, updated_at')
       .eq('user_id', userId)
       .single(),
     supabase
@@ -746,6 +746,7 @@ export async function buildDashboardOverview(
     // can reach the payload (nothing else is ever added — see the `in` guard).
     byType: { bank: nonFundByType.bank, gold: nonFundByType.gold, stock: nonFundByType.stock },
     goldUnits,
+    goldPriceUpdatedAt: goldPricePerChi ? goldPriceRes.data?.updated_at ?? null : null,
     insurance: insuranceOutput,
     debts,
     loansGiven,

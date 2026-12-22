@@ -202,6 +202,9 @@ export interface DashboardData {
   unallocated: { totalValue: number; funds: FundBreakdownItem[]; nonFunds: NonFundUnallocatedItem[] }
   byType: { bank: number; gold: number; stock: number }
   goldUnits?: number
+  // When the gold price was read; null when there is none and gold sits at cost.
+  // Optional for cached payloads predating the field.
+  goldPriceUpdatedAt?: string | null
   insurance: InsuranceData[]
   // Loans and installment purchases, open first (lib/debts). Their outstanding
   // principal is netWorth.totalLiabilities. Optional for cached payloads

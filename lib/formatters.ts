@@ -42,6 +42,16 @@ export function fmtTimeAgo(isoString: string, locale: string): string {
   return isVi ? `${mins} phút trước` : `${mins}m ago`
 }
 
+/**
+ * Where a gold row's value comes from. Every brand is valued at DOJI's price
+ * (lib/scrape-gold), so an SJC holding needs telling. With no price stored the
+ * row is valued at what was paid (#856).
+ */
+export const fmtGoldPriceSource = (updatedAt: string | null, isVi: boolean) =>
+  updatedAt
+    ? `${isVi ? 'Giá DOJI' : 'DOJI price'} · ${fmtTimeAgo(updatedAt, isVi ? 'vi' : 'en')}`
+    : isVi ? 'Theo giá mua · chưa có giá vàng' : 'At cost · no gold price yet'
+
 // Compact money for dense lists: 15.5M ₫, 350K ₫, 1.2B ₫
 export const fmtCompact = (n: number) => {
   const abs = Math.abs(n)

@@ -89,6 +89,23 @@ describe('gold quantities in English', () => {
   })
 })
 
+describe('UnallocatedSection — where a gold price comes from', () => {
+  const gold = { transactionId: 'g1', type: 'gold', amount: 7_000_000, currentValue: 6_500_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes: 'SJC', units: 1 }
+
+  it('gold-price-source: names the source and the age of the price on a gold row', () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString()
+    const { rerender } = render(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={twoHoursAgo} />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · 2h ago')
+
+    rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={twoHoursAgo} desktopCard />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · 2h ago')
+
+    // No price stored: the row is valued at what was paid, so no source is claimed.
+    rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={null} />)
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('At cost · no gold price yet')
+  })
+})
+
 describe('UnallocatedSection — explains what "Unallocated" means', () => {
   it('shows a one-line hint when the section is expanded (mobile)', () => {
     render(<UnallocatedSection {...baseProps} />)

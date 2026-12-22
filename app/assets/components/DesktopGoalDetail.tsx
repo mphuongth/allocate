@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownRight, Target, CalendarDays, RefreshCw, PiggyBank, Plus, CheckCircle2, RotateCcw } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
@@ -83,7 +83,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // Transactions + gold price load (shared with GoalDetailSheet, #467). The
   // panel is always mounted, so it always loads; each load clears the optimistic
   // unassign filter.
-  const { transactions, bookNames, txLoading, txError, goldPricePerChi, userInflationRatePct } = useGoalDetailData({
+  const { transactions, bookNames, txLoading, txError, goldPricePerChi, goldPriceUpdatedAt, userInflationRatePct } = useGoalDetailData({
     goalId: goal.goalId,
     enabled: true,
     refreshKey,
@@ -420,6 +420,9 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                             ? `${isVi ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal)}`
                             : ''}
                     </div>
+                    {inv.type === 'gold' && goldPriceUpdatedAt !== undefined && (
+                      <div style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVi)}</div>
+                    )}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>

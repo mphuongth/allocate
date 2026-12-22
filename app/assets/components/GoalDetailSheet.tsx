@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from 'next-intl'
 // The goal name already on screen is the dialog's accessible name (#688).
 const TITLE_ID = 'goal-detail-title'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
@@ -79,7 +79,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   const [unassignedIds, setUnassignedIds] = useState<string[]>([])
   // Transactions + gold price load (shared with DesktopGoalDetail, #467). The
   // sheet only loads while open; each load clears the optimistic unassign filter.
-  const { transactions, bookNames, txLoading, txError, goldPricePerChi, userInflationRatePct } = useGoalDetailData({
+  const { transactions, bookNames, txLoading, txError, goldPricePerChi, goldPriceUpdatedAt, userInflationRatePct } = useGoalDetailData({
     goalId: goal?.goalId,
     enabled: open && !!goal,
     refreshKey,
@@ -530,6 +530,9 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                       {meta}
                     </div>
+                    {inv.type === 'gold' && goldPriceUpdatedAt !== undefined && (
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>{fmtGoldPriceSource(goldPriceUpdatedAt, isVI)}</div>
+                    )}
                   </>
                 )
                 return (
