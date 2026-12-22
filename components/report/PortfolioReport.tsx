@@ -19,7 +19,10 @@ Font.register({
 const labels = {
   vi: {
     title: 'Cairn — Báo cáo danh mục',
-    generatedOn: 'Ngày tạo',
+    owner: 'Chủ tài khoản',
+    exportedAt: 'Xuất lúc',
+    timezone: 'giờ Việt Nam',
+    page: 'Trang',
     scopeNote: 'Báo cáo này chỉ gồm tài sản và nợ, không gồm bảo hiểm và kế hoạch tháng.',
     netWorthSection: 'Tổng quan tài sản',
     totalInvested: 'Tổng đầu tư',
@@ -51,7 +54,10 @@ const labels = {
   },
   en: {
     title: 'Cairn — Portfolio Report',
-    generatedOn: 'Generated on',
+    owner: 'Account holder',
+    exportedAt: 'Exported at',
+    timezone: 'Vietnam time',
+    page: 'Page',
     scopeNote: 'This report covers assets and debts only. It does not include insurance or the monthly plan.',
     netWorthSection: 'Net Worth Overview',
     totalInvested: 'Total Invested',
@@ -86,7 +92,7 @@ const labels = {
 type Locale = keyof typeof labels
 
 const styles = StyleSheet.create({
-  page: { fontFamily: 'Roboto', fontWeight: 'normal', fontSize: 10, padding: 40, color: '#1a1a1a' },
+  page: { fontFamily: 'Roboto', fontWeight: 'normal', fontSize: 10, padding: 40, paddingBottom: 56, color: '#1a1a1a' },
   header: { marginBottom: 24 },
   title: { fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
   subtitle: { fontSize: 10, color: '#6b7280' },
@@ -107,6 +113,7 @@ const styles = StyleSheet.create({
   indent: { paddingLeft: 8 },
   holdingsTitle: { fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
   holding: { marginBottom: 4 },
+  pageNumber: { textAlign: 'right' },
   footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', color: '#9ca3af', fontSize: 8 },
 })
 
@@ -161,13 +168,24 @@ function AllocationLine({ label, percentage, value, isTotal = false }: { label: 
   )
 }
 
-export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; locale?: string }) {
+interface PortfolioReportProps {
+  data: DashboardData
+  locale?: string
+  /** The account's name, or its email when it has none. */
+  ownerName?: string
+}
+
+export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioReportProps) {
   const loc: Locale = (locale as Locale) in labels ? (locale as Locale) : 'vi'
   const l = labels[loc]
   const { netWorth, goals, byType } = data
   // Rendered on the server (UTC), so the zone has to be explicit or the PDF prints
   // yesterday while its own filename says today (#591).
-  const generatedDate = formatBusinessDate(locale === 'vi' ? 'vi-VN' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const dateLocale = loc === 'vi' ? 'vi-VN' : 'en-GB'
+  const generatedDate = formatBusinessDate(dateLocale)
+  const exportedAt = formatBusinessDate(dateLocale, {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
 
   const mutualFundsTotal = [
     ...data.goals.flatMap((g) => g.funds),
@@ -193,7 +211,8 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <Text style={styles.title}>{l.title}</Text>
-          <Text style={styles.subtitle}>{l.generatedOn}: {generatedDate}</Text>
+          {ownerName && <Text style={styles.subtitle}>{l.owner}: {ownerName}</Text>}
+          <Text style={styles.subtitle}>{l.exportedAt}: {exportedAt} ({l.timezone})</Text>
           <Text style={[styles.subtitle, styles.note]}>{l.scopeNote}</Text>
         </View>
 
@@ -332,7 +351,14 @@ export function PortfolioReport({ data, locale = 'vi' }: { data: DashboardData; 
           </View>
         )}
 
-        <Text style={styles.footer}>{l.footer} · {generatedDate}</Text>
+        {/* The page number is its own fixed line: only the PDF engine knows it, and
+            the rest of the footer stays plain text. */}
+        <Text style={styles.footer} fixed>{l.footer} · {generatedDate}</Text>
+        <Text
+          style={[styles.footer, styles.pageNumber]}
+          render={({ pageNumber, totalPages }) => `${l.page} ${pageNumber}/${totalPages}`}
+          fixed
+        />
       </Page>
     </Document>
   )

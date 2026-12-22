@@ -78,9 +78,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Failed to load report data' }, { status: 500 })
     }
 
+    const { display_name: displayName, full_name: fullName } = user.user_metadata ?? {}
+    const ownerName = [displayName, fullName, user.email].find((v): v is string => typeof v === 'string' && v.trim() !== '')
+
     const element = createElement(PortfolioReport, {
       data: overview.data,
       locale,
+      ownerName,
     }) as ReactElement<DocumentProps>
 
     const buffer = await renderToBuffer(element)
