@@ -17,13 +17,14 @@ export type ChallengeRow = {
   year: number
   month: number
   unit_vnd: number
+  created_at: string
 }
 
 // `tier` is deliberately not read. It still exists on the table for the window
 // in which an older client might write one (20260921000001), but this app prices
 // a month from unit_vnd alone — and selecting a column nobody uses is how the
 // dead one stays alive past the migration that was meant to drop it.
-export const CHALLENGE_COLUMNS = 'challenge_id, year, month, unit_vnd'
+export const CHALLENGE_COLUMNS = 'challenge_id, year, month, unit_vnd, created_at'
 
 /**
  * The database's own refusal, turned into an answer.

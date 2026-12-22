@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import RecentActivityCard from '../RecentActivityCard'
 
 vi.mock('next-intl', () => ({
@@ -54,6 +54,32 @@ describe('RecentActivityCard — first-load skeleton', () => {
     await waitFor(() => expect(screen.queryByTestId('skeleton-tx-rows')).toBeNull())
     expect(screen.getByText('recentActivityEmpty')).toBeInTheDocument()
   })
+})
+
+// "0 transactions" under the title while the list was still on its way — and the
+// same empty card when it failed — read as lost data (#903).
+describe('RecentActivityCard — four different states', () => {
+  for (const desktop of [false, true]) {
+    it(desktop ? 'counts nothing until the list is read (desktop card)' : 'no-zero-while-loading', async () => {
+      const answers: Array<(r: unknown) => void> = []
+      global.fetch = vi.fn(() => new Promise<never>((r) => { answers.push(r as (r: unknown) => void) }))
+      render(<RecentActivityCard locale="en" desktop={desktop} />)
+      const card = within(screen.getByTestId('recent-activity'))
+      expect(card.queryByText('transactions')).toBeNull()
+
+      answers[0]({ ok: false, status: 500, json: async () => ({}) })
+      const retry = await card.findByRole('button', { name: 'tryAgain' })
+      expect(card.getByText('recentActivityError')).toBeInTheDocument()
+      expect(card.queryByText('recentActivityEmpty')).toBeNull()
+      expect(card.queryByText('transactions')).toBeNull()
+
+      retry.click()
+      expect(await card.findByTestId('skeleton-tx-rows')).toBeInTheDocument()
+      answers[1]({ ok: true, json: async () => ({ transactions: [mockTx], total: 1 }) })
+      expect(await card.findByTestId('recent-activity-row')).toBeInTheDocument()
+      expect(card.getByText('transactions')).toBeInTheDocument()
+    })
+  }
 })
 
 // A held-for-merge settlement is a withdrawal whose cash was PARKED for a merge, not

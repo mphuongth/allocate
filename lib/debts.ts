@@ -307,6 +307,11 @@ export function buildDebtsOverview(rows: readonly DebtRow[], today: string): Deb
  * "Paid off" is judged on the payments dated before the month starts, so the
  * month a debt is cleared still shows its installment and past months keep the
  * plan they had; only the months after it drop the line.
+ *
+ * `paid` follows debtStatus: each recorded payment settles the oldest open
+ * installment, whenever it was made. So a payment made early or late marks the
+ * month it is for, and a month the dashboard still calls overdue is never shown
+ * as paid here.
  */
 export function debtInstallmentsForMonth(rows: readonly DebtRow[], ym: string): DebtInstallment[] {
   const monthStart = `${ym}-01`
@@ -319,7 +324,12 @@ export function debtInstallmentsForMonth(rows: readonly DebtRow[], ym: string): 
     if (ym < schedule[0].dueDate.slice(0, 7) || ym > schedule[schedule.length - 1].dueDate.slice(0, 7)) continue
     const before = debtPaymentsOf(row).filter((p) => p.paidDate < monthStart)
     if (replayPayments(terms, before, dayBefore).outstanding <= 0) continue
-    out.push({ debt_id: row.debt_id, debt_name: row.debt_name, amount_vnd: terms.monthlyPayment })
+    const payments = debtPaymentsOf(row)
+    const due = schedule.filter((s) => s.dueDate.slice(0, 7) <= ym).length
+    const lastPaid = payments.reduce((d, p) => (p.paidDate > d ? p.paidDate : d), '')
+    const paid = payments.length >= due
+      || (payments.length > 0 && replayPayments(terms, payments, lastPaid).outstanding <= 0)
+    out.push({ debt_id: row.debt_id, debt_name: row.debt_name, amount_vnd: terms.monthlyPayment, ...(paid && { paid }) })
   }
   return out
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateText, validateUUID, validateYearMonth } from '@/lib/validation'
 import { pinRecordedMonths } from '../pinRecordedMonths'
+import { keepEarlierAmount } from '../keepEarlierAmount'
 import { linkRefusalMessage, validateLinkedDeposit } from '../linkValidation'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
@@ -28,13 +29,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id } = body
+  const { name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, amount_from } = body
 
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
 
   let savingId: string
+  // The first month a new amount counts from; every month when left out.
+  let amountFrom: string | null = null
   try {
     savingId = validateUUID(id, 'saving_id')
+    if (amount_from) amountFrom = validateYearMonth(amount_from, 'amount_from')
 
     if (name !== undefined) {
       updates.name = validateText(name, 'name')
@@ -129,6 +133,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // change, so tie them to their deposits first (#899).
   if ('amount_vnd' in updates || 'goal_id' in updates) {
     if (!await pinRecordedMonths(supabase, user.id, savingId)) {
+      return NextResponse.json({ error: 'Failed to update recurring saving' }, { status: 500 })
+    }
+  }
+
+  if (amountFrom && 'amount_vnd' in updates) {
+    if (!await keepEarlierAmount(supabase, user.id, savingId, amountFrom)) {
       return NextResponse.json({ error: 'Failed to update recurring saving' }, { status: 500 })
     }
   }

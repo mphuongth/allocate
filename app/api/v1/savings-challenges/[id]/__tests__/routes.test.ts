@@ -156,7 +156,22 @@ describe('DELETE /api/v1/savings-challenges/[id]', () => {
     expect(h.ops).toContainEqual({ table: 'savings_challenges', op: 'delete' })
   })
 
-  it('will not abandon a month with days already ticked', async () => {
+  it('clears the ticked days first, since the database locks a ticked month', async () => {
+    h.writeResult = { data: null, error: null }
+    expect((await DELETE(bare(), params())).status).toBe(204)
+    expect(h.ops).toEqual([
+      { table: 'savings_challenge_days', op: 'delete' },
+      { table: 'savings_challenges', op: 'delete' },
+    ])
+  })
+
+  it('leaves the month alone when its days cannot be cleared', async () => {
+    h.writeResult = { data: null, error: { message: 'boom' } }
+    expect((await DELETE(bare(), params())).status).toBe(500)
+    expect(h.ops.filter(o => o.table === 'savings_challenges')).toEqual([])
+  })
+
+  it('reports a day ticked while the month was being cancelled as a conflict', async () => {
     h.writeResult = { data: null, error: locked }
     const res = await DELETE(bare(), params())
     expect(res.status).toBe(409)

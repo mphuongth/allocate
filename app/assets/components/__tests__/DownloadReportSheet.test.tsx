@@ -54,9 +54,11 @@ describe('DownloadReportSheet — structure', () => {
     expect(screen.getByText(/unallocated holdings/i)).toBeInTheDocument()
   })
 
-  it('does not promise a transaction history the PDF does not contain', () => {
+  // In the file since #874 and #875.
+  it('lists the debts and the transaction history the PDF now contains', () => {
     render(<DownloadReportSheet open data={null} onClose={noop} onExport={noop} />)
-    expect(screen.queryByText(/transaction history/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Debts and money lent')).toBeInTheDocument()
+    expect(screen.getByText('Transaction history')).toBeInTheDocument()
   })
 })
 

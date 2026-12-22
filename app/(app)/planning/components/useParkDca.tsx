@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import ParkDcaSheet, { type ParkDcaTarget } from '@/app/assets/components/ParkDcaSheet'
-import PlanningDeleteConfirm from './PlanningDeleteConfirm'
+import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import type { PlanningVariant } from './planningManagerShell'
 import type { GoalItem } from '@/lib/planning'
 
@@ -52,7 +52,7 @@ export function useParkDca({ planId, isVI, variant, onRefresh, onToast, unparkDc
         }}
       />
       {unpark && (
-        <PlanningDeleteConfirm
+        <DeleteConfirm
           variant={variant}
           testIdPrefix="park"
           title={isVI ? 'Huỷ gửi tiết kiệm?' : 'Undo the deposit?'}

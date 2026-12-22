@@ -10,10 +10,11 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: toastErrorMock
 
 // Keys by default; a test about the wording swaps in a real catalogue.
 const copy = vi.hoisted(() => ({ current: {} as Record<string, string> }))
+const i18n = vi.hoisted(() => ({ locale: 'en' }))
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
     key in copy.current ? copy.current[key] : params ? `${key}:${JSON.stringify(params)}` : key,
-  useLocale: () => 'en',
+  useLocale: () => i18n.locale,
 }))
 
 vi.mock('@/lib/formatters', () => ({
@@ -281,5 +282,73 @@ describe('FixedExpenseManager — category not chosen yet', () => {
       expect(screen.getByTestId('fe-category')).toHaveDisplayValue(expected)
       unmount()
     }
+  })
+})
+
+describe('FixedExpenseManager — loading, empty, failed and listed are four states (#903)', () => {
+  const row = expenses[0]
+
+  it('says the list failed, with a retry, instead of "nothing yet"', async () => {
+    let ok = false
+    const read = vi.fn(async () => ok ? { ok: true, json: async () => ({ expenses: [row] }) } : { ok: false, status: 500, json: async () => ({}) })
+    vi.stubGlobal('fetch', read)
+    try {
+      render(<FixedExpenseManager onChange={vi.fn()} />)
+      const retry = await screen.findByRole('button', { name: 'tryAgain' })
+      expect(screen.queryByText('empty')).not.toBeInTheDocument()
+      ok = true
+      await userEvent.click(retry)
+      expect(await screen.findByText(row.expense_name)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows the first item as soon as it is saved, before the list reloads', async () => {
+    let reads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return { ok: true, status: 201, json: async () => row }
+      if (!String(url).includes('fixed-expenses')) return { ok: true, json: async () => ({}) }
+      reads += 1
+      if (reads > 1) return new Promise(() => {}) // the reload is still on its way
+      return { ok: true, json: async () => ({ expenses: [] }) }
+    }))
+    try {
+      render(<FixedExpenseManager onChange={vi.fn()} />)
+      await screen.findByText('empty')
+      await userEvent.click(screen.getByTestId('fe-add'))
+      await userEvent.type(screen.getByTestId('fe-name'), row.expense_name)
+      await userEvent.selectOptions(screen.getByTestId('fe-category'), 'Housing')
+      await userEvent.type(screen.getByTestId('fe-amount'), '100000')
+      await userEvent.click(screen.getByTestId('fe-save'))
+      expect(await screen.findByText(row.expense_name)).toBeInTheDocument()
+      expect(screen.queryByText('empty')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('FixedExpenseManager — categories (#881)', () => {
+  afterEach(() => { i18n.locale = 'en' })
+
+  it('expense-categories-food-subscriptions', async () => {
+    i18n.locale = 'vi'
+    mockFetch((url, init) => init?.method ? undefined : {
+      ok: true, json: async () => ({ expenses: [{ ...expenses[0], expense_name: 'Netflix', category: 'Subscriptions' }] }),
+    })
+    render(<FixedExpenseManager onChange={vi.fn()} />)
+    // An expense saved before the rename still carries the same stored category.
+    const row = await screen.findByTestId('fe-row-fe1')
+    expect(row).toHaveTextContent('Dịch vụ thuê bao')
+
+    await userEvent.click(within(row).getByTestId('fe-edit'))
+    const select = screen.getByTestId('fe-category')
+    expect(select).toHaveValue('Subscriptions')
+    expect(within(select).queryByText('Đăng ký')).not.toBeInTheDocument()
+    await userEvent.selectOptions(select, 'Ăn uống')
+    await userEvent.click(screen.getByTestId('fe-save'))
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(put[1].body).category).toBe('Food')
   })
 })

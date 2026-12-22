@@ -31,7 +31,7 @@ const props = (insuranceMembers: InsuranceMember[], over: { month?: number } = {
       reload: noop, start: vi.fn(), restep: vi.fn(), abandon: vi.fn(), toggleDay: vi.fn(),
     },
     onRetry: noop, onPrev: noop, onNext: noop, onToday: noop, onPlanCreated: noop, onPlanDeleted: noop,
-    onRefresh: noop, onToast: noop,
+    onRefresh: noop, onIncomeSaved: noop, onOtherExpenseSaved: noop, onToast: noop,
   }
 }
 const views = [MobilePlanningView, DesktopPlanningView]

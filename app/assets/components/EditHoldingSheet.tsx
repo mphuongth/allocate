@@ -9,7 +9,7 @@ import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { InvRow } from '@/features/dashboard/contracts'
 import AddTransactionSheet, { type EditableTransaction } from './AddTransactionSheet'
 import { DebtDialog } from './debtShared'
-import { fmtTxDate } from './transactionUtils'
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 
 /** A holding, named by the transactions that make it up. A fund's are looked up. */
 export type EditHoldingTarget =

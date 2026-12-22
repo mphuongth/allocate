@@ -89,7 +89,7 @@ const defaultProps = {
   onNext: vi.fn(),
   onToday: vi.fn(),
   onPlanCreated: vi.fn(),
-  onPlanDeleted: vi.fn(),
+  onPlanDeleted: vi.fn(), onIncomeSaved: vi.fn(), onOtherExpenseSaved: vi.fn(),
   onRefresh: vi.fn(),
   onToast: vi.fn(),
 }
@@ -408,15 +408,17 @@ describe('DesktopPlanningView — modal focus a11y (DModal)', () => {
 
   it('moves focus into the dialog on open (no autofocus field)', async () => {
     render(<DesktopPlanningView {...defaultProps} plan={basePlan} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Plan options' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog.contains(document.activeElement)).toBe(true)
   })
 
   it('restores focus to the trigger when the modal closes', async () => {
     render(<DesktopPlanningView {...defaultProps} plan={basePlan} />)
-    const trigger = screen.getByRole('button', { name: 'Delete plan' })
+    const trigger = screen.getByRole('button', { name: 'Plan options' })
     await userEvent.click(trigger)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
     await screen.findByRole('dialog')
     await userEvent.keyboard('{Escape}')
     expect(document.activeElement).toBe(trigger)

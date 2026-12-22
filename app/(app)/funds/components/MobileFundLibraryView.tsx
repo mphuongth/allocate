@@ -787,7 +787,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
 
         {/* Count */}
         <div style={{ fontSize: 12, color: 'var(--c-muted)', paddingLeft: 2 }}>
-          {t('fundsCount', { count: sortedFunds.length })}
+          {loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: sortedFunds.length })}
         </div>
 
         {/* Loading skeleton */}

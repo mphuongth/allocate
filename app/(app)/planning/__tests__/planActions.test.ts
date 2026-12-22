@@ -64,13 +64,15 @@ describe('planActions.deletePlan', () => {
 
 describe('planActions.saveOtherExpense', () => {
   it('creates (POST) when no id', async () => {
-    const m = mockFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
+    const row = { id: 'oe1', description: 'Gift', amount_vnd: 200_000 }
+    const m = mockFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve(row) }))
 
     const r = await saveOtherExpense({ planId: 'p1', description: 'Gift', amountVnd: 200_000 })
 
     expect(m).toHaveBeenCalledWith('/api/v1/monthly-plans/p1/other-expenses', expect.objectContaining({ method: 'POST' }))
     expect(bodyOf(m)).toEqual({ description: 'Gift', amount_vnd: 200_000 })
-    expect(r).toEqual({ ok: true })
+    // The stored row, so the page can show it without a reload.
+    expect(r).toEqual({ ok: true, data: row })
   })
 
   it('edits (PUT /:id) when an id is given', async () => {
