@@ -172,6 +172,7 @@ describe('AddTransactionSheet — sell flow (issue #232)', () => {
     // By testid, not by placeholder: a fund sale now also has a "cash received"
     // field, and both are empty-with-a-zero-placeholder.
     fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '1000000' } })
+    expect(screen.getByText('cashNotTracked')).toBeInTheDocument()
     // The same gain the holding's own sell form shows: cash received less basis (#824).
     expect(screen.getByText('estGainLoss').parentElement).toHaveTextContent('+99.000 ₫')
     fireEvent.click(screen.getByText('confirmSale'))

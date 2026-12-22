@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, TrendingUp, Wallet, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { fmt } from '@/lib/formatters'
@@ -67,6 +67,7 @@ function maturityCloseAmount(item: SellItem | null, receivedPrefill?: number | n
 
 export function SellWithdrawSheet({ item, open, context, goalId, goalProgressValue, goalTargetAmount, onClose, onSuccess, receivedPrefill, desktop }: Props) {
   const locale = useLocale()
+  const t = useTranslations('addTx')
   // Generic fallback shown when the API fails without a message. Inline-localized
   // to match the rest of this file (no next-intl t() here).
   const sellError = locale === 'vi'
@@ -396,9 +397,6 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   const settlementCopy = isFund
     ? (isVI ? 'Tiền về tài khoản sau T+3 ngày làm việc' : 'Proceeds arrive in T+3 business days')
     : (isVI ? 'Tiền về tài khoản trong 1 ngày làm việc' : 'Proceeds arrive within 1 business day')
-  const moneyGoesCopy = context === 'goal'
-    ? (isVI ? 'Tiền sẽ chuyển về mục "Chưa phân bổ"' : 'Proceeds move to Unallocated')
-    : (isVI ? 'Tiền sẽ về tài khoản ngân hàng liên kết' : 'Proceeds go to your linked bank account')
 
   if (!mounted) return null
 
@@ -756,11 +754,11 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
               </div>
             )}
 
-            {/* Where money goes + settlement */}
+            {/* What happens to net worth + settlement */}
             <div style={{ display: 'grid', gap: 6 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', background: 'var(--c-card-2)', borderRadius: 8 }}>
                 <Wallet size={14} color="var(--c-muted)" style={{ marginTop: 1, flexShrink: 0 }} />
-                <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{moneyGoesCopy}</span>
+                <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('cashNotTracked')}</span>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', background: 'var(--c-card-2)', borderRadius: 8 }}>
                 <ArrowDownToLine size={14} color="var(--c-muted)" style={{ marginTop: 1, flexShrink: 0 }} />

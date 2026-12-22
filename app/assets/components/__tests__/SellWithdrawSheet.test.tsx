@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { SellWithdrawSheet } from '../SellWithdrawSheet'
+import viMessages from '../../../../messages/vi.json'
+import enMessages from '../../../../messages/en.json'
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -120,6 +122,38 @@ describe('SellWithdrawSheet — partial bank withdrawal where value != principal
     expect(Number(amount.value.replace(/\./g, ''))).toBe(20_239_452)
     expect(Number(received.value.replace(/\./g, ''))).toBe(20_385_398)
     expect(screen.getByTestId('sell-confirm-btn')).not.toBeDisabled()
+  })
+})
+
+// The app has no cash account, so money taken out of a holding leaves net worth.
+// Both sheets used to promise it would move to Unallocated or a "linked" bank
+// account; neither happens (#818).
+describe('SellWithdrawSheet — says cash is not tracked (#818)', () => {
+  it('cash-not-tracked-copy', () => {
+    const fund = { type: 'fund' as const, name: 'DCDS', currentValue: 2_000_000, units: 100, navPerUnit: 20_000, fundId: 'f1' }
+    const bank = { type: 'bank' as const, name: 'VCB', currentValue: 5_200_000, transactionId: 't1', purchasePrice: 5_000_000 }
+    for (const item of [fund, bank]) {
+      for (const context of ['goal', 'unallocated'] as const) {
+        const { unmount } = render(<SellWithdrawSheet item={item} open context={context} onClose={vi.fn()} onSuccess={vi.fn()} />)
+        expect(screen.getByText('cashNotTracked')).toBeInTheDocument()
+        expect(screen.queryByText(/move to Unallocated|linked bank account/)).not.toBeInTheDocument()
+        unmount()
+      }
+    }
+
+    // What each form says, in both languages, and which way net worth goes.
+    expect(JSON.stringify([viMessages, enMessages])).not.toMatch(/Tiền chuyển về mục Chưa phân bổ|Proceeds move to Unallocated/)
+    const says = (copy: string, ...parts: RegExp[]) => parts.forEach((p) => expect(copy).toMatch(p))
+    const [viDown, enDown] = [[/không theo dõi tiền mặt/, /tài sản ròng sẽ giảm/], [/doesn't track cash/, /net worth will go down/]]
+    const [viUp, enUp] = [[/không theo dõi tiền mặt/, /tài sản ròng sẽ tăng/], [/doesn't track cash/, /net worth will go up/]]
+    says(viMessages.addTx.cashNotTracked, ...viDown)
+    says(enMessages.addTx.cashNotTracked, ...enDown)
+    says(viMessages.debts.cashNotTracked, ...viUp)
+    says(enMessages.debts.cashNotTracked, ...enUp)
+    says(viMessages.loansGiven.cashNotTrackedLent, ...viUp)
+    says(enMessages.loansGiven.cashNotTrackedLent, ...enUp)
+    says(viMessages.loansGiven.cashNotTrackedReceived, ...viDown)
+    says(enMessages.loansGiven.cashNotTrackedReceived, ...enDown)
   })
 })
 
