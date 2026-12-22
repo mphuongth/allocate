@@ -25,6 +25,8 @@ const h = vi.hoisted(() => ({
   upsertError: null as unknown,
   deleteError: null as unknown,
   ownership: null as { status: number } | null,
+  pinned: true,
+  pins: [] as unknown[][],
   calls: [] as { table: string; op: string; payload?: unknown; opts?: unknown; filters: [string, unknown][]; order?: string; projection?: string }[],
 }))
 
@@ -38,6 +40,7 @@ vi.mock('@/lib/supabase-server', () => {
       order: (col: string) => { call.order = col; return chain },
       upsert: (payload: unknown, opts: unknown) => { call.op = 'upsert'; call.payload = payload; call.opts = opts; return chain },
       delete: () => { call.op = 'delete'; return chain },
+      maybeSingle: async () => ({ data: h.rows[0] ?? null, error: h.selectError }),
       single: async () =>
         table === 'monthly_plans'
           ? { data: h.plan, error: h.plan ? null : { message: 'no rows' } }
@@ -58,6 +61,10 @@ vi.mock('@/lib/supabase-server', () => {
     }),
   }
 })
+
+vi.mock('../../../recurring-savings/pinRecordedMonths', () => ({
+  pinRecordedMonths: async (_supabase: unknown, ...args: unknown[]) => { h.pins.push(args); return h.pinned },
+}))
 
 vi.mock('@/lib/assertOwned', () => ({
   ownershipError: async () =>
@@ -92,6 +99,8 @@ beforeEach(() => {
   h.upsertError = null
   h.deleteError = null
   h.ownership = null
+  h.pinned = true
+  h.pins = []
   h.calls = []
 })
 
@@ -295,5 +304,30 @@ describe('every override family is registered, not hand-rolled (#690)', () => {
     expect(source).toMatch(/overrideItemRoutes\(/)
     expect(source).toMatch(/export const \{ DELETE \}/)
     expect(source).not.toMatch(/createSupabaseServerClient/)
+  })
+})
+
+// #899: a logged month is recognised by its amount, so changing that amount for
+// one month must first tie the month to its deposit.
+describe('recurring saving overrides — a logged month stays logged (#899)', () => {
+  const { POST } = overrideCollectionRoutes(RECURRING_SAVING_OVERRIDES)
+  const { DELETE } = overrideItemRoutes(RECURRING_SAVING_OVERRIDES)
+  const post = () => POST(req({ recurring_saving_id: REF, monthly_amount_override_vnd: 1 }), { params: Promise.resolve({ id: PLAN }) })
+  const del = () => DELETE(req(), { params: Promise.resolve({ id: PLAN, overrideId: OVERRIDE }) })
+  const writes = () => h.calls.filter((c) => c.op !== 'select')
+
+  it('pins the month before writing or clearing an override', async () => {
+    h.rows = [{ recurring_saving_id: REF }]
+    expect((await post()).status).toBe(201)
+    expect((await del()).status).toBe(204)
+    expect(h.pins).toEqual([['user-1', REF, PLAN], ['user-1', REF, PLAN]])
+  })
+
+  it('changes nothing when the month could not be pinned', async () => {
+    h.rows = [{ recurring_saving_id: REF }]
+    h.pinned = false
+    expect((await post()).status).toBe(500)
+    expect((await del()).status).toBe(500)
+    expect(writes()).toEqual([])
   })
 })

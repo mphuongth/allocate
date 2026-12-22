@@ -11,7 +11,8 @@
 // new book in the same request.
 
 import { useEffect, useState, type CSSProperties } from 'react'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fmtCompact } from '@/lib/formatters'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
@@ -166,7 +167,7 @@ export default function SuccessorBookSheet({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div>
             <label style={lbl}>{isVi ? 'Lãi suất (%)' : 'Rate (%)'}</label>
-            <input data-testid="successor-rate" type="text" inputMode="decimal" value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} placeholder="4,2" style={field} />
+            <DecimalInput data-testid="successor-rate" rate value={rate} onChange={setRate} placeholder="4,2" style={field} />
           </div>
           <div>
             <label style={lbl}>{isVi ? 'Khoá nạp (ngày)' : 'Lock window (days)'}</label>
