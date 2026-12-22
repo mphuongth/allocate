@@ -549,7 +549,7 @@ export default function MobileSettingsView({ email, initials, displayName }: Set
 
         {/* Version */}
         <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--c-muted)', marginTop: 16 }}>
-          Cairn v0.4 · {t('versionTag')}
+          Cairn v0.4
         </p>
       </div>
       </div>

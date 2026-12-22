@@ -277,7 +277,7 @@ export default function DesktopSettingsView({ email, initials, displayName }: Se
             </button>
 
             <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', textAlign: 'center' }}>
-              Cairn v0.4 · {t('versionTag')}
+              Cairn v0.4
             </p>
           </div>
 

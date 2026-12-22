@@ -205,7 +205,6 @@
     "goldNote": "Auto-syncs daily at 9:00 AM",
     "signOut": "Sign out",
     "signOutFailed": "Sign out failed",
-    "versionTag": "Internal preview",
     "inflation": "Inflation",
     "inflationRate": "Assumed rate",
     "inflationUnit": "%/yr",
