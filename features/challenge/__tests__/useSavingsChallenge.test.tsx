@@ -277,6 +277,18 @@ describe('choosing and abandoning', () => {
     expect(result.current.challenge).toBeNull()
     expect(result.current.view.targetVnd).toBe(0)
   })
+
+  it('reads the month again when a cancel fails, since its days may already be gone', async () => {
+    fetchMock.mockReturnValue(json({ challenge: SEPTEMBER, days: [3] }))
+    const { result } = renderHook(() => useSavingsChallenge(2026, 9))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === 'DELETE' ? json({ error: 'x' }, 500) : json({ challenge: SEPTEMBER, days: [] }))
+    await act(async () => { expect(await result.current.abandon()).toBe(false) })
+    await waitFor(() => expect(result.current.days).toEqual([]))
+    expect(result.current.challenge).not.toBeNull()
+  })
 })
 
 describe('picking a step is optimistic', () => {

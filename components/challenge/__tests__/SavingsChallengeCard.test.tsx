@@ -262,10 +262,9 @@ describe('the lock', () => {
     expect(screen.queryByTestId('challenge-lock')).not.toBeInTheDocument()
   })
 
-  it('takes both away and says why once a day is ticked', () => {
+  it('takes the change away and says why once a day is ticked', () => {
     show(stateFor({ unitVnd: 1000, days: [2] }))
     expect(screen.queryByRole('button', { name: 'Đổi mức' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Huỷ thử thách' })).not.toBeInTheDocument()
     expect(screen.getByTestId('challenge-lock')).toHaveTextContent('Đã khoá mức')
   })
 
@@ -289,9 +288,29 @@ describe('the lock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Huỷ thử thách' }))
     expect(state.abandon).not.toHaveBeenCalled()
 
-    const confirm = screen.getByText(/Huỷ thử thách tháng này/).closest('div') as HTMLElement
+    const confirm = screen.getByRole('dialog', { name: 'Huỷ thử thách tháng này?' })
     await userEvent.click(within(confirm).getByRole('button', { name: 'Huỷ thử thách' }))
     expect(state.abandon).toHaveBeenCalled()
+  })
+
+  it('challenge-can-be-cancelled', async () => {
+    // 30,000 + 29,000 already ticked: still cancellable, and told what goes.
+    const state = stateFor({ unitVnd: 1000, days: [1, 2] })
+    show(state)
+    await userEvent.click(screen.getByRole('button', { name: 'Huỷ thử thách' }))
+    let dialog = screen.getByRole('dialog', { name: 'Huỷ thử thách tháng này?' })
+    expect(dialog).toHaveTextContent('2 ngày đã đánh dấu (₫ 59.000) sẽ bị xoá')
+
+    // Backing out keeps everything.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Giữ nguyên' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(state.abandon).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Huỷ thử thách' }))
+    dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ thử thách' }))
+    expect(state.abandon).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl'
 import { Check, Lock } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeSchedule, challengeTotalVnd } from '@/lib/savingsChallenge'
+import PlanningDeleteConfirm from '@/app/(app)/planning/components/PlanningDeleteConfirm'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
 const cardStyle: React.CSSProperties = {
@@ -102,30 +103,32 @@ export default function SavingsChallengeCard({
             ? t('stepOfFrom', { step: fmt(unitVnd), day: view.startDay })
             : t('stepOf', { step: fmt(unitVnd), total: fmt(view.targetVnd) })}
         />
-        {canEditStep ? (
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-            <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
-              {t('changeStep')}
-            </button>
+        {confirmed && view.isCurrentMonth && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            {canEditStep ? (
+              <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
+                {t('changeStep')}
+              </button>
+            ) : (
+              // The lock is the feature, so it is stated rather than implied by a
+              // missing button.
+              <span
+                data-testid="challenge-lock"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
+                  fontSize: 11.5, color: 'var(--c-muted)', border: '1px solid var(--c-line)',
+                  borderRadius: 999, padding: '4px 9px',
+                }}
+              >
+                <Lock size={11} strokeWidth={2.2} />
+                {t('locked')}
+              </span>
+            )}
             <button onClick={() => setConfirmingCancel(true)} disabled={busy} style={ghost}>
               {t('cancelChallenge')}
             </button>
           </div>
-        ) : confirmed && view.isCurrentMonth ? (
-          // The lock is the feature, so it is stated rather than implied by two
-          // missing buttons.
-          <span
-            data-testid="challenge-lock"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
-              fontSize: 11.5, color: 'var(--c-muted)', border: '1px solid var(--c-line)',
-              borderRadius: 999, padding: '4px 9px',
-            }}
-          >
-            <Lock size={11} strokeWidth={2.2} />
-            {t('locked')}
-          </span>
-        ) : null}
+        )}
       </div>
 
       {picking && canEditStep && (
@@ -143,20 +146,22 @@ export default function SavingsChallengeCard({
         />
       )}
 
-      {confirmingCancel && canEditStep && (
-        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: 'var(--c-card-2)' }}>
-          <p style={{ margin: '0 0 10px', fontSize: 13 }}>{t('confirmCancel')}</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setConfirmingCancel(false)} style={ghost}>{t('keep')}</button>
-            <button
-              onClick={async () => { if (await state.abandon()) setConfirmingCancel(false) }}
-              disabled={busy}
-              style={{ ...ghost, color: 'var(--c-danger, #c0392b)' }}
-            >
-              {t('cancelChallenge')}
-            </button>
-          </div>
-        </div>
+      {confirmingCancel && confirmed && view.isCurrentMonth && (
+        <PlanningDeleteConfirm
+          variant="modal"
+          testIdPrefix="challenge"
+          title={t('confirmCancelTitle')}
+          description={view.checkedCount > 0
+            ? t('confirmCancelTicked', { count: view.checkedCount, amount: fmt(view.savedVnd) })
+            : t('confirmCancel')}
+          cancelLabel={t('keep')}
+          confirmLabel={t('cancelChallenge')}
+          deletingLabel={t('cancelling')}
+          deleting={busy}
+          onCancel={() => setConfirmingCancel(false)}
+          // Closed on a failure too: the hook reports it and reads the month again.
+          onConfirm={async () => { await state.abandon(); setConfirmingCancel(false); setPicking(false) }}
+        />
       )}
 
       <Progress view={view} t={t} />

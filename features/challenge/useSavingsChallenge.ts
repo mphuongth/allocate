@@ -242,19 +242,22 @@ export function useSavingsChallenge(
   const abandon = useCallback(async () => {
     if (!challenge) return false
     setBusy(true)
+    // The server clears the ticked days before the month, so a failure can leave
+    // either behind: read what is really there.
+    const failed = (message: string) => { reload(); return fail(message) }
     try {
       const res = await fetch(`${BASE}/${challenge.challenge_id}`, { method: 'DELETE' })
-      if (!res.ok) return fail(await refusalMessage(res, 'Could not cancel the challenge.'))
+      if (!res.ok) return failed(await refusalMessage(res, 'Could not cancel the challenge.'))
       setChallenge(null)
       setPendingUnitVnd(null)
       setDays([])
       return true
     } catch {
-      return fail('Could not cancel the challenge.')
+      return failed('Could not cancel the challenge.')
     } finally {
       setBusy(false)
     }
-  }, [challenge, fail])
+  }, [challenge, fail, reload])
 
   const toggleDay = useCallback(async (day: number) => {
     if (!challenge) return false
