@@ -13,7 +13,7 @@ import { AlertTriangle, Building2, RefreshCw, GitMerge, TrendingUp, Pencil } fro
 import { fmtCompact, fmtUnits } from '@/lib/formatters'
 import { daysUntil } from '@/lib/maturity'
 import { GD_COLORS, type InvRow } from './goalDetailShared'
-import { fmtTxDate } from './transactionUtils'
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import type { EstimatedPurchase } from '@/features/dashboard/contracts'
 
 function pillFor(inv: InvRow, isVi: boolean): { text: string; color: string; bg: string } | null {

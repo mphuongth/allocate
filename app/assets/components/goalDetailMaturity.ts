@@ -3,7 +3,7 @@
 // accumulating books. Split out of goalDetailShared so the shared UI file stays
 // presentational. Imports InvRow as a type only (no runtime dependency back).
 import { isTermDeposit, depositMaturityState, isMaturityActionable, isActionableAccumulatingBook, daysUntil } from '@/lib/maturity'
-import { fmtTxDate } from './transactionUtils'
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import type { InvRow } from './goalDetailShared'
 
 // A bank-deposit maturity date, formatted for display plus a relative

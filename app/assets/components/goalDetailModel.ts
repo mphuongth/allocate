@@ -3,7 +3,7 @@
 // shared UI file stays presentational and this pure logic can be tested/reused on
 // its own.
 import { RefreshCw, PiggyBank, GitMerge, ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react'
-import { txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from './transactionUtils'
+import { txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from '@/features/dashboard/transactionUtils'
 import { isPastYm, monthsUntilYm, businessYearMonth } from '@/lib/dates'
 
 export interface HistoryRowDescriptor {

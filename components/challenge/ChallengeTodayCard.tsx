@@ -58,6 +58,7 @@ export default function ChallengeTodayCard({
             {t('seeMonth')}
           </Link>
         </p>
+        <p style={{ margin: '3px 0 0', fontSize: 11.5, color: 'var(--c-muted)' }}>{t('trackerNote')}</p>
       </div>
 
       <button

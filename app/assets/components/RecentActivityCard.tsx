@@ -11,7 +11,7 @@ import {
   txDir,
   txPrimaryName,
   fmtTxDate,
-} from './transactionUtils'
+} from '@/features/dashboard/transactionUtils'
 import { TxRowsSkeleton } from './Skeletons'
 import { Skeleton } from '@/components/ui/Skeleton'
 

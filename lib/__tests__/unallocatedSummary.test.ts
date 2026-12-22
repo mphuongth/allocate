@@ -98,6 +98,7 @@ describe('unallocatedSummary — per-holding rows', () => {
         currentValue: 1_200_000,
         profitLoss: 200_000,
         profitLossPercentage: 20,
+        fund: { units: 100, nav: 12_000 },
       },
       {
         id: 't9',
@@ -106,6 +107,7 @@ describe('unallocatedSummary — per-holding rows', () => {
         currentValue: 2_100_000,
         profitLoss: 100_000,
         profitLossPercentage: 5,
+        deposit: { interestRate: 5, expiryDate: null },
       },
     ])
   })
@@ -113,17 +115,17 @@ describe('unallocatedSummary — per-holding rows', () => {
   it('names a note-less bank deposit in the caller locale', () => {
     const vi = unallocatedSummary(unallocated({ nonFunds: [nonFund({ notes: null })] }), true)
     const en = unallocatedSummary(unallocated({ nonFunds: [nonFund({ notes: null })] }), false)
-    expect(vi.items[0].name).toBe('Tiền gửi')
-    expect(en.items[0].name).toBe('Bank deposit')
+    expect(vi.items[0].name).toBe('Ngân hàng')
+    expect(en.items[0].name).toBe('Bank')
   })
 
-  it('names note-less gold and falls back to the raw type otherwise', () => {
+  it('names note-less gold and stock as the app does', () => {
     const gold = unallocatedSummary(unallocated({ nonFunds: [nonFund({ type: 'gold', notes: null })] }), true)
     expect(gold.items[0].name).toBe('Vàng')
     const goldEn = unallocatedSummary(unallocated({ nonFunds: [nonFund({ type: 'gold', notes: null })] }), false)
     expect(goldEn.items[0].name).toBe('Gold')
     const stock = unallocatedSummary(unallocated({ nonFunds: [nonFund({ type: 'stock', notes: null })] }), true)
-    expect(stock.items[0].name).toBe('stock')
+    expect(stock.items[0].name).toBe('Cổ phiếu')
   })
 
   it("holds a holding's percentage at zero when it cost nothing", () => {

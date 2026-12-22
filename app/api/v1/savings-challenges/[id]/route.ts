@@ -9,9 +9,10 @@ import {
 
 // Change a month's step, or abandon the month.
 //
-// Both are only possible before the first day is ticked; the database holds that
-// line (20260916000001) and these handlers relay its refusal. The check is NOT
-// duplicated here — reading "are there days yet" and then writing is two
+// Re-pricing is only possible before the first day is ticked; the database holds
+// that line (20260916000001) and PATCH relays its refusal. Abandoning gives up the
+// ticked days too, so DELETE clears them first (#869). The check is NOT duplicated
+// here — reading "are there days yet" and then writing is two
 // statements, and two requests can both pass the read.
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -74,6 +75,19 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const owned = await loadOwnedChallenge(supabase, challengeId, user.id)
   if (!owned.ok) return owned.response
   if (!isBusinessMonth(owned.challenge.year, owned.challenge.month)) return notCurrentMonth()
+
+  // The database refuses to delete a month that still has ticked days, so they go
+  // first. A day ticked in between still meets that refusal, as a 409.
+  const { error: daysError } = await supabase
+    .from('savings_challenge_days')
+    .delete()
+    .eq('challenge_id', challengeId)
+  if (daysError) {
+    const refusal = challengeRefusal(daysError)
+    if (refusal) return refusal
+    console.error('savings challenge days delete failed', daysError.message)
+    return NextResponse.json({ error: 'Failed to abandon the challenge' }, { status: 500 })
+  }
 
   const { error } = await supabase
     .from('savings_challenges')

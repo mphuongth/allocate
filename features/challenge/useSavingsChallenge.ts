@@ -37,6 +37,8 @@ type ChallengeRow = {
   year: number
   month: number
   unit_vnd: number
+  /** When the month was started: days before it are not owed (#848). */
+  created_at?: string
 }
 
 export type SavingsChallengeState = {
@@ -240,19 +242,22 @@ export function useSavingsChallenge(
   const abandon = useCallback(async () => {
     if (!challenge) return false
     setBusy(true)
+    // The server clears the ticked days before the month, so a failure can leave
+    // either behind: read what is really there.
+    const failed = (message: string) => { reload(); return fail(message) }
     try {
       const res = await fetch(`${BASE}/${challenge.challenge_id}`, { method: 'DELETE' })
-      if (!res.ok) return fail(await refusalMessage(res, 'Could not cancel the challenge.'))
+      if (!res.ok) return failed(await refusalMessage(res, 'Could not cancel the challenge.'))
       setChallenge(null)
       setPendingUnitVnd(null)
       setDays([])
       return true
     } catch {
-      return fail('Could not cancel the challenge.')
+      return failed('Could not cancel the challenge.')
     } finally {
       setBusy(false)
     }
-  }, [challenge, fail])
+  }, [challenge, fail, reload])
 
   const toggleDay = useCallback(async (day: number) => {
     if (!challenge) return false
@@ -283,12 +288,14 @@ export function useSavingsChallenge(
   }, [challenge, days, fail])
 
   const unitVnd = challenge?.unit_vnd ?? pendingUnitVnd
+  // A start still in flight began now, as the row about to come back will say.
+  const startedAt = challenge ? challenge.created_at : pendingUnitVnd === null ? null : new Date().toISOString()
 
   return {
     challenge,
     unitVnd,
     days,
-    view: challengeMonthState({ year, month, unitVnd, checkedDays: days }),
+    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, startedAt }),
     loading,
     error,
     busy,
