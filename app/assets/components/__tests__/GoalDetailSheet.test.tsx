@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GoalDetailSheet from '../GoalDetailSheet'
 import type { GoalData } from '@/features/dashboard/contracts'
-import { businessYearMonth } from '@/lib/dates'
+import { addMonths, businessYearMonth, todayIso } from '@/lib/dates'
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -128,6 +128,17 @@ describe('GoalDetailSheet — recurring saving from the goal (#913)', () => {
 
     rerender(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, completedAt: '2026-08-13T02:00:00Z', completionValue: 1, completionPercentage: 100 }} />)
     expect(screen.queryByTestId('goal-add-recurring')).not.toBeInTheDocument()
+  })
+})
+
+describe('GoalDetailSheet — calculator in future prices (#854)', () => {
+  it('works the minimum out from the target after inflation once chosen', async () => {
+    const goal = { ...mockGoal, currentValue: 0, targetAmount: 60_000_000, targetDate: addMonths(todayIso(), 12).slice(0, 7) }
+    render(<GoalDetailSheet {...baseProps} goal={goal} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('radio', { name: /Future prices/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+    expect(screen.getByPlaceholderText('0')).toHaveValue('5.200.000')
   })
 })
 

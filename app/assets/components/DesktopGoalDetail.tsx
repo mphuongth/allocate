@@ -24,6 +24,7 @@ import { useGoalDetailData } from './useGoalDetailData'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment, updateGoal } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
 import GoalRecurringSaving from './GoalRecurringSaving'
+import GoalPriceBasis, { calculatorGoal, type PriceBasis } from './GoalPriceBasis'
 import { goalCompletion } from '@/lib/finishGoal'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { invToSellItem } from './invToSellItem'
@@ -69,6 +70,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   const [finishOpen, setFinishOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [calcAmount, setCalcAmount] = useState('')
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>('today')
 
   // Investment options state
   const [actionInv, setActionInv] = useState<InvRow | null>(null)
@@ -153,7 +155,6 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // Calculator (shared projection math — #467). `calcInput` is parsed here (plain
   // number on this surface) and drives the shared derivation.
   const calcInput = Math.max(0, Number(calcAmount) || 0)
-  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, calcInput)
   const isOverdue = isGoalOverdue(goal)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
@@ -161,6 +162,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // whenever there is no target, no deadline, or the deadline has arrived.
   const inflationRate = resolveInflationRate(goal.inflationRatePct, userInflationRatePct)
   const inflation = goalInflationOutlook(goal, inflationRate)
+  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(calculatorGoal(goal, inflation, priceBasis), calcInput)
   // Without a deadline the card drops to a ladder of horizons rather than
   // assuming a date — see InflationOutlookCard. Computed unconditionally; the
   // card prefers `inflation` whenever it exists.
@@ -451,6 +453,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {/* Calculator tab */}
           {tab === 'calculator' && (
             <div style={{ padding: '14px 16px', display: 'grid', gap: 12 }}>
+              <GoalPriceBasis targetAmount={goal.targetAmount} outlook={inflation} value={priceBasis} onChange={setPriceBasis} isVi={isVi} />
               <div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
                   {isVi ? 'Nếu tôi đóng góp mỗi tháng' : 'If I contribute per month'}

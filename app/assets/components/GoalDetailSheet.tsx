@@ -33,6 +33,7 @@ import PendingButton from '@/components/ui/PendingButton'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
 import GoalRecurringSaving from './GoalRecurringSaving'
+import GoalPriceBasis, { calculatorGoal, type PriceBasis } from './GoalPriceBasis'
 import { goalCompletion } from '@/lib/finishGoal'
 import { invToSellItem } from './invToSellItem'
 import { GoalActionsSheet, DeleteGoalConfirmSheet, EditGoalSheet, InvestmentActionSheet, UnassignConfirmSheet } from './goalDetailDialogs'
@@ -92,6 +93,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState(false)
   const [monthlyContrib, setMonthlyContrib] = useState('')
+  const [priceBasis, setPriceBasis] = useState<PriceBasis>('today')
 
   useEffect(() => {
     if (open) {
@@ -218,8 +220,6 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   // Calculator (shared projection math — #467). `monthly` is parsed here (the
   // input is comma-formatted on this surface) and drives the shared derivation.
   const monthly = Math.max(0, parseFloat(monthlyContrib.replace(/,/g, '')) || 0)
-  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(goal, monthly)
-  const projectedMonths = monthsToGoal ?? 0
   const isOverdue = isGoalOverdue(goal)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
@@ -227,6 +227,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   // whenever there is no target, no deadline, or the deadline has arrived.
   const inflationRate = resolveInflationRate(goal.inflationRatePct, userInflationRatePct)
   const inflation = goalInflationOutlook(goal, inflationRate)
+  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(calculatorGoal(goal, inflation, priceBasis), monthly)
+  const projectedMonths = monthsToGoal ?? 0
   // Without a deadline the card drops to a ladder of horizons rather than
   // assuming a date — see InflationOutlookCard. Computed unconditionally; the
   // card prefers `inflation` whenever it exists.
@@ -592,6 +594,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
           {/* Calculator tab */}
           {activeTab === 'calculator' && (
             <div style={{ display: 'grid', gap: 12 }}>
+              <GoalPriceBasis targetAmount={goal.targetAmount} outlook={inflation} value={priceBasis} onChange={setPriceBasis} isVi={isVI} />
               {/* Amount input */}
               <div style={{ padding: 16, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 14 }}>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import DesktopGoalDetail from '../DesktopGoalDetail'
 import { DeleteGoalConfirmSheet } from '../goalDetailDialogs'
 import type { GoalData } from '@/features/dashboard/contracts'
-import { businessYearMonth } from '@/lib/dates'
+import { addMonths, businessYearMonth, todayIso } from '@/lib/dates'
 
 const { toastErrorMock } = vi.hoisted(() => ({ toastErrorMock: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: toastErrorMock, success: vi.fn() } }))
@@ -460,6 +460,36 @@ describe('DesktopGoalDetail — calculator reconciles its shortfall against net 
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     await waitFor(() => expect(screen.getByText('Still needed')).toBeInTheDocument())
     expect(screen.queryByTestId('progress-gather-note')).not.toBeInTheDocument()
+  })
+})
+
+describe('DesktopGoalDetail — calculator in current or future prices (#854)', () => {
+  it('goal-today-or-future-price', async () => {
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ transactions: [] }) })) as unknown as typeof fetch
+    // 60M due in a year: 62.4M at the default 4%.
+    const goal = { ...mockGoal, currentValue: 0, targetAmount: 60_000_000, targetDate: addMonths(todayIso(), 12).slice(0, 7) }
+    render(<DesktopGoalDetail {...baseProps} goal={goal} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    const amount = screen.getByPlaceholderText('0')
+    const min = screen.getByRole('button', { name: 'Min' })
+
+    expect(screen.getByRole('radio', { name: /Today's prices/ })).toBeChecked()
+    await userEvent.click(min)
+    expect(amount).toHaveValue('5.000.000')
+
+    await userEvent.click(screen.getByRole('radio', { name: /Future prices.*62\.4M/ }))
+    await userEvent.click(min)
+    expect(amount).toHaveValue('5.200.000')
+    // Paying that minimum lands on the deadline, and the goal itself is unchanged.
+    expect(screen.getByText('In 12 months · 0 months early')).toBeInTheDocument()
+    expect(screen.getByText(/^Target 60/)).toBeInTheDocument()
+  })
+
+  it('offers no choice without a deadline: there is no future price to use', async () => {
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ transactions: [] }) })) as unknown as typeof fetch
+    render(<DesktopGoalDetail {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 })
 
