@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({ exchangeError: null as unknown }))
 
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({
-    auth: { exchangeCodeForSession: async () => ({ error: h.exchangeError }) },
+    auth: { exchangeCodeForSession: async () => ({ data: { user: null, session: null }, error: h.exchangeError }) },
   }),
 }))
 vi.mock('next/headers', () => ({
@@ -53,5 +53,35 @@ describe('GET /auth/callback — CSP-safe failure navigation (#516)', () => {
     const res = await GET(req('http://localhost/auth/callback'))
     expect(res.headers.get('location')).toContain('/auth/auth-code-error')
     expect(await res.text()).not.toContain('<script')
+  })
+})
+
+describe('GET /auth/callback — a password-reset link that does not work (#841)', () => {
+  // The person came for a new password, so they land where they can ask again,
+  // not on the generic sign-in failure page.
+  it('goes back to the reset request when the code cannot be exchanged', async () => {
+    h.exchangeError = { message: 'flow state expired' }
+    const res = await GET(req('http://localhost/auth/callback?flow=recovery&code=used'))
+    expect(res.headers.get('location')).toBe('http://localhost/auth/forgot-password?error=link')
+  })
+
+  it('does the same when Supabase refused the link and sent no code', async () => {
+    const res = await GET(req('http://localhost/auth/callback?flow=recovery&error=access_denied&error_code=otp_expired'))
+    expect(res.headers.get('location')).toBe('http://localhost/auth/forgot-password?error=link')
+  })
+
+  it('takes no destination from the link', async () => {
+    for (const query of ['code=good&next=https://evil.example', 'flow=https://evil.example', 'flow=recovery&next=//evil.example']) {
+      const res = await GET(req(`http://localhost/auth/callback?${query}`))
+      expect(new URL(res.headers.get('location')!).origin, query).toBe('http://localhost')
+      expect(res.headers.get('location'), query).not.toContain('evil')
+    }
+  })
+
+  // `flow` is only text in a link: it must not turn an ordinary sign-in into a
+  // session allowed to set a password.
+  it('does not take the link\'s word for it that a session is a recovery one', async () => {
+    const res = await GET(req('http://localhost/auth/callback?flow=recovery&code=signup-code'))
+    expect(res.headers.get('location')).toBe('http://localhost/auth/complete')
   })
 })

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
+import { DEAD_LINK_PATH, RECOVERY_COOKIE, RECOVERY_MAX_AGE_SECONDS, RESET_PASSWORD_PATH } from '../recovery'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
@@ -25,9 +26,23 @@ export async function GET(request: NextRequest) {
       }
     )
 
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (!error) {
+      // The SDK records why it issued the code verifier and returns it here
+      // (missing from its public type). That is this browser's own record, so
+      // unlike anything in the URL it can't be claimed by whoever wrote the link.
+      const { redirectType } = data as { redirectType?: string | null }
+      if (redirectType === 'PASSWORD_RECOVERY' && data.user) {
+        cookieStore.set(RECOVERY_COOKIE, data.user.id, {
+          path: RESET_PASSWORD_PATH,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          maxAge: RECOVERY_MAX_AGE_SECONDS,
+        })
+        return NextResponse.redirect(`${origin}${RESET_PASSWORD_PATH}`)
+      }
+
       // Via /auth/complete, not straight to /dashboard: this is a server
       // redirect, so nothing has told the service worker the account changed.
       // A dashboard navigation made while a previous account still owns the
@@ -36,6 +51,12 @@ export async function GET(request: NextRequest) {
       // ownership over first and has no cached entry of its own.
       return NextResponse.redirect(`${origin}/auth/complete`)
     }
+  }
+
+  // A reset link that expired, was already used, or was opened in a browser that
+  // didn't ask for it: back to where a new one can be requested (#841).
+  if (searchParams.get('flow') === 'recovery') {
+    return NextResponse.redirect(`${origin}${DEAD_LINK_PATH}`)
   }
 
   // Code exchange failed (or no code was returned). Navigate with a plain

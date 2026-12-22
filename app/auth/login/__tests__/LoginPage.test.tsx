@@ -2,9 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LoginPage from '../page'
+import ForgotPasswordPage from '../../forgot-password/page'
+import { ResetPasswordForm } from '../../reset-password/ResetPasswordForm'
 
-const { signInMock, pushMock, refreshMock, announceCacheOwnerMock, searchParams } = vi.hoisted(() => ({
+const { signInMock, resetMock, updateUserMock, getSessionMock, pushMock, refreshMock, announceCacheOwnerMock, searchParams } = vi.hoisted(() => ({
   signInMock: vi.fn(),
+  resetMock: vi.fn(),
+  updateUserMock: vi.fn(),
+  getSessionMock: vi.fn(),
   searchParams: {} as Record<string, string | undefined>,
   pushMock: vi.fn(),
   refreshMock: vi.fn(),
@@ -26,7 +31,12 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@supabase/ssr', () => ({
   createBrowserClient: () => ({
-    auth: { signInWithPassword: signInMock },
+    auth: {
+      signInWithPassword: signInMock,
+      resetPasswordForEmail: resetMock,
+      updateUser: updateUserMock,
+      getSession: getSessionMock,
+    },
   }),
 }))
 
@@ -146,16 +156,57 @@ describe('LoginPage — navigation after successful sign-in', () => {
 })
 
 // The form used to render a "Forgot password?" button with no onClick, no href
-// and no reset flow behind it — clicking it did nothing (#568). There is no
-// password-reset feature yet, so the control is gone until there is one.
-describe('LoginPage — no dead controls', () => {
-  it('offers no password-reset control while the feature does not exist', () => {
-    render(<LoginPage />)
+// and no reset flow behind it — clicking it did nothing (#568). It is back now
+// that there is a flow for it to start (#841).
+describe('LoginPage — password reset', () => {
+  it('forgot-password-flow', async () => {
+    for (const key of Object.keys(searchParams)) delete searchParams[key]
 
-    expect(screen.queryByRole('button', { name: /forgotPassword/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /forgotPassword/i })).not.toBeInTheDocument()
+    // 1. The login form leads to the page that asks for an email.
+    const login = render(<LoginPage />)
+    expect(screen.getByRole('link', { name: 'forgotPassword' })).toHaveAttribute('href', '/auth/forgot-password')
+    login.unmount()
+
+    // 2. Asking calls Supabase, and the answer never says whether the address
+    //    has an account — Supabase only refuses the second address because it
+    //    already mailed it.
+    const answers: (string | null)[] = []
+    for (const [email, error] of [
+      ['nobody@example.com', null],
+      ['user@example.com', { name: 'AuthApiError', status: 429, code: 'over_email_send_rate_limit' }],
+    ] as const) {
+      resetMock.mockResolvedValueOnce({ data: {}, error })
+      const forgot = render(<ForgotPasswordPage />)
+      await userEvent.type(screen.getByLabelText('emailLabel'), email)
+      await userEvent.click(screen.getByRole('button', { name: 'sendResetLink' }))
+      await screen.findByText('resetSentMessage')
+      expect(resetMock).toHaveBeenLastCalledWith(email, {
+        redirectTo: expect.stringMatching(/^https?:\/\/[^/]+\/auth\/callback\?flow=recovery$/),
+      })
+      answers.push(forgot.container.textContent)
+      forgot.unmount()
+    }
+    expect(answers[0]).toBe(answers[1])
+
+    // 3. The page the link opens holds the new password to the sign-up rule.
+    const reset = render(<ResetPasswordForm userId="u1" email="user@example.com" />)
+    expect(screen.getByLabelText('newPasswordLabel')).toHaveAccessibleDescription('passwordHint')
+    await userEvent.type(screen.getByLabelText('newPasswordLabel'), 'short')
+    await userEvent.click(screen.getByRole('button', { name: 'savePassword' }))
+    expect(await screen.findByText('passwordTooShort')).toBeInTheDocument()
+    expect(updateUserMock).not.toHaveBeenCalled()
+    reset.unmount()
+
+    // 4. A dead link says so, on the page that can send another.
+    searchParams.error = 'link'
+    render(<ForgotPasswordPage />)
+    expect(screen.getByRole('alert')).toHaveTextContent('resetLinkInvalid')
+    expect(screen.getByRole('button', { name: 'sendResetLink' })).toBeEnabled()
+    delete searchParams.error
   })
+})
 
+describe('LoginPage — no dead controls', () => {
   it('gives every non-submit button something to do when clicked', () => {
     render(<LoginPage />)
 
