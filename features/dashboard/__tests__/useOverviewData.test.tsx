@@ -236,5 +236,7 @@ describe('useOverviewData — the last snapshot paints first', () => {
     await act(async () => { net.settle(okResponse(payload(500))) })
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(getCachedOverview('u1', { allowStale: true })).toBeNull()
+    // Nor are the figures on screen current: the export stays locked.
+    expect(result.current.stale).toBe(true)
   })
 })

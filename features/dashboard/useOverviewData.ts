@@ -121,17 +121,20 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
       },
     })
 
+    // A write that landed while this was loading: the answer predates it.
+    const outdated = overviewCacheGeneration() !== generation
+
     if (result.data) {
       setData(result.data)
       hasDataRef.current = true
       setHistoryKey((k) => k + 1)
       // Only mark a real network refresh (not a stale-cache fallback) so the PWA
       // foreground-staleness check still triggers a true refetch later.
-      if (!result.fromCache) {
+      if (!result.fromCache && !outdated) {
         try { localStorage.setItem('pwa_last_fetch', String(Date.now())) } catch {}
       }
     }
-    setStale(!result.data || result.fromCache)
+    setStale(!result.data || result.fromCache || outdated)
     setError(overviewErrorText(result, errorText) ?? '')
     setLoading(false)
     setRefreshing(false)
