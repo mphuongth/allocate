@@ -122,7 +122,7 @@ describe('before a step is picked', () => {
     expect(stepButton(1000)).toHaveTextContent('Ngày 1–3: 30K, 29K, 28K')
     expect(stepButton(5000)).toHaveTextContent('Ngày 1–3: 150K, 145K, 140K')
     // The button's name is its aria-label, so the example has to be described too.
-    expect(stepButton(5000)).toHaveAccessibleDescription('Ngày 1–3: 150K, 145K, 140K')
+    expect(stepButton(5000)).toHaveAccessibleDescription('Ngày 1–3: 150K,\u00a0145K,\u00a0140K')
     unmount()
 
     // Opened later, the first days are the user's own.
@@ -291,6 +291,17 @@ describe('the lock', () => {
     const confirm = screen.getByRole('dialog', { name: 'Huỷ thử thách tháng này?' })
     await userEvent.click(within(confirm).getByRole('button', { name: 'Huỷ thử thách' }))
     expect(state.abandon).toHaveBeenCalled()
+  })
+
+  it('challenge-actions-wrap', () => {
+    // The two buttons drop below the heading instead of squeezing it (#911).
+    show(stateFor({ unitVnd: 1000, now: new Date('2026-09-01T00:30:00Z') }))
+    const actions = screen.getByRole('button', { name: 'Đổi mức' }).parentElement!
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Huỷ thử thách' }))
+    expect(actions.parentElement).toHaveStyle({ flexWrap: 'wrap' })
+    // An amount never leaves its ₫ on the line above.
+    expect(screen.getByText(/^Mức/).textContent).toBe('Mức ₫\u00a01.000 · ₫\u00a0465.000/tháng')
+    expect(screen.getByText(/^trên/).textContent).toBe('trên ₫\u00a0465.000 · 0/30 ngày')
   })
 
   it('challenge-can-be-cancelled', async () => {

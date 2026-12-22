@@ -30,6 +30,10 @@ import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeSchedule, challenge
 import PlanningDeleteConfirm from '@/app/(app)/planning/components/PlanningDeleteConfirm'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
+// The ₫ and its number stay on one line.
+const money = (n: number) => fmt(n).replace(' ', '\u00a0')
+const moneyShort = (n: number) => fmtCompact(n).replace(' ', '\u00a0')
+
 const cardStyle: React.CSSProperties = {
   background: 'var(--c-card)',
   border: '1px solid var(--c-line)',
@@ -96,15 +100,15 @@ export default function SavingsChallengeCard({
 
   return (
     <section style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 12px' }}>
         <Header
           title={t('title')}
           subtitle={view.startDay > 1
-            ? t('stepOfFrom', { step: fmt(unitVnd), day: view.startDay })
-            : t('stepOf', { step: fmt(unitVnd), total: fmt(view.targetVnd) })}
+            ? t('stepOfFrom', { step: money(unitVnd), day: view.startDay })
+            : t('stepOf', { step: money(unitVnd), total: money(view.targetVnd) })}
         />
         {confirmed && view.isCurrentMonth && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {canEditStep ? (
               <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
                 {t('changeStep')}
@@ -152,7 +156,7 @@ export default function SavingsChallengeCard({
           testIdPrefix="challenge"
           title={t('confirmCancelTitle')}
           description={view.checkedCount > 0
-            ? t('confirmCancelTicked', { count: view.checkedCount, amount: fmt(view.savedVnd) })
+            ? t('confirmCancelTicked', { count: view.checkedCount, amount: money(view.savedVnd) })
             : t('confirmCancel')}
           cancelLabel={t('keep')}
           confirmLabel={t('cancelChallenge')}
@@ -223,7 +227,7 @@ export default function SavingsChallengeCard({
               }}
             >
               <span style={{ fontSize: 10.5, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
-              <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{fmtCompact(amountVnd)}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{moneyShort(amountVnd)}</span>
               {ticked && (
                 <Check
                   size={11}
@@ -263,9 +267,9 @@ function Progress({
   return (
     <div style={{ marginTop: 14 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ fontSize: 17, fontWeight: 700 }}>{fmt(view.savedVnd)}</strong>
+        <strong style={{ fontSize: 17, fontWeight: 700 }}>{money(view.savedVnd)}</strong>
         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>
-          {t('ofTarget', { target: fmt(view.targetVnd), done: view.checkedCount, days: view.totalDays })}
+          {t('ofTarget', { target: money(view.targetVnd), done: view.checkedCount, days: view.totalDays })}
         </span>
       </div>
       <div
@@ -286,7 +290,7 @@ function Progress({
           challengeMonthState. Telling someone on the 2nd that they are 400k
           behind is both untrue and the fastest way to make them stop. */}
       <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn, #b7791f)' : 'var(--c-muted)' }}>
-        {view.behindVnd > 0 ? t('behind', { amount: fmt(view.behindVnd) }) : t('onTrack')}
+        {view.behindVnd > 0 ? t('behind', { amount: money(view.behindVnd) }) : t('onTrack')}
       </p>
     </div>
   )
@@ -333,7 +337,7 @@ function StepChoices({
           const lastDay = firstDays[firstDays.length - 1].day
           const firstDaysText = t('stepFirstDays', {
             days: lastDay > fromDay ? `${fromDay}–${lastDay}` : fromDay,
-            amounts: firstDays.map(d => fmtCompact(d.amountVnd).replace(' ₫', '')).join(', '),
+            amounts: firstDays.map(d => fmtCompact(d.amountVnd).replace(' ₫', '')).join(',\u00a0'),
           })
           return (
             <button
@@ -351,9 +355,9 @@ function StepChoices({
                 color: 'var(--c-ink)', fontFamily: 'inherit',
               }}
             >
-              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fmt(unitVnd)}</span>
+              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{money(unitVnd)}</span>
               <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
-                {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total), day: fromDay })}
+                {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: moneyShort(total), day: fromDay })}
               </span>
               <span id={`${id}-${unitVnd}`} style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
                 {firstDaysText}
