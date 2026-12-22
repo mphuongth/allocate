@@ -21,6 +21,8 @@ export interface SettingsViewProps {
   email: string
   initials: string
   displayName: string
+  /** False for an account that signs in some other way and has no password. */
+  canChangePassword?: boolean
 }
 
 /** How long the "Saved" flash stays up before the profile editor closes. */
