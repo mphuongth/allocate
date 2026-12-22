@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, act, fireEvent } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import UnallocatedSection from '../UnallocatedSection'
 import { SUCCESS_FLASH_MS } from '../../successFlash'
 import { SellWithdrawSheet } from '../SellWithdrawSheet'
@@ -16,7 +16,8 @@ vi.mock('next-intl', () => {
       (o == null ? undefined : o[k] as Record<string, unknown>), dict) ?? key
   }
   return {
-    useTranslations: (ns?: string) => (key: string) => resolve(ns, key),
+    useTranslations: (ns?: string) => (key: string, values: Record<string, unknown> = {}) =>
+      String(resolve(ns, key)).replace(/\{(\w+)\}/g, (_, k) => String(values[k])),
     useLocale: () => 'en',
   }
 })
@@ -103,6 +104,47 @@ describe('UnallocatedSection — where a gold price comes from', () => {
     // No price stored: the row is valued at what was paid, so no source is claimed.
     rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={null} />)
     expect(screen.getByTestId('unallocated-row')).toHaveTextContent('At cost · no gold price yet')
+  })
+})
+
+describe('UnallocatedSection — assigning several holdings at once', () => {
+  const holding = (id: string, notes: string) => ({ transactionId: id, type: 'bank', amount: 5_000_000, currentValue: 5_000_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', notes, units: null })
+  const nonFunds = [holding('t1', 'ACB'), holding('t2', 'VCB'), holding('t3', 'Left alone')]
+
+  it('assign-many-holdings: sends the three chosen in one request, and says so when none was assigned', async () => {
+    const onAssignedMany = vi.fn()
+    let ok = false
+    const posts: { url: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') {
+        return { ok: true, json: async () => ({ goals: [{ goal_id: 'goal-1', goal_name: 'House Fund' }] }) }
+      }
+      posts.push({ url, body: JSON.parse(String(init.body)) })
+      return { ok, json: async () => (ok ? {} : { error: 'One of these holdings has already been moved.' }) }
+    }))
+    render(<UnallocatedSection {...baseProps} funds={[fundItem()]} nonFunds={nonFunds} onAssignedMany={onAssignedMany} />)
+
+    fireEvent.click(screen.getByText('Select several'))
+    for (const name of ['VESAF', 'ACB', 'VCB']) fireEvent.click(screen.getByText(name))
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(3)
+
+    fireEvent.click(screen.getByTestId('assign-selected'))
+    fireEvent.click(await screen.findByText('House Fund'))
+    fireEvent.click(screen.getByText('Confirm assignment'))
+    // Refused: the reason is shown, the choice is kept, and nothing is refreshed.
+    expect(await screen.findByText('One of these holdings has already been moved.')).toBeInTheDocument()
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    expect(onAssignedMany).not.toHaveBeenCalled()
+
+    ok = true
+    fireEvent.click(screen.getByText('Confirm assignment'))
+    expect(await screen.findByText('Assigned to')).toBeInTheDocument()
+    await waitFor(() => expect(onAssignedMany).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    const request = { url: '/api/v1/investment-transactions/assign', body: { goal_id: 'goal-1', fund_ids: ['f1'], transaction_ids: ['t1', 't2'] } }
+    expect(posts).toEqual([request, request])
+    expect(screen.queryByText('3 selected')).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })
 

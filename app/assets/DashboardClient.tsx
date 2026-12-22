@@ -481,6 +481,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                       onAssignNonFundToGoal={(txId, name, value, type) => { setNonFundPickerTxId(txId); setNonFundPickerItem({ name, value, type }) }}
                       onSellNonFund={openSellNonFund}
                       onEdit={setEditHolding}
+                      onAssignedMany={refreshAfterSave}
                       desktopCard
                       onDesktopAssign={assignInvestmentToGoal}
                       // Refreshing drops the assigned row and unmounts the
@@ -687,6 +688,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   onAssignNonFundToGoal={(txId, name, value, type) => { setNonFundPickerTxId(txId); setNonFundPickerItem({ name, value, type }) }}
                   onSellNonFund={openSellNonFund}
                   onEdit={setEditHolding}
+                  onAssignedMany={refreshAfterSave}
                 />
               )}
 
