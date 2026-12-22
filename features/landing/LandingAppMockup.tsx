@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl'
 import { Calendar, TrendingUp, Settings } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
+import { CANVAS, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, POS_TINT } from './landingSample'
 
 // A scaled-down still of the real Overview screen, drawn in CSS for the landing hero.
 //
@@ -9,16 +10,8 @@ import { fmtCompact } from '@/lib/formatters'
 // the page locale and cannot quietly drift into advertising an app we don't ship. The shell
 // mirrors components/navigation/Sidebar.tsx: a light 220px sidebar with a wordmark and
 // *labelled* nav items — not an icon-only rail. Sizes are ~0.45× the real ones to fit the
-// 540px hero frame; proportions and colours are otherwise the app's.
-
-const NAVY = '#0F2A4A'
-const LINE = '#e9e5dc'
-const CANVAS = '#faf8f4'
-const NAVY_TINT = '#eef2f8'
-const POS = '#047857'
-const POS_TINT = '#ecfdf5'
-const MUTED = '#78716c'
-const INK = '#18181b'
+// 540px hero frame; proportions and colours are otherwise the app's. Phones get
+// LandingPhoneMockup instead.
 
 // The production host the mockup's browser chrome shows. Kept honest on purpose: the
 // previous mockup advertised `cairn.app`, a domain we do not own.
@@ -47,16 +40,6 @@ function MountainsIcon({ size = 12 }: { size?: number }) {
   )
 }
 
-// Sample figures. Written as raw numbers and run through the app's own fmtCompact so the
-// mockup can never show a money format the app doesn't produce.
-const NET_WORTH = 487_500_000
-const KPI_VALUES = { invested: 446_200_000, current: 487_500_000, assets: 512_400_000, liabilities: 24_900_000 }
-const GOALS = [
-  { key: 'mockGoalRetirement', value: 215_400_000, target: 2_000_000_000, pct: 10.8 },
-  { key: 'mockGoalHouse', value: 142_800_000, target: 500_000_000, pct: 28.6 },
-  { key: 'mockGoalEmergency', value: 85_000_000, target: 100_000_000, pct: 85 },
-] as const
-
 export function LandingAppMockup() {
   const t = useTranslations('landing')
   const tNav = useTranslations('nav')
@@ -79,28 +62,28 @@ export function LandingAppMockup() {
   return (
     <div className="lp-mockup" style={{ width: 540, flexShrink: 0, background: '#fff', borderRadius: '12px 12px 0 0', boxShadow: '0 -8px 64px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.08)', overflow: 'hidden' }}>
       {/* Browser chrome */}
-      <div className="lp-mockup-chrome" style={{ background: '#edeae2', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e0dcd2' }}>
+      <div style={{ background: '#edeae2', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e0dcd2' }}>
         <div style={{ display: 'flex', gap: 5 }}>
           <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#ff5f57', display: 'block' }}/>
           <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#febc2e', display: 'block' }}/>
           <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#28c840', display: 'block' }}/>
         </div>
-        <div className="lp-chrome-url" style={{ flex: 1, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: MUTED, background: '#e0dcd2', borderRadius: 5, padding: '3px 10px' }}>
+        <div style={{ flex: 1, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: MUTED, background: '#e0dcd2', borderRadius: 5, padding: '3px 10px' }}>
           {APP_HOST}
         </div>
       </div>
 
       {/* App shell */}
-      <div className="lp-mockup-app" style={{ display: 'flex', height: 400, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', height: 400, overflow: 'hidden' }}>
         {/* Sidebar — light, wordmark, labelled nav, user card (mirrors the real Sidebar) */}
-        <div className="lp-m-sidebar" style={{ width: 112, background: '#fff', borderRight: `1px solid ${LINE}`, flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ width: 112, background: '#fff', borderRight: `1px solid ${LINE}`, flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ padding: '11px 10px 10px', display: 'flex', alignItems: 'center', gap: 6, borderBottom: `1px solid ${LINE}`, flexShrink: 0 }}>
             <CairnMark size={17} />
-            <span className="lp-m-wordmark" style={{ fontSize: 12, fontWeight: 700, color: NAVY, letterSpacing: '-0.02em' }}>Cairn</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: NAVY, letterSpacing: '-0.02em' }}>Cairn</span>
           </div>
           <div style={{ flex: 1, padding: '8px 6px', display: 'flex', flexDirection: 'column', gap: 2 }}>
             {navItems.map(item => (
-              <div key={item.label} className="lp-m-nav-item" style={{
+              <div key={item.label} style={{
                 display: 'flex', alignItems: 'center', gap: 7,
                 padding: '6px 8px', borderRadius: 6,
                 background: item.active ? NAVY_TINT : 'transparent',
@@ -109,29 +92,29 @@ export function LandingAppMockup() {
                 whiteSpace: 'nowrap',
               }}>
                 {item.icon}
-                <span className="lp-m-nav-label">{item.label}</span>
+                <span>{item.label}</span>
               </div>
             ))}
           </div>
           {/* User card */}
-          <div className="lp-m-user" style={{ padding: '8px 8px 10px', borderTop: `1px solid ${LINE}`, display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <div style={{ padding: '8px 8px 10px', borderTop: `1px solid ${LINE}`, display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <span style={{ width: 20, height: 20, borderRadius: '50%', background: NAVY, color: '#fff', fontSize: 8, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>M</span>
             <span style={{ fontSize: 9, fontWeight: 600, color: INK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('mockUserName')}</span>
           </div>
         </div>
 
         {/* Main content */}
-        <div className="lp-m-content" style={{ flex: 1, background: CANVAS, padding: '13px 15px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 1, background: CANVAS, padding: '13px 15px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Page header */}
-          <div className="lp-m-page-header" style={{ marginBottom: 12, borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
+          <div style={{ marginBottom: 12, borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
             <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{tDash('overview')}</div>
-            <div className="lp-m-page-title" style={{ fontSize: 15, fontWeight: 700, color: INK, letterSpacing: '-0.025em' }}>{tDash('greeting', { name: t('mockUserFirstName') })}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: INK, letterSpacing: '-0.025em' }}>{tDash('greeting', { name: t('mockUserFirstName') })}</div>
           </div>
 
           {/* Net-worth card — label, value, P&L chip, sparkline, range pills, 2×2 KPI grid */}
           <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 10, padding: '11px 12px', marginBottom: 12 }}>
             <div style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED, marginBottom: 4 }}>{tDash('netWorth')}</div>
-            <div className="lp-m-kpi-val" style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH)}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH)}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}>
               <span style={{ padding: '2px 6px', borderRadius: 999, fontSize: 9, fontWeight: 600, background: POS_TINT, color: POS }}>+9.3%</span>
               <span style={{ fontSize: 9.5, color: POS, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(41_300_000)}</span>
@@ -154,7 +137,7 @@ export function LandingAppMockup() {
               ))}
             </div>
             {/* KPI 2×2 grid */}
-            <div className="lp-m-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 11, background: LINE, borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 11, background: LINE, borderRadius: 8, overflow: 'hidden' }}>
               {kpis.map(k => (
                 <div key={k.l} style={{ background: '#fff', padding: '7px 9px' }}>
                   <div style={{ fontSize: 8, color: MUTED, whiteSpace: 'nowrap' }}>{k.l}</div>

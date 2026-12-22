@@ -155,6 +155,16 @@ describe('landing page — narrow phones', () => {
     expect(nav.getByRole('link', { name: 'Bắt đầu ngay' })).toHaveClass('lp-nav-signup')
     expect(css).not.toMatch(/\.lp-(nav-login|nav-signup|lang-toggle)[^{]*\{[^}]*display: none/)
   })
+
+  it('shows the phone picture of the app instead of the shrunken desktop one', async () => {
+    const { container } = await renderLanding('vi')
+    const css = container.querySelector('style')!.textContent!
+    const phone = css.match(/@media \(max-width: 640px\) \{([\s\S]*?)\n\}/)![1]
+    expect(phone).toMatch(/\.lp-mockup \{ display: none !important; \}/)
+    expect(phone).toMatch(/\.lp-phone-mockup \{ display: block !important; \}/)
+    expect(container.querySelector('.lp-mockup')).toBeVisible()
+    expect(container.querySelector('.lp-phone-mockup')).not.toBeVisible()
+  })
 })
 
 describe('landing page — hero', () => {

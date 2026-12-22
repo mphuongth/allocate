@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { LandingAppMockup } from '../LandingAppMockup'
 import { LandingPlanMockup } from '../LandingPlanMockup'
+import { LandingPhoneMockup } from '../LandingPhoneMockup'
 import viMessages from '../../../messages/vi.json'
 
 // The landing mockups used to be hardcoded English markup ("Overview", "Hi, Minh",
@@ -67,5 +68,35 @@ describe('LandingPlanMockup — mirrors the real Monthly plan screen', () => {
     for (const stale of ['Monthly plan', 'Invest this month', 'Remaining', 'Contribution by goal']) {
       expect(screen.queryByText(stale)).not.toBeInTheDocument()
     }
+  })
+})
+
+describe('the mockups on a phone (#910)', () => {
+  /** The size of every piece of text, from the element or the closest one that sets it. */
+  function textSizes(root: HTMLElement) {
+    return [...root.querySelectorAll<HTMLElement>('*')]
+      .filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
+      .map((el) => {
+        let from: HTMLElement | null = el
+        while (from && !from.style.fontSize) from = from.parentElement
+        return { text: el.textContent, px: parseFloat(from?.style.fontSize ?? '16') }
+      })
+  }
+
+  it('landing-mobile-mockup-readable', () => {
+    for (const mockup of [<LandingPhoneMockup key="app" />, <LandingPlanMockup key="plan" />]) {
+      const { container, unmount } = renderVi(mockup)
+      const sizes = textSizes(container)
+      expect(sizes.length).toBeGreaterThan(10)
+      expect(sizes.filter(({ px }) => px < 11)).toEqual([])
+      unmount()
+    }
+
+    // The phone's own layout: the same Overview, without the desktop sidebar and frame.
+    renderVi(<LandingPhoneMockup />)
+    expect(screen.getByText('Tài sản Ròng')).toBeInTheDocument()
+    expect(screen.getByText('Hưu trí')).toBeInTheDocument()
+    expect(screen.queryByText('Cài đặt')).not.toBeInTheDocument()
+    expect(screen.queryByText('cairn-money.vercel.app/dashboard')).not.toBeInTheDocument()
   })
 })
