@@ -69,5 +69,17 @@ export function monthRangeLabel(
   return `${fmtMonth(from) || '…'} → ${fmtMonth(to) || '∞'}`
 }
 
+// ─── a list that could not be read ───────────────────────────────────────────
+
+/** Shown instead of the "nothing here yet" box, which would be a lie. */
+export function ListLoadError({ isVI, retryLabel, onRetry }: { isVI: boolean; retryLabel: string; onRetry: () => void }) {
+  return (
+    <div role="alert" style={{ padding: '24px 12px', display: 'grid', justifyItems: 'center', gap: 10, fontSize: 13, color: 'var(--c-muted)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
+      {isVI ? 'Không tải được danh sách.' : "Couldn't load the list."}
+      <button type="button" onClick={onRetry} style={{ ...ghostBtn, flex: 'none', padding: '8px 16px', fontSize: 13 }}>{retryLabel}</button>
+    </div>
+  )
+}
+
 export type PlanningVariant = 'modal' | 'sheet'
 

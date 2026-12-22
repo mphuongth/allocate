@@ -7,6 +7,7 @@
 
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankWithdrawal'
+import { addDaysIso, addMonths, daysUntilIso } from '@/lib/dates'
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
 import { fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 
@@ -444,6 +445,9 @@ export interface BookCandidateRow {
   top_up_lock_days: number | null
   notes: string | null
   interest_rate: number | null
+  amount_vnd?: number
+  bank_code?: string | null
+  investment_date?: string
 }
 
 type TopUpBookStatus = 'open' | 'locked' | 'matured'
@@ -513,6 +517,46 @@ export interface RecordContext {
   ym: string
   planId: string | null
   linkedBookId: string | null
+}
+
+/** What the last recording of a recurring lends the next one. */
+export interface LastRecording {
+  bankCode: string
+  /** Null when only the bank is known: the recurring is named after it. */
+  deposit: { date: string; rate: number | null; expiry: string | null } | null
+}
+
+/**
+ * The deposit this recurring was last recorded as, out of the goal's bank rows.
+ * Recording leaves no link to the recurring, so it is found the way the month is
+ * settled: same goal, same amount. A recurring named after a bank ("VCB") only
+ * takes that bank's deposits, so that a second recurring of the same goal and
+ * amount cannot lend it another bank — and once its amount is edited, that
+ * bank's newest deposit still answers. Books are left out: their terms belong to
+ * the anchor, and a top-up already takes them from there.
+ */
+export function lastRecording(
+  rec: Pick<RecordContext, 'name' | 'amount'>, rows: BookCandidateRow[], banks: { code: string; name: string }[],
+): LastRecording | null {
+  const name = ` ${rec.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+  const named = banks.find((b) => [b.code, b.name].some((w) => name.includes(` ${w.toLowerCase()} `)))
+  const deposits = rows
+    .filter((r) => r.asset_type === 'bank' && r.transaction_type === 'investment' && !r.deposit_group_id
+      && !!r.bank_code && !!r.investment_date && (!named || r.bank_code === named.code))
+    .sort((a, b) => b.investment_date!.localeCompare(a.investment_date!))
+  const last = deposits.find((r) => Number(r.amount_vnd) === rec.amount) ?? (named ? deposits[0] : undefined)
+  if (last) {
+    return { bankCode: last.bank_code!, deposit: { date: last.investment_date!, rate: last.interest_rate, expiry: last.expiry_date } }
+  }
+  return named ? { bankCode: named.code, deposit: null } : null
+}
+
+/** The maturity date of a deposit made on `date` for the same term as an earlier one. */
+export function sameTermMaturity(last: { date: string; expiry: string }, date: string): string {
+  const days = daysUntilIso(last.expiry, last.date)
+  // A bank's term is in months; only an odd one falls back to a count of days.
+  const months = Math.round(days / 30.44)
+  return months > 0 && addMonths(last.date, months) === last.expiry ? addMonths(date, months) : addDaysIso(date, days)
 }
 
 // Paying the month into the book the recurring is linked to goes through the
