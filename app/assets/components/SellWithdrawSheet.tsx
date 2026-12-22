@@ -118,7 +118,10 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   // received is editable (handles an early-withdrawal penalty / the exact payout).
   const isBook = isBank && !!item?.depositGroupId
 
-  const maxAmount = item?.currentValue ?? 0
+  // Whole đồng: a fund's value is units × NAV and carries a fraction, which the
+  // integer-only money fields would render as extra digits. Rounded here, once,
+  // so the "All" prefill, the cap and the figure on screen are the same number.
+  const maxAmount = Math.round(item?.currentValue ?? 0)
   const numAmount = Number(amount) || 0
   const navPerUnit = item?.navPerUnit
 
