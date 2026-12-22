@@ -77,7 +77,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
         )}
         {renderIcon(isActive)}
         <span style={{ fontSize: 11, fontWeight: isActive ? 600 : 500, lineHeight: 1.1, textAlign: 'center', textWrap: 'balance' }}>
-          {t(key === 'funds' ? 'fundsTab' : key)}
+          {t(key)}
         </span>
       </Link>
     )
@@ -100,7 +100,8 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           The + is absolutely positioned with its centre on the bar's top edge, so
           exactly half of it protrudes above — independent of the tab row height.
           The empty third grid cell reserves its slot. Two tabs on the left get the
-          same total width as three on the right, so the + is mid-screen. */}
+          same total width as three on the right, so the + is mid-screen; the
+          three share theirs by label length, so "Quỹ đầu tư" stays on one line. */}
       <button
         onClick={onAdd}
         aria-label="Add transaction"
@@ -118,7 +119,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
       <div
         data-testid="nav-tab-row"
         className="grid items-start px-1 py-1.5"
-        style={{ gridTemplateColumns: '3fr 3fr 60px 2.4fr 1.6fr 2fr' }}
+        style={{ gridTemplateColumns: '3fr 3fr 40px 2fr 2.35fr 1.65fr' }}
       >
         {TABS.slice(0, 1).map(renderTab)}
         <button
