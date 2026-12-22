@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { NextIntlClientProvider } from 'next-intl'
 import messages from '@/messages/vi.json'
 import SavingsChallengeCard from '../SavingsChallengeCard'
+import ChallengeTodayCard from '../ChallengeTodayCard'
 import { challengeMonthState } from '@/lib/savingsChallenge'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
@@ -34,14 +35,15 @@ function stateFor({
   error = false,
   actions = {} as Partial<SavingsChallengeState>,
   now = NOW,
+  startedAt = undefined as string | undefined,
 } = {}): SavingsChallengeState {
   return {
     challenge: unitVnd === null || !confirmed
       ? null
-      : { challenge_id: 'c-1', year, month, unit_vnd: unitVnd },
+      : { challenge_id: 'c-1', year, month, unit_vnd: unitVnd, created_at: startedAt },
     unitVnd,
     days,
-    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, now }),
+    view: challengeMonthState({ year, month, unitVnd, checkedDays: days, now, startedAt }),
     loading,
     error,
     busy: false,
@@ -93,10 +95,10 @@ describe('before a step is picked', () => {
   })
 
   it('prices each step against THIS month, per month', () => {
-    show(stateFor({ unitVnd: null }))
-    // September has 30 days, so a step is worth 465 of itself over the month.
-    // The figure is a MONTHLY total — on its own it reads just as easily as a
-    // daily amount, and the two differ by two orders of magnitude.
+    show(stateFor({ unitVnd: null, now: new Date('2026-09-01T00:30:00Z') }))
+    // Picked on the 1st, September's 30 days make a step worth 465 of itself over
+    // the month. The figure is a MONTHLY total — on its own it reads just as easily
+    // as a daily amount, and the two differ by two orders of magnitude.
     expect(stepButton(1000)).toHaveAccessibleName('Mức ₫ 1.000 — ₫ 465.000 cả tháng')
     expect(stepButton(10000)).toHaveAccessibleName('Mức ₫ 10.000 — ₫ 4.650.000 cả tháng')
     // ...and the cell itself carries the total, compactly, so the comparison is
@@ -105,6 +107,30 @@ describe('before a step is picked', () => {
     // That the total follows the calendar (31 days is 496 steps, not 465) is a
     // question for challengeTotalVnd, not for this card: the picker only ever
     // renders for the business month, so there is no second month to show it.
+  })
+
+  it('prices a step picked mid-month from today on', () => {
+    show(stateFor({ unitVnd: null }))
+    expect(stepButton(1000)).toHaveAccessibleName('Mức ₫ 1.000 — ₫ 120.000 từ ngày 16')
+    expect(stepButton(1000)).toHaveTextContent('từ ngày 16')
+  })
+
+  it('challenge-step-explained', async () => {
+    // Opened on the 1st: the step alone does not say what a day costs.
+    const { unmount } = show(stateFor({ unitVnd: null, now: new Date('2026-09-01T00:30:00Z') }))
+    expect(screen.getByText(/mỗi ngày sau giảm đúng một mức/)).toBeInTheDocument()
+    expect(stepButton(1000)).toHaveTextContent('Ngày 1–3: 30K, 29K, 28K')
+    expect(stepButton(5000)).toHaveTextContent('Ngày 1–3: 150K, 145K, 140K')
+    // The button's name is its aria-label, so the example has to be described too.
+    expect(stepButton(5000)).toHaveAccessibleDescription('Ngày 1–3: 150K,\u00a0145K,\u00a0140K')
+    unmount()
+
+    // Opened later, the first days are the user's own.
+    const later = show(stateFor({ unitVnd: null }))
+    expect(stepButton(1000)).toHaveTextContent('Ngày 16–18: 15K, 14K, 13K')
+    later.unmount()
+    show(stateFor({ unitVnd: null, now: new Date('2026-09-30T00:30:00Z') }))
+    expect(stepButton(2000)).toHaveTextContent('Ngày 30: 2K')
   })
 
   it('says per-month on the running step’s own line too', () => {
@@ -181,9 +207,19 @@ describe('the running total', () => {
   })
 
   it('measures the shortfall against the days so far, not the whole month', () => {
-    // Due through the 16th is 360,000; two days ticked is 59,000.
+    // Days 1–15 ask for 345,000; two days ticked is 59,000.
     show(stateFor({ unitVnd: 1000, days: [1, 2] }))
-    expect(screen.getByText(/Đang thiếu ₫ 301\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/Đang thiếu ₫ 286\.000/)).toBeInTheDocument()
+  })
+
+  it('challenge-starts-from-join-day', () => {
+    show(stateFor({ unitVnd: 1000, startedAt: NOW.toISOString() }))
+    expect(screen.queryByText(/Đang thiếu/)).not.toBeInTheDocument()
+    expect(screen.getByText('Đang theo kịp nhịp')).toBeInTheDocument()
+    // The goal is the fifteen days left, not a month that was half over.
+    expect(screen.getByText('trên ₫ 120.000 · 0/15 ngày')).toBeInTheDocument()
+    expect(screen.getByText('Mức ₫ 1.000 · từ ngày 16')).toBeInTheDocument()
+    expect(screen.getByText(/trước ngày 16 không bị tính là thiếu/)).toBeInTheDocument()
   })
 
   it('says so when nothing is owed', () => {
@@ -199,6 +235,25 @@ describe('the running total', () => {
   })
 })
 
+describe('what the money is', () => {
+  // The amount sits beside real balances, so the card itself has to say it is not one.
+  it('challenge-is-a-tracker', () => {
+    const { unmount } = show(stateFor({ unitVnd: 1000, days: [1, 2] }))
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
+    unmount()
+    const picker = show(stateFor({ unitVnd: null }))
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
+    picker.unmount()
+    // The Overview card too: that one sits right under the net worth.
+    render(
+      <NextIntlClientProvider locale="vi" messages={messages}>
+        <ChallengeTodayCard state={stateFor({ unitVnd: 1000 })} />
+      </NextIntlClientProvider>,
+    )
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
+  })
+})
+
 describe('the lock', () => {
   it('offers a change of amount while nothing has been ticked', () => {
     show(stateFor({ unitVnd: 1000 }))
@@ -207,10 +262,9 @@ describe('the lock', () => {
     expect(screen.queryByTestId('challenge-lock')).not.toBeInTheDocument()
   })
 
-  it('takes both away and says why once a day is ticked', () => {
+  it('takes the change away and says why once a day is ticked', () => {
     show(stateFor({ unitVnd: 1000, days: [2] }))
     expect(screen.queryByRole('button', { name: 'Đổi mức' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Huỷ thử thách' })).not.toBeInTheDocument()
     expect(screen.getByTestId('challenge-lock')).toHaveTextContent('Đã khoá mức')
   })
 
@@ -234,9 +288,40 @@ describe('the lock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Huỷ thử thách' }))
     expect(state.abandon).not.toHaveBeenCalled()
 
-    const confirm = screen.getByText(/Huỷ thử thách tháng này/).closest('div') as HTMLElement
+    const confirm = screen.getByRole('dialog', { name: 'Huỷ thử thách tháng này?' })
     await userEvent.click(within(confirm).getByRole('button', { name: 'Huỷ thử thách' }))
     expect(state.abandon).toHaveBeenCalled()
+  })
+
+  it('challenge-actions-wrap', () => {
+    // The two buttons drop below the heading instead of squeezing it (#911).
+    show(stateFor({ unitVnd: 1000, now: new Date('2026-09-01T00:30:00Z') }))
+    const actions = screen.getByRole('button', { name: 'Đổi mức' }).parentElement!
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Huỷ thử thách' }))
+    expect(actions.parentElement).toHaveStyle({ flexWrap: 'wrap' })
+    // An amount never leaves its ₫ on the line above.
+    expect(screen.getByText(/^Mức/).textContent).toBe('Mức ₫\u00a01.000 · ₫\u00a0465.000/tháng')
+    expect(screen.getByText(/^trên/).textContent).toBe('trên ₫\u00a0465.000 · 0/30 ngày')
+  })
+
+  it('challenge-can-be-cancelled', async () => {
+    // 30,000 + 29,000 already ticked: still cancellable, and told what goes.
+    const state = stateFor({ unitVnd: 1000, days: [1, 2] })
+    show(state)
+    await userEvent.click(screen.getByRole('button', { name: 'Huỷ thử thách' }))
+    let dialog = screen.getByRole('dialog', { name: 'Huỷ thử thách tháng này?' })
+    expect(dialog).toHaveTextContent('2 ngày đã đánh dấu (₫ 59.000) sẽ bị xoá')
+
+    // Backing out keeps everything.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Giữ nguyên' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(state.abandon).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Huỷ thử thách' }))
+    dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ thử thách' }))
+    expect(state.abandon).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

@@ -7,12 +7,13 @@ import type { DashboardData } from '@/features/dashboard/contracts'
 // (#594). The route now derives the data server-side from the caller's own
 // holdings, accepts nothing but a locale, caps the body, and is rate limited.
 const h = vi.hoisted(() => ({
-  user: { id: 'user-1' } as { id: string } | null,
+  user: { id: 'user-1' } as { id: string; email?: string; user_metadata?: Record<string, unknown> } | null,
   overview: { ok: true, data: {} as DashboardData } as { ok: boolean; data?: DashboardData },
   overviewCalls: [] as unknown[],
   rateLimit: { data: [{ allowed: true, retry_after_seconds: 0 }] as unknown, error: null as unknown },
+  transactions: { rows: [], total: 0 } as unknown,
   rpcCalls: [] as string[],
-  rendered: [] as { data: DashboardData; locale?: string }[],
+  rendered: [] as { data: DashboardData; locale?: string; ownerName?: string; transactions?: unknown }[],
 }))
 
 vi.mock('@/lib/supabase-server', () => ({
@@ -30,6 +31,10 @@ vi.mock('@/lib/dashboardOverview', () => ({
     h.overviewCalls.push(userId)
     return h.overview
   },
+}))
+
+vi.mock('@/lib/reportTransactions', () => ({
+  loadReportTransactions: async () => h.transactions,
 }))
 
 // The real report component pulls in @react-pdf's font registration and reads
@@ -76,6 +81,7 @@ beforeEach(() => {
   h.overviewCalls = []
   h.rateLimit = { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }
   h.rpcCalls = []
+  h.transactions = { rows: [], total: 0 }
   h.rendered = []
 })
 
@@ -96,6 +102,16 @@ describe('POST /api/v1/report', () => {
     expect(res.headers.get('Content-Type')).toBe('application/pdf')
     expect(h.overviewCalls).toEqual(['user-1'])
     expect(h.rendered[0].data).toEqual(SERVER_DATA)
+  })
+
+  it('names the account holder from the session, falling back to the email', async () => {
+    h.user = { id: 'user-1', email: 'a@example.com', user_metadata: { display_name: 'Tên hiển thị', full_name: 'Họ tên' } }
+    await POST(post({ locale: 'vi' }))
+    h.user = { id: 'user-1', email: 'a@example.com', user_metadata: { full_name: 'Họ tên' } }
+    await POST(post({ locale: 'vi' }))
+    h.user = { id: 'user-1', email: 'a@example.com', user_metadata: {} }
+    await POST(post({ locale: 'vi' }))
+    expect(h.rendered.map((r) => r.ownerName)).toEqual(['Tên hiển thị', 'Họ tên', 'a@example.com'])
   })
 
   // The core of #594: figures posted by the client are ignored entirely. Kept
@@ -199,6 +215,16 @@ describe('POST /api/v1/report', () => {
     await POST(post({ locale: 'vi' }))
 
     expect(h.rpcCalls).toEqual(['check_report_render_rate_limit'])
+  })
+
+  it('prints the transactions it read, and refuses rather than leave them out', async () => {
+    h.transactions = { rows: [{ id: 't1' }], total: 1 }
+    await POST(post({ locale: 'vi' }))
+    expect(h.rendered[0].transactions).toEqual({ rows: [{ id: 't1' }], total: 1 })
+
+    h.transactions = null
+    expect((await POST(post({ locale: 'vi' }))).status).toBe(500)
+    expect(h.rendered).toHaveLength(1)
   })
 
   it('returns 500 when the report data cannot be computed', async () => {

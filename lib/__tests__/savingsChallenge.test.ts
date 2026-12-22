@@ -157,14 +157,58 @@ describe('where a month stands', () => {
   })
 
   it('measures the backlog against the days that have actually passed', () => {
-    // Days 1..16 are due by the 16th: 30 + 29 + ... + 15 = 360 steps.
+    // Days 1..15 are over by the 16th: 30 + 29 + ... + 16 = 345 steps. The 16th
+    // itself is still under way, so it is not late (#848).
     const s = state({ checkedDays: [1, 2] })
-    expect(s.dueVnd).toBe(360_000)
-    expect(s.behindVnd).toBe(360_000 - 59_000)
+    expect(s.dueVnd).toBe(345_000)
+    expect(s.behindVnd).toBe(345_000 - 59_000)
 
     // Ticking every past day clears it; nothing pushes it negative.
-    const caughtUp = state({ checkedDays: Array.from({ length: 16 }, (_, i) => i + 1) })
+    const caughtUp = state({ checkedDays: Array.from({ length: 15 }, (_, i) => i + 1) })
     expect(caughtUp.behindVnd).toBe(0)
+
+    // Today's money does not pay for a day that was missed.
+    expect(state({ checkedDays: [...Array.from({ length: 14 }, (_, i) => i + 1), 16] }).behindVnd).toBe(16_000)
+  })
+
+  describe('from the day the user joined (#848)', () => {
+    // Started on the 16th at 07:30 in Vietnam.
+    const joined = (over = {}) => state({ startedAt: '2026-09-16T00:30:00Z', ...over })
+
+    it('asks only for the days from the start on', () => {
+      const s = joined()
+      expect(s.startDay).toBe(16)
+      expect(s.totalDays).toBe(15)
+      expect(s.targetVnd).toBe(challengeTotalVnd(2026, 9, 1000, 16))
+      expect(s.targetVnd).toBe(120_000)  // 15 + 14 + ... + 1
+      expect(s.behindVnd).toBe(0)
+    })
+
+    it('counts a day missed after the start, and only that', () => {
+      expect(joined({ now: new Date('2026-09-18T00:30:00Z'), checkedDays: [16] }).behindVnd).toBe(14_000)
+    })
+
+    it('adds an earlier day the user ticks anyway to both sides', () => {
+      const s = joined({ checkedDays: [1] })
+      expect(s.canTick(1)).toBe(true)
+      expect(s.savedVnd).toBe(30_000)
+      expect(s.targetVnd).toBe(150_000)
+      expect(s.totalDays).toBe(16)
+      expect(s.behindVnd).toBe(0)
+      expect(joined({ checkedDays: Array.from({ length: 30 }, (_, i) => i + 1) }).pct).toBe(100)
+    })
+
+    it('reads the start day in Vietnam, and treats another month as the whole month', () => {
+      expect(state({ startedAt: '2026-09-15T17:30:00Z' }).startDay).toBe(16)
+      expect(state({ startedAt: '2026-08-20T00:30:00Z' }).startDay).toBe(1)
+      expect(state({ startedAt: null }).startDay).toBe(1)
+    })
+
+    it('keeps the start day once the month is over', () => {
+      const s = joined({ now: new Date('2026-10-03T00:30:00Z') })
+      expect(s.dueVnd).toBe(120_000)
+      expect(s.behindVnd).toBe(120_000)
+    })
   })
 
   it('lets a past day be ticked, and refuses a future one', () => {

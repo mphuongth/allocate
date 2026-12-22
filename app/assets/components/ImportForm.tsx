@@ -10,7 +10,7 @@ import { guessMapping, IMPORT_FIELDS, parseExcelPaste, type ColumnMapping, type 
 import { downloadTemplate, templateText } from '@/lib/importTemplate'
 import { findDuplicates } from '@/lib/importDuplicates'
 import LoadError from './LoadError'
-import type { LedgerTransaction } from './transactionUtils'
+import type { LedgerTransaction } from '@/features/dashboard/transactionUtils'
 
 interface Props {
   funds: { id: string; name: string; code: string }[]

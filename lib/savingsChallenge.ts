@@ -130,29 +130,41 @@ export function challengeSchedule(
   }))
 }
 
-export function challengeTotalVnd(year: number, month: number, unitVnd: number): number {
-  const days = daysInBusinessMonth(year, month)
+export function challengeTotalVnd(year: number, month: number, unitVnd: number, fromDay = 1): number {
+  // The days left are the lightest ones, so they sum like a shorter month.
+  const days = daysInBusinessMonth(year, month) - fromDay + 1
   // 1 + 2 + ... + days, scaled. Summing the schedule would give the same number;
   // the closed form is here so the picker can show the month's target beneath
   // all ten steps at once, without building ten schedules of 31 rows to do it.
   return ((days * (days + 1)) / 2) * unitVnd
 }
 
+// The day the user joined, or 1 when that is unknown or falls in another month.
+function challengeStartDay(year: number, month: number, startedAt?: string | null): number {
+  if (!startedAt) return 1
+  const started = new Date(startedAt)
+  if (Number.isNaN(started.getTime())) return 1
+  const { year: y, month: m } = businessYearMonth(started)
+  return y === year && m === month ? businessDayOfMonth(started) : 1
+}
+
 export type ChallengeMonthState = {
   /** The schedule for the chosen step, or empty when none has been picked. */
   schedule: ChallengeDay[]
-  /** Days in the month — the denominator, whether or not a step is chosen. */
+  /** The day the user joined. Earlier days are optional: neither missed nor owed (#848). */
+  startDay: number
+  /** Days the challenge counts: from startDay on, plus any earlier day ticked. */
   totalDays: number
-  /** What the whole month asks for. 0 with no step. */
+  /** What those same days ask for. 0 with no step. */
   targetVnd: number
   /** What has actually been ticked. */
   savedVnd: number
   checkedCount: number
   /** savedVnd as a percentage of targetVnd, 0–100. */
   pct: number
-  /** What the days that have already passed asked for — the fair yardstick. */
+  /** What the days since startDay that are over asked for. Today is not over. */
   dueVnd: number
-  /** dueVnd - savedVnd, floored at 0. */
+  /** The part of dueVnd that was not ticked. */
   behindVnd: number
   /** Is this the business month? Only then can the step be picked or changed. */
   isCurrentMonth: boolean
@@ -178,16 +190,19 @@ export type ChallengeMonthState = {
  * actually misleads.
  */
 export function challengeMonthState({
-  year, month, unitVnd, checkedDays, now = new Date(),
+  year, month, unitVnd, checkedDays, startedAt, now = new Date(),
 }: {
   year: number
   month: number
   /** null when the user hasn't picked a step for this month. */
   unitVnd: number | null
   checkedDays: number[]
+  /** When the challenge was created (an instant). Unknown counts the whole month. */
+  startedAt?: string | null
   now?: Date
 }): ChallengeMonthState {
-  const totalDays = daysInBusinessMonth(year, month)
+  const monthDays = daysInBusinessMonth(year, month)
+  const startDay = challengeStartDay(year, month, startedAt)
   const business = businessYearMonth(now)
   const isCurrentMonth = business.year === year && business.month === month
   const isPast = year < business.year || (year === business.year && month < business.month)
@@ -195,35 +210,38 @@ export function challengeMonthState({
   const inGrace = isInGrace(year, month, now)
 
   const inMonth = new Set(
-    checkedDays.filter(d => Number.isInteger(d) && d >= 1 && d <= totalDays),
+    checkedDays.filter(d => Number.isInteger(d) && d >= 1 && d <= monthDays),
   )
   const locked = inMonth.size > 0
 
   const schedule = unitVnd === null ? [] : challengeSchedule(year, month, unitVnd)
-  const targetVnd = unitVnd === null ? 0 : challengeTotalVnd(year, month, unitVnd)
+  const sum = (rows: ChallengeDay[]) => rows.reduce((acc, r) => acc + r.amountVnd, 0)
+  const counted = schedule.filter(r => r.day >= startDay || inMonth.has(r.day))
+  const totalDays = unitVnd === null ? monthDays - startDay + 1 : counted.length
+  const targetVnd = sum(counted)
   const savedVnd = unitVnd === null
     ? 0
     : [...inMonth].reduce((acc, d) => acc + challengeDayAmount(year, month, unitVnd, d), 0)
 
   // What "should" have been set aside by now. A past month is wholly due; a
-  // future month asks for nothing yet; the current month is due through today.
+  // future month asks for nothing yet; the current month is due through
+  // yesterday, since today can still be set aside until midnight.
   // Measuring the backlog against the month's TOTAL would tell a user on the 2nd
   // that they are hopelessly behind, which is both untrue and the fastest way to
   // make them stop.
-  const dueThroughDay = isPast ? totalDays : isCurrentMonth ? (today ?? 0) : 0
-  const dueVnd = unitVnd === null
-    ? 0
-    : schedule.filter(r => r.day <= dueThroughDay).reduce((acc, r) => acc + r.amountVnd, 0)
+  const dueThroughDay = isPast ? monthDays : (today ?? 1) - 1
+  const due = schedule.filter(r => r.day >= startDay && r.day <= dueThroughDay)
 
   return {
     schedule,
+    startDay,
     totalDays,
     targetVnd,
     savedVnd,
     checkedCount: inMonth.size,
     pct: targetVnd === 0 ? 0 : (savedVnd / targetVnd) * 100,
-    dueVnd,
-    behindVnd: Math.max(0, dueVnd - savedVnd),
+    dueVnd: sum(due),
+    behindVnd: sum(due.filter(r => !inMonth.has(r.day))),
     isCurrentMonth,
     inGrace,
     today,
@@ -241,7 +259,7 @@ export function challengeMonthState({
       && day >= 1
       && (
         (isCurrentMonth && today !== null && day <= today)
-        || (inGrace && day <= totalDays)
+        || (inGrace && day <= monthDays)
       ),
   }
 }
