@@ -11,8 +11,9 @@ const h = vi.hoisted(() => ({
   overview: { ok: true, data: {} as DashboardData } as { ok: boolean; data?: DashboardData },
   overviewCalls: [] as unknown[],
   rateLimit: { data: [{ allowed: true, retry_after_seconds: 0 }] as unknown, error: null as unknown },
+  transactions: { rows: [], total: 0 } as unknown,
   rpcCalls: [] as string[],
-  rendered: [] as { data: DashboardData; locale?: string; ownerName?: string }[],
+  rendered: [] as { data: DashboardData; locale?: string; ownerName?: string; transactions?: unknown }[],
 }))
 
 vi.mock('@/lib/supabase-server', () => ({
@@ -30,6 +31,10 @@ vi.mock('@/lib/dashboardOverview', () => ({
     h.overviewCalls.push(userId)
     return h.overview
   },
+}))
+
+vi.mock('@/lib/reportTransactions', () => ({
+  loadReportTransactions: async () => h.transactions,
 }))
 
 // The real report component pulls in @react-pdf's font registration and reads
@@ -76,6 +81,7 @@ beforeEach(() => {
   h.overviewCalls = []
   h.rateLimit = { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }
   h.rpcCalls = []
+  h.transactions = { rows: [], total: 0 }
   h.rendered = []
 })
 
@@ -209,6 +215,16 @@ describe('POST /api/v1/report', () => {
     await POST(post({ locale: 'vi' }))
 
     expect(h.rpcCalls).toEqual(['check_report_render_rate_limit'])
+  })
+
+  it('prints the transactions it read, and refuses rather than leave them out', async () => {
+    h.transactions = { rows: [{ id: 't1' }], total: 1 }
+    await POST(post({ locale: 'vi' }))
+    expect(h.rendered[0].transactions).toEqual({ rows: [{ id: 't1' }], total: 1 })
+
+    h.transactions = null
+    expect((await POST(post({ locale: 'vi' }))).status).toBe(500)
+    expect(h.rendered).toHaveLength(1)
   })
 
   it('returns 500 when the report data cannot be computed', async () => {

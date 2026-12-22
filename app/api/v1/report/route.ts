@@ -7,6 +7,7 @@ import type { ReactElement } from 'react'
 import { PortfolioReport } from '@/components/report/PortfolioReport'
 import { readJsonBody } from '@/lib/apiBody'
 import { buildDashboardOverview } from '@/lib/dashboardOverview'
+import { loadReportTransactions } from '@/lib/reportTransactions'
 import { DEFAULT_LOCALE, isAppLocale } from '@/lib/locale'
 import { todayIso } from '@/lib/dates'
 
@@ -73,8 +74,11 @@ export async function POST(req: NextRequest) {
     // Derived here from the caller's own holdings — never taken from the request.
     // A forged body can no longer put figures into a PDF, and the render's size
     // is bounded by the user's real portfolio rather than by what they can POST.
-    const overview = await buildDashboardOverview(supabase, user.id)
-    if (!overview.ok) {
+    const [overview, transactions] = await Promise.all([
+      buildDashboardOverview(supabase, user.id),
+      loadReportTransactions(supabase, user.id),
+    ])
+    if (!overview.ok || !transactions) {
       return NextResponse.json({ error: 'Failed to load report data' }, { status: 500 })
     }
 
@@ -85,6 +89,7 @@ export async function POST(req: NextRequest) {
       data: overview.data,
       locale,
       ownerName,
+      transactions,
     }) as ReactElement<DocumentProps>
 
     const buffer = await renderToBuffer(element)

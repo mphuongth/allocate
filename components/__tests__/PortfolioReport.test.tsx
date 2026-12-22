@@ -3,6 +3,7 @@ import { render, screen, cleanup } from '@testing-library/react'
 import React from 'react'
 import type { DashboardData, DebtData, GoalData, LoanGivenData } from '@/features/dashboard/contracts'
 import viMessages from '@/messages/vi.json'
+import type { ReportTransactions } from '@/lib/reportTransactions'
 import { PortfolioReport } from '@/components/report/PortfolioReport'
 
 vi.mock('@react-pdf/renderer', () => ({
@@ -522,6 +523,43 @@ describe('PortfolioReport — debts and loans', () => {
 
     render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi' }))
     expect(screen.queryByText('Kỳ hạn')).not.toBeInTheDocument()
+  })
+})
+
+describe('PortfolioReport — transactions', () => {
+  afterEach(cleanup)
+  const rows: ReportTransactions['rows'] = [
+    { id: '1', date: '2026-12-20', kind: 'investment', assetType: 'fund', name: 'VESAF', amount: 5_000_000 },
+    { id: '2', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', name: 'Sổ ACB', amount: 2_000_000 },
+    { id: '3', date: '2026-11-30', kind: 'held', assetType: 'bank', name: null, amount: 3_000_000 },
+    { id: '4', date: '2026-11-01', kind: 'withdrawal', assetType: null, name: null, amount: 1_000_000 },
+  ]
+  const texts = () => [...document.body.querySelectorAll('span')].map((s) => s.textContent)
+
+  it('pdf-transaction-history', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi', transactions: { rows, total: 4 } }))
+    const at = texts().indexOf('Lịch sử giao dịch') + 1
+    expect(texts().slice(at, at + 20)).toEqual([
+      'Ngày', 'Loại', 'Tên khoản', 'Số tiền',
+      '20/12/2026', 'Đầu tư · Quỹ', 'VESAF', '+₫ 5.000.000',
+      '01/12/2026', 'Rút tiền · Ngân hàng', 'Sổ ACB', '−₫ 2.000.000',
+      '30/11/2026', 'Chờ gộp · Ngân hàng', 'Ngân hàng', '₫ 3.000.000',
+      '01/11/2026', 'Rút tiền', '—', '−₫ 1.000.000',
+    ])
+    expect(screen.queryByText(/gần nhất/)).not.toBeInTheDocument()
+  })
+
+  it('says so when only the newest transactions are printed', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi', transactions: { rows, total: 1234 } }))
+    expect(screen.getByText('Chỉ in 4 giao dịch gần nhất trong tổng số 1.234. Xem đầy đủ trong app.')).toBeInTheDocument()
+    cleanup()
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'en', transactions: { rows, total: 1234 } }))
+    expect(screen.getByText('Only the latest 4 of 1,234 transactions are printed. See them all in the app.')).toBeInTheDocument()
+  })
+
+  it('leaves the section out when there are none', () => {
+    render(React.createElement(PortfolioReport, { data: mockData, locale: 'vi', transactions: { rows: [], total: 0 } }))
+    expect(screen.queryByText('Lịch sử giao dịch')).not.toBeInTheDocument()
   })
 })
 
