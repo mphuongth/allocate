@@ -628,7 +628,7 @@ describe('PlanningClient — what "% saved" counts (#844)', () => {
       render(<PlanningClient />)
       expect(await screen.findAllByText('30%')).toHaveLength(2)
       // Desktop and phone: the parts of the figure, so the insurance is no surprise.
-      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm = \(mục tiêu 5(\.0)?M ₫ \+ bảo hiểm 1(\.0)?M ₫\) ÷ thu nhập$/)).toHaveLength(2)
+      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm = \(mục tiêu 5 triệu ₫ \+ bảo hiểm 1 triệu ₫\) ÷ thu nhập$/)).toHaveLength(2)
     } finally {
       i18n.locale = 'en'
       vi.unstubAllGlobals()

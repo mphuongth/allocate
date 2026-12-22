@@ -129,7 +129,7 @@ describe('goalHoldingsSummary', () => {
   })
 
   it('reports no recurring line when the holdings already make up the value', () => {
-    // Float noise from NAV × units must not print a "₫ 0" line.
+    // Float noise from NAV × units must not print a "0 ₫" line.
     const s = goalHoldingsSummary(goal({ currentValue: 1_200_000.0000001, funds: [fund()] }), true)
 
     expect(s.recurringValue).toBe(0)

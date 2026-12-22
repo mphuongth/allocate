@@ -51,7 +51,7 @@ describe('DebtsSection — list', () => {
   it('shows each debt with what is still owed, its installment count and status', () => {
     renderSection([phone, car])
     const row = screen.getByRole('button', { name: /iPhone 16/ })
-    expect(within(row).getByText('₫ 22.000.000')).toBeInTheDocument()
+    expect(within(row).getByText('22.000.000 ₫')).toBeInTheDocument()
     expect(within(row).getByText('Kỳ 1/12')).toBeInTheDocument()
     expect(within(row).getByText('Quá hạn')).toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /Vay mua xe/ })).getByText('Đã trả xong')).toBeInTheDocument()
@@ -59,7 +59,7 @@ describe('DebtsSection — list', () => {
 
   it('totals what is still owed in the header', () => {
     renderSection([phone, car])
-    expect(screen.getByTestId('debts-total')).toHaveTextContent('₫ 22.000.000')
+    expect(screen.getByTestId('debts-total')).toHaveTextContent('22.000.000 ₫')
   })
 })
 
@@ -69,7 +69,7 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     const dialog = screen.getByRole('dialog', { name: 'iPhone 16' })
     expect(within(dialog).getByText('05/11/2026')).toBeInTheDocument()
-    expect(within(dialog).getByText('Gốc ₫ 2.000.000 · Lãi ₫ 0')).toBeInTheDocument()
+    expect(within(dialog).getByText('Gốc 2.000.000 ₫ · Lãi 0 ₫')).toBeInTheDocument()
   })
 
   it('records a payment of the agreed amount, dated today, and refreshes', async () => {
@@ -102,7 +102,7 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền vượt số còn nợ ₫ 8.000.000.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền vượt số còn nợ 8.000.000 ₫.')
   })
 
   it('deletes a recorded payment', async () => {
@@ -128,7 +128,7 @@ describe('DebtsSection — detail and payments', () => {
     renderSection([{ ...car, debtId: 'd-3', debtName: 'Vay tiêu dùng', status: 'overdue', outstanding: 120_700_000, unpaidInterest: 700_000 }, phone])
     await userEvent.click(screen.getByRole('button', { name: /Vay tiêu dùng/ }))
     expect(within(screen.getByRole('dialog')).getByText('Lãi chưa trả')).toBeInTheDocument()
-    expect(within(screen.getByRole('dialog')).getByText('₫ 700.000')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByText('700.000 ₫')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     expect(within(screen.getByRole('dialog')).queryByText('Lãi chưa trả')).not.toBeInTheDocument()
@@ -183,7 +183,7 @@ describe('DebtsSection — adding a debt', () => {
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Sửa' }))
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Sửa khoản nợ' })).getByRole('button', { name: 'Lưu' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Các lần đã trả vượt điều khoản mới ₫ 1.000.000.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Các lần đã trả vượt điều khoản mới 1.000.000 ₫.')
   })
 
   it('edits a debt with its current terms filled in', async () => {

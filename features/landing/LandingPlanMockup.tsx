@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { fmt, fmtCompact } from '@/lib/formatters'
 
 // Scaled-down still of the real Monthly plan screen for the landing spotlight. Same rule as
@@ -23,6 +23,7 @@ const ROWS = [
 ] as const
 
 export function LandingPlanMockup() {
+  const locale = useLocale()
   const t = useTranslations('landing')
   const tPlan = useTranslations('planning')
 
@@ -39,12 +40,12 @@ export function LandingPlanMockup() {
         <div style={{ background: NAVY_TINT, borderRadius: 10, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: NAVY }}>{tPlan('rowTotal')}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(ALLOCATED)}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(ALLOCATED, locale)}</div>
             <div style={{ fontSize: 11, color: 'rgba(15,42,74,0.6)', marginTop: 2 }}>{tPlan('salaryRow', { amount: fmt(SALARY) })}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: NAVY }}>{tPlan('rowRemaining')}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(REMAINING)}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(REMAINING, locale)}</div>
           </div>
         </div>
 
@@ -56,7 +57,7 @@ export function LandingPlanMockup() {
               <div style={{ fontSize: 12, fontWeight: 600, color: INK }}>{t(row.key)}</div>
               <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{row.sub}</div>
             </div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>{fmtCompact(row.amount)}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>{fmtCompact(row.amount, locale)}</div>
           </div>
         ))}
       </div>

@@ -178,7 +178,7 @@ test('a locked book hands over to a successor, which absorbs it at maturity', as
   const options = panel.getByRole('button', { name: 'Options', exact: true })
   await expect(options).toHaveCount(2)
   const rowA = panel.locator('div')
-    .filter({ hasText: /5\d[.,]\dM/ })
+    .filter({ hasText: /5\d(,\d)?\striệu/ })
     .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
     .last()
   await rowA.getByRole('button', { name: 'Options', exact: true }).click()

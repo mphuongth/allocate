@@ -23,16 +23,12 @@
 // an error toast.
 
 import { useId, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Check, Lock } from 'lucide-react'
-import { fmt, fmtCompact } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtCompactNumber } from '@/lib/formatters'
 import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeSchedule, challengeTotalVnd } from '@/lib/savingsChallenge'
 import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
-
-// The ₫ and its number stay on one line.
-const money = (n: number) => fmt(n).replace(' ', '\u00a0')
-const moneyShort = (n: number) => fmtCompact(n).replace(' ', '\u00a0')
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--c-card)',
@@ -49,6 +45,7 @@ export default function SavingsChallengeCard({
   state: SavingsChallengeState
 }) {
   const t = useTranslations('challenge')
+  const locale = useLocale()
   const { challenge, unitVnd, view, loading, error, busy } = state
   const [picking, setPicking] = useState(false)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
@@ -104,8 +101,8 @@ export default function SavingsChallengeCard({
         <Header
           title={t('title')}
           subtitle={view.startDay > 1
-            ? t('stepOfFrom', { step: money(unitVnd), day: view.startDay })
-            : t('stepOf', { step: money(unitVnd), total: money(view.targetVnd) })}
+            ? t('stepOfFrom', { step: fmt(unitVnd), day: view.startDay })
+            : t('stepOf', { step: fmt(unitVnd), total: fmt(view.targetVnd) })}
         />
         {confirmed && view.isCurrentMonth && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -156,7 +153,7 @@ export default function SavingsChallengeCard({
           testIdPrefix="challenge"
           title={t('confirmCancelTitle')}
           description={view.checkedCount > 0
-            ? t('confirmCancelTicked', { count: view.checkedCount, amount: money(view.savedVnd) })
+            ? t('confirmCancelTicked', { count: view.checkedCount, amount: fmt(view.savedVnd) })
             : t('confirmCancel')}
           cancelLabel={t('keep')}
           confirmLabel={t('cancelChallenge')}
@@ -194,7 +191,7 @@ export default function SavingsChallengeCard({
           display: 'grid',
           // Cells size themselves, so one rule serves the narrow phone column
           // and the wide desktop panel without a viewport branch.
-          gridTemplateColumns: 'repeat(auto-fill, minmax(62px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(66px, 1fr))',
           gap: 6,
         }}
       >
@@ -226,8 +223,8 @@ export default function SavingsChallengeCard({
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
               }}
             >
-              <span style={{ fontSize: 10.5, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
-              <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{moneyShort(amountVnd)}</span>
+              <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{fmtCompactNumber(amountVnd, locale)}</span>
               {ticked && (
                 <Check
                   size={11}
@@ -267,9 +264,9 @@ function Progress({
   return (
     <div style={{ marginTop: 14 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ fontSize: 17, fontWeight: 700 }}>{money(view.savedVnd)}</strong>
+        <strong style={{ fontSize: 17, fontWeight: 700 }}>{fmt(view.savedVnd)}</strong>
         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>
-          {t('ofTarget', { target: money(view.targetVnd), done: view.checkedCount, days: view.totalDays })}
+          {t('ofTarget', { target: fmt(view.targetVnd), done: view.checkedCount, days: view.totalDays })}
         </span>
       </div>
       <div
@@ -290,7 +287,7 @@ function Progress({
           challengeMonthState. Telling someone on the 2nd that they are 400k
           behind is both untrue and the fastest way to make them stop. */}
       <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn, #b7791f)' : 'var(--c-muted)' }}>
-        {view.behindVnd > 0 ? t('behind', { amount: money(view.behindVnd) }) : t('onTrack')}
+        {view.behindVnd > 0 ? t('behind', { amount: fmt(view.behindVnd) }) : t('onTrack')}
       </p>
     </div>
   )
@@ -308,6 +305,7 @@ function StepChoices({
   t: ReturnType<typeof useTranslations<'challenge'>>
   onPick: (unitVnd: number) => void
 }) {
+  const locale = useLocale()
   const id = useId()
   return (
     <>
@@ -337,7 +335,7 @@ function StepChoices({
           const lastDay = firstDays[firstDays.length - 1].day
           const firstDaysText = t('stepFirstDays', {
             days: lastDay > fromDay ? `${fromDay}–${lastDay}` : fromDay,
-            amounts: firstDays.map(d => fmtCompact(d.amountVnd).replace(' ₫', '')).join(',\u00a0'),
+            amounts: firstDays.map(d => fmtCompactNumber(d.amountVnd, locale)).join(', '),
           })
           return (
             <button
@@ -355,9 +353,9 @@ function StepChoices({
                 color: 'var(--c-ink)', fontFamily: 'inherit',
               }}
             >
-              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{money(unitVnd)}</span>
+              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fmt(unitVnd)}</span>
               <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
-                {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: moneyShort(total), day: fromDay })}
+                {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total, locale), day: fromDay })}
               </span>
               <span id={`${id}-${unitVnd}`} style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
                 {firstDaysText}

@@ -55,7 +55,7 @@ describe('LoansGivenSection — list', () => {
   it('shows each loan with what is still to receive and how late it is', () => {
     renderSection([nam, an])
     const row = screen.getByRole('button', { name: /Nam/ })
-    expect(within(row).getByText('₫ 55.000.000')).toBeInTheDocument()
+    expect(within(row).getByText('55.000.000 ₫')).toBeInTheDocument()
     expect(within(row).getByText('Quá hạn 10 ngày')).toBeInTheDocument()
     expect(within(row).getByText('Quá hạn')).toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /An/ })).getByText('Đã thu đủ')).toBeInTheDocument()
@@ -68,7 +68,7 @@ describe('LoansGivenSection — list', () => {
 
   it('totals the principal still out in the header — the figure net worth counts', () => {
     renderSection([nam, an])
-    expect(screen.getByTestId('loans-given-total')).toHaveTextContent('₫ 50.000.000')
+    expect(screen.getByTestId('loans-given-total')).toHaveTextContent('50.000.000 ₫')
   })
 })
 
@@ -78,8 +78,8 @@ describe('LoansGivenSection — detail and money received', () => {
     await userEvent.click(screen.getByRole('button', { name: /Nam/ }))
     const dialog = screen.getByRole('dialog', { name: 'Nam' })
     expect(within(dialog).getByText('01/06/2026')).toBeInTheDocument()
-    expect(within(dialog).getByText('Gốc ₫ 50.000.000 · Lãi ₫ 5.000.000')).toBeInTheDocument()
-    expect(within(dialog).getByText('Gốc ₫ 100.000.000 · 10%/năm · 12 tháng · Tổng ₫ 110.000.000')).toBeInTheDocument()
+    expect(within(dialog).getByText('Gốc 50.000.000 ₫ · Lãi 5.000.000 ₫')).toBeInTheDocument()
+    expect(within(dialog).getByText('Gốc 100.000.000 ₫ · 10%/năm · 12 tháng · Tổng 110.000.000 ₫')).toBeInTheDocument()
     expect(within(dialog).getByText('Mua xe')).toBeInTheDocument()
   })
 
@@ -103,7 +103,7 @@ describe('LoansGivenSection — detail and money received', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận tiền nhận' }))
     await userEvent.type(screen.getByLabelText('Số tiền nhận (₫)'), '60000000')
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền vượt số còn phải thu ₫ 5.000.000.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền vượt số còn phải thu 5.000.000 ₫.')
   })
 
   it('explains money dated before the loan in the user\'s words', async () => {
@@ -151,8 +151,8 @@ describe('LoansGivenSection — extending a late loan', () => {
     await userEvent.clear(months)
     await userEvent.type(months, '3')
     // 50m still out × 10 % × 3/12 = 1.25m on top of 110m.
-    expect(screen.getByText('Lãi thêm trên gốc còn lại ₫ 50.000.000')).toBeInTheDocument()
-    expect(screen.getByText('+₫ 1.250.000')).toBeInTheDocument()
+    expect(screen.getByText('Lãi thêm trên gốc còn lại 50.000.000 ₫')).toBeInTheDocument()
+    expect(screen.getByText('+1.250.000 ₫')).toBeInTheDocument()
     expect(screen.getByLabelText('Tổng phải trả mới (₫)')).toHaveValue('111.250.000')
     expect(screen.getByText('Hạn mới 03/03/2027')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
@@ -244,7 +244,7 @@ describe('LoansGivenSection — adding a loan', () => {
     expect(within(dialog).getByLabelText('Người vay')).toHaveValue('Nam')
     expect(within(dialog).getByLabelText('Tổng phải trả (₫)')).toHaveValue('110.000.000')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền đã nhận vượt tổng phải trả mới ₫ 1.000.000.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền đã nhận vượt tổng phải trả mới 1.000.000 ₫.')
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/loans-given/l-1')
     expect(lastBody()).toMatchObject({ borrower_name: 'Nam', note: 'Mua xe', lent_date: '2025-12-03' })
   })

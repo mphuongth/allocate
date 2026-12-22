@@ -15,13 +15,14 @@ vi.mock('next-intl', () => ({
 }))
 
 vi.mock('@/lib/formatters', () => ({
-  fmt: (n: number) => `₫ ${n}`,
+  fmt: (n: number) => `${n} ₫`,
+  fmtCompactNumber: (n: number) => `${n}`,
   fmtCompact: (n: number) => {
     const abs = Math.abs(n)
     const sign = n < 0 ? '-' : ''
     if (abs >= 1_000_000_000) return sign + (abs / 1_000_000_000).toFixed(1) + 'B ₫'
     if (abs >= 1_000_000) return sign + (abs / 1_000_000).toFixed(1) + 'M ₫'
-    return `₫ ${n}`
+    return `${n} ₫`
   },
 }))
 
@@ -161,11 +162,11 @@ describe('MobilePlanningView — with plan', () => {
 
   it('shows the exact salary in the salary card, not an abbreviated amount', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
-    // The salary card renders the income in full (fmt → "₫ 45000000"), not the
+    // The salary card renders the income in full (fmt → "45000000 ₫"), not the
     // shortened "45.0M ₫". Scope to the salary card since compact amounts still
     // legitimately appear in the dense allocation card / summary strip.
     const valueEl = screen.getByText(/Monthly income/i).nextElementSibling
-    expect(valueEl).toHaveTextContent('₫ 45000000')
+    expect(valueEl).toHaveTextContent('45000000 ₫')
     expect(valueEl).not.toHaveTextContent('45.0M')
   })
 
@@ -451,7 +452,7 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     )
     // Planned = 5M fund DCA + 2M recurring saving = 7M (full-format),
     // shown in the section header and the goal row.
-    expect(screen.getAllByText('₫ 7000000').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('7000000 ₫').length).toBeGreaterThan(0)
     // Expand the Retirement goal — recurring saving name becomes visible
     await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByText('VCB Savings')).toBeInTheDocument()
@@ -625,7 +626,7 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     ]
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} savings={savings} />)
     // Goal header reflects the logged contribution (2M in).
-    expect(screen.getByText(/₫ 2000000 in/)).toBeInTheDocument()
+    expect(screen.getByText(/2000000 ₫ in/)).toBeInTheDocument()
     // Expand the goal — the line is recorded, so no Record deposit button.
     await userEvent.click(screen.getByText('Retirement'))
     expect(screen.queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()

@@ -59,7 +59,7 @@ function blockerCopy(code: string, isVI: boolean): string {
   }
   if (code === 'dca_plan') {
     return isVI
-      ? 'Quỹ đang DCA vào mục tiêu này. Bỏ liên kết mục tiêu ở trang Quỹ.'
+      ? 'Quỹ đang DCA vào mục tiêu này. Bỏ liên kết mục tiêu ở trang Quỹ đầu tư.'
       : 'A fund is dollar-cost-averaging into this goal. Unlink the goal on the Funds page.'
   }
   if (code === 'held_settlement') {
@@ -450,7 +450,7 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
         </div>
       </div>
       <label style={{ display: 'grid', gap: 4 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <span style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           {byUnit ? labels.unitPrice : labels.received}
         </span>
         <div style={{
@@ -458,7 +458,6 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
           border: `1.5px solid ${realized == null ? 'var(--c-neg)' : 'var(--c-line)'}`,
           borderRadius: 10, background: 'var(--c-card)',
         }}>
-          <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>₫</span>
           <input
             data-testid={`finish-input-${holding.key}`}
             type="text"
@@ -468,6 +467,7 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
             placeholder="0"
             style={{ flex: 1, border: 'none', outline: 'none', fontSize: 15, fontWeight: 600, background: 'transparent', color: 'var(--c-ink)' }}
           />
+          <span style={{ fontSize: 13, color: 'var(--c-muted)' }}>₫</span>
         </div>
       </label>
       {byUnit && realized != null && (

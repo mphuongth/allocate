@@ -22,8 +22,8 @@ const baseProps = {
 describe('NetWorthCard', () => {
   it('renders net worth formatted', () => {
     render(<NetWorthCard {...baseProps} />)
-    // Hero uses fmt(netWorth) → full precision e.g. ₫ 500.000.000
-    const matches = screen.getAllByText('₫ 500.000.000')
+    // Hero uses fmt(netWorth) → full precision e.g. 500.000.000 ₫
+    const matches = screen.getAllByText('500.000.000 ₫')
     expect(matches.length).toBeGreaterThan(0)
     expect(matches[0]).toBeInTheDocument()
   })

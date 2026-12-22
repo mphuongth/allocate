@@ -1,9 +1,15 @@
 import { isZeroPct } from './gainTone'
 
-export const fmt = (n: number) => '₫ ' + Math.round(n).toLocaleString('vi-VN')
+// A number, its unit and ₫ never split across two lines, so they are joined with
+// a non-breaking space. ₫ comes after the number everywhere (#909).
+const NBSP = '\u00a0'
+const DONG = `${NBSP}₫`
+
+// "+ 0" turns the -0 a small negative rounds to into 0.
+export const fmt = (n: number) => (Math.round(n) + 0).toLocaleString('vi-VN') + DONG
 
 export const fmtNav = (n: number) =>
-  '₫ ' + n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + DONG
 
 export const fmtUnits = (n: number) =>
   n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
@@ -15,11 +21,11 @@ export const fmtGoldUnits = (units: number, isVi: boolean) => {
   return `${u} chỉ`
 }
 
-/** The quantity on a goal's holding row. */
+/** A holding's quantity: gold in chỉ, a fund in CCQ, a share in CP. */
 export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
-  type === 'gold' && !isVi
+  type === 'gold'
     ? fmtGoldUnits(units, isVi)
-    : `${units.toLocaleString('vi-VN')} ${isVi ? 'phần' : units === 1 ? 'unit' : 'units'}`
+    : `${units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
 export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`
@@ -52,12 +58,33 @@ export const fmtGoldPriceSource = (updatedAt: string | null, isVi: boolean) =>
     ? `${isVi ? 'Giá DOJI' : 'DOJI price'} · ${fmtTimeAgo(updatedAt, isVi ? 'vi' : 'en')}`
     : isVi ? 'Theo giá mua · chưa có giá vàng' : 'At cost · no gold price yet'
 
-// Compact money for dense lists: 15.5M ₫, 350K ₫, 1.2B ₫
-export const fmtCompact = (n: number) => {
+const COMPACT_UNITS = [
+  { size: 1_000_000_000, digits: 1, vi: `${NBSP}tỷ`, en: 'B' },
+  { size: 1_000_000, digits: 1, vi: `${NBSP}triệu`, en: 'M' },
+  { size: 1_000, digits: 0, vi: `${NBSP}nghìn`, en: 'K' },
+]
+
+const roundTo = (n: number, digits: number) => Math.round(n * 10 ** digits) / 10 ** digits
+
+/** fmtCompact without the ₫, for lists and scales that name the currency once. */
+export const fmtCompactNumber = (n: number, locale: string) => {
   const abs = Math.abs(n)
-  const sign = n < 0 ? '-' : ''
-  if (abs >= 1_000_000_000) return sign + (abs / 1_000_000_000).toFixed(1) + 'B ₫'
-  if (abs >= 1_000_000) return sign + (abs / 1_000_000).toFixed(1) + 'M ₫'
-  if (abs >= 1_000) return sign + (abs / 1_000).toFixed(0) + 'K ₫'
-  return sign + Math.round(abs).toLocaleString('vi-VN') + ' ₫'
+  const isVi = locale === 'vi'
+  // The unit is chosen by the figure as it will be written: 999,950,000 rounds
+  // to 1000.0 million, which reads as 1 billion.
+  const unit = COMPACT_UNITS.find((_, i) => {
+    const smaller = COMPACT_UNITS[i + 1] ?? { size: 1, digits: 0 }
+    return roundTo(abs / smaller.size, smaller.digits) >= 1000
+  })
+  if (!unit) return (Math.round(n) + 0).toLocaleString('vi-VN')
+  const value = roundTo(abs / unit.size, unit.digits)
+  return (n < 0 ? '-' : '') + (isVi
+    ? value.toLocaleString('vi-VN') + unit.vi
+    : value.toFixed(unit.digits) + unit.en)
 }
+
+/**
+ * Compact money for dense lists: "15,5 triệu ₫", "350 nghìn ₫", "1,2 tỷ ₫", or
+ * "15.5M ₫", "350K ₫", "1.2B ₫" in English.
+ */
+export const fmtCompact = (n: number, locale: string) => fmtCompactNumber(n, locale) + DONG

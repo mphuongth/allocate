@@ -409,7 +409,7 @@ export default function DesktopPlanningView({
                     <div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
                       <div style={{ fontSize: 18, fontWeight: 700, color: k.c, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                        {k.custom ?? fmtCompact(k.v!)}
+                        {k.custom ?? fmtCompact(k.v!, locale)}
                       </div>
                     </div>
                     {k.extra}
@@ -463,13 +463,13 @@ export default function DesktopPlanningView({
                               <div style={{ flex: 1, maxWidth: 160, height: 4, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden' }}>
                                 <div style={{ height: '100%', width: `${pct}%`, background: met ? 'var(--c-pos)' : 'var(--c-navy)', borderRadius: 999, transition: 'width 200ms' }} />
                               </div>
-                              <span style={{ fontSize: 10, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
+                              <span style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
                             </div>
                           )}
                         </td>
                         <td style={{ padding: '10px 12px', textAlign: 'right', verticalAlign: 'top' }}>
                           <div data-testid={`plan-goal-planned-${g.goalId}`} data-planned={g.totalAllocated} style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(g.totalAllocated)}</div>
-                          <div data-testid={`plan-goal-contributed-${g.goalId}`} data-contributed={g.contributed} style={{ fontSize: 10, color: g.contributed > 0 ? 'var(--c-pos)' : 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                          <div data-testid={`plan-goal-contributed-${g.goalId}`} data-contributed={g.contributed} style={{ fontSize: 11, color: g.contributed > 0 ? 'var(--c-pos)' : 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                             {g.contributed > 0 ? `${fmt(g.contributed)} ${isVI ? 'đã góp' : 'in'}` : (isVI ? 'Chưa góp' : 'Nothing yet')}
                           </div>
                         </td>
@@ -691,7 +691,7 @@ export default function DesktopPlanningView({
             </label>
             {incomeVal && Number(incomeVal) > 0 && (
               <div style={{ background: 'var(--c-navy-tint)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-                {Math.round(Number(incomeVal)).toLocaleString('vi-VN')} ₫
+                {fmt(Number(incomeVal))}
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -733,11 +733,11 @@ export default function DesktopPlanningView({
             </label>
             {overrideVal && Number(overrideVal) > 0 && (
               <div style={{ background: 'var(--c-navy-tint)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-                {Math.round(Number(overrideVal)).toLocaleString('vi-VN')} ₫
+                {fmt(Number(overrideVal))}
               </div>
             )}
             <button onClick={() => setOverrideVal(String(overrideModal.defaultAmount))} style={{ alignSelf: 'flex-start', fontSize: 11, padding: '4px 8px', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 6, color: 'var(--c-navy)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 500 }}>
-              {isVI ? 'Mặc định' : 'Default'}: {fmtCompact(overrideModal.defaultAmount)}
+              {isVI ? 'Mặc định' : 'Default'}: {fmtCompact(overrideModal.defaultAmount, locale)}
             </button>
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
               <button onClick={() => setOverrideModal(null)} style={{ ...btnBase, flex: 1, padding: '10px 14px', background: 'transparent', color: 'var(--c-ink)', border: '1px solid var(--c-line)' }}>{isVI ? 'Hủy' : 'Cancel'}</button>
@@ -766,7 +766,7 @@ export default function DesktopPlanningView({
             </label>
             {otherAmt && Number(otherAmt) > 0 && (
               <div style={{ background: 'var(--c-navy-tint)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-                {Math.round(Number(otherAmt)).toLocaleString('vi-VN')} ₫
+                {fmt(Number(otherAmt))}
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>

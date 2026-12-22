@@ -38,7 +38,7 @@ beforeEach(() => {
 describe('DesktopInsuranceDetail — payment history (issue #223)', () => {
   it('shows the exact logged amount, not a lossy compact value', async () => {
     render(<DesktopInsuranceDetail ins={ins} locale="en" onClose={vi.fn()} />)
-    expect(await screen.findByText(/₫\s?1\.500\.000/)).toBeInTheDocument()
+    expect(await screen.findByText(/1\.500\.000\s?₫/)).toBeInTheDocument()
     expect(screen.queryByText('1.5M ₫')).not.toBeInTheDocument()
   })
 
@@ -53,7 +53,7 @@ describe('DesktopInsuranceDetail — payment history (issue #223)', () => {
     render(<DesktopInsuranceDetail ins={ins} locale="en" onClose={vi.fn()} />)
     const total = await screen.findByTestId('insurance-history-total')
     // 1,500,000 + 1,000,000 = 2,500,000 == amountSaved
-    expect(total).toHaveTextContent(/₫\s?2\.500\.000/)
+    expect(total).toHaveTextContent(/2\.500\.000\s?₫/)
   })
 })
 
@@ -359,7 +359,7 @@ describe('DesktopInsuranceDetail — settle via the payment modal', () => {
     render(<DesktopInsuranceDetail ins={{ ...ins, status: 'overdue' }} locale="en" onClose={vi.fn()} />)
     await screen.findByTestId('insurance-history-total')
     fireEvent.click(screen.getByTestId('insurance-cta-status'))
-    expect(screen.getByTestId('insurance-carryover')).toHaveTextContent(/Counted for this cycle₫\s?2\.500\.000/)
+    expect(screen.getByTestId('insurance-carryover')).toHaveTextContent(/Counted for this cycle2\.500\.000\s?₫/)
   })
 
   it('settles via mark-paid when the modal is confirmed', async () => {
@@ -397,18 +397,18 @@ describe('DesktopInsuranceDetail — full amounts', () => {
     const m = { ...ins, annualPremium: 12_345_678, amountSaved: 2_512_345 }
     render(<DesktopInsuranceDetail ins={m} locale="vi" onClose={vi.fn()} />)
     const kpis = screen.getByTestId('insurance-kpis')
-    expect(kpis).toHaveTextContent(/₫\s?12\.345\.678/)
-    expect(kpis).toHaveTextContent(/₫\s?2\.512\.345/)
-    expect(kpis).toHaveTextContent(/₫\s?1\.028\.807/) // 12,345,678 / 12, rounded
-    expect(kpis).not.toHaveTextContent(/[MK] ₫/)
+    expect(kpis).toHaveTextContent(/12\.345\.678\s?₫/)
+    expect(kpis).toHaveTextContent(/2\.512\.345\s?₫/)
+    expect(kpis).toHaveTextContent(/1\.028\.807\s?₫/) // 12,345,678 / 12, rounded
+    expect(kpis).not.toHaveTextContent(/triệu|nghìn|[MK]\s₫/)
   })
 
   it('shows the monthly contribution in full while editing', () => {
     const m = { ...ins, annualPremium: 12_345_678 }
     render(<DesktopInsuranceDetail ins={m} locale="vi" onClose={vi.fn()} />)
     fireEvent.click(screen.getByTestId('insurance-edit-btn'))
-    expect(screen.getByText(/₫\s?1\.028\.807 \/ tháng/)).toBeInTheDocument()
-    expect(screen.queryByText(/M ₫ \/ tháng/)).not.toBeInTheDocument()
+    expect(screen.getByText(/1\.028\.807\s?₫ \/ tháng/)).toBeInTheDocument()
+    expect(screen.queryByText(/(triệu|nghìn|M)\s₫ \/ tháng/)).not.toBeInTheDocument()
   })
 })
 

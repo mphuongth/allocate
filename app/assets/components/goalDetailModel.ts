@@ -18,7 +18,7 @@ export interface HistoryRowDescriptor {
 // Mirrors messages' assetFund/assetBank/assetStock/assetGold, which the ledger
 // uses for the same fallback; this file speaks isVi rather than next-intl.
 export const ASSET_LABELS: Record<string, { vi: string; en: string }> = {
-  fund: { vi: 'Quỹ', en: 'Fund' },
+  fund: { vi: 'Quỹ đầu tư', en: 'Fund' },
   bank: { vi: 'Ngân hàng', en: 'Bank' },
   stock: { vi: 'Cổ phiếu', en: 'Stock' },
   gold: { vi: 'Vàng', en: 'Gold' },

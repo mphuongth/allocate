@@ -69,7 +69,7 @@ export default function GoalCard({
           </div>
           {targetAmount != null && (
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-              {t('goalTarget', { amount: fmtCompact(targetAmount) })}
+              {t('goalTarget', { amount: fmtCompact(targetAmount, locale) })}
             </div>
           )}
         </div>
@@ -131,7 +131,7 @@ export default function GoalCard({
           color: gainTone(profitLossPercentage).color,
           fontWeight: 500, fontVariantNumeric: 'tabular-nums',
         }}>
-          {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss)} · {fmtPct(profitLossPercentage)}
+          {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss, locale)} · {fmtPct(profitLossPercentage)}
         </span>
         <span>{t('transactions', { count: transactionCount })}</span>
       </div>

@@ -1,36 +1,36 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fmt, fmtNav, fmtUnits, fmtPct, fmtTimeAgo, fmtGoldUnits } from '../formatters'
+import { fmt, fmtCompact, fmtNav, fmtUnits, fmtPct, fmtTimeAgo, fmtGoldUnits } from '../formatters'
 
 describe('fmt', () => {
   it('formats whole VND amounts with vi-VN thousands separator', () => {
-    expect(fmt(1000000)).toBe('₫ 1.000.000')
+    expect(fmt(1000000)).toBe('1.000.000\u00a0₫')
   })
   it('rounds fractional values', () => {
-    expect(fmt(1000.7)).toBe('₫ 1.001')
-    expect(fmt(1000.3)).toBe('₫ 1.000')
+    expect(fmt(1000.7)).toBe('1.001\u00a0₫')
+    expect(fmt(1000.3)).toBe('1.000\u00a0₫')
   })
   it('formats zero', () => {
-    expect(fmt(0)).toBe('₫ 0')
+    expect(fmt(0)).toBe('0\u00a0₫')
   })
   it('formats negative values', () => {
-    expect(fmt(-500000)).toBe('₫ -500.000')
+    expect(fmt(-500000)).toBe('-500.000\u00a0₫')
   })
   it('formats large values (billions)', () => {
-    expect(fmt(1_000_000_000)).toBe('₫ 1.000.000.000')
+    expect(fmt(1_000_000_000)).toBe('1.000.000.000\u00a0₫')
   })
 })
 
 describe('fmtNav', () => {
   it('always shows exactly 2 decimal places', () => {
-    expect(fmtNav(25219)).toBe('₫ 25.219,00')
-    expect(fmtNav(25219.5)).toBe('₫ 25.219,50')
+    expect(fmtNav(25219)).toBe('25.219,00\u00a0₫')
+    expect(fmtNav(25219.5)).toBe('25.219,50\u00a0₫')
   })
   it('makes whole-number NAV values unambiguous (comma suffix shows it is not a decimal)', () => {
     const result = fmtNav(25219)
     expect(result).toContain(',00')
   })
   it('formats zero with decimals', () => {
-    expect(fmtNav(0)).toBe('₫ 0,00')
+    expect(fmtNav(0)).toBe('0,00\u00a0₫')
   })
 })
 
@@ -141,5 +141,37 @@ describe('fmtTimeAgo', () => {
     withClock(() => {
       expect(fmtTimeAgo(ago(5 * MIN), 'fr')).toBe('5m ago')
     })
+  })
+})
+
+describe('money in the interface', () => {
+  it('compact-money-vietnamese', () => {
+    // Exact strings, non-breaking spaces written as "_".
+    const compact = (n: number, locale: string) => fmtCompact(n, locale).replaceAll('\u00a0', '_')
+    const cases: [number, string, string][] = [
+      [15_500_000, '15,5_triệu_₫', '15.5M_₫'],
+      [350_000, '350_nghìn_₫', '350K_₫'],
+      [1_200_000_000, '1,2_tỷ_₫', '1.2B_₫'],
+      [5_000_000, '5_triệu_₫', '5.0M_₫'],
+      [0, '0_₫', '0_₫'],
+      [-0.4, '0_₫', '0_₫'],
+      [999, '999_₫', '999_₫'],
+      [-8_400_000, '-8,4_triệu_₫', '-8.4M_₫'],
+      // Rounding that reaches the next unit moves to it.
+      [999.6, '1_nghìn_₫', '1K_₫'],
+      [999_499, '999_nghìn_₫', '999K_₫'],
+      [999_950, '1_triệu_₫', '1.0M_₫'],
+      [999_949_999, '999,9_triệu_₫', '999.9M_₫'],
+      [999_950_000, '1_tỷ_₫', '1.0B_₫'],
+      [1_234_500_000_000, '1.234,5_tỷ_₫', '1234.5B_₫'],
+    ]
+    for (const [n, vi, en] of cases) {
+      expect(compact(n, 'vi'), `${n} vi`).toBe(vi)
+      expect(compact(n, 'en'), `${n} en`).toBe(en)
+    }
+    // ₫ after the number, in the full forms too.
+    for (const text of [fmt(1_000_000), fmt(-5), fmtNav(12_345.6), fmtCompact(1, 'vi'), fmtCompact(1, 'en')]) {
+      expect(text).toMatch(/^-?[\d.,]+\u00a0₫$/)
+    }
   })
 })

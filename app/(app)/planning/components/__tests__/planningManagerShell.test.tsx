@@ -90,7 +90,7 @@ describe('DeleteConfirm (#689)', () => {
     variant: 'modal' as const,
     testIdPrefix: 'fe',
     title: 'Delete this expense?',
-    description: 'Rent — ₫ 8500000',
+    description: 'Rent — 8500000 ₫',
     cancelLabel: 'Cancel',
     confirmLabel: 'Delete',
     deletingLabel: 'Deleting...',
@@ -118,7 +118,7 @@ describe('DeleteConfirm (#689)', () => {
   it('names what is about to be destroyed', () => {
     render(<DeleteConfirm {...props} />)
 
-    expect(screen.getByText('Rent — ₫ 8500000')).toBeInTheDocument()
+    expect(screen.getByText('Rent — 8500000 ₫')).toBeInTheDocument()
   })
 
   it('confirms and cancels through the callbacks it was given', async () => {

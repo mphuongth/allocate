@@ -668,7 +668,7 @@ describe('GoalDetailSheet — progress credit note (decoupled progress vs net wo
   it('keeps net worth as the big number but runs the bar fraction off progressValue so it matches the bar', () => {
     render(<GoalDetailSheet {...baseProps} goal={creditedGoal} />)
     // Big "current value" stays net worth.
-    expect(screen.getByText('₫ 90.900.000')).toBeInTheDocument()
+    expect(screen.getByText('90.900.000 ₫')).toBeInTheDocument()
     // Fraction next to the bar uses progressValue (matches the 100% bar), not net worth.
     expect(screen.getByText(/121\.9M ₫ \/ 120\.0M ₫ target/)).toBeInTheDocument()
     expect(screen.queryByText(/90\.9M ₫ \/ 120\.0M ₫ target/)).not.toBeInTheDocument()

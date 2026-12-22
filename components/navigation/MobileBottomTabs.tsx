@@ -76,7 +76,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           </span>
         )}
         {renderIcon(isActive)}
-        <span style={{ fontSize: '10.5px', fontWeight: isActive ? 600 : 500, letterSpacing: '0.01em', lineHeight: 1 }}>
+        <span style={{ fontSize: 11, fontWeight: isActive ? 600 : 500, lineHeight: 1.1, textAlign: 'center', textWrap: 'balance' }}>
           {t(key)}
         </span>
       </Link>
@@ -115,7 +115,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
       >
         <Plus size={26} strokeWidth={2.4} />
       </button>
-      <div className="grid grid-cols-6 items-center px-1 py-1.5">
+      <div className="grid grid-cols-6 items-start px-1 py-1.5">
         {TABS.slice(0, 1).map(renderTab)}
         <button
           type="button"
@@ -126,7 +126,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           style={{ color: 'var(--c-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
         >
           <ArrowLeftRight size={22} strokeWidth={1.6} />
-          <span style={{ fontSize: '10.5px', fontWeight: 500, letterSpacing: '0.01em', lineHeight: 1 }}>{t('transactions')}</span>
+          <span style={{ fontSize: 11, fontWeight: 500, lineHeight: 1.1, textAlign: 'center' }}>{t('transactions')}</span>
         </button>
         <div aria-hidden />
         {TABS.slice(1).map(renderTab)}

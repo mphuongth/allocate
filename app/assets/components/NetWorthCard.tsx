@@ -24,7 +24,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
   const total = fund + bank + gold + stock + etf
   if (total <= 0) return null
   const segments = [
-    { key: 'fund',  value: fund,  color: ALLOC_COLORS.fund,  label: isVi ? 'Quỹ'       : 'Fund' },
+    { key: 'fund',  value: fund,  color: ALLOC_COLORS.fund,  label: isVi ? 'Quỹ đầu tư' : 'Fund' },
     // "ETF" in both languages: it is what the listing is called and what the
     // broker app calls it. Its own slice rather than part of "Quỹ" — that is the
     // thing the user wanted to see — and never merged into "Cổ phiếu", which is
@@ -86,7 +86,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
                 {pct.toFixed(pct < 10 ? 1 : 0)}%
               </span>
               <span data-testid={`allocation-value-${s.key}`} style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
-                {fmtCompact(s.value)}
+                {fmtCompact(s.value, locale)}
               </span>
             </div>
           )
@@ -127,11 +127,19 @@ export default function NetWorthCard({
   const t = useTranslations('dashboard')
   const plPositive = overallProfitLoss >= 0
 
+  // The API reports one figure under both names, so the grid says it once (#852).
+  const sameValue = Math.round(currentValue) === Math.round(totalAssets)
   const kpis = [
     { label: t('invested'),     value: totalInvested },
-    { label: t('currentValue'), value: currentValue },
+    ...(sameValue ? [] : [{ label: t('currentValue'), value: currentValue }]),
     { label: t('totalAssets'),  value: totalAssets },
-    { label: t('liabilities'),  value: totalLiabilities },
+    ...(sameValue ? [] : [{ label: t('liabilities'), value: totalLiabilities }]),
+  ]
+  // Full-width rows under the grid. Money lent out is part of total assets; its
+  // row says how much, so the day of lending doesn't read as a jump from nowhere.
+  const rows = [
+    ...(sameValue ? [{ label: t('liabilities'), value: totalLiabilities }] : []),
+    ...(totalLent > 0 ? [{ label: t('lentOut'), value: totalLent }] : []),
   ]
 
   return (
@@ -184,7 +192,7 @@ export default function NetWorthCard({
           fontSize: 13, fontVariantNumeric: 'tabular-nums',
           color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)',
         }}>
-          {overallProfitLoss >= 0 ? '+' : ''}{fmtCompact(overallProfitLoss)}
+          {overallProfitLoss >= 0 ? '+' : ''}{fmtCompact(overallProfitLoss, locale)}
         </span>
         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('overall')}</span>
       </div>
@@ -222,7 +230,7 @@ export default function NetWorthCard({
         ))}
       </div>
 
-      {/* KPI 2×2 grid */}
+      {/* KPI grid */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
         gap: 1, marginTop: 16,
@@ -235,18 +243,16 @@ export default function NetWorthCard({
               fontSize: 14, fontWeight: 600, marginTop: 2,
               fontVariantNumeric: 'tabular-nums',
             }}>
-              {fmtCompact(k.value)}
+              {fmtCompact(k.value, locale)}
             </div>
           </div>
         ))}
-        {/* Money lent out is part of total assets; a full-width row says how
-            much, so the day of lending doesn't read as a jump from nowhere. */}
-        {totalLent > 0 && (
-          <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('lentOut')}</div>
-            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(totalLent)}</div>
+        {rows.map((r) => (
+          <div key={r.label} style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{r.label}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(r.value, locale)}</div>
           </div>
-        )}
+        ))}
       </div>
 
       {/* Allocation bar */}

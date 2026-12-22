@@ -60,7 +60,8 @@ interface Props {
 
 export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal, onEditHolding }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
   const td = useTranslations('deleteTransaction')
   const [mounted, setMounted] = useState(false)
   const [activeTab, setActiveTab] = useState<'investments' | 'calculator' | 'history'>('investments')
@@ -331,7 +332,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 {/* The numerator follows the headline. Left live, a finished goal
                     read "Value at completion 30M" over "0 / 100M target" beside a
                     full bar — three numbers on one card disagreeing (#650). */}
-                {fmtCompact(completion ? completion.value : progValue)} / {fmtCompact(goal.targetAmount)} {isVI ? 'mục tiêu' : 'target'}
+                {fmtCompact(completion ? completion.value : progValue, locale)} / {fmtCompact(goal.targetAmount, locale)} {isVI ? 'mục tiêu' : 'target'}
               </p>
             )}
             {goal.targetAmount && (
@@ -368,12 +369,12 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               marginTop: 16, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden',
             }}>
               {[
-                { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(goal.totalInvested), color: 'var(--c-ink)' },
-                { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(goal.totalInvested, locale), color: 'var(--c-ink)' },
+                { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
                 { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-                  <p style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</p>
+                  <p style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</p>
                   <p style={{ fontSize: 13, fontWeight: 600, color, fontVariantNumeric: 'tabular-nums' }}>{value}</p>
                 </div>
               ))}
@@ -491,7 +492,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name ?? (isVI ? 'Sổ chờ gộp' : 'Held deposit')}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                          {fmtCompact(h.amount)} · {isVI ? 'Đang chờ gộp' : 'Held for merge'}
+                          {fmtCompact(h.amount, locale)} · {isVI ? 'Đang chờ gộp' : 'Held for merge'}
                         </div>
                       </div>
                       <PendingButton data-testid={`unhold-${h.transactionId}`} pending={unholdingId === h.transactionId} pendingLabel={isVI ? 'Đang bỏ…' : 'Releasing…'} loaderVariant="muted" loaderSize={11} onClick={() => handleUnhold(h.transactionId)}
@@ -523,14 +524,14 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                   : readOnly
                     ? (isVI ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                     : inv.principal != null
-                      ? `${isVI ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal)}`
+                      ? `${isVI ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal, locale)}`
                       : ''
                 const label = (
                   <>
                     <div style={{ fontSize: 13, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, color: 'var(--c-ink)' }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</span>
                       {readOnly && (
-                        <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
                           {isVI ? 'Định kỳ' : 'Recurring'}
                         </span>
                       )}
@@ -574,7 +575,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
 
                     {/* Value + gain */}
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value)}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
                       {inv.gainPct != null && (
                         <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                           {fmtPct(inv.gainPct)}
@@ -609,7 +610,6 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
                   <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--c-canvas,#faf9f7)', border: '2px solid var(--c-navy)', borderRadius: 10, minWidth: 0 }}>
-                    <span style={{ fontSize: 15, color: 'var(--c-muted)', flexShrink: 0 }}>₫</span>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -623,6 +623,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                         letterSpacing: '-0.02em', minWidth: 0, width: '100%',
                       }}
                     />
+                    <span style={{ fontSize: 15, color: 'var(--c-muted)', flexShrink: 0 }}>₫</span>
                   </div>
                   {goal.targetAmount && neededPerMonth > 0 && (
                     <button
@@ -659,7 +660,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                             fontFamily: 'inherit', transition: 'all 120ms',
                           }}
                         >
-                          {fmtCompact(preset)}
+                          {fmtCompact(preset, locale)}
                         </button>
                       )
                     })}
@@ -694,13 +695,13 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               {monthly > 0 && goal.targetAmount && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden' }}>
                   {[
-                    { l: isVI ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining), c: 'var(--c-ink)' },
+                    { l: isVI ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining, locale), c: 'var(--c-ink)' },
                     { l: isVI ? 'Tháng còn lại' : 'Months left', v: String(isOverdue ? 0 : monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth) : '—', c: 'var(--c-muted)' },
-                    { l: isOnTrack ? (isVI ? 'Dư/tháng' : 'Surplus/mo') : (isVI ? 'Thiếu/tháng' : 'Gap/month'), v: neededPerMonth > 0 ? fmtCompact(gap) : '—', c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
+                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth, locale) : '—', c: 'var(--c-muted)' },
+                    { l: isOnTrack ? (isVI ? 'Dư/tháng' : 'Surplus/mo') : (isVI ? 'Thiếu/tháng' : 'Gap/month'), v: neededPerMonth > 0 ? fmtCompact(gap, locale) : '—', c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
                   ].map((k, i) => (
                     <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-                      <div style={{ fontSize: 10, color: 'var(--c-muted)' }}>{k.l}</div>
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
                       <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2, color: k.c, fontVariantNumeric: 'tabular-nums' }}>{k.v}</div>
                     </div>
                   ))}
@@ -768,12 +769,12 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                       <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
                         {isRenewed && (
-                          <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
+                          <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {isVI ? 'Đã tái tục' : 'Renewed'}
                           </span>
                         )}
                         {(kind === 'held' || kind === 'consumed') && (
-                          <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
+                          <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {kind === 'held' ? (isVI ? 'Chờ gộp' : 'For merge') : (isVI ? 'Đã gộp' : 'Merged')}
                           </span>
                         )}
@@ -791,7 +792,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                       )}
                     </div>
                     <span style={{ fontSize: 13, fontWeight: 600, color: ink, fontVariantNumeric: 'tabular-nums' }}>
-                      {sign}{fmtCompact(tx.amount_vnd)}
+                      {sign}{fmtCompact(tx.amount_vnd, locale)}
                     </span>
                   </div>
                 )

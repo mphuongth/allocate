@@ -24,7 +24,7 @@ describe.each(cards)('%s allocation card headline (#767)', (_view, card) => {
   it('says how much over, not a rounded 100%, once the plan is over budget', () => {
     render(card(SALARY, ALLOCATED, true))
     const headline = screen.getByTestId('planning-alloc-headline')
-    expect(headline).toHaveTextContent('Vượt ngân sách 40K ₫')
+    expect(headline).toHaveTextContent('Vượt ngân sách 40 nghìn ₫')
     expect(headline).not.toHaveTextContent('100%')
     expect(headline).not.toHaveTextContent('thu nhập')
   })

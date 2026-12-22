@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { SyncPill } from '@/components/ui/SyncPill'
 import { fmtNav, fmtCompact } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
+import { TermHints } from '@/components/ui/TermHint'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
 // the Plan feature today; reused here so Funds sheets behave the same.
@@ -199,7 +200,7 @@ function TypeChip({ type }: { type: FundType }) {
   const m = TYPE_META[type]
   const locale = useLocale()
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 10, fontWeight: 600, letterSpacing: '0.03em', padding: '2px 7px', borderRadius: 999, background: m.bg, color: m.color }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 600, letterSpacing: '0.03em', padding: '2px 7px', borderRadius: 999, background: m.bg, color: m.color }}>
       {locale === 'vi' ? m.labelVi : m.label}
     </span>
   )
@@ -343,6 +344,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
   setDcaEditValue: (v: string) => void
   setDcaEditIsNew: (v: boolean) => void
 }) {
+  const locale = useLocale()
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const m = TYPE_META[fund.fund_type]
@@ -417,17 +419,17 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
       {/* Row 2: NAV + DCA */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--c-line)', gap: 8 }}>
         <div style={{ flexShrink: 0 }}>
-          <div style={{ fontSize: 10, color: 'var(--c-muted)', marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>NAV</div>
+          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>NAV</div>
           <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
             {fmtNav(fund.nav)}
           </div>
           {fund.nav_auto_sync && priceUpdatedAt(fund) && (
-            <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }} />
+            <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }} />
           )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <span style={{ fontSize: 10, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>{t('colDca')}</span>
+          <span style={{ fontSize: 11, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>{t('colDca')}</span>
           {/* ≥44px touch target (#4): the 36×20 track keeps its look but the
               tappable button fills 44×44 around it. */}
           <button
@@ -472,7 +474,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
                 className="hit-44"
                 style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 6, cursor: toggling ? 'not-allowed' : 'pointer', opacity: toggling ? 0.5 : 1, fontFamily: 'inherit' }}
               >
-                {fmtCompact(fund.dca_monthly_amount_vnd)}
+                {fmtCompact(fund.dca_monthly_amount_vnd, locale)}
               </button>
             ) : (
               <button
@@ -798,8 +800,9 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
         </div>
 
         {/* Count */}
-        <div style={{ fontSize: 12, color: 'var(--c-muted)', paddingLeft: 2 }}>
-          {loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: sortedFunds.length })}
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--c-muted)', paddingLeft: 2 }}>
+          <span>{loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: sortedFunds.length })}</span>
+          <TermHints terms={['dca', 'nav', 'ccq']} />
         </div>
 
         {/* Loading skeleton */}

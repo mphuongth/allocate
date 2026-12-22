@@ -26,7 +26,7 @@ describe('GoalCard', () => {
 
   it('renders the current value formatted', () => {
     render(<GoalCard {...baseProps} />)
-    expect(screen.getByText('₫ 60.000.000')).toBeInTheDocument()
+    expect(screen.getByText('60.000.000 ₫')).toBeInTheDocument()
   })
 
   it('shows progress percentage chip', () => {
@@ -113,7 +113,7 @@ describe('GoalCard — a finished goal (#650)', () => {
 
   it('shows what the goal finished at', () => {
     render(<GoalCard {...finishedProps} />)
-    expect(screen.getByText('₫ 121.900.000')).toBeInTheDocument()
+    expect(screen.getByText('121.900.000 ₫')).toBeInTheDocument()
   })
 
   it('withholds the live P&L and transaction count', () => {

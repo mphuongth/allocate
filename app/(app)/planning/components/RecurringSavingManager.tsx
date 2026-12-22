@@ -55,7 +55,8 @@ interface Props {
 
 export default function RecurringSavingManager({ goals, onChange, onToast, variant = 'modal', editSavingId, viewedMonth, newForGoal, onClose }: Props) {
   const tc = useTranslations('common')
-  const isVI = useLocale() === 'vi'
+  const locale = useLocale()
+  const isVI = locale === 'vi'
 
   const [items, setItems] = useState<Saving[]>([])
   const [loading, setLoading] = useState(true)
@@ -363,7 +364,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                  <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: 'var(--c-navy)', background: 'var(--c-navy-tint)', flexShrink: 0 }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: 'var(--c-navy)', background: 'var(--c-navy-tint)', flexShrink: 0 }}>
                     {goalName(s.goal_id, s.savings_goals?.goal_name)}
                   </span>
                 </div>
@@ -409,7 +410,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
           variant={variant}
           testIdPrefix="rs"
           title={isVI ? 'Xoá khoản định kỳ?' : 'Delete recurring saving?'}
-          description={`${confirmDelete.name} — ${fmtCompact(confirmDelete.amount_vnd)}`}
+          description={`${confirmDelete.name} — ${fmtCompact(confirmDelete.amount_vnd, locale)}`}
           cancelLabel={tc('cancel')}
           confirmLabel={isVI ? 'Xoá' : 'Delete'}
           deleting={deleting}

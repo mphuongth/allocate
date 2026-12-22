@@ -583,7 +583,7 @@ describe('describeHistoryRow', () => {
     expect(describeHistoryRow({ transaction_type: 'investment', asset_type: 'gold' }, false, true).name).toBe('Vàng')
     expect(describeHistoryRow({ transaction_type: 'investment', asset_type: 'bank' }, false, true).name).toBe('Ngân hàng')
     expect(describeHistoryRow({ transaction_type: 'investment', asset_type: 'stock' }, false, false).name).toBe('Stock')
-    expect(describeHistoryRow({ transaction_type: 'withdrawal', asset_type: 'fund' }, false, true).name).toBe('Quỹ')
+    expect(describeHistoryRow({ transaction_type: 'withdrawal', asset_type: 'fund' }, false, true).name).toBe('Quỹ đầu tư')
   })
 
   // #713 taught the ledger's txPrimaryName that a withdrawal's source name
