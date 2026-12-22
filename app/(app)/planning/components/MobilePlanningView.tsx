@@ -9,6 +9,7 @@ import SavingsChallengeCard from '@/components/challenge/SavingsChallengeCard'
 import RecurringSavingManager from './RecurringSavingManager'
 import AddTransactionSheet, { type EditableTransaction, type PrefillTransaction } from '@/app/assets/components/AddTransactionSheet'
 import { useParkDca } from './useParkDca'
+import DebtInstallmentNote from './DebtInstallmentNote'
 import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon } from './planningIcons'
@@ -18,7 +19,7 @@ import { Sheet, SalarySheet, DeletePlanSheet, OtherExpenseSheet, SimpleOverrideS
 import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent, debtInstallmentNote } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent } from '@/features/planning/planModel'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import { MobilePlanningSkeleton } from './PlanningSkeleton'
 import type {
@@ -327,7 +328,7 @@ export default function MobilePlanningView({
                   <PlanLineItem
                     key={`debt-${d.debt_id}`}
                     primary={d.debt_name}
-                    secondary={debtInstallmentNote(isVI)}
+                    secondary={<DebtInstallmentNote paid={d.paid} isVI={isVI} />}
                     amount={d.amount_vnd}
                     last={i === debtInstallments.length - 1}
                     isVI={isVI}

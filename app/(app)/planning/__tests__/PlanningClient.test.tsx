@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PlanningClient from '../PlanningClient'
+import { debtInstallmentsForMonth } from '@/lib/debts'
 
 // PlanningClient owns the toast sink for the whole Plan page. Regression guard:
 // it used to keep a local `useState` toast that was never rendered, so every
@@ -242,6 +243,30 @@ describe('PlanningClient — debt installments', () => {
       // Desktop and mobile views are both mounted.
       expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
       expect(screen.getAllByText('Installment · edit on the Dashboard')).toHaveLength(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('instalment-shows-paid', async () => {
+    localStorage.clear()
+    const line = { debt_name: 'iPhone 16', amount_vnd: 2_000_000 }
+    // The month's line exactly as the server derives it from the payments.
+    const debt = {
+      debt_id: 'd1', debt_name: line.debt_name, kind: 'installment' as const, lender: null, principal_vnd: 24_000_000,
+      interest_method: 'none' as const, annual_rate_pct: 0, term_months: 12, monthly_payment_vnd: line.amount_vnd,
+      first_due_date: '2026-05-05', debt_payments: [{ payment_id: 'p1', paid_date: '2026-05-04', amount_vnd: line.amount_vnd }],
+    }
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve(String(url).includes('/api/v1/monthly-plans?')
+        ? { ...FULL_PLAN, debt_installments: debtInstallmentsForMonth([debt], '2026-05') }
+        : {}),
+    })))
+    try {
+      render(<PlanningClient />)
+      expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
+      expect(screen.getAllByText('Paid')).toHaveLength(2)
     } finally {
       vi.unstubAllGlobals()
     }

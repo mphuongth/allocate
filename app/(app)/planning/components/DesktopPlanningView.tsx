@@ -21,12 +21,13 @@ import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
 import PlanMenu from './PlanMenu'
+import DebtInstallmentNote from './DebtInstallmentNote'
 import { DPlanRow, DGoalItemRow } from './desktopPlanningRows'
 import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards'
 import { type GoalItem, type GoalRow } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
-import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, debtInstallmentNote } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import { businessYearMonth } from '@/lib/dates'
@@ -542,7 +543,7 @@ export default function DesktopPlanningView({
                     <DPlanRow
                       key={`debt-${d.debt_id}`}
                       primary={d.debt_name}
-                      secondary={debtInstallmentNote(isVI)}
+                      secondary={<DebtInstallmentNote paid={d.paid} isVI={isVI} />}
                       amount={d.amount_vnd}
                       last={i === debtInstallments.length - 1}
                       isVI={isVI}
