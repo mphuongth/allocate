@@ -10,7 +10,7 @@ import { fmtNav, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
 // the Plan feature today; reused here so Funds sheets behave the same.
-import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm } from '@/features/funds/fundListModel'
+import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 import type { TypeFilter } from '@/features/funds/contracts'
 import { useCloseOnScroll, useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
@@ -288,7 +288,9 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
           pendingLabel={tc('saving')}
           onClick={() => onSave({
             name: name.trim(), code: code.trim(), fund_type: type,
-            ...(priceFromSource ? {} : { nav: Number(nav) }),
+            // An untouched price is left out too: the stored one may be newer than
+            // the one this sheet opened on (#829).
+            ...(priceFromSource || Number(nav) === existing?.nav ? {} : { nav: Number(nav) }),
             nav_auto_sync: autoSync,
           })}
           disabled={incomplete}
@@ -406,8 +408,8 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
           <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
             {fmtNav(fund.nav)}
           </div>
-          {fund.nav_auto_sync && fund.updated_at && (
-            <FundNavAge isoStr={fund.updated_at} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }} />
+          {fund.nav_auto_sync && priceUpdatedAt(fund) && (
+            <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 10, color: 'var(--c-muted)', marginTop: 1 }} />
           )}
         </div>
 

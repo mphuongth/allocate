@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
-import { priceAutoSyncFunds } from '@/lib/fundPricing'
+import { priceAutoSyncFunds, writeRefreshedPrice } from '@/lib/fundPricing'
 
 // Bound the user-triggered NAV refresh (#515): rate-limit per user, then read
 // every fund's NAV from a single upstream request.
@@ -92,12 +92,12 @@ export async function POST() {
 
   for (const [nav, group] of byNav) {
     const ids = group.map((f) => f.id)
-    const { data: updated, error: updateError } = await supabase
+    const { data: updated, error: updateError } = await writeRefreshedPrice((stamp) => supabase
       .from('funds')
-      .update({ nav, updated_at: new Date().toISOString() })
+      .update({ nav, updated_at: new Date().toISOString(), ...stamp })
       .in('id', ids)
       .eq('user_id', user.id)
-      .select('id, name, code, nav, updated_at')
+      .select('id, name, code, nav, updated_at'))
 
     if (updateError || !updated) {
       for (const f of group) {

@@ -84,7 +84,9 @@ export function useFundMutations({
   /**
    * Every DCA write is a full PUT: the route's partial-update semantics key off
    * whether `is_dca` is present, and the unchanged columns have to come along or
-   * they'd be overwritten with undefined.
+   * they'd be overwritten with undefined. The price is the exception: absent
+   * means unchanged, and the one on screen may be older than the stored one, so
+   * sending it back could restore an old price and date it as new (#829).
    */
   const putFund = useCallback((fund: Fund, dca: Partial<Fund>) =>
     fetch(`/api/funds/${fund.id}`, {
@@ -94,7 +96,6 @@ export function useFundMutations({
         name: fund.name,
         code: fund.code,
         fund_type: fund.fund_type,
-        nav: fund.nav,
         nav_auto_sync: fund.nav_auto_sync,
         ...dca,
       }),
