@@ -132,7 +132,7 @@ export default function SuccessorBookSheet({
 
   return (
     <DialogShell
-      onClose={onClose}
+      onClose={() => { if (!saving) onClose() }}
       // A save in flight owns the sheet: a stray click outside must not discard
       // a form that is already writing.
       dismissOnClickAway={!saving}

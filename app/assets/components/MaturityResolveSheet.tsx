@@ -18,7 +18,7 @@
 // off to the existing Sell/Withdraw flow rather than re-implementing the payout
 // (the parent wires `onWithdraw`).
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { RefreshCw, Pencil, ArrowDownToLine, AlertTriangle, Check, Building2, X, Plus, PiggyBank, TrendingUp } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import PendingButton from '@/components/ui/PendingButton'
@@ -47,6 +47,7 @@ import { computeNewPrincipal, renewEndpoint, buildRenewBody } from '@/features/d
 import { linkedSavingFor, type RecurringLinkCandidate, type RecurringLinkResult } from '@/lib/recurringLink'
 import { classifyMergeSources, type MergeBlockReason } from '@/lib/mergeEligibility'
 import { todayIso } from '@/lib/dates'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
 type Mode = RenewMode | 'withdraw' | 'combine' | 'move'
@@ -68,7 +69,7 @@ type Mode = RenewMode | 'withdraw' | 'combine' | 'move'
  * parent's existing Sell/Withdraw flow.
  */
 export function MaturityResolveBody({
-  inv, goalId, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw,
+  inv, goalId, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw, onSavingChange,
 }: {
   inv: InvRow
   // The goal this deposit is assigned to (null = unallocated). Used to find the
@@ -89,6 +90,8 @@ export function MaturityResolveBody({
   onRenewed: () => void
   // Receives the payout the user stated here, so the withdraw sheet opens on it.
   onWithdraw: (received?: number) => void
+  /** The wrapper owns Escape, and must not close a save in flight. */
+  onSavingChange?: (saving: boolean) => void
 }) {
   // An accumulating ("Loại 2") book: `inv` is the rolled-up book row (principal =
   // Σ tranche principals, value = Σ tranche valuations). It renews by COLLAPSING
@@ -125,6 +128,7 @@ export function MaturityResolveBody({
   // at which point we freeze their value (null = "follow the term").
   const [maturityOverride, setMaturityOverride] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  useEffect(() => { onSavingChange?.(saving) }, [saving, onSavingChange])
   const [error, setError] = useState('')
   // A book promised to a successor cannot be collapsed (#638) — the merge into
   // that successor is what its maturity is for. Until that merge exists, the way
@@ -1189,12 +1193,9 @@ export function MaturityResolveSheet({
   onRenewed: () => void
   onWithdraw: (received?: number) => void
 }) {
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const [saving, setSaving] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open && !!inv, () => { if (!saving) onClose() })
 
   if (!open || !inv) return null
   return (
@@ -1205,6 +1206,10 @@ export function MaturityResolveSheet({
       {...clickAway(onClose)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}
         onClick={(e) => e.stopPropagation()}
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
@@ -1218,7 +1223,7 @@ export function MaturityResolveSheet({
           <h2 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
             {isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}
           </h2>
-          <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} />
+          <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
         </div>
       </div>
     </div>
@@ -1238,6 +1243,9 @@ export function MaturityResolveModal({
   onRenewed: () => void
   onWithdraw: (received?: number) => void
 }) {
+  const [saving, setSaving] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, true, () => { if (!saving) onClose() })
   return (
     <div
       // A selection dragged out of the panel releases here; that is not a
@@ -1250,6 +1258,7 @@ export function MaturityResolveModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -1266,7 +1275,7 @@ export function MaturityResolveModal({
           <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label="Close"><X size={18} /></button>
         </div>
         <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>
-          <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} />
+          <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
         </div>
       </div>
     </div>

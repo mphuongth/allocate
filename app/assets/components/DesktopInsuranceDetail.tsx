@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, Edit2, Plus, Trash2, Calendar, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
@@ -13,6 +13,7 @@ import LogInsurancePaymentModal from './LogInsurancePaymentModal'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 
 interface Props {
   ins: InsuranceData
@@ -70,6 +71,10 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   const [deleteEntryId, setDeleteEntryId] = useState<string | null>(null)
   const [deletingEntry, setDeletingEntry] = useState(false)
   const [undoingPaid, setUndoingPaid] = useState(false)
+  const deleteRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(deleteRef, showDeleteConfirm, () => { if (!deleting) setShowDeleteConfirm(false) })
+  const deleteEntryRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(deleteEntryRef, deleteEntryId !== null, () => { if (!deletingEntry) setDeleteEntryId(null) })
 
   const [history, setHistory] = useState<HistoryEntry[] | null>(null)
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -558,6 +563,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            ref={deleteRef}
             role="dialog"
             aria-modal="true"
             aria-label={isVi ? 'Xóa thành viên?' : 'Remove member?'}
@@ -629,6 +635,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            ref={deleteEntryRef}
             role="dialog"
             aria-modal="true"
             aria-label={isVi ? 'Xoá khoản đã ghi nhận?' : 'Delete logged payment?'}

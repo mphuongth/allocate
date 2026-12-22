@@ -430,7 +430,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
       </button>
       {open && (
         <DialogShell
-          onClose={() => setOpen(false)}
+          onClose={() => { if (!saving) setOpen(false) }}
           dismissOnClickAway={!saving}
           labelledBy={TOP_UP_TITLE_ID}
           overlayStyle={{ zIndex: 320, padding: 24 }}

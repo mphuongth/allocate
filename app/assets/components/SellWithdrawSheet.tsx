@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, TrendingUp, Wallet, X } from 'lucide-react'
 import { iconHit } from './iconHit'
@@ -16,6 +16,7 @@ import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankW
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
 import { fundReceivedPrefill, fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 const fmtVND = (n: number, _locale?: string) => fmt(n)
 
 interface Props {
@@ -96,6 +97,8 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   const [soldAmount, setSoldAmount] = useState(0)
   const [affectsProgress, setAffectsProgress] = useState(true)
   const mounted = useDialogMount(open)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
 
   // The form used to be wiped after the exit animation finished; clearing it on
   // the way back in is equivalent to the user and doesn't need its own timer.
@@ -421,6 +424,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

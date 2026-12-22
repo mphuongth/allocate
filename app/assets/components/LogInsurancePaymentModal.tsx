@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Shield, X } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { todayIso } from '@/lib/dates'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 
 interface Props {
@@ -41,14 +42,8 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
     }
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open && !!ins, () => { if (!submitting) onClose() })
 
   if (!open || !ins) return null
 
@@ -111,6 +106,7 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.title}

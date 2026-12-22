@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownRight, Target, CalendarDays, RefreshCw, PiggyBank, Plus, CheckCircle2, RotateCcw } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
@@ -29,6 +29,7 @@ import { invToSellItem } from './invToSellItem'
 import { useTranslations } from 'next-intl'
 import { useResetOnOpen, useResetOnChange } from '@/components/ui/useDialogMount'
 import { isPastYm, monthsUntilYm } from '@/lib/dates'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
 interface Props {
@@ -840,7 +841,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
   inv: InvRow; unassigning: boolean; isVi: boolean; onCancel: () => void; onConfirm: () => void
 }) {
   return (
-    <DModal onClose={onCancel} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
+    <DModal onClose={onCancel} busy={unassigning} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 10 }}>
           <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-warn-tint,#fef3c7)', color: 'var(--c-warn,#b45309)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -882,9 +883,11 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
 
 
 // ─── Shared DModal ─────────────────────────────────────────────────────────
-function DModal({ onClose, title, width = 380, children }: {
-  onClose: () => void; title: string; width?: number; children: React.ReactNode
+function DModal({ onClose, busy = false, title, width = 380, children }: {
+  onClose: () => void; busy?: boolean; title: string; width?: number; children: React.ReactNode
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, true, () => { if (!busy) onClose() })
   return (
     <div
       // A selection dragged out of the panel releases here; that is not a
@@ -897,8 +900,10 @@ function DModal({ onClose, title, width = 380, children }: {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-label={title}
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%', maxWidth: width, maxHeight: 'calc(100vh - 48px)',
@@ -955,7 +960,7 @@ function DeleteGoalModal({ goalName, isDeleting, onCancel, onConfirm, isVi }: {
   goalName: string; isDeleting: boolean; onCancel: () => void; onConfirm: () => void; isVi: boolean
 }) {
   return (
-    <DModal onClose={onCancel} title={isVi ? 'Xoá mục tiêu?' : 'Delete goal?'}>
+    <DModal onClose={onCancel} busy={isDeleting} title={isVi ? 'Xoá mục tiêu?' : 'Delete goal?'}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
           <Trash2 size={15} color="var(--c-neg)" strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -1014,7 +1019,7 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
 
   if (!open) return null
   return (
-    <DModal onClose={onClose} title={isVi ? 'Chỉnh sửa mục tiêu' : 'Edit goal'} width={460}>
+    <DModal onClose={onClose} busy={saving} title={isVi ? 'Chỉnh sửa mục tiêu' : 'Edit goal'} width={460}>
       <div style={{ display: 'grid', gap: 16 }}>
         {error && <p style={{ margin: 0, color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <div>

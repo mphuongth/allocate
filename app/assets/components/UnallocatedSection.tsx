@@ -11,6 +11,7 @@ import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashb
 import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 
 function DesktopAssignPicker({
@@ -220,6 +221,8 @@ export default function UnallocatedSection({
     setAssignError('')
     setAssignSuccess(false)
   }
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, actionTarget !== null, () => { if (!assignConfirming) closeAction() })
 
   function startDesktopAssign() {
     setDesktopStep('assign')
@@ -607,6 +610,7 @@ export default function UnallocatedSection({
             }}
           >
             <div
+              ref={dialogRef}
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
@@ -726,6 +730,10 @@ export default function UnallocatedSection({
           }}
         >
           <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={actionName}
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',

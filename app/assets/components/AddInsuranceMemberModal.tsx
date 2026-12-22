@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { COVERAGE_OPTIONS } from './insuranceShared'
 import { todayIso } from '@/lib/dates'
 import { clickAway } from '@/components/ui/clickAway'
+import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 
 interface Props {
@@ -54,15 +55,8 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
     return () => { document.body.style.overflow = '' }
   }, [open])
 
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogA11y(dialogRef, open, () => { if (!submitting) onClose() })
 
   if (desktop ? !open : !mounted) return null
 
@@ -246,6 +240,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
       >
         <div
           onClick={(e) => e.stopPropagation()}
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t.title}
@@ -299,6 +294,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t.title}
