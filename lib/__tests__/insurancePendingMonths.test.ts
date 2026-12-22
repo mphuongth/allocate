@@ -55,4 +55,20 @@ describe('insurancePendingMonths', () => {
     const addedLate = { ...member, created_at: '2026-03-01T00:00:00Z' }
     expect(pending({ member: addedLate }).map((m) => m.month)).toEqual(['2026-03', '2026-02', '2026-01'])
   })
+
+  // Until #917 the app counted the plan by itself, so a payment logged back then
+  // came on top of it. Confirming every month has to bring back that same total.
+  it('keeps a payment logged before the change on top of the planned month', () => {
+    const extra = { saved_date: '2026-02-10', amount_saved_vnd: 400_000, created_at: '2026-02-10T03:00:00Z' }
+    const months = pending({ recorded: [extra] })
+    const totalBefore = 3 * 1_000_000 + extra.amount_saved_vnd // plan months + logged
+    expect(months).toEqual([open('2026-03'), open('2026-02'), open('2026-01')])
+    expect(months.reduce((sum, m) => sum + m.amount, extra.amount_saved_vnd)).toBe(totalBefore)
+  })
+
+  it('stops asking once such a month is confirmed', () => {
+    const extra = { saved_date: '2026-02-10', amount_saved_vnd: 400_000, created_at: '2026-02-10T03:00:00Z' }
+    const confirmed = { saved_date: '2026-02-01', amount_saved_vnd: 1_000_000, created_at: '2026-12-23T03:00:00Z' }
+    expect(pending({ recorded: [extra, confirmed] }).map((m) => m.month)).toEqual(['2026-03', '2026-01'])
+  })
 })
