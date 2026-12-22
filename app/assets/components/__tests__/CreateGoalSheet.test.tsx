@@ -127,3 +127,12 @@ describe('CreateGoalSheet — the monthly amount as a line of the plan (#842)', 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('planAddFailed'))
   })
 })
+
+describe('CreateGoalSheet — priority (#853)', () => {
+  // Nothing in the app reads a goal's priority: no order, plan or allocation follows it.
+  it('goal-priority-effect', () => {
+    render(<CreateGoalSheet open onClose={vi.fn()} onSuccess={vi.fn()} desktop />)
+    expect(screen.getByText('iconLabel')).toBeInTheDocument()
+    expect(screen.queryByText(/priority/i)).not.toBeInTheDocument()
+  })
+})

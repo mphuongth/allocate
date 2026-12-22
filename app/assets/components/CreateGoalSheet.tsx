@@ -29,9 +29,6 @@ const GOAL_ICONS = [
   { v: 'target',    Icon: Target,   label: 'Other' },
 ] as const
 
-const PRIORITY_KEYS = ['low', 'med', 'high'] as const
-type PriorityKey = typeof PRIORITY_KEYS[number]
-
 export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   const tg = useTranslations('goals')
   const tc = useTranslations('common')
@@ -40,7 +37,6 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
   const [target, setTarget] = useState('100000000')
   const [targetDate, setTargetDate] = useState('')
   const [icon, setIcon] = useState<typeof GOAL_ICONS[number]['v']>('target')
-  const [priority, setPriority] = useState<PriorityKey>('med')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [addToPlan, setAddToPlan] = useState(false)
@@ -57,7 +53,6 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
     setTarget('100000000')
     setTargetDate('')
     setIcon('target')
-    setPriority('med')
     setSaving(false)
     setError('')
     setAddToPlan(false)
@@ -120,7 +115,6 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
           target_amount: target ? Number(target) : null,
           target_date: targetDate || null,
           icon,
-          priority,
         }),
       })
       if (!res.ok) {
@@ -276,41 +270,6 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
                     </button>
                   )
                 })}
-              </div>
-            </div>
-
-            {/* Priority */}
-            <div>
-              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
-                {tg('priorityLabel')}
-              </label>
-              <div style={{
-                display: 'inline-flex', padding: 3, gap: 2,
-                background: 'var(--c-card-2)', borderRadius: 10,
-                border: '1px solid var(--c-line)',
-              }}>
-                {PRIORITY_KEYS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    data-testid={`priority-btn-${v}`}
-                    onClick={() => setPriority(v)}
-                    style={{
-                      background: priority === v ? 'var(--c-card)' : 'transparent',
-                      color: priority === v ? 'var(--c-ink)' : 'var(--c-muted)',
-                      border: 'none',
-                      fontSize: 12, fontWeight: 500,
-                      padding: '5px 12px',
-                      borderRadius: 7,
-                      cursor: 'pointer',
-                      boxShadow: priority === v ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                      transition: 'all 120ms',
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    {tg(v === 'low' ? 'priorityLow' : v === 'med' ? 'priorityMed' : 'priorityHigh')}
-                  </button>
-                ))}
               </div>
             </div>
           </div>}

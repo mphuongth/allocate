@@ -23,7 +23,7 @@ async function gotoDashboardFresh(page: import('@playwright/test').Page) {
   await page.waitForLoadState('networkidle')
 }
 
-test('create goal modal has target date, icon picker and priority fields', async ({ page }) => {
+test('create goal modal has target date and icon picker fields', async ({ page }) => {
   await gotoDashboardFresh(page)
   await page.getByTestId('desktop-new-goal-btn').click()
 
@@ -31,12 +31,9 @@ test('create goal modal has target date, icon picker and priority fields', async
   await expect(dialog).toBeVisible()
   await expect(dialog.locator('input[type="month"]')).toBeVisible()
   await expect(page.locator('[data-testid^="goal-icon-btn-"]')).toHaveCount(5)
-  await expect(page.getByTestId('priority-btn-low')).toBeVisible()
-  await expect(page.getByTestId('priority-btn-med')).toBeVisible()
-  await expect(page.getByTestId('priority-btn-high')).toBeVisible()
 })
 
-test('create goal shows live save-per-month and saves icon/priority/date to db', async ({ page }) => {
+test('create goal shows live save-per-month and saves icon/date to db', async ({ page }) => {
   const name = 'E2E Dash Create Goal'
   const stale = await api.findGoalByName(name)
   if (stale) await api.deleteGoal(stale.goal_id)
@@ -55,7 +52,6 @@ test('create goal shows live save-per-month and saves icon/priority/date to db',
   await expect(page.getByTestId('save-per-month')).toBeVisible()
 
   await page.getByTestId('goal-icon-btn-home').click()
-  await page.getByTestId('priority-btn-high').click()
 
   await dialog.locator('button[type="submit"]').click()
   await expect(dialog).not.toBeVisible({ timeout: 10_000 })
@@ -68,12 +64,11 @@ test('create goal shows live save-per-month and saves icon/priority/date to db',
   const supabase = createClient(process.env.E2E_SUPABASE_URL!, process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!)
   const { data: goal } = await supabase
     .from('savings_goals')
-    .select('target_date, icon, priority, target_amount')
+    .select('target_date, icon, target_amount')
     .eq('goal_id', found!.goal_id)
     .single()
   expect(goal?.target_date).toBe('2028-06')
   expect(goal?.icon).toBe('home')
-  expect(goal?.priority).toBe('high')
   expect(goal?.target_amount).toBe(50_000_000)
 })
 
