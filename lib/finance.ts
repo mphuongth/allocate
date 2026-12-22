@@ -1,4 +1,4 @@
-import { businessTodayDate, businessYearMonth } from './dates'
+import { businessTodayDate, businessYearMonth, todayIso } from './dates'
 
 // The single source of truth for a bank term deposit's accrued interest, used by
 // the dashboard/net-worth, the goals list and the goal-detail holding rows so
@@ -99,22 +99,20 @@ export function insurancePaidYear(lastPaymentDate: string | null): number | null
   return paid.getFullYear() === businessYearMonth().year ? paid.getFullYear() : null
 }
 
-// A monthly plan exists only once income is set for that month, and its
-// insurance allocation counts as saved once the month has arrived — the current
-// month or any past month. A future month's allocation is not saved yet.
+// A monthly plan exists only once income is set for that month. Its recurring
+// savings count once the month has arrived — the current month or any past one.
 export function isPlanMonthRealized(year: number, month: number): boolean {
   const { year: nowYear, month: nowMonth } = businessYearMonth()
   return year < nowYear || (year === nowYear && month <= nowMonth)
 }
 
 // ─── Recurring savings — realized-saved expansion ──────────────────────────────
-// Recurring savings are plan definitions, not logged transactions. Mirroring the
-// insurance real-saved model, a recurring saving counts toward its goal once the
-// month it applies to has arrived. This expands the definitions into one
-// contribution per (realized plan-month × active saving), so the same result
-// feeds both the goal progress (dashboard) and the goal history (synthesized
-// read-only rows). A month qualifies only when a monthly plan exists for it AND
-// the month is realized — matching how insurance allocations are counted.
+// Recurring savings are plan definitions, not logged transactions. A recurring
+// saving counts toward its goal once the month it applies to has arrived. This
+// expands the definitions into one contribution per (realized plan-month × active
+// saving), so the same result feeds both the goal progress (dashboard) and the
+// goal history (synthesized read-only rows). A month qualifies only when a monthly
+// plan exists for it AND the month is realized.
 
 export interface RecurringSavingDef {
   saving_id: string
@@ -151,6 +149,7 @@ export interface RealizedRecurringContribution {
 // amount, it *is* that contribution — so the synthesized row is suppressed to
 // avoid double-counting it against the goal and net worth.
 export interface LoggedRecurringDeposit {
+  id?: string
   month: string // 'YYYY-MM'
   goalId: string | null
   amount: number
@@ -165,6 +164,17 @@ export interface LoggedRecurringDeposit {
 export interface RecurringFulfillmentRow {
   recurring_saving_id: string
   ym: string // 'YYYY-MM'
+  /** What was actually paid; the saving's own amount may have been edited since. */
+  amount_vnd?: number
+  /** The deposit that settled the month, when one is named. */
+  deposit_tx_id?: string | null
+}
+
+/** A month a logged deposit settles for a recurring saving. */
+interface RecurringDepositMatch<D extends LoggedRecurringDeposit = LoggedRecurringDeposit> {
+  savingId: string
+  ym: string
+  deposit: D
 }
 
 export function realizedRecurringContributions(
@@ -182,56 +192,69 @@ export function realizedRecurringContributions(
    */
   completedGoalIds: ReadonlySet<string> = new Set(),
 ): RealizedRecurringContribution[] {
-  // (saving, month) pairs already settled via a maturity-combine renewal.
-  const fulfilledSet = new Set<string>()
-  for (const f of fulfillments) fulfilledSet.add(`${f.recurring_saving_id}::${f.ym}`)
+  const arrived = plans.filter((p) => isPlanMonthRealized(p.year, p.month))
+  return matchRecurringDeposits(savings, arrived, overrides, loggedDeposits, fulfillments, completedGoalIds).contributions
+}
 
-  const ovMap = new Map<string, number>()
-  for (const o of overrides) {
-    ovMap.set(`${o.plan_id}::${o.recurring_saving_id}`, o.monthly_amount_override_vnd)
-  }
+/**
+ * Settle each recurring saving's month against the deposits logged for it. What a
+ * deposit covers comes back in `matched`; what nothing covers, in `contributions`.
+ *
+ * The match is by month + goal + amount, so it only holds until one of those is
+ * edited. Whoever edits them reads `matched` first and pins it as a fulfillment
+ * (pinRecordedMonths), or the month is counted twice (#899).
+ */
+export function matchRecurringDeposits<D extends LoggedRecurringDeposit>(
+  savings: RecurringSavingDef[],
+  plans: RecurringPlanMonth[],
+  overrides: RecurringSavingOverrideRow[],
+  deposits: D[],
+  fulfillments: RecurringFulfillmentRow[] = [],
+  completedGoalIds: ReadonlySet<string> = new Set(),
+): { contributions: RealizedRecurringContribution[]; matched: RecurringDepositMatch<D>[] } {
+  const fulfilled = new Map(fulfillments.map((f) => [`${f.recurring_saving_id}::${f.ym}`, f]))
+  const overrideOf = new Map(overrides.map((o) => [`${o.plan_id}::${o.recurring_saving_id}`, o.monthly_amount_override_vnd]))
+  // A deposit named by a fulfillment is spoken for, whatever its amount.
+  const named = new Set(fulfillments.map((f) => f.deposit_tx_id).filter(Boolean))
 
   // Consumable pool of logged deposits keyed by month::goal::amount. Each logged
-  // deposit cancels one synthesized contribution (greedy, one-for-one).
-  const depositPool = new Map<string, number>()
-  for (const d of loggedDeposits) {
-    const k = `${d.month}::${d.goalId ?? ''}::${d.amount}`
-    depositPool.set(k, (depositPool.get(k) ?? 0) + 1)
+  // deposit settles one saving (greedy, one-for-one).
+  const pool = new Map<string, D[]>()
+  const poolKey = (ym: string, goalId: string | null, amount: number) => `${ym}::${goalId ?? ''}::${amount}`
+  for (const d of deposits) {
+    if (d.id && named.has(d.id)) continue
+    const k = poolKey(d.month, d.goalId, d.amount)
+    pool.set(k, [...(pool.get(k) ?? []), d])
   }
 
-  const out: RealizedRecurringContribution[] = []
+  const contributions: RealizedRecurringContribution[] = []
+  const matched: RecurringDepositMatch<D>[] = []
   for (const p of plans) {
-    if (!isPlanMonthRealized(p.year, p.month)) continue
     const ym = `${p.year}-${String(p.month).padStart(2, '0')}`
+    const open: { saving: RecurringSavingDef; amount: number }[] = []
     for (const s of savings) {
       // The goal this feeds is finished and archived — see completedGoalIds.
       if (s.goal_id && completedGoalIds.has(s.goal_id)) continue
       // Effective window is inclusive and compared at month (YYYY-MM) granularity.
       if (s.effective_from && s.effective_from.slice(0, 7) > ym) continue
       if (s.effective_to && s.effective_to.slice(0, 7) < ym) continue
-      const ov = ovMap.get(`${p.id}::${s.saving_id}`)
       // override 0 = skip this month; any other positive override replaces the base.
-      const amount = ov === 0 ? 0 : ov != null ? ov : s.amount_vnd
+      const amount = overrideOf.get(`${p.id}::${s.saving_id}`) ?? s.amount_vnd
       if (amount <= 0) continue
-      // Explicitly fulfilled this month (folded into a renewed term deposit, or
-      // materialized as a book top-up) — the amount already lives in that
-      // deposit's principal, so skip the synthesized duplicate. If a logged
-      // deposit backs this fulfillment (a book top-up is a real bank row that also
-      // lands in the pool by month+goal+amount), consume it here so it can't ALSO
-      // amount-suppress a different recurring. Combine re-deposits don't match (a
-      // folded re-deposit's amount differs), so this is a no-op for them.
-      if (fulfilledSet.has(`${s.saving_id}::${ym}`)) {
-        const fk = `${ym}::${s.goal_id ?? ''}::${amount}`
-        const backing = depositPool.get(fk)
-        if (backing) depositPool.set(fk, backing - 1)
-        continue
-      }
+      const f = fulfilled.get(`${s.saving_id}::${ym}`)
+      if (!f) { open.push({ saving: s, amount }); continue }
+      // Explicitly fulfilled this month — the money already lives in a deposit, so
+      // nothing is synthesized. A book top-up is a real bank row that also lands in
+      // the pool, unnamed: take it out before any other saving can match it. A
+      // combine's re-deposit has another amount, so this is a no-op for it.
+      if (!f.deposit_tx_id) pool.get(poolKey(ym, s.goal_id, f.amount_vnd ?? amount))?.shift()
+    }
+    for (const { saving: s, amount } of open) {
       // A logged deposit for the same month + goal + amount already represents
       // this contribution — consume it and skip the synthesized duplicate.
-      const k = `${ym}::${s.goal_id ?? ''}::${amount}`
-      const pooled = depositPool.get(k)
-      if (pooled) { depositPool.set(k, pooled - 1); continue }
-      out.push({
+      const deposit = pool.get(poolKey(ym, s.goal_id, amount))?.shift()
+      if (deposit) { matched.push({ savingId: s.saving_id, ym, deposit }); continue }
+      contributions.push({
         savingId: s.saving_id,
         goalId: s.goal_id,
         name: s.name,
@@ -241,16 +264,76 @@ export function realizedRecurringContributions(
       })
     }
   }
-  return out
+  return { contributions, matched }
 }
 
-// A contribution counts toward the CURRENT premium cycle when it was made on or
-// after the last settlement. Once a premium is marked paid, earlier savings
-// funded that (now-settled) cycle; contributions from the settlement day onward
-// accrue toward the next one — so paying and then logging toward next year on the
-// same day still counts. With no recorded payment yet, every contribution counts.
+// A contribution counts toward the CURRENT premium cycle when it was made after
+// the last settlement: earlier savings funded that (now-settled) cycle. On the
+// settlement day itself the date can't tell which came first, so the moment the
+// contribution was recorded is compared with the moment the premium was marked
+// paid (#907): recorded before → it funded the cycle just paid; after → the next.
+// When either moment is unknown (a payment marked before it was stored), same-day
+// money counts toward the next cycle, as it always did. With no recorded payment
+// yet, every contribution counts.
 // Dates are compared as YYYY-MM-DD strings (lexicographic order = chronological).
-export function isInCurrentCycle(contribDateISO: string, lastPaymentDate: string | null): boolean {
+export function isInCurrentCycle(
+  contribDateISO: string,
+  lastPaymentDate: string | null,
+  recordedAt: string | null = null,
+  paymentMarkedAt: string | null = null,
+): boolean {
   if (!lastPaymentDate) return true
-  return contribDateISO.slice(0, 10) >= lastPaymentDate.slice(0, 10)
+  const day = contribDateISO.slice(0, 10)
+  const paidDay = lastPaymentDate.slice(0, 10)
+  if (day !== paidDay || !recordedAt || !paymentMarkedAt) return day >= paidDay
+  return Date.parse(recordedAt) > Date.parse(paymentMarkedAt)
+}
+
+interface InsuranceSavingRow {
+  amount_saved_vnd: number
+  saved_date: string | null
+  created_at: string | null
+}
+
+/** The day a recorded contribution counts for (saved_date, else when it was recorded). */
+export function insuranceSavingDate(row: Pick<InsuranceSavingRow, 'saved_date' | 'created_at'>): string {
+  return String(row.saved_date ?? row.created_at ?? '').slice(0, 10)
+}
+
+/** A member's recorded contributions that count toward the cycle still open. */
+export function currentCycleSavings<T extends InsuranceSavingRow>(
+  rows: readonly T[],
+  member: { last_payment_date: string | null; last_payment_marked_at?: string | null },
+): T[] {
+  return rows.filter((r) =>
+    isInCurrentCycle(insuranceSavingDate(r), member.last_payment_date, r.created_at, member.last_payment_marked_at))
+}
+
+/** How much is recorded toward the open cycle, in all and for the current business month. */
+export function insuranceCycleTotals(
+  rows: readonly InsuranceSavingRow[],
+  member: Parameters<typeof currentCycleSavings>[1],
+): { cycle_saved_vnd: number; cycle_saved_this_month_vnd: number } {
+  const thisMonth = todayIso().slice(0, 7)
+  const totals = { cycle_saved_vnd: 0, cycle_saved_this_month_vnd: 0 }
+  for (const r of currentCycleSavings(rows, member)) {
+    totals.cycle_saved_vnd += r.amount_saved_vnd
+    if (insuranceSavingDate(r).startsWith(thisMonth)) totals.cycle_saved_this_month_vnd += r.amount_saved_vnd
+  }
+  return totals
+}
+
+/**
+ * What marking the premium paid on `paidDate` would do to the money already
+ * recorded: everything up to and including that day funds the cycle being paid,
+ * and only money dated later carries over. Same outcome as currentCycleSavings
+ * afterwards, since all of it was recorded before "paid" is pressed.
+ */
+export function splitAtPayment(
+  contributions: readonly { amount: number; date: string }[],
+  paidDate: string,
+): { settled: number; carried: number } {
+  const split = { settled: 0, carried: 0 }
+  for (const c of contributions) split[c.date > paidDate ? 'carried' : 'settled'] += c.amount
+  return split
 }

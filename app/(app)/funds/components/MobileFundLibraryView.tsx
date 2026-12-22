@@ -7,10 +7,11 @@ import { useNavigation } from '@/components/navigation/NavigationContext'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { SyncPill } from '@/components/ui/SyncPill'
 import { fmtNav, fmtCompact } from '@/lib/formatters'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
 // the Plan feature today; reused here so Funds sheets behave the same.
-import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 import type { TypeFilter } from '@/features/funds/contracts'
 import { useCloseOnScroll, useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
@@ -265,7 +266,7 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         <label style={labelStyle}>{t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}</label>
-        <input type="text" inputMode="decimal" value={formatDecimalVN(nav)} onChange={(e) => setNav(parseDecimalVN(e.target.value))} placeholder={autoSync ? t('pricePlaceholderAuto') : t('navPlaceholder')} style={{ ...inputStyle, fontVariantNumeric: 'tabular-nums' }} />
+        <DecimalInput value={nav} onChange={setNav} placeholder={autoSync ? t('pricePlaceholderAuto') : t('navPlaceholder')} style={{ ...inputStyle, fontVariantNumeric: 'tabular-nums' }} />
       </div>
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <input
@@ -656,7 +657,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       const json = await res.json()
       if (!res.ok) {
-        setFormError(res.status === 409 ? t('codeExists') : (json.error || t('error')))
+        setFormError(t(fundSaveErrorKey(res.status, json.code), { code: data.code }))
         return
       }
       setAddOpen(false)

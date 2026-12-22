@@ -11,7 +11,8 @@ import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fmtTxDate } from './transactionUtils'
 import { fmtMaturity, type Maturity } from './goalDetailMaturity'
 import type { InvRow } from '@/features/dashboard/contracts'
@@ -445,7 +446,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <div>
                 <label style={lbl}>{isVi ? 'Lãi suất lần này' : 'Rate this top-up'}</label>
-                <input data-testid="top-up-rate" type="text" inputMode="decimal" value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} placeholder="3,5" style={field} />
+                <DecimalInput data-testid="top-up-rate" rate value={rate} onChange={setRate} placeholder="3,5" style={field} />
               </div>
               <div>
                 <label style={lbl}>{isVi ? 'Ngày nạp' : 'Date'}</label>

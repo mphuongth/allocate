@@ -546,6 +546,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   />
                 ) : selectedInsurance ? (
                   <DesktopInsuranceDetail
+                    // One member's history must never be read as another's.
+                    key={selectedInsurance.insuranceId}
                     ins={selectedInsurance}
                     locale={locale}
                     onClose={() => setSelectedInsuranceId(null)}

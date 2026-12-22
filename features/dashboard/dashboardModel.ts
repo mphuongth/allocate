@@ -219,7 +219,7 @@ export function findFund(data: DashboardData | null, fundId: string | null): Fun
 export function nonFundToInvRow(it: NonFundUnallocatedItem, isVi: boolean): InvRow {
   return {
     id: it.transactionId,
-    name: it.notes ?? (it.type === 'bank' ? (isVi ? 'Tiền gửi' : 'Bank deposit') : it.type),
+    name: it.notes ?? (it.type === 'bank' ? (isVi ? 'Tiền gửi' : 'Bank deposit') : it.type === 'gold' ? (isVi ? 'Vàng' : 'Gold') : it.type),
     type: it.type,
     value: it.currentValue,
     gainPct: nonFundGainPct(it),

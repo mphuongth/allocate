@@ -4,10 +4,13 @@
 // so each asset's inputs live in a focused component; the sheet keeps the
 // orchestration (state, effects, dir/assetType gating, submit) and passes the
 // relevant state down. Business math stays in addTransactionModel.ts.
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN, formatDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
+import { TYPE_META } from '@/features/funds/fundListModel'
+import type { FundType } from '@/features/funds/contracts'
 import LoadError from './LoadError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
@@ -36,6 +39,7 @@ export function BuyFundFields({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const isVI = useLocale() === 'vi'
   return (
     <>
       <div>
@@ -62,7 +66,7 @@ export function BuyFundFields({
         {selectedFund && (
           <div style={{ display: 'flex', gap: 12, margin: '5px 0 0', fontSize: 11, color: 'var(--c-muted)' }}>
             <span>NAV <strong style={{ color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{selectedFund.nav.toLocaleString('vi-VN')} ₫</strong></span>
-            {selectedFund.fund_type && <span style={{ textTransform: 'capitalize', color: 'var(--c-muted-2, var(--c-muted))' }}>{selectedFund.fund_type}</span>}
+            {selectedFund.fund_type && <span style={{ textTransform: 'capitalize', color: 'var(--c-muted-2, var(--c-muted))' }}>{isVI ? (TYPE_META[selectedFund.fund_type as FundType]?.labelVi ?? selectedFund.fund_type) : selectedFund.fund_type}</span>}
           </div>
         )}
       </div>
@@ -80,12 +84,10 @@ export function BuyFundFields({
         </div>
         <div>
           <label style={labelStyle}>{t('nav')}</label>
-          <input
+          <DecimalInput
             data-testid="buy-fund-nav-input"
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(displayNav)}
-            onChange={(e) => { setNav(parseDecimalVN(e.target.value)); setUnits('') }}
+            value={displayNav}
+            onChange={(v) => { setNav(v); setUnits('') }}
             placeholder={selectedFund ? formatDecimalVN(String(selectedFund.nav)) : '0'}
             style={inputStyle}
           />
@@ -93,11 +95,9 @@ export function BuyFundFields({
         </div>
         <div>
           <label style={labelStyle}>{t('units')}</label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(units || autoUnits || '')}
-            onChange={(e) => { const v = parseDecimalVN(e.target.value); setUnits(v); setAmount(navNum > 0 && v ? String(Math.round(Number(v) * navNum)) : amount) }}
+          <DecimalInput
+            value={units || autoUnits || ''}
+            onChange={(v) => { setUnits(v); setAmount(navNum > 0 && v ? String(Math.round(Number(v) * navNum)) : amount) }}
             placeholder={t('unitsAuto')}
             style={inputStyle}
           />
@@ -278,11 +278,9 @@ export function BuyBankFields({
         {asksRate && (
           <div>
             <label style={labelStyle}>{t('rate')}</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={formatDecimalVN(rate)}
-              onChange={(e) => setRate(parseDecimalVN(e.target.value))}
+            <DecimalInput
+              rate value={rate}
+              onChange={setRate}
               placeholder="5,5"
               style={inputStyle}
             />
@@ -425,11 +423,9 @@ export function BuyGoldFields({
         </div>
         <div>
           <label style={labelStyle}>{t('qty')}</label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={formatDecimalVN(goldQty)}
-            onChange={(e) => setGoldQty(parseDecimalVN(e.target.value))}
+          <DecimalInput
+            value={goldQty}
+            onChange={setGoldQty}
             placeholder="1"
             style={inputStyle}
           />
@@ -553,7 +549,7 @@ export function SellForm({
                         <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(sellMax).toLocaleString('vi-VN')} ₫</span></span>
                         {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedHolding.currentValue).toLocaleString('vi-VN')} ₫</span></span>}
                         {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t('unitsShort')}</span>}
-                        {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}%/yr</span>}
+                        {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                       </div>
                     </div>
                   </div>
@@ -609,14 +605,11 @@ export function SellForm({
                     {assetType === 'fund' && (
                       <div>
                         <label style={labelStyle}>{t('unitsToSell')}</label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
-                          <input
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
+                          <DecimalInput
                             data-testid="sell-fund-units-input"
-                            type="text"
-                            inputMode="decimal"
-                            value={formatDecimalVN(fundSellUnits)}
-                            onChange={(e) => {
-                              const v = parseDecimalVN(e.target.value)
+                            value={fundSellUnits}
+                            onChange={(v) => {
                               setFundSellUnits(v)
                               const u = Number(v) || 0
                               const gross = sellNav && u ? Math.round(u * sellNav) : 0
@@ -709,12 +702,10 @@ export function SellForm({
                     <div>
                       <label style={labelStyle}>{t('quantityToSell')}</label>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={formatDecimalVN(goldSellQty)}
-                            onChange={(e) => setGoldSellQty(parseDecimalVN(e.target.value))}
+                        <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: `1.5px solid ${isOverUnits ? 'var(--c-neg)' : 'var(--c-navy)'}`, borderRadius: 10 }}>
+                          <DecimalInput
+                            value={goldSellQty}
+                            onChange={setGoldSellQty}
                             placeholder="0,00"
                             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', background: 'transparent', color: isOverUnits ? 'var(--c-neg)' : 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
                           />

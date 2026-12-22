@@ -62,6 +62,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
   const pathname = usePathname()
   const { sidebarCollapsed, setSidebarCollapsed, userName } = useNavigation()
   const t = useTranslations('nav')
+  const tc = useTranslations('common')
   const maturingCount = useMaturingDepositsCount()
 
   const displayInitials = userName
@@ -231,7 +232,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
         {/* Collapse toggle */}
         <button
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          title={sidebarCollapsed ? 'Expand' : 'Collapse'}
+          title={tc(sidebarCollapsed ? 'expandMenu' : 'collapseMenu')}
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             gap: 8, padding: '8px',
@@ -244,7 +245,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
           onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--c-muted-2)' }}
         >
           {sidebarCollapsed ? <ChevronRightIcon size={14} /> : <ChevronLeftIcon size={14} />}
-          {!sidebarCollapsed && <span>Collapse</span>}
+          {!sidebarCollapsed && <span>{tc('collapseMenu')}</span>}
         </button>
       </div>
     </aside>

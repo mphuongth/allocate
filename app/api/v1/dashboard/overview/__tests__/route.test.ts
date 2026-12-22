@@ -92,8 +92,6 @@ function baseHappy() {
     recurring_savings: { data: [], error: null },
     gold_price_settings: { data: null, error: null },
     net_worth_snapshots: { data: null, error: null },
-    plan_excluded_insurance_members: { data: [], error: null },
-    plan_insurance_member_overrides: { data: [], error: null },
     recurring_saving_overrides: { data: [], error: null },
     recurring_saving_fulfillments: { data: [], error: null },
     debts: { data: [], error: null },
@@ -157,8 +155,6 @@ describe('GET /api/v1/dashboard/overview — partial reads never corrupt snapsho
 
   // The plan-scoped queries only run when at least one plan exists.
   const requiredPlanScoped = [
-    'plan_excluded_insurance_members',
-    'plan_insurance_member_overrides',
     'recurring_saving_overrides',
   ] as const
 

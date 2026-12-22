@@ -7,6 +7,7 @@ import { calcProjectedInterest } from '@/lib/finance'
 import { blendedRate } from '@/lib/accumulating'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
+import { ASSET_LABELS } from './goalDetailModel'
 import { GD_COLORS, type CompositionSeg, type InvRow, type InvTranche, type GoalDetailTx, type RenewalSummary } from './goalDetailShared'
 
 // Build the goal-detail "Cơ cấu / Composition" segments. The asset segments come
@@ -21,8 +22,8 @@ export function buildCompositionSegments(
 ): CompositionSeg[] {
   const breakdown: Record<string, number> = {}
   rows.forEach((r) => { breakdown[r.type] = (breakdown[r.type] ?? 0) + r.value })
-  const segs: CompositionSeg[] = Object.entries(breakdown).map(([label, value]) => ({
-    label, value, color: GD_COLORS[label] ?? 'var(--c-muted)',
+  const segs: CompositionSeg[] = Object.entries(breakdown).map(([type, value]) => ({
+    label: ASSET_LABELS[type]?.[isVi ? 'vi' : 'en'] ?? type, value, color: GD_COLORS[type] ?? 'var(--c-muted)',
   }))
   if (heldValue > 0) {
     segs.push({ label: isVi ? 'Chờ gộp' : 'For merge', value: heldValue, color: 'var(--c-muted)' })

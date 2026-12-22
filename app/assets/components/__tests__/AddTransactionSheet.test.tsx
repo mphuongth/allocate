@@ -134,6 +134,36 @@ describe('AddTransactionSheet — the holding picker while loading, and its figu
   })
 })
 
+describe('AddTransactionSheet — holdings in Vietnamese (#834)', () => {
+  it('names an unallocated, unnamed holding and its rate in Vietnamese', async () => {
+    mockLocale = 'vi'
+    vi.stubGlobal('fetch', vi.fn((url: string, _init?: RequestInit) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(String(url).includes('/dashboard/overview')
+        ? { goals: [], unallocated: { funds: [], nonFunds: [{ transactionId: 't1', type: 'bank', amount: 1_000_000, currentValue: 1_000_000, interestRate: 6, units: null, notes: null }] } }
+        : []),
+    })))
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Ngân hàng'))
+    fireEvent.click(screen.getByText('withdraw'))
+
+    expect(await screen.findByRole('option', { name: /^Tiền gửi · .* · Chưa phân bổ$/ })).toBeInTheDocument()
+    expect(screen.getByText('6%/năm')).toBeInTheDocument()
+  })
+
+  it('names the fund type in Vietnamese', async () => {
+    mockLocale = 'vi'
+    vi.stubGlobal('fetch', vi.fn((url: string, _init?: RequestInit) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(String(url).includes('/api/funds')
+        ? { funds: [{ id: 'f1', name: 'Quỹ A', code: 'AAA', nav: 10_000, fund_type: 'equity' }] }
+        : []),
+    })))
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    expect(await screen.findByText('Cổ phiếu')).toBeInTheDocument()
+  })
+})
+
 describe('AddTransactionSheet — goal selector (issue #232)', () => {
   // /api/v1/savings-goals returns { goals: [...] }, not a bare array — the goal
   // selector must read that shape or it stays empty/hidden.

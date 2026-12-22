@@ -6,19 +6,24 @@ import { SellWithdrawSheet } from '../SellWithdrawSheet'
 import { buildInvRows } from '../goalDetailRows'
 import { fmtGoldUnits, fmtHoldingUnits } from '@/lib/formatters'
 
-// Resolve real English copy from the catalog so the assertion checks rendered text.
+// Resolve real copy from the catalogs so the assertion checks rendered text.
+let mockLocale = 'en'
 vi.mock('next-intl', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const en = require('../../../../messages/en.json')
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const catalogs: Record<string, Record<string, Record<string, unknown>>> = {
+    en: require('../../../../messages/en.json'),
+    vi: require('../../../../messages/vi.json'),
+  }
+  /* eslint-enable @typescript-eslint/no-require-imports */
   const resolve = (ns: string | undefined, key: string) => {
-    const dict = ns ? en[ns] : en
+    const dict = ns ? catalogs[mockLocale][ns] : catalogs[mockLocale]
     return key.split('.').reduce((o: Record<string, unknown> | undefined, k: string) =>
       (o == null ? undefined : o[k] as Record<string, unknown>), dict) ?? key
   }
   return {
     useTranslations: (ns?: string) => (key: string, values: Record<string, unknown> = {}) =>
       String(resolve(ns, key)).replace(/\{(\w+)\}/g, (_, k) => String(values[k])),
-    useLocale: () => 'en',
+    useLocale: () => mockLocale,
   }
 })
 
@@ -157,6 +162,20 @@ describe('UnallocatedSection — explains what "Unallocated" means', () => {
   it('shows the hint in the desktop card too', () => {
     render(<UnallocatedSection {...baseProps} desktopCard />)
     expect(screen.getByText(/not yet linked to a goal/i)).toBeInTheDocument()
+  })
+})
+
+describe('UnallocatedSection — rows in Vietnamese (#834)', () => {
+  it('leaves no English in the rate, the maturity date or the gold unit', () => {
+    mockLocale = 'vi'
+    const row = { amount: 5_000_000, currentValue: 5_200_000, interestRate: null, expiryDate: null, investmentDate: '2026-01-01', units: null }
+    render(<UnallocatedSection {...baseProps} desktopCard nonFunds={[
+      { ...row, transactionId: 'b', type: 'bank', notes: 'TCB', interestRate: 6, expiryDate: '2027-12-01' },
+      { ...row, transactionId: 'g', type: 'gold', notes: 'SJC', units: 2 },
+    ]} />)
+    mockLocale = 'en'
+    expect(screen.getByText('Ngân hàng · 6%/năm · đáo hạn 1/12/2027')).toBeInTheDocument()
+    expect(screen.getByText('Vàng · 2 chỉ')).toBeInTheDocument()
   })
 })
 

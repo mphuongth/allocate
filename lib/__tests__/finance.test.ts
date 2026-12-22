@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '../finance'
+import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, currentCycleSavings, splitAtPayment, realizedRecurringContributions, matchRecurringDeposits } from '../finance'
 
 describe('calcProjectedInterest', () => {
   it('returns 0 when rate is null', () => {
@@ -197,32 +197,45 @@ describe('isInCurrentCycle', () => {
   it('reads only the date portion of a timestamptz', () => {
     expect(isInCurrentCycle('2026-05-20', '2026-05-20T00:00:00+00:00')).toBe(true)
   })
+
+  // #907: on the payment day itself the date cannot say which came first, so the
+  // moment the money was recorded is compared with the moment "paid" was pressed.
+  it('excludes money recorded on the payment day before it was marked paid', () => {
+    const marked = '2026-05-20T05:00:00Z'
+    expect(isInCurrentCycle('2026-05-20', '2026-05-20', '2026-05-20T04:59:00.123456+00:00', marked)).toBe(false)
+    expect(isInCurrentCycle('2026-05-20', '2026-05-20', '2026-05-20T05:01:00+00:00', marked)).toBe(true)
+  })
+  it('keeps going by the date on every other day', () => {
+    const marked = '2026-05-20T05:00:00Z'
+    expect(isInCurrentCycle('2026-05-21', '2026-05-20', '2026-05-20T04:00:00Z', marked)).toBe(true)
+    expect(isInCurrentCycle('2026-05-19', '2026-05-20', '2026-05-20T06:00:00Z', marked)).toBe(false)
+  })
 })
 
-// The overview/savings routes count a plan month toward the current cycle only
-// when BOTH gates pass: the month has arrived AND it's on/after the last
-// settlement. This proves the transition after paying for a year.
-describe('plan allocation counting after a payment (combined gates)', () => {
-  afterEach(() => vi.useRealTimers())
+describe('currentCycleSavings / splitAtPayment', () => {
+  const rows = [
+    { id: 'a', amount_saved_vnd: 1, saved_date: '2026-05-01', created_at: '2026-05-01T03:00:00Z' },
+    { id: 'b', amount_saved_vnd: 2, saved_date: '2026-05-20', created_at: '2026-05-20T03:00:00Z' },
+    { id: 'c', amount_saved_vnd: 4, saved_date: '2026-05-25', created_at: '2026-05-20T03:00:00Z' },
+    { id: 'd', amount_saved_vnd: 8, saved_date: null, created_at: '2026-05-02T03:00:00Z' },
+  ]
+  const ids = (member: Parameters<typeof currentCycleSavings>[1]) => currentCycleSavings(rows, member).map((r) => r.id)
 
-  const counts = (y: number, mo: number, lastPaid: string | null) =>
-    isPlanMonthRealized(y, mo) &&
-    isInCurrentCycle(`${y}-${String(mo).padStart(2, '0')}-01`, lastPaid)
-
-  it('after paying 29 May 2026, forward months count toward next year', () => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 6, 15)) // 15 Jul 2026
-    const paid = '2026-05-29'
-    expect(counts(2026, 6, paid)).toBe(true)   // Jun 2026 → toward 2027
-    expect(counts(2026, 7, paid)).toBe(true)   // Jul 2026 → toward 2027
-    expect(counts(2026, 5, paid)).toBe(false)  // May funded the paid 2026 cycle
-    expect(counts(2026, 8, paid)).toBe(false)  // Aug hasn't arrived yet
+  it('lists what counts toward the open cycle', () => {
+    expect(ids({ last_payment_date: null })).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids({ last_payment_date: '2026-05-20', last_payment_marked_at: '2026-05-20T05:00:00Z' })).toEqual(['c'])
   })
 
-  it('a 2027 month counts toward the cycle once it arrives', () => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date(2027, 1, 10)) // 10 Feb 2027
-    const paid = '2026-05-29'
-    expect(counts(2027, 1, paid)).toBe(true)   // Jan 2027 arrived → counts
-    expect(counts(2027, 3, paid)).toBe(false)  // Mar 2027 not arrived
+  // A payment marked before the instant was recorded: nothing is reclassified.
+  it('keeps same-day money in the open cycle when the instant is unknown', () => {
+    expect(ids({ last_payment_date: '2026-05-20', last_payment_marked_at: null })).toEqual(['b', 'c'])
+    expect(ids({ last_payment_date: '2026-05-20' })).toEqual(['b', 'c'])
+  })
+
+  it('previews exactly what the open cycle holds once the premium is marked paid', () => {
+    const saved = currentCycleSavings(rows, { last_payment_date: null })
+      .map((r) => ({ amount: r.amount_saved_vnd, date: String(r.saved_date ?? r.created_at).slice(0, 10) }))
+    expect(splitAtPayment(saved, '2026-05-20')).toEqual({ settled: 11, carried: 4 })
   })
 })
 
@@ -262,6 +275,55 @@ describe('realizedRecurringContributions — dedup against logged deposits', () 
       { month: '2026-05', goalId: 'g1', amount: 2_000_000 },
     ])
     expect(out).toHaveLength(1) // one suppressed, one still synthesized
+  })
+})
+
+// #899. A recurring saving is "recorded" when a deposit of its amount exists. Edit
+// the amount afterwards and the two no longer match, so the month was counted
+// twice: the real deposit, plus the new amount on top. The edit now pins the
+// month to its deposit first (pinRecordedMonths) with a fulfillment naming it.
+describe('recurring-not-double-counted-after-edit', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('counts the logged 2,000,000 once, and still counts the other recurring of the goal', () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 22)) // December 2026
+    const base = { goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null }
+    // `other` comes first on purpose: it must not take the deposit that belongs
+    // to the edited one.
+    const other = { ...base, saving_id: 'other' }
+    const edited = { ...base, saving_id: 'edited' }
+    const plans = [{ id: 'p12', year: 2026, month: 12 }]
+    const deposits = [{ id: 'd1', month: '2026-12', goalId: 'g1', amount: 2_000_000 }]
+
+    const { matched } = matchRecurringDeposits([edited, other], plans, [], deposits)
+    expect(matched).toEqual([{ savingId: 'edited', ym: '2026-12', deposit: deposits[0] }])
+
+    const out = realizedRecurringContributions(
+      [other, { ...edited, amount_vnd: 2_500_000 }], plans, [], deposits,
+      matched.map((m) => ({ recurring_saving_id: m.savingId, ym: m.ym, amount_vnd: m.deposit.amount, deposit_tx_id: m.deposit.id })),
+    )
+    expect(out.map((c) => [c.savingId, c.amount])).toEqual([['other', 2_000_000]])
+  })
+})
+
+describe('matchRecurringDeposits', () => {
+  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_500_000, effective_from: null, effective_to: null }
+  const plans = [{ id: 'p5', year: 2026, month: 5 }]
+
+  it('sets a book top-up aside by what was paid, not by the amount edited since', () => {
+    // Topped up at 2,000,000, then edited to 2,500,000. The tranche must not pass
+    // for the other saving's deposit.
+    const other = { ...saving, saving_id: 's2', amount_vnd: 2_000_000 }
+    const { contributions } = matchRecurringDeposits([other, saving], plans, [],
+      [{ id: 'tranche', month: '2026-05', goalId: 'g1', amount: 2_000_000 }],
+      [{ recurring_saving_id: 's1', ym: '2026-05', amount_vnd: 2_000_000 }])
+    expect(contributions.map((c) => c.savingId)).toEqual(['s2'])
+  })
+
+  it('gives the month back when the deposit it was pinned to is deleted', () => {
+    // The fulfillment row goes with the deposit (on delete cascade).
+    const { contributions } = matchRecurringDeposits([saving], plans, [], [], [])
+    expect(contributions.map((c) => c.amount)).toEqual([2_500_000])
   })
 })
 

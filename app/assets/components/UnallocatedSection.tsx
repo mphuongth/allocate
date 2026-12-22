@@ -478,7 +478,7 @@ export default function UnallocatedSection({
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {typeLabel}
-                  {item.interestRate != null && ` · ${item.interestRate}%/yr`}
+                  {item.interestRate != null && ` · ${item.interestRate}${t('perYear')}`}
                   {item.type === 'gold' && item.units != null && ` · ${fmtGoldUnits(item.units, isVI)}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>

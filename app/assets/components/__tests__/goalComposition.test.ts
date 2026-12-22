@@ -14,7 +14,7 @@ describe('buildCompositionSegments — held-for-merge reconciliation', () => {
 
   it('with no held cash, segments are exactly the asset rows', () => {
     const segs = buildCompositionSegments(rows, 0, true)
-    expect(segs.map((s) => s.label)).toEqual(['bank', 'gold'])
+    expect(segs.map((s) => s.label)).toEqual(['Ngân hàng', 'Vàng'])
     expect(segs.reduce((a, s) => a + s.value, 0)).toBe(25_000_000)
   })
 

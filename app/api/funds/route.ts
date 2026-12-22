@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
       // Fails CLOSED, unlike the code check just above. An unverifiable code is
       // no reason to block a save; an unobtainable price leaves nothing to save.
       return NextResponse.json(
-        { error: 'Could not fetch a price for this fund right now. Enter one, and automatic updates will take over.' },
+        { error: 'Could not fetch a price for this fund right now. Enter one, and automatic updates will take over.', code: 'price_unavailable' },
         { status: 400 },
       )
     }

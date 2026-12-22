@@ -269,7 +269,7 @@ describe('unpriceableFundCodeError', () => {
     })
 
     expect(res?.status).toBe(400)
-    expect((await res!.json()).error).toMatch(/NOTATICKER/)
+    expect(await res!.json()).toEqual({ error: expect.stringMatching(/NOTATICKER/), code: 'etf_code_unpriceable' })
   })
 
   it('fails open for an ETF when the exchange cannot be reached', async () => {
@@ -290,7 +290,7 @@ describe('unpriceableFundCodeError', () => {
     const res = await unpriceableFundCodeError({ ...fields, code: 'MYSTERY', nav_auto_sync: true })
 
     expect(res?.status).toBe(400)
-    expect((await res!.json()).error).toMatch(/MYSTERY/)
+    expect(await res!.json()).toEqual({ error: expect.stringMatching(/MYSTERY/), code: 'fund_code_unpriceable' })
   })
 
   // The code only has to be priceable if it is going to be priced. Someone

@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateUUID } from '@/lib/validation'
 import { ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
+import { pinRecordedMonths } from '../../recurring-savings/pinRecordedMonths'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // Monthly-plan overrides, as one implementation with three registrations (#690).
@@ -43,6 +44,11 @@ export type OverrideFamily = {
    * means the member does not belong in the plan at all. Throws ValidationError.
    */
   readAmount: (raw: unknown) => number
+  /**
+   * Runs before the month's amount changes, whether an override is written or
+   * cleared. Returning false refuses the change.
+   */
+  beforeChange?: (supabase: SupabaseClient, userId: string, refId: string, planId: string) => Promise<boolean>
 }
 
 /** Shared by the two families whose override may legitimately be zero. */
@@ -73,6 +79,9 @@ export const RECURRING_SAVING_OVERRIDES: OverrideFamily = {
   projection: '*, recurring_savings(name, amount_vnd)',
   stampsUpdatedAt: true,
   readAmount: amountAllowingZero,
+  // A logged month is recognised by its amount, so tie it to its deposit before
+  // that amount changes (#899).
+  beforeChange: pinRecordedMonths,
 }
 
 export const INSURANCE_OVERRIDES: OverrideFamily = {
@@ -179,6 +188,10 @@ export function overrideCollectionRoutes(family: OverrideFamily) {
     const ownErr = await ownershipError(supabase, family.refTable, family.refPk, refId, user.id, family.refLabel)
     if (ownErr) return ownErr
 
+    if (family.beforeChange && !await family.beforeChange(supabase, user.id, refId, planId)) {
+      return NextResponse.json({ error: 'Failed to save override' }, { status: 500 })
+    }
+
     // One override per resource per plan.
     const { data, error } = await supabase
       .from(family.table)
@@ -209,7 +222,7 @@ export function overrideItemRoutes(family: OverrideFamily) {
     const { id, overrideId } = await params
     const owned = await requireOwnedPlan(id)
     if (!owned.ok) return owned.response
-    const { supabase, planId } = owned
+    const { supabase, user, planId } = owned
 
     let cleanOverrideId: string
     try {
@@ -218,6 +231,19 @@ export function overrideItemRoutes(family: OverrideFamily) {
       const bad = badRequest(e)
       if (bad) return bad
       throw e
+    }
+
+    if (family.beforeChange) {
+      const { data: row, error: readError } = await supabase
+        .from(family.table)
+        .select(family.bodyField)
+        .eq('id', cleanOverrideId)
+        .eq('plan_id', planId)
+        .maybeSingle()
+      const refId = (row as Record<string, string> | null)?.[family.bodyField]
+      if (readError || (refId && !await family.beforeChange(supabase, user.id, refId, planId))) {
+        return NextResponse.json({ error: 'Failed to clear override' }, { status: 500 })
+      }
     }
 
     // Scoped by plan as well as by id: without it an override id from another

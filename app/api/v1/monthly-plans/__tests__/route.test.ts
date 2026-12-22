@@ -72,6 +72,7 @@ vi.mock('@/lib/supabase-server', () => {
 
 import { GET } from '../route'
 import type { NextRequest } from 'next/server'
+import { todayIso } from '@/lib/dates'
 
 const ERR = { code: 'XX000', message: 'connection reset' }
 
@@ -215,5 +216,29 @@ describe('GET /api/v1/monthly-plans — debt installments', () => {
     expect(sel).toMatch(/monthly_payment_vnd/)
     expect(sel).toMatch(/first_due_date/)
     expect(sel).toMatch(/debt_payments\([^)]*paid_date[^)]*amount_vnd/)
+  })
+})
+
+// What the shortfall warning is worked out from: money recorded toward the open
+// premium cycle, the same sum the dashboard shows as saved (#846).
+describe('GET /api/v1/monthly-plans?full=true — insurance money saved', () => {
+  it('sums the open cycle, and the part recorded for this month', async () => {
+    const today = todayIso()
+    h.results.insurance_members = {
+      data: [{
+        member_id: 'm1', annual_payment_vnd: 12_000_000, payment_date: null, last_payment_date: '2025-06-01',
+        insurance_savings: [
+          { amount_saved_vnd: 9_000_000, saved_date: '2025-05-01', created_at: null },
+          { amount_saved_vnd: 2_000_000, saved_date: '2025-07-01', created_at: null },
+          { amount_saved_vnd: 500_000, saved_date: today, created_at: null },
+        ],
+      }],
+      error: null,
+    }
+    const body = await (await GET(req())).json()
+    expect(body.insurance_members).toEqual([expect.objectContaining({
+      member_id: 'm1', cycle_saved_vnd: 2_500_000, cycle_saved_this_month_vnd: 500_000,
+    })])
+    expect(body.insurance_members[0]).not.toHaveProperty('insurance_savings')
   })
 })

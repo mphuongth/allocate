@@ -61,6 +61,11 @@ export interface InsuranceMember {
   relationship: string
   annual_payment_vnd: number
   payment_date: string | null
+  last_payment_date?: string | null
+  // Recorded toward the premium cycle still open, and the part of it recorded for
+  // the current month. Absent in a cached plan predating them.
+  cycle_saved_vnd?: number
+  cycle_saved_this_month_vnd?: number
   excluded?: boolean
   monthlyOverride?: number
 }
@@ -101,6 +106,8 @@ export interface RecurringFulfillment {
   recurring_saving_id: string
   amount_vnd: number
   source: string
+  /** The deposit that settled the month, when one is named. */
+  deposit_tx_id?: string | null
 }
 
 export interface Fund {

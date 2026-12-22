@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { ChevronDown, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { fmtCompact, fmtNav } from '@/lib/formatters'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { SyncPill } from '@/components/ui/SyncPill'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
@@ -22,7 +23,7 @@ import { useFundMutations } from './useFundMutations'
 // Fund/Goal/FundType are shared with the mobile view via useFundsData.
 
 import type { SortKey, TypeFilter } from '@/features/funds/contracts'
-import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 
 // ─── Design constants ─────────────────────────────────────────────────────────
 
@@ -435,7 +436,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
         }),
       })
       const data = await res.json()
-      if (!res.ok) { setFormError(res.status === 409 ? t('codeExists') : data.error || t('error')); return }
+      if (!res.ok) { setFormError(t(fundSaveErrorKey(res.status, data.code), { code: formCode.trim() })); return }
       closeModal()
       await reload()
       addToast(modalMode === 'edit' ? t('toastUpdated') : t('toastAdded'))
@@ -801,11 +802,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               </FormField>
             </div>
             <FormField label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={formatDecimalVN(formNav)}
-                onChange={e => setFormNav(parseDecimalVN(e.target.value))}
+              <DecimalInput
+                value={formNav}
+                onChange={setFormNav}
                 className="cn-input"
                 style={{ fontVariantNumeric: 'tabular-nums' }}
                 placeholder={formAutoSync ? t('pricePlaceholderAuto') : t('navPlaceholder')}
