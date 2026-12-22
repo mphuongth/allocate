@@ -274,3 +274,87 @@ describe('useOverviewData — the last snapshot paints first', () => {
     expect(result.current.stale).toBe(false)
   })
 })
+
+// #900: saved on the Overview itself, the new item did not show.
+describe('useOverviewData — after a save on this page', () => {
+  function pendingFetch() {
+    let settle!: (r: Response) => void
+    const fetchMock = vi.fn().mockReturnValue(new Promise<Response>((resolve) => { settle = resolve }))
+    vi.stubGlobal('fetch', fetchMock)
+    return { fetchMock, settle: (r: Response) => settle(r) }
+  }
+  const loaded = async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(payload(500))))
+    const hook = renderHook(() => useOverviewData('u1', 'error', 'saved, not updated'))
+    await waitFor(() => expect(hook.result.current.data).not.toBeNull())
+    return hook
+  }
+
+  it('overview-shows-item-after-save', async () => {
+    // A load is on its way when the user saves. Its answer predates the save and
+    // lands last: it must not be what the next visit paints for two minutes.
+    const before = pendingFetch()
+    const first = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(before.fetchMock).toHaveBeenCalled())
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(payload(900))))
+    await act(async () => { await first.result.current.refresh({ force: true }) })
+    await act(async () => { before.settle(okResponse(payload(500))) })
+    first.unmount()
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    const next = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(next.result.current.data?.netWorth.netWorth).toBe(900))
+  })
+
+  it('keeps an old load from a previous visit out of the cache', async () => {
+    const before = pendingFetch()
+    const first = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(before.fetchMock).toHaveBeenCalled())
+    first.unmount()
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(payload(900))))
+    const second = renderHook(() => useOverviewData('u1', 'error'))
+    await waitFor(() => expect(second.result.current.data?.netWorth.netWorth).toBe(900))
+    await act(async () => { before.settle(okResponse(payload(500))) })
+    expect(getCachedOverview('u1')?.netWorth.netWorth).toBe(900)
+  })
+
+  it('says it is updating until the saved figures arrive', async () => {
+    const { result } = await loaded()
+    const history = result.current.historyKey
+    const net = pendingFetch()
+    act(() => { result.current.refreshAfterSave() })
+    expect(result.current).toMatchObject({ updating: true, stale: true, loading: false })
+    expect(result.current.historyKey).toBeGreaterThan(history)
+    await act(async () => { net.settle(okResponse(payload(900))) })
+    await waitFor(() => expect(result.current.updating).toBe(false))
+    expect(result.current.data?.netWorth.netWorth).toBe(900)
+    expect(result.current.stale).toBe(false)
+  })
+
+  it('does not claim a save for an ordinary refresh', async () => {
+    const { result } = await loaded()
+    pendingFetch()
+    act(() => { void result.current.refresh({ force: true }) })
+    expect(result.current).toMatchObject({ updating: false, refreshing: true })
+  })
+
+  it('says the save went through but the figures did not, until a retry works', async () => {
+    const { result } = await loaded()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    act(() => { result.current.refreshAfterSave() })
+    await waitFor(() => expect(result.current.error).toBe('saved, not updated'))
+    expect(result.current).toMatchObject({ updating: false, stale: true })
+    // Not even as a fallback for the next visit: those figures miss the save.
+    expect(getCachedOverview('u1', { allowStale: true })).toBeNull()
+
+    await act(async () => { await result.current.refresh({ force: true }) })
+    expect(result.current.error).toBe('saved, not updated')
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(payload(900))))
+    await act(async () => { await result.current.refresh({ force: true }) })
+    expect(result.current.error).toBe('')
+    expect(result.current.data?.netWorth.netWorth).toBe(900)
+  })
+})

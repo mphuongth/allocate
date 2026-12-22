@@ -61,6 +61,17 @@ export function isDashboardEmpty(data: DashboardData | null): boolean {
     && (data.loansGiven ?? []).length === 0
 }
 
+/**
+ * The account has goals but nothing in any of them, nor anywhere else: the one
+ * step left before the overview says anything is adding the first investment.
+ */
+export function needsFirstInvestment(data: DashboardData): boolean {
+  return data.goals.some((g) => !g.completedAt)
+    && data.goals.every((g) => g.transactionCount === 0 && g.funds.length === 0 && (g.nonFunds ?? []).length === 0)
+    && data.unallocated.funds.length === 0
+    && data.unallocated.nonFunds.length === 0
+}
+
 // A finished goal's percentage is the one it was archived at, not the one its
 // (now empty) holdings compute to — the same rule the cards render by (#650).
 const sortPercent = (g: GoalData): number =>
