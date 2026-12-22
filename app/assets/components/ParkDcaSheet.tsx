@@ -13,7 +13,8 @@
 // pick until the user types one of their own.
 
 import { useEffect, useState, type CSSProperties } from 'react'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso, addMonths } from '@/lib/dates'
@@ -186,8 +187,8 @@ export default function ParkDcaSheet({
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div>
           <label htmlFor="park-dca-rate" style={lbl}>{isVi ? 'Lãi suất (%/năm)' : 'Rate (%/yr)'}</label>
-          <input id="park-dca-rate" data-testid="park-dca-rate" type="text" inputMode="decimal" placeholder="6,5"
-            value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} style={field} />
+          <DecimalInput id="park-dca-rate" data-testid="park-dca-rate" placeholder="6,5"
+            rate value={rate} onChange={setRate} style={field} />
         </div>
         <div>
           <label htmlFor="park-dca-term" style={lbl}>{isVi ? 'Kỳ hạn (tháng)' : 'Term (months)'}</label>

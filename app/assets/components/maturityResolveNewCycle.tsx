@@ -5,7 +5,8 @@
 // deposited guard, and the new-cycle preview. The sheet owns the state + the derived
 // newPrincipal/newMaturity (from maturityResolveModel) and passes them in.
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { formatIntVN, parseIntVN, formatDecimalVN, parseDecimalVN } from '@/lib/numberFormat'
+import DecimalInput from '@/components/ui/DecimalInput'
+import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fieldLabel, moneyInput, dateInput } from './maturityResolveFields'
 
 export function CombineNewCycleSection({
@@ -47,7 +48,7 @@ export function CombineNewCycleSection({
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <input type="text" inputMode="decimal" value={formatDecimalVN(rate)} onChange={(e) => setRate(parseDecimalVN(e.target.value))} style={moneyInput} />
+                <DecimalInput rate value={rate} onChange={setRate} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>

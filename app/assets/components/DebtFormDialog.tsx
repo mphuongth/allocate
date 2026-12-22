@@ -112,7 +112,7 @@ export default function DebtFormDialog({ debt, desktop, onClose, onSaved }: Prop
         <div style={{ display: 'grid', gridTemplateColumns: method === 'none' ? '1fr' : '1fr 1fr', gap: 10 }}>
           {method !== 'none' && (
             <Field id={id('rate')} label={t('rate')}>
-              <DecimalInput id={id('rate')} className="cn-input" value={rate} onChange={setRate} />
+              <DecimalInput rate id={id('rate')} className="cn-input" value={rate} onChange={setRate} />
             </Field>
           )}
           <Field id={id('term')} label={t('term')}>
