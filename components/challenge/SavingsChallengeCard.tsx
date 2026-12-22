@@ -22,11 +22,11 @@
 // here instead, so the user meets the rule as a shape on screen rather than as
 // an error toast.
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Check, Lock } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeTotalVnd } from '@/lib/savingsChallenge'
+import { CHALLENGE_GRACE_DAYS, CHALLENGE_UNITS_VND, challengeSchedule, challengeTotalVnd } from '@/lib/savingsChallenge'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
 const cardStyle: React.CSSProperties = {
@@ -299,51 +299,65 @@ function StepChoices({
   t: ReturnType<typeof useTranslations<'challenge'>>
   onPick: (unitVnd: number) => void
 }) {
+  const id = useId()
   return (
-    <div
-      role="group"
-      aria-label={t('pickPrompt')}
-      style={{
-        marginTop: 12,
-        display: 'grid',
-        // Ten options rather than three, so they size themselves the way the day
-        // grid does — four or five to a row on a phone, all ten across on a
-        // desktop panel — instead of a fixed column count that would squeeze the
-        // month total out of the narrow case.
-        gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))',
-        gap: 8,
-      }}
-    >
-      {CHALLENGE_UNITS_VND.map(unitVnd => {
-        // The month's real total, not a generic one: it is what actually differs
-        // between a 28-day February and a 31-day October, and it is the figure
-        // the choice really turns on — 1,000 a step and 10,000 a step are two
-        // orders of magnitude apart by the end of the month.
-        const total = challengeTotalVnd(year, month, unitVnd, fromDay)
-        const chosen = unitVnd === current
-        return (
-          <button
-            key={unitVnd}
-            type="button"
-            disabled={busy || chosen}
-            aria-current={chosen}
-            aria-label={t(fromDay > 1 ? 'stepLabelFrom' : 'stepLabel', { step: fmt(unitVnd), total: fmt(total), day: fromDay })}
-            onClick={() => onPick(unitVnd)}
-            style={{
-              padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
-              border: `1px solid ${chosen ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-              background: chosen ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
-              color: 'var(--c-ink)', fontFamily: 'inherit',
-            }}
-          >
-            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fmt(unitVnd)}</span>
-            <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
-              {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total), day: fromDay })}
-            </span>
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('stepExplain')}</p>
+      <div
+        role="group"
+        aria-label={t('pickPrompt')}
+        style={{
+          marginTop: 12,
+          display: 'grid',
+          // Ten options rather than three, so they size themselves the way the day
+          // grid does — two or three to a row on a phone, more on a desktop panel —
+          // instead of a fixed column count that would squeeze the month total out
+          // of the narrow case.
+          gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))',
+          gap: 8,
+        }}
+      >
+        {CHALLENGE_UNITS_VND.map(unitVnd => {
+          // The month's real total, not a generic one: it is what actually differs
+          // between a 28-day February and a 31-day October, and it is the figure
+          // the choice really turns on — 1,000 a step and 10,000 a step are two
+          // orders of magnitude apart by the end of the month.
+          const total = challengeTotalVnd(year, month, unitVnd, fromDay)
+          const chosen = unitVnd === current
+          const firstDays = challengeSchedule(year, month, unitVnd).slice(fromDay - 1, fromDay + 2)
+          const lastDay = firstDays[firstDays.length - 1].day
+          const firstDaysText = t('stepFirstDays', {
+            days: lastDay > fromDay ? `${fromDay}–${lastDay}` : fromDay,
+            amounts: firstDays.map(d => fmtCompact(d.amountVnd).replace(' ₫', '')).join(', '),
+          })
+          return (
+            <button
+              key={unitVnd}
+              type="button"
+              disabled={busy || chosen}
+              aria-current={chosen}
+              aria-describedby={`${id}-${unitVnd}`}
+              aria-label={t(fromDay > 1 ? 'stepLabelFrom' : 'stepLabel', { step: fmt(unitVnd), total: fmt(total), day: fromDay })}
+              onClick={() => onPick(unitVnd)}
+              style={{
+                padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
+                border: `1px solid ${chosen ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
+                background: chosen ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
+                color: 'var(--c-ink)', fontFamily: 'inherit',
+              }}
+            >
+              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fmt(unitVnd)}</span>
+              <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
+                {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total), day: fromDay })}
+              </span>
+              <span id={`${id}-${unitVnd}`} style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
+                {firstDaysText}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }
 

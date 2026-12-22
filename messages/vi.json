@@ -867,6 +867,8 @@
     "trackerNote": "Chỉ là bảng đánh dấu, số tiền này không được cộng vào tài sản.",
     "stepTotal": "{total}/tháng",
     "stepTotalFrom": "{total} từ ngày {day}",
+    "stepExplain": "Ngày 1 để dành nhiều nhất, mỗi ngày sau giảm đúng một mức. Dưới mỗi mức là số tiền của các ngày đầu.",
+    "stepFirstDays": "Ngày {days}: {amounts}",
     "stepOf": "Mức {step} · {total}/tháng",
     "stepOfFrom": "Mức {step} · từ ngày {day}",
     "changeStep": "Đổi mức",

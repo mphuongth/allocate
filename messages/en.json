@@ -867,6 +867,8 @@
     "trackerNote": "This is only a tracker. The amount is not added to your assets.",
     "stepTotal": "{total}/month",
     "stepTotalFrom": "{total} from day {day}",
+    "stepExplain": "Day 1 asks the most, and each day after asks one step less. Under each step are its first days.",
+    "stepFirstDays": "Day {days}: {amounts}",
     "stepOf": "{step} a step · {total}/month",
     "stepOfFrom": "{step} a step · from day {day}",
     "changeStep": "Change the amount",

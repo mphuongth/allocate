@@ -115,6 +115,24 @@ describe('before a step is picked', () => {
     expect(stepButton(1000)).toHaveTextContent('từ ngày 16')
   })
 
+  it('challenge-step-explained', async () => {
+    // Opened on the 1st: the step alone does not say what a day costs.
+    const { unmount } = show(stateFor({ unitVnd: null, now: new Date('2026-09-01T00:30:00Z') }))
+    expect(screen.getByText(/mỗi ngày sau giảm đúng một mức/)).toBeInTheDocument()
+    expect(stepButton(1000)).toHaveTextContent('Ngày 1–3: 30K, 29K, 28K')
+    expect(stepButton(5000)).toHaveTextContent('Ngày 1–3: 150K, 145K, 140K')
+    // The button's name is its aria-label, so the example has to be described too.
+    expect(stepButton(5000)).toHaveAccessibleDescription('Ngày 1–3: 150K, 145K, 140K')
+    unmount()
+
+    // Opened later, the first days are the user's own.
+    const later = show(stateFor({ unitVnd: null }))
+    expect(stepButton(1000)).toHaveTextContent('Ngày 16–18: 15K, 14K, 13K')
+    later.unmount()
+    show(stateFor({ unitVnd: null, now: new Date('2026-09-30T00:30:00Z') }))
+    expect(stepButton(2000)).toHaveTextContent('Ngày 30: 2K')
+  })
+
   it('says per-month on the running step’s own line too', () => {
     show(stateFor({ unitVnd: 5000 }))
     expect(screen.getByText('Mức ₫ 5.000 · ₫ 2.325.000/tháng')).toBeInTheDocument()
