@@ -174,7 +174,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // fields to the edited row together. Non-book holdings use the generic path below.
   const { data: existing } = await supabase
     .from('investment_transactions')
-    .select('deposit_group_id, asset_type, transaction_type, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id')
+    .select('deposit_group_id, asset_type, transaction_type, investment_date, expiry_date, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id')
     .eq('transaction_id', txId)
     .eq('user_id', user.id)
     .single()
@@ -215,6 +215,21 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const changesAssetType = Boolean(cleanAssetType && existing.asset_type && cleanAssetType !== existing.asset_type)
+
+  // A deposit matures after it opens, as on create (#927). Each date falls back to
+  // the stored one, since a request may send only one. A row already stored the
+  // wrong way round stays editable as long as the edit leaves its dates alone.
+  const startDate = cleanInvestmentDate ?? existing.investment_date
+  const maturity = cleanExpiryDate === undefined ? existing.expiry_date : cleanExpiryDate
+  const movesTerm = changesAssetType || startDate !== existing.investment_date || maturity !== existing.expiry_date
+  if (movesTerm && existing.transaction_type !== 'withdrawal'
+      && (cleanAssetType ?? existing.asset_type) === 'bank'
+      && startDate && maturity && maturity <= startDate) {
+    return NextResponse.json(
+      { error: 'expiry_date must be after investment_date', code: 'maturity_not_after_deposit' },
+      { status: 400 },
+    )
+  }
 
   // A book is a group of bank tranches sharing a goal, a maturity and a bank.
   // Converting one row out of `bank` would leave its siblings describing a
