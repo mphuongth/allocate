@@ -6,6 +6,7 @@
 // hands its amount up to the parent. Layout + local form state only.
 import { useState, useRef } from 'react'
 import { useLocale } from 'next-intl'
+import { toast } from 'sonner'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fmtCompact } from '@/lib/formatters'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
@@ -185,6 +186,7 @@ export function DeletePlanSheet({
     setDeleting(true)
     const r = await deletePlan(planId)
     if (r.ok) { onPlanDeleted(); onClose(); onToast(isVI ? 'Đã xoá kế hoạch' : 'Plan deleted') }
+    else toast.error(isVI ? 'Có lỗi, vui lòng thử lại' : 'Something went wrong — please try again')
     setDeleting(false)
   }
 

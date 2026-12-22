@@ -12,7 +12,7 @@ import { businessYearMonth } from '@/lib/dates'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
 import { bustPlanCaches, planCacheKey } from '@/features/planning/planCache'
-import { clearOverviewCache } from '@/features/dashboard/overviewData'
+import { clearOverviewCache, onOverviewChanged } from '@/features/dashboard/overviewData'
 // The plan's data shapes live in a layer-neutral contract module (#603) so the
 // shared derivations, actions and row model don't have to import a type out of
 // this `'use client'` component.
@@ -262,6 +262,10 @@ export default function PlanningClient() {
   // been issued.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- data load; see above
   useEffect(() => { fetchPlan() }, [fetchPlan])
+
+  // A save from a sheet outside this page (the bottom tabs' "+") can belong to the
+  // month on screen. This page's own saves reload through their callbacks.
+  useEffect(() => onOverviewChanged(() => { void fetchPlan({ force: true, quiet: true }) }), [fetchPlan])
 
   // Retry swaps the error card for the loading state on the press. Left on
   // screen for the length of the refetch — many seconds while the backend wakes

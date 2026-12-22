@@ -3,6 +3,7 @@ import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PlanningClient from '../PlanningClient'
 import { debtInstallmentsForMonth } from '@/lib/debts'
+import { notifyOverviewChanged } from '@/features/dashboard/overviewData'
 
 // PlanningClient owns the toast sink for the whole Plan page. Regression guard:
 // it used to keep a local `useState` toast that was never rendered, so every
@@ -610,6 +611,38 @@ describe('PlanningClient — deleting the plan (#866)', () => {
   })
 })
 
+describe('PlanningClient — a delete that fails (#929)', () => {
+  it('mobile-delete-plan-error', async () => {
+    localStorage.clear()
+    toastMock.mockClear()
+    let refuse = true
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => Promise.resolve(init?.method === 'DELETE' && refuse
+      ? { ok: false, status: 500, json: () => Promise.resolve({}) }
+      : { ok: true, status: 200, json: () => Promise.resolve(FULL_PLAN) })))
+    try {
+      render(<PlanningClient />)
+      const phoneMenu = (await screen.findAllByRole('button', { name: 'Plan options' }))
+        .find((b) => !screen.getByTestId('desktop-planning').contains(b))!
+      await userEvent.click(phoneMenu)
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
+      const dialog = screen.getByRole('dialog', { name: 'Delete monthly plan?' })
+      const confirm = within(dialog).getByRole('button', { name: 'Delete plan' })
+      await userEvent.click(confirm)
+      await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Something went wrong — please try again'))
+      expect(dialog).toBeInTheDocument()
+      expect(toastMock).not.toHaveBeenCalled()
+
+      // Pressing again works, and closes it as before.
+      refuse = false
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete plan' }))
+      await waitFor(() => expect(toastMock).toHaveBeenCalledWith('Plan deleted'))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('PlanningClient — what "% saved" counts (#844)', () => {
   it('savings-rate-explained', async () => {
     localStorage.clear()
@@ -631,6 +664,39 @@ describe('PlanningClient — what "% saved" counts (#844)', () => {
       expect(screen.getAllByText(/^Tỷ lệ tiết kiệm = \(mục tiêu 5 triệu ₫ \+ bảo hiểm 1 triệu ₫\) ÷ thu nhập$/)).toHaveLength(2)
     } finally {
       i18n.locale = 'en'
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('PlanningClient — a save made outside the page (#928)', () => {
+  // The phone's "+" opens a sheet that floats over whatever page is on screen.
+  it('planning-reloads-after-plus', async () => {
+    localStorage.clear()
+    let salary = 45_000_000
+    let reads = 0
+    let release = () => {}
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/api/v1/monthly-plans?') && ++reads > 1) await new Promise<void>((r) => { release = r })
+      return { ok: true, status: 200, json: async () => ({ ...FULL_PLAN, salary_vnd: salary }) }
+    }))
+    try {
+      const { unmount } = render(<PlanningClient />)
+      expect(await screen.findByText(/45[.,]000[.,]000/)).toBeInTheDocument()
+
+      salary = 46_000_000
+      act(() => notifyOverviewChanged())
+      await waitFor(() => expect(reads).toBe(2))
+      // The figures stay up while the new ones load.
+      expect(screen.queryByTestId('planning-loading')).not.toBeInTheDocument()
+      expect(screen.getByText(/45[.,]000[.,]000/)).toBeInTheDocument()
+      await act(async () => release())
+      expect(await screen.findByText(/46[.,]000[.,]000/)).toBeInTheDocument()
+
+      unmount()
+      act(() => notifyOverviewChanged())
+      expect(reads).toBe(2)
+    } finally {
       vi.unstubAllGlobals()
     }
   })
