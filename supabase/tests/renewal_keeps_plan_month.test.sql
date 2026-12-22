@@ -78,8 +78,10 @@ begin
     raise exception 'the renewed live cycle must carry no plan — its money was saved in an earlier month';
   end if;
 
-  -- A second renewal does not move the month either.
-  perform public.renew_term_deposit(v_dep, 10630000, 6.5, v_today + 360, v_today + 1, 330000);
+  -- A second renewal does not move the month either. Dated today, not tomorrow:
+  -- the function allows up to current_date + 1 in UTC, which IS today in Vietnam
+  -- from 00:00 to 06:59, so a "tomorrow" here failed whenever CI ran then.
+  perform public.renew_term_deposit(v_dep, 10630000, 6.5, v_today + 360, v_today, 330000);
   select coalesce(sum(amount_vnd), 0), count(*) into v_sum, v_count from public.investment_transactions
    where plan_id = v_p1 and asset_type = 'bank'
      and (transaction_id = v_dep or renewed_from_transaction_id = v_dep);
