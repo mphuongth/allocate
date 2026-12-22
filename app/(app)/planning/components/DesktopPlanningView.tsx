@@ -28,6 +28,7 @@ import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecu
 import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, debtInstallmentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
+import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { businessYearMonth } from '@/lib/dates'
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense,
@@ -408,6 +409,10 @@ export default function DesktopPlanningView({
                 ))}
               </div>
 
+              <div className="empty:hidden" style={{ marginBottom: 20 }}>
+                <InsuranceShortfallNotice members={insuranceMembers} month={month} year={year} isVI={isVI} />
+              </div>
+
               {/* By goal */}
               <PlanTable
                 icon={<Target size={15} />}
@@ -666,7 +671,7 @@ export default function DesktopPlanningView({
                 value={formatIntVN(incomeVal)}
                 onChange={e => setIncomeVal(parseIntVN(e.target.value))}
                 autoFocus
-                placeholder="e.g. 45.000.000"
+                placeholder={isVI ? 'VD: 45.000.000' : 'e.g. 45.000.000'}
                 className="cn-input tabular"
               />
             </label>

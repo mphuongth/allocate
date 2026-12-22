@@ -24,7 +24,7 @@ import { useFundMutations } from './useFundMutations'
 
 import type { SortKey, TypeFilter } from '@/features/funds/contracts'
 import SupportedFundSelect from '@/features/funds/SupportedFundSelect'
-import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 
 // ─── Design constants ─────────────────────────────────────────────────────────
 
@@ -437,7 +437,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
         }),
       })
       const data = await res.json()
-      if (!res.ok) { setFormError(res.status === 409 ? t('codeExists') : data.error || t('error')); return }
+      if (!res.ok) { setFormError(t(fundSaveErrorKey(res.status, data.code), { code: formCode.trim() })); return }
       closeModal()
       await reload()
       addToast(modalMode === 'edit' ? t('toastUpdated') : t('toastAdded'))
