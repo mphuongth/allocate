@@ -1,4 +1,4 @@
-/** What makes two purchases look like the same one, besides the fund they are in. */
+/** What makes two purchases look like the same one, besides the fund or kind they are of. */
 interface Purchase {
   investment_date: string
   amount_vnd: number

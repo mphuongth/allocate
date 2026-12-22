@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
+import { Download } from 'lucide-react'
 import PendingButton from '@/components/ui/PendingButton'
 import { fmtNav, fmtUnits } from '@/lib/formatters'
-import { parseExcelPaste, type ParsedRow } from '@/lib/parseExcelPaste'
+import { guessMapping, IMPORT_FIELDS, parseExcelPaste, type ColumnMapping, type ImportField, type ImportKind, type ParsedRow } from '@/lib/parseExcelPaste'
+import { downloadTemplate, templateText } from '@/lib/importTemplate'
 import { findDuplicates } from '@/lib/importDuplicates'
 import LoadError from './LoadError'
 import type { LedgerTransaction } from './transactionUtils'
@@ -19,11 +21,17 @@ interface Props {
   onImported: () => void
 }
 
-/** The purchases already recorded for a fund between two dates, every page of them. */
-async function fetchRecorded(fundId: string, from: string, to: string): Promise<LedgerTransaction[]> {
+const KINDS = ['fund', 'bank', 'gold'] as const
+const KIND_LABELS = { fund: 'assetFund', bank: 'assetBank', gold: 'assetGold' } as const
+
+/** The purchases already recorded between two dates, every page of them. */
+async function fetchRecorded(kind: ImportKind, fundId: string, from: string, to: string): Promise<LedgerTransaction[]> {
   const rows: LedgerTransaction[] = []
   for (let page = 1; ; page++) {
-    const params = new URLSearchParams({ fund_id: fundId, from_date: from, to_date: to, limit: '1000', page: String(page) })
+    const params = new URLSearchParams({ asset_type: kind, from_date: from, to_date: to, limit: '1000', page: String(page) })
+    if (kind === 'fund') params.set('fund_id', fundId)
+    // A renewed deposit keeps its first terms only in its history.
+    if (kind === 'bank') params.set('include_history', 'true')
     const res = await fetch(`/api/v1/investment-transactions?${params}`)
     if (!res.ok) throw new Error('lookup failed')
     const { transactions, total } = await res.json()
@@ -45,10 +53,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function ImportForm({ funds, goals, locale, onCancel, onImported }: Props) {
   const t = useTranslations('transactions')
   const tc = useTranslations('common')
+  const [kind, setKind] = useState<ImportKind>('fund')
   const [fundId, setFundId] = useState('')
   const [goalId, setGoalId] = useState('')
   const [raw, setRaw] = useState('')
-  const [rows, setRows] = useState<ParsedRow[]>([])
+  // The columns as the user set them; null while the guess stands.
+  const [ownMapping, setOwnMapping] = useState<ColumnMapping | null>(null)
+  const mapping = ownMapping ?? guessMapping(raw, kind)
+  const rows = parseExcelPaste(raw, kind, mapping)
   // Only the rows the user decided on; the rest follow the duplicate check.
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [importing, setImporting] = useState(false)
@@ -59,7 +71,8 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
   const to = dates[dates.length - 1]
   // The ledger rows to compare with, and the question they answer. The page of
   // the ledger behind this form is not enough: it holds the newest 20.
-  const question = fundId && from ? [fundId, from, to].join('|') : ''
+  const ready = kind !== 'fund' || fundId !== ''
+  const question = ready && from ? [kind, fundId, from, to].join('|') : ''
   const [recorded, setRecorded] = useState<{ question: string; rows: LedgerTransaction[] | null } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const checking = question !== '' && recorded?.question !== question
@@ -68,11 +81,11 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
   useEffect(() => {
     if (!question) return
     let current = true
-    fetchRecorded(fundId, from, to)
+    fetchRecorded(kind, fundId, from, to)
       .catch(() => null)
       .then((found) => { if (current) setRecorded({ question, rows: found }) })
     return () => { current = false }
-  }, [question, fundId, from, to, attempt])
+  }, [question, kind, fundId, from, to, attempt])
 
   const duplicates = findDuplicates(rows, question && !checking ? recorded?.rows ?? [] : [])
   const isChosen = (i: number) => !rows[i].error && (chosen[i] ?? !duplicates[i])
@@ -81,9 +94,40 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
 
   function handlePaste(text: string) {
     setRaw(text)
-    setRows(text.trim() ? parseExcelPaste(text) : [])
+    // Another table: columns set for the last one say nothing about it.
+    if (guessMapping(text, kind).length !== mapping.length || !raw.trim()) setOwnMapping(null)
     setChosen({})
     setError('')
+  }
+
+  function handleKind(next: ImportKind) {
+    setKind(next)
+    setOwnMapping(null)
+    setChosen({})
+    setError('')
+  }
+
+  function mapColumn(column: number, field: ImportField | null) {
+    // One column per field: choosing it here takes it from where it was.
+    setOwnMapping(mapping.map((f, i) => (i === column ? field : f === field ? null : f)))
+    setChosen({})
+  }
+
+  const label = (field: ImportField) => t(`importField_${kind === 'gold' && (field === 'price' || field === 'units' || field === 'note') ? `gold_${field}` : field}` as 'importField_date')
+  const header = IMPORT_FIELDS[kind].map(label)
+
+  /** A field of one row, or what was pasted there when it could not be read. */
+  function shown(row: ParsedRow, field: ImportField): string {
+    const read = {
+      date: row.investment_date,
+      amount: isNaN(row.amount_vnd) ? '' : Math.round(row.amount_vnd).toLocaleString('vi-VN'),
+      price: row.unit_price == null || isNaN(row.unit_price) ? '' : fmtNav(row.unit_price),
+      units: row.units == null || isNaN(row.units) ? '' : fmtUnits(row.units),
+      rate: row.interest_rate == null ? '' : `${row.interest_rate.toLocaleString('vi-VN')}%`,
+      maturity: row.expiry_date ?? '',
+      note: row.notes ?? '',
+    }[field]
+    return read || row.cells[mapping.indexOf(field)] || '—'
   }
 
   async function handleImport() {
@@ -95,11 +139,13 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
       body: JSON.stringify({
         goal_id: goalId || null,
         transactions: toImport.map((r) => ({
-          fund_id: fundId,
+          asset_type: kind,
           investment_date: r.investment_date,
           amount_vnd: r.amount_vnd,
-          unit_price: r.unit_price,
-          units: r.units,
+          ...(kind === 'fund' ? { fund_id: fundId } : { notes: r.notes }),
+          ...(kind === 'bank'
+            ? { interest_rate: r.interest_rate, expiry_date: r.expiry_date }
+            : { unit_price: r.unit_price, units: r.units }),
         })),
       }),
     }).catch(() => null)
@@ -118,27 +164,61 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     setAttempt((n) => n + 1)
   }
 
+  // Beside the row's first value, so it is in view on a phone, where the table scrolls.
+  const verdict = (i: number) => {
+    const { error: reason } = rows[i]
+    if (reason) return <div style={{ color: reason === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11, whiteSpace: 'normal' }}>{t(`importError_${reason}`)}</div>
+    if (duplicates[i]) return <div style={{ color: 'var(--c-warn)', fontSize: 11, whiteSpace: 'normal' }}>{t(`importDuplicate_${duplicates[i]}`)}</div>
+    return <span style={{ color: 'var(--c-pos)', marginLeft: 6 }}>✓</span>
+  }
   const cell = { padding: '7px 10px', textAlign: 'right' } as const
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
-      <Field label={t('assetFund')}>
+      <Field label={t('importKind')}>
+        <select value={kind} onChange={(e) => handleKind(e.target.value as ImportKind)} className="cn-input" style={{ cursor: 'pointer' }}>
+          {KINDS.map((k) => <option key={k} value={k}>{t(KIND_LABELS[k])}</option>)}
+        </select>
+      </Field>
+      {kind === 'fund' && <Field label={t('assetFund')}>
         <select value={fundId} onChange={(e) => { setFundId(e.target.value); setChosen({}) }} className="cn-input" style={{ cursor: 'pointer' }}>
           <option value="">{t('selectFund')}</option>
           {funds.map((f) => <option key={f.id} value={f.id}>{f.code} - {f.name}</option>)}
         </select>
-      </Field>
+      </Field>}
       <Field label={t('importGoal')}>
         <select value={goalId} onChange={(e) => setGoalId(e.target.value)} className="cn-input" style={{ cursor: 'pointer' }}>
           <option value="">{t('noGoal')}</option>
           {goals.map((g) => <option key={g.goal_id} value={g.goal_id}>{g.goal_name}</option>)}
         </select>
       </Field>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }}>
+        <div style={{ flex: '1 1 220px', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>{t('importHint', { columns: header.join(', ') })}</div>
+        <button type="button" onClick={() => downloadTemplate(kind, header)} className="cn-btn" style={{ fontSize: 12 }}>
+          <Download size={14} />{t('importTemplate')}
+        </button>
+      </div>
       <Field label={t('pasteFromExcel')}>
-        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 6 }}>Tháng | Tiền chuyển | (skip) | NAV | CCQ</div>
         <textarea value={raw} onChange={(e) => handlePaste(e.target.value)} rows={5} className="cn-input tabular" style={{ resize: 'vertical', fontFamily: 'monospace' }}
-          placeholder={'7/2023\t10,000,000\t9,876,543\t23,375.28\t422.52\n8/2023\t10,000,000\t9,876,543\t24,100.00\t409.81'} />
+          placeholder={kind === 'fund' ? '7/2023\t10,000,000\t23,375.28\t422.52\n8/2023\t10,000,000\t24,100.00\t409.81' : templateText(kind, header).split('\r\n')[1]} />
       </Field>
+
+      {rows.length > 0 && (
+        <div role="group" aria-label={t('importColumns')}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', marginBottom: 6 }}>{t('importColumns')}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8 }}>
+            {mapping.map((field, i) => (
+              <label key={i} style={{ minWidth: 0, fontSize: 11, color: 'var(--c-muted)' }}>
+                <span style={{ display: 'block', marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('importColumn', { column: i + 1, sample: rows[0].cells[i] || '—' })}</span>
+                <select value={field ?? ''} onChange={(e) => mapColumn(i, (e.target.value || null) as ImportField | null)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px', fontSize: 13 }}>
+                  <option value="">{t('importIgnore')}</option>
+                  {IMPORT_FIELDS[kind].map((f) => <option key={f} value={f}>{label(f)}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {rows.length > 0 && (
         <div>
@@ -154,7 +234,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr style={{ background: 'var(--c-card-2)' }}>
-                  {['', t('colImportDate'), t('colImportAmount'), t('colImportNav'), t('colImportUnits'), ''].map((h, i) => (
+                  {['', ...header].map((h, i) => (
                     <th key={i} style={{ padding: '7px 10px', textAlign: i <= 1 ? 'left' : 'right', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', color: 'var(--c-muted)', letterSpacing: '0.05em' }}>{h}</th>
                   ))}
                 </tr>
@@ -177,20 +257,12 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
                     {/* A value that could not be read shows what was pasted instead. A row whose
                         columns can't be told apart shows as one line. */}
                     {r.error === 'header' || r.error === 'tooFewColumns' ? (
-                      <td colSpan={4} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}</td>
+                      <td colSpan={header.length} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}{verdict(i)}</td>
                     ) : (
-                      <>
-                        <td style={{ padding: '7px 10px', color: 'var(--c-ink)' }}>{r.investment_date || r.cells[0] || '—'}</td>
-                        <td className="tabular" style={cell}>{isNaN(r.amount_vnd) ? r.cells[1] || '—' : Math.round(r.amount_vnd).toLocaleString('vi-VN')}</td>
-                        <td className="tabular" style={cell}>{isNaN(r.unit_price) ? r.cells[3] || '—' : fmtNav(r.unit_price)}</td>
-                        <td className="tabular" style={cell}>{isNaN(r.units) ? r.cells[4] || '—' : fmtUnits(r.units)}</td>
-                      </>
+                      IMPORT_FIELDS[kind].map((f) => (
+                        <td key={f} className="tabular" style={{ ...cell, textAlign: f === 'date' ? 'left' : 'right', whiteSpace: 'nowrap' }}>{shown(r, f)}{f === 'date' && verdict(i)}</td>
+                      ))
                     )}
-                    <td style={cell}>
-                      {r.error ? <span style={{ color: r.error === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11 }}>{t(`importError_${r.error}`)}</span>
-                        : duplicates[i] ? <span style={{ color: 'var(--c-warn)', fontSize: 11 }}>{t(`importDuplicate_${duplicates[i]}`)}</span>
-                        : <span style={{ color: 'var(--c-pos)' }}>✓</span>}
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -206,7 +278,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
 
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={onCancel} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
-        <PendingButton onClick={handleImport} pending={importing || checking} pendingLabel={t(importing ? 'importing' : 'importChecking')} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }} disabled={!fundId || toImport.length === 0 || checkFailed}>
+        <PendingButton onClick={handleImport} pending={importing || checking} pendingLabel={t(importing ? 'importing' : 'importChecking')} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }} disabled={!ready || toImport.length === 0 || checkFailed}>
           {t('importCount', { count: toImport.length })}
         </PendingButton>
       </div>

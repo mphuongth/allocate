@@ -9,7 +9,7 @@ const GOAL_ID = '550e8400-e29b-41d4-a716-446655440001'
 const h = vi.hoisted(() => ({
   goal: null as { goal_id: string; completed_at: string | null } | null,
   insertError: null as { message: string } | null,
-  inserted: [] as { goal_id: string | null }[],
+  inserted: [] as Record<string, unknown>[],
 }))
 
 vi.mock('@/lib/supabase-server', () => ({
@@ -31,9 +31,10 @@ vi.mock('@/lib/supabase-server', () => ({
 }))
 
 const { POST } = await import('../route')
-const post = (goal_id?: unknown) => POST(new NextRequest('https://app.test/api/v1/investment-transactions/batch', {
+const fundRow = { fund_id: FUND_ID, investment_date: '2026-01-01', amount_vnd: 1000, unit_price: 10, units: 100 }
+const post = (goal_id?: unknown, transactions: object[] = [fundRow]) => POST(new NextRequest('https://app.test/api/v1/investment-transactions/batch', {
   method: 'POST',
-  body: JSON.stringify({ goal_id, transactions: [{ fund_id: FUND_ID, investment_date: '2026-01-01', amount_vnd: 1000, unit_price: 10, units: 100 }] }),
+  body: JSON.stringify({ goal_id, transactions }),
 }))
 
 beforeEach(() => { h.goal = null; h.insertError = null; h.inserted = [] })
@@ -71,5 +72,32 @@ describe('POST batch — the goal of an import', () => {
 
   it('refuses a goal id that is not one', async () => {
     expect((await post('nope')).status).toBe(400)
+  })
+})
+
+describe('POST batch — deposits and gold (#864)', () => {
+  const deposit = { asset_type: 'bank', investment_date: '2026-01-15', amount_vnd: 50_000_000, interest_rate: 6, expiry_date: '2026-07-15', notes: ' VCB ' }
+  const gold = { asset_type: 'gold', investment_date: '2026-01-15', amount_vnd: 30_000_000, unit_price: 15_000_000, units: 2 }
+
+  it('records each kind with only its own columns', async () => {
+    expect((await post(undefined, [{ ...deposit, units: 5, fund_id: FUND_ID }, { ...gold, interest_rate: 6 }])).status).toBe(201)
+    expect(h.inserted).toEqual([
+      expect.objectContaining({ asset_type: 'bank', interest_rate: 6, expiry_date: '2026-07-15', notes: 'VCB', units: null, unit_price: null, fund_id: null }),
+      expect.objectContaining({ asset_type: 'gold', units: 2, unit_price: 15_000_000, interest_rate: null, expiry_date: null, fund_id: null }),
+    ])
+  })
+
+  it.each([
+    ['a maturity on the first day', { ...deposit, expiry_date: '2026-01-15' }],
+    ['a maturity without a rate', { ...deposit, interest_rate: null }],
+    ['a negative rate', { ...deposit, interest_rate: -1 }],
+    ['gold without a quantity', { ...gold, units: 0 }],
+    ['a fund row without a fund', { ...fundRow, fund_id: undefined }],
+    ['a kind the import does not take', { ...gold, asset_type: 'stock' }],
+  ])('refuses %s', async (_what, tx) => {
+    const res = await post(undefined, [tx])
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors).toHaveLength(1)
+    expect(h.inserted).toEqual([])
   })
 })

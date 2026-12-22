@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
-import { Plus, Download, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Plus, ClipboardPaste, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -590,7 +590,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               )}
               <div style={{ flex: 1 }} />
               <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>
-                <Download size={14} />{t('import')}
+                <ClipboardPaste size={14} />{t('import')}
               </button>
               <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ padding: '8px 14px', fontSize: 12 }}>
                 <Plus size={14} strokeWidth={2.4} />{t('add')}
@@ -601,7 +601,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
-                  <Download size={14} />{t('import')}
+                  <ClipboardPaste size={14} />{t('import')}
                 </button>
                 <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
                   <Plus size={14} strokeWidth={2.4} />{t('add')}
@@ -663,7 +663,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               </div>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('empty')}</h3>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
-                <button onClick={() => setShowImport(true)} className="cn-btn"><Download size={15} />{t('importModalTitle')}</button>
+                <button onClick={() => setShowImport(true)} className="cn-btn"><ClipboardPaste size={15} />{t('importModalTitle')}</button>
                 <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
               </div>
             </div>
