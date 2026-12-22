@@ -1433,6 +1433,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, name: 'VCB', linkedBookId: null }} />)
 
     await screen.findByTestId('record-prefilled')
+    await waitFor(() => expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m as ReturnType<typeof fetchWith>)).toBeTruthy())
     expect(postTo(m as ReturnType<typeof fetchWith>)!.body).toMatchObject({ bank_code: 'VCB', interest_rate: 0.5, expiry_date: null })
