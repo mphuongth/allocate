@@ -746,7 +746,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
       {/* Toasts */}
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 300, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none' }}>
         {toasts.map((toast) => (
-          <div key={toast.id} style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 500, color: '#fff', background: toast.type === 'error' ? 'var(--c-neg)' : 'var(--c-pos)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', animation: 'fade-in 150ms ease' }}>
+          <div key={toast.id} style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 500, color: '#fff', background: toast.type === 'error' ? 'var(--c-neg-fill)' : 'var(--c-pos-fill)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', animation: 'fade-in 150ms ease' }}>
             {toast.message}
           </div>
         ))}
@@ -907,7 +907,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
               <button onClick={() => setDeleteFund(null)} disabled={deleting} style={{ flex: 1, padding: '10px 14px', fontSize: 13, fontWeight: 600, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card)', color: 'var(--c-ink)', cursor: 'pointer', fontFamily: 'inherit' }}>
                 {tc('cancel')}
               </button>
-              <PendingButton pending={deleting} pendingLabel={tc('deleting')} icon={<IconTrash size={14} color="#fff" />} onClick={handleDelete} style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '10px 14px', fontSize: 13, fontWeight: 600, border: 'none', borderRadius: 10, background: 'var(--c-neg)', color: '#fff', cursor: deleting ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+              <PendingButton pending={deleting} pendingLabel={tc('deleting')} icon={<IconTrash size={14} color="#fff" />} onClick={handleDelete} style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '10px 14px', fontSize: 13, fontWeight: 600, border: 'none', borderRadius: 10, background: 'var(--c-neg-fill)', color: '#fff', cursor: deleting ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 {t('deleteBtn')}
               </PendingButton>
             </div>

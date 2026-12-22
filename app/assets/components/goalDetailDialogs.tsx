@@ -282,7 +282,7 @@ export function DeleteGoalConfirmSheet({
               onClick={onConfirm}
               style={{
                 flex: 2, padding: '12px 0', borderRadius: 10, border: 'none',
-                background: 'var(--c-neg)', color: '#fff', fontSize: 15, fontWeight: 600,
+                background: 'var(--c-neg-fill)', color: '#fff', fontSize: 15, fontWeight: 600,
                 cursor: isDeleting ? 'default' : 'pointer',
                 fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
               }}

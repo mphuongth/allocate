@@ -216,7 +216,7 @@ export function DeletePlanSheet({
             onClick={handleDelete}
             style={{
               flex: 2, padding: '10px 0', borderRadius: 10, border: 'none',
-              background: 'var(--c-neg)', color: '#fff', fontSize: 14, fontWeight: 600,
+              background: 'var(--c-neg-fill)', color: '#fff', fontSize: 14, fontWeight: 600,
               cursor: deleting ? 'default' : 'pointer', fontFamily: 'inherit',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}

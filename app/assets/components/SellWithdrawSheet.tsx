@@ -783,7 +783,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                   flex: 2, padding: '11px 14px',
                   // Keep the active (red) look while saving so the loader stays
                   // legible and the button reads as "processing", not disabled.
-                  background: (isValid || saving) ? 'var(--c-neg, #dc2626)' : 'var(--c-line)',
+                  background: (isValid || saving) ? 'var(--c-neg-fill)' : 'var(--c-line)',
                   color: (isValid || saving) ? '#fff' : 'var(--c-muted)',
                   border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600,
                   cursor: isValid ? 'pointer' : 'default',

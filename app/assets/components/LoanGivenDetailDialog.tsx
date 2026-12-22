@@ -224,7 +224,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
                 {t('cancel')}
               </button>
               <button type="button" className="cn-btn" disabled={busy} onClick={deleteLoan}
-                style={{ flex: 1, justifyContent: 'center', background: 'var(--c-neg)', color: '#fff' }}>
+                style={{ flex: 1, justifyContent: 'center', background: 'var(--c-neg-fill)', color: '#fff' }}>
                 {t('deleteYes')}
               </button>
             </div>
