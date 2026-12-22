@@ -31,6 +31,20 @@ const fund: FundBreakdownItem = {
 } as FundBreakdownItem
 
 describe('buildInvRows', () => {
+  // The overview drops a sold-out fund, and its sale is keyed by fund rather than
+  // by parent — so the purchase row must not come back at its original cost.
+  it('drops a sold-out fund instead of showing its purchase at cost', () => {
+    const buy = baseTx({ transaction_id: 'buy', asset_type: 'fund', fund_id: 'f1', amount_vnd: 2_000_000, units: 50 })
+    const sell = baseTx({ transaction_id: 'sell', transaction_type: 'withdrawal', asset_type: 'fund', fund_id: 'f1', amount_vnd: 2_100_000, principal_withdrawn: 2_000_000, units_withdrawn: 50 })
+    expect(buildInvRows([buy, sell], [], null, false)).toHaveLength(0)
+    expect(buildInvRows([buy], [fund], null, false)).toHaveLength(1)
+  })
+
+  it('still shows a fund purchase whose units are not known yet', () => {
+    const pending = baseTx({ transaction_id: 'dca', asset_type: 'fund', fund_id: 'f1', amount_vnd: 2_000_000, units: null })
+    expect(buildInvRows([pending], [], null, false)[0].value).toBe(2_000_000)
+  })
+
   it('values gold at the live price per chỉ, net of withdrawn units (issue #251)', () => {
     const rows = buildInvRows(
       [baseTx({ transaction_id: 'g1', asset_type: 'gold', amount_vnd: 9_000_000, units: 1 })],

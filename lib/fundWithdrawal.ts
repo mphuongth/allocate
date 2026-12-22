@@ -29,6 +29,16 @@
 // (`costBasis`), a full sale takes it exactly, and a partial sale is allocated by
 // UNITS out of that total — the same proportion the overview itself uses.
 
+// Sales post units at 4 decimals, purchases keep theirs in full, so selling
+// everything can leave a sliver of a unit. The DB's withdrawal balance checks
+// call a holding exhausted within this same tolerance (c_units_epsilon).
+const FUND_UNITS_EPSILON = 0.0001
+
+/** Whether a fund bucket holding `units` is sold out, rounding slivers included. */
+export function isFundSoldOut(units: number): boolean {
+  return units <= FUND_UNITS_EPSILON
+}
+
 export function fundCostBasis(input: {
   /** Remaining basis of the (goal, fund) bucket: Σ amount_vnd, net of prior sells. */
   totalBasis: number | null | undefined
