@@ -43,6 +43,7 @@ vi.mock('@/lib/reportTransactions', () => ({
 // that is how "the numbers came from the server" is asserted.
 vi.mock('@/components/report/PortfolioReport', () => ({
   PortfolioReport: () => null,
+  loadReportFonts: async () => {},
 }))
 
 vi.mock('@react-pdf/renderer', () => ({

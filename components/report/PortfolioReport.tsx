@@ -22,6 +22,21 @@ Font.register({
   ],
 })
 
+/**
+ * Await this before rendering. The font library remembers each glyph the first
+ * time it meets it. One it meets as a part of another (the d in ₫, the e in ế) is
+ * remembered without its letter, and is then left out of every later report this
+ * server process prints. Asking for every letter by its code first avoids that.
+ */
+export async function loadReportFonts(): Promise<void> {
+  for (const fontWeight of [400, 700]) {
+    const descriptor = { fontFamily: 'Roboto', fontWeight }
+    await Font.load(descriptor)
+    const font = Font.getFont(descriptor).data
+    if (font && 'characterSet' in font) font.characterSet.forEach((code: number) => font.glyphForCodePoint(code))
+  }
+}
+
 const labels = {
   vi: {
     title: 'Cairn — Báo cáo danh mục',

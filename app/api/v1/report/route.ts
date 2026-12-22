@@ -4,7 +4,7 @@ import { renderToBuffer } from '@react-pdf/renderer'
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement } from 'react'
 import type { ReactElement } from 'react'
-import { PortfolioReport } from '@/components/report/PortfolioReport'
+import { PortfolioReport, loadReportFonts } from '@/components/report/PortfolioReport'
 import { readJsonBody } from '@/lib/apiBody'
 import { buildDashboardOverview } from '@/lib/dashboardOverview'
 import { loadReportTransactions } from '@/lib/reportTransactions'
@@ -92,6 +92,7 @@ export async function POST(req: NextRequest) {
       transactions,
     }) as ReactElement<DocumentProps>
 
+    await loadReportFonts()
     const buffer = await renderToBuffer(element)
 
     const filename = `allocate-report-${todayIso()}.pdf`
