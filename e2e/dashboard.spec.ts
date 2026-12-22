@@ -143,7 +143,8 @@ test('assign unallocated fund to a goal via action sheet', async ({ page }) => {
   await expect(page.getByRole('dialog').locator('text=E2E Assign Goal')).toBeVisible({ timeout: 5_000 })
   await page.getByRole('dialog').locator('text=E2E Assign Goal').click()
 
-  await page.getByRole('button', { name: /gán|confirm|assign/i }).last().click()
+  // Inside the sheet: page-wide, the name also matches rows behind it ("E2E Assign Goal").
+  await page.getByRole('dialog').getByRole('button', { name: /xác nhận gán|confirm assignment/i }).click()
 
   await expect(page.getByRole('dialog')).not.toBeVisible({ timeout: 8_000 })
 })

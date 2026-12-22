@@ -48,11 +48,9 @@ test.describe('Desktop overview layout', () => {
     await expect(page.getByTestId('desktop-overview')).not.toBeVisible()
   })
 
-  test('crossing the desktop↔mobile breakpoint clears a goal selection (#4)', async ({ page }) => {
-    // Selecting a goal on desktop only shows a right-side panel; mobile gates its
-    // goal sheet on different state. Crossing 768px used to leave the selection
-    // set-but-invisible, so resizing back to desktop popped the stale goal detail
-    // open again. The fix clears selection when the breakpoint flips.
+  test('an open goal stays open across the desktop↔mobile breakpoint', async ({ page }) => {
+    // The open goal is in the address (#842), so a resize or a rotation shows the
+    // same goal in the other layout. Before, crossing 768px cleared the selection.
     const goal = await api.createGoal({ goal_name: 'E2E Resize Selection Goal', target_amount: 20_000_000 })
     try {
       await gotoFreshDashboard(page)
@@ -62,22 +60,15 @@ test.describe('Desktop overview layout', () => {
       await expect(page.getByTestId('desktop-goal-detail')).toBeVisible({ timeout: 8_000 })
       await expect(page.getByTestId('desktop-net-worth-panel')).not.toBeVisible()
 
-      // Shrink to mobile, then back to desktop. Selection should have been cleared,
-      // so the right panel reverts to net worth instead of restoring the goal detail.
-      //
-      // The two resizes must not be back-to-back: with nothing awaited between them the
-      // browser can coalesce both into a single frame, so the app never observes the
-      // mobile breakpoint and never runs the clearing effect — the test then fails
-      // claiming a regression that isn't there. It only showed up when the dashboard
-      // carried enough data from earlier specs to slow the re-render down, which is why
-      // this file passed in isolation and failed in the full suite. Waiting for the
-      // mobile layout to actually render makes the crossing real.
+      // Wait for each layout before the next resize: back to back, the browser can
+      // merge both into one frame and the app never sees the mobile breakpoint.
       await page.setViewportSize({ width: 390, height: 844 })
       await expect(page.getByTestId('desktop-overview')).not.toBeVisible({ timeout: 8_000 })
+      await expect(page.getByRole('dialog', { name: 'E2E Resize Selection Goal' })).toBeVisible({ timeout: 8_000 })
       await page.setViewportSize({ width: 1280, height: 800 })
 
-      await expect(page.getByTestId('desktop-net-worth-panel')).toBeVisible({ timeout: 8_000 })
-      await expect(page.getByTestId('desktop-goal-detail')).not.toBeVisible()
+      await expect(page.getByTestId('desktop-goal-detail')).toBeVisible({ timeout: 8_000 })
+      await expect(page.getByTestId('desktop-goal-detail')).toContainText('E2E Resize Selection Goal')
     } finally {
       await api.deleteGoal(goal.goal_id)
     }
