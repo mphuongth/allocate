@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { getSessionUser } from '@/lib/sessionUser'
 import AuthenticatedLayout from '@/components/layout/AuthenticatedLayout'
 import AddTransactionOverlay from './AddTransactionOverlay'
+import TransactionsOverlay from './TransactionsOverlay'
 import { buildCacheOwnerScript } from '@/lib/clientCache'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -29,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         userId={user.id}
         email={user.email}
         displayName={user.displayName}
-        overlays={<AddTransactionOverlay />}
+        overlays={<><AddTransactionOverlay /><TransactionsOverlay /></>}
       >
         {children}
       </AuthenticatedLayout>

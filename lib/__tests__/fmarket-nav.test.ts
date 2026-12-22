@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { normalizeFundCode, buildNavIndex, lookupFundNav, FMARKET_FILTER_URL } from '../fmarket-nav'
+import { normalizeFundCode, buildNavIndex, buildSupportedFunds, lookupFundNav, FMARKET_FILTER_URL } from '../fmarket-nav'
 
 const h = vi.hoisted(() => ({
   calls: [] as { url: string; init: Record<string, unknown> }[],
@@ -285,5 +285,17 @@ describe('fetchFmarketNavIndex — concurrent callers share one request', () => 
     await Promise.all([fetchFmarketNavIndex(1_100), fetchFmarketNavIndex(1_200)])
 
     expect(h.calls).toHaveLength(1)
+  })
+})
+
+describe('buildSupportedFunds (#843)', () => {
+  it('lists each priced fund once, by its written code', () => {
+    expect(buildSupportedFunds(ROWS)).toEqual([
+      { code: 'DCDS', nav: 93915.08 },
+      { code: 'SSISCA', nav: 41110.8 },
+      { code: 'VCBF-BCF', nav: 40789.29 },
+      { code: 'VCBF-FIF', nav: 16024.72 },
+      { code: 'VESAF', nav: 31214.47 },
+    ])
   })
 })
