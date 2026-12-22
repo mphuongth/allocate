@@ -11,7 +11,7 @@ describe('income field — example amount (#834)', () => {
       locale = l
       const { unmount } = render(
         <SalarySheet open onClose={() => {}} plan={null} month={5} year={2026}
-          onPlanCreated={() => {}} onRefresh={() => {}} onToast={() => {}} />,
+          onPlanCreated={() => {}} onIncomeSaved={() => {}} onToast={() => {}} />,
       )
       expect(screen.getByPlaceholderText(text)).toBeInTheDocument()
       unmount()
