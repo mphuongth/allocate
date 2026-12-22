@@ -135,7 +135,8 @@ test.describe('Desktop assign-to-goal two-step modal (PR #199)', () => {
     // The section closes its own modal once the flash ends, then asks for the
     // refresh — so the goal holding the transaction is the settled end state.
     await expect(sheet).not.toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('button', { name: /E2E Success State Goal/ }))
+    // ^: the goal's card. A "Recent activity" row ends with the goal's name too.
+    await expect(page.getByRole('button', { name: /^E2E Success State Goal/ }))
       .toContainText(/1 (transaction|giao dịch)/i, { timeout: 10_000 })
   })
 
