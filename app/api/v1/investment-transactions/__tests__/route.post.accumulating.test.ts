@@ -114,6 +114,23 @@ describe('POST /api/v1/investment-transactions — accumulating is a bank shape'
     expect(row.asset_type).toBe('bank')
   })
 
+  // #815: a deposit that "matured" before it opened reads as hundreds of days late.
+  it.each([
+    ['a term deposit maturing the day it opens', { accumulating: undefined, expiry_date: '2026-07-01' }],
+    ['a term deposit maturing before it opens', { accumulating: undefined, expiry_date: '2026-01-01' }],
+    ['a book maturing before it opens', { expiry_date: '2026-01-01' }],
+  ])('refuses %s, and writes nothing', async (_label, over) => {
+    const res = await call({ ...BANK_BOOK, ...over })
+    expect(res.status).toBe(400)
+    await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/expiry_date/) })
+    expect(h.inserts).toEqual([])
+  })
+
+  it('still takes a deposit without a rate, bank or maturity: those are the form\'s rule', async () => {
+    const res = await call({ asset_type: 'bank', investment_date: '2026-07-01', amount_vnd: 10_000_000 })
+    expect(res.status).toBe(201)
+  })
+
   it('refuses a fund book, and writes nothing', async () => {
     const res = await call({
       ...BANK_BOOK,

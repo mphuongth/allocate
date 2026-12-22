@@ -150,6 +150,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
             <Field id={`${uid}-date`} label={t('receiptDate')}>
               <input id={`${uid}-date`} type="date" className="cn-input" value={date} min={loan.lentDate} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
             </Field>
+            <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTrackedReceived')}</p>
             <div style={{ display: 'flex', gap: 8 }}>
               {cancelButton}
               <PendingButton pending={busy} pendingLabel={t('saving')} onClick={recordReceipt} disabled={!canReceive}

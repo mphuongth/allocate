@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fundCostBasis, fundSaleFigures } from '../fundWithdrawal'
+import { fundCostBasis, fundReceivedPrefill, fundSaleFigures } from '../fundWithdrawal'
 
 // One authoritative basis: amount_vnd, because that is the accumulator the
 // overview subtracts principal_withdrawn from. The sheets used to reconstruct a
@@ -112,6 +112,12 @@ describe('fundSaleFigures', () => {
     const sale = fundSaleFigures({ ...bucket, gross: 3_438_000, received: 3_430_000 })
     expect(sale.principal).toBe(3_000_000)
     expect(sale.gain).toBe(430_000)
+  })
+
+  it('takes the tax off the prefilled cash once, never again', () => {
+    const received = fundReceivedPrefill(1_000_000)
+    expect(received).toBe(999_000)
+    expect(fundSaleFigures({ ...bucket, gross: 1_000_000, received }).proceeds).toBe(999_000)
   })
 
   it('rounds units before allocating the basis from them', () => {
