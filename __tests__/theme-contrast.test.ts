@@ -66,19 +66,19 @@ function sources(dir: string): string[] {
 
 describe('theme colours', () => {
   it('dark-mode-contrast: gains and losses are readable and the scrollbar is dark', () => {
-    expect(failures('dark', ['--c-pos', '--c-neg'])).toEqual([])
+    expect(failures('dark', ['--c-pos', '--c-neg', '--c-warn'])).toEqual([])
     // Scrollbars follow the page's color-scheme.
     expect(block('.dark')).toMatch(/^\s*color-scheme:\s*dark;/m)
 
     // White text needs the opposite: a fill that stays deep in both themes.
     const white: Rgb = [255, 255, 255]
-    for (const fill of ['--c-pos-fill', '--c-neg-fill']) {
+    for (const fill of ['--c-pos-fill', '--c-neg-fill', '--c-warn-fill']) {
       expect(contrast(white, parse(tokens.dark[fill] ?? '#ffffff').rgb), fill).toBeGreaterThanOrEqual(4.5)
     }
     const whiteOnTextColour = ['app', 'components', 'features'].flatMap(sources).flatMap((file) =>
       [...readFileSync(path.join(root, file), 'utf8').matchAll(/style=\{\{([\s\S]*?)\}\}/g)]
         .map((m) => m[1])
-        .filter((s) => /background:[^\n]*?var\(--c-(pos|neg)[,)]/.test(s) && /[^-\w]color:[^\n]*#fff/.test(s))
+        .filter((s) => /background:[^\n]*?var\(--c-(pos|neg|warn|navy)[,)]/.test(s) && /[^-\w]color:[^\n]*#fff/.test(s))
         .map(() => file))
     expect(whiteOnTextColour).toEqual([])
   })

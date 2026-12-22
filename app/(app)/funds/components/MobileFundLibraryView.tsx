@@ -295,7 +295,7 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
             nav_auto_sync: autoSync,
           })}
           disabled={incomplete}
-          style={{ flex: 2, padding: '10px 14px', fontSize: 13, fontWeight: 600, border: 'none', borderRadius: 10, background: incomplete ? 'var(--c-line)' : 'var(--c-navy)', color: incomplete ? 'var(--c-muted)' : '#fff', cursor: incomplete ? 'not-allowed' : saving ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+          style={{ flex: 2, padding: '10px 14px', fontSize: 13, fontWeight: 600, border: 'none', borderRadius: 10, background: incomplete ? 'var(--c-line)' : 'var(--c-btn-primary)', color: incomplete ? 'var(--c-muted)' : '#fff', cursor: incomplete ? 'not-allowed' : saving ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
         >
           {t('saveBtn')}
         </PendingButton>

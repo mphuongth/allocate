@@ -176,7 +176,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
                       ? { top: 6, right: 14 }
                       : { right: 10, top: '50%', transform: 'translateY(-50%)' }),
                     minWidth: 16, height: 16, padding: '0 4px', borderRadius: 999,
-                    background: 'var(--c-warn)', color: '#fff', fontSize: 9.5, fontWeight: 700,
+                    background: 'var(--c-warn-fill)', color: '#fff', fontSize: 9.5, fontWeight: 700,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1,
                   }}
                 >

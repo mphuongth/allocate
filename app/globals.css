@@ -37,6 +37,7 @@
      colours above, which lighten on dark surfaces. */
   --c-pos-fill: #047857;
   --c-neg-fill: #b91c1c;
+  --c-warn-fill: #b45309;
   --c-warn: #b45309;
   --c-warn-tint: #fef7e6;
   --c-accent-fund: #2563eb;
@@ -185,6 +186,7 @@
   --c-pos-tint: rgba(4, 120, 87, 0.15);
   --c-neg: #f87171;
   --c-neg-tint: rgba(185, 28, 28, 0.15);
+  --c-warn: #fbbf24;
   --c-warn-tint: rgba(180, 83, 9, 0.15);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
