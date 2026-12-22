@@ -61,6 +61,25 @@ describe('DesktopGoalDetail — add-to-goal CTA', () => {
   })
 })
 
+describe('DesktopGoalDetail — recurring saving from the goal (#913)', () => {
+  it('opens the form for this goal and keeps the panel open after saving', async () => {
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ transactions: [] }) })) as unknown as typeof fetch
+    const onDataChanged = vi.fn()
+    const onRenewed = vi.fn()
+    const { rerender } = render(<DesktopGoalDetail {...baseProps} onDataChanged={onDataChanged} onRenewed={onRenewed} />)
+
+    await userEvent.click(screen.getByTestId('goal-add-recurring'))
+    expect(screen.getByTestId('rs-goal')).toHaveDisplayValue('House Fund')
+    await userEvent.type(screen.getByTestId('rs-amount'), '5000000')
+    await userEvent.click(screen.getByTestId('rs-save'))
+    await waitFor(() => expect(onRenewed).toHaveBeenCalledTimes(1))
+    expect(onDataChanged).not.toHaveBeenCalled()
+
+    rerender(<DesktopGoalDetail {...baseProps} goal={{ ...mockGoal, completedAt: '2026-08-13T02:00:00Z', completionValue: 1, completionPercentage: 100 }} />)
+    expect(screen.queryByTestId('goal-add-recurring')).not.toBeInTheDocument()
+  })
+})
+
 describe('DesktopGoalDetail — delete failure feedback', () => {
   beforeEach(() => {
     toastErrorMock.mockClear()

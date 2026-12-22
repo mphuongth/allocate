@@ -11,6 +11,7 @@ import { useAdoptCacheOnce } from '@/lib/useHydrated'
 import { businessYearMonth } from '@/lib/dates'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
+import { bustPlanCaches, planCacheKey } from '@/features/planning/planCache'
 import { clearOverviewCache } from '@/features/dashboard/overviewData'
 // The plan's data shapes live in a layer-neutral contract module (#603) so the
 // shared derivations, actions and row model don't have to import a type out of
@@ -38,7 +39,7 @@ type PlanData = {
 }
 function getPlanCache(month: number, year: number): Partial<PlanData> | null {
   try {
-    const raw = localStorage.getItem(`planningCache_${month}_${year}`)
+    const raw = localStorage.getItem(planCacheKey(month, year))
     if (!raw) return null
     const { data, ts } = JSON.parse(raw)
     if (Date.now() - ts > PLAN_CACHE_TTL) return null
@@ -46,16 +47,7 @@ function getPlanCache(month: number, year: number): Partial<PlanData> | null {
   } catch { return null }
 }
 function setPlanCache(month: number, year: number, data: PlanData) {
-  try { localStorage.setItem(`planningCache_${month}_${year}`, JSON.stringify({ data, ts: Date.now() })) } catch {}
-}
-// Every month's snapshot, not just the one on screen: a fixed expense or a
-// recurring saving edited in one month is a line of the others too.
-function bustPlanCaches() {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith('planningCache_')) localStorage.removeItem(key)
-    }
-  } catch {}
+  try { localStorage.setItem(planCacheKey(month, year), JSON.stringify({ data, ts: Date.now() })) } catch {}
 }
 
 function prevMonth(m: number, y: number) { return m === 1 ? { m: 12, y: y - 1 } : { m: m - 1, y } }

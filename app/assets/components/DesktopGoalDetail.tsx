@@ -23,6 +23,7 @@ import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment, updateGoal } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
+import GoalRecurringSaving from './GoalRecurringSaving'
 import { goalCompletion } from '@/lib/finishGoal'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { invToSellItem } from './invToSellItem'
@@ -300,6 +301,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             {isVi ? 'Thêm vào mục tiêu' : 'Add to this goal'}
           </button>
         )}
+        {!completion && <GoalRecurringSaving goalId={goal.goalId} goalName={goal.goalName} isVi={isVi} onSaved={onRenewed ?? onDataChanged} />}
 
         {/* Composition */}
         {segs.length > 0 && (

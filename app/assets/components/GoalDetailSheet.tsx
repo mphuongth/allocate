@@ -32,6 +32,7 @@ import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
+import GoalRecurringSaving from './GoalRecurringSaving'
 import { goalCompletion } from '@/lib/finishGoal'
 import { invToSellItem } from './invToSellItem'
 import { GoalActionsSheet, DeleteGoalConfirmSheet, EditGoalSheet, InvestmentActionSheet, UnassignConfirmSheet } from './goalDetailDialogs'
@@ -390,6 +391,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               {isVI ? 'Thêm vào mục tiêu' : 'Add to this goal'}
             </button>
           )}
+          {!completion && <GoalRecurringSaving goalId={goal.goalId} goalName={goal.goalName} isVi={isVI} sheet onSaved={onDataChanged} />}
 
           {/* Composition bar */}
           {segs.length > 0 && (
