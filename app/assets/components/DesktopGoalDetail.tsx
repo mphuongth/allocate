@@ -863,7 +863,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
             icon={<UnlinkSvg size={14} />}
             onClick={onConfirm}
             style={{
-              flex: 2, padding: '10px 14px', background: 'var(--c-warn,#b45309)', color: '#fff',
+              flex: 2, padding: '10px 14px', background: 'var(--c-warn-fill)', color: '#fff',
               border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600,
               cursor: unassigning ? 'default' : 'pointer', fontFamily: 'inherit',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,

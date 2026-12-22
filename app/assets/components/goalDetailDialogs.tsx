@@ -736,7 +736,7 @@ export function UnassignConfirmSheet({
               onClick={onConfirm}
               style={{
                 flex: 2, padding: '11px 14px', fontSize: 13, fontWeight: 600,
-                background: 'var(--c-warn, #b45309)', color: '#fff',
+                background: 'var(--c-warn-fill)', color: '#fff',
                 border: 'none', borderRadius: 10, fontFamily: 'inherit',
                 cursor: unassigning ? 'default' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
