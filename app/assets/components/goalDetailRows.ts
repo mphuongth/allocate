@@ -109,6 +109,9 @@ export function buildInvRows(
 
   const singleRows = Array.from(deduped.values()).map((tx): InvRow | null => {
     const fund = tx.fund_id ? fundMap.get(tx.fund_id) ?? null : null
+    // The overview lists every fund still held, so one it omits is sold out. Only a
+    // purchase still waiting for its units is absent for another reason.
+    if (tx.fund_id && !fund && tx.units) return null
     const name = fund?.fundName ?? tx.notes ?? (
       tx.asset_type === 'bank' ? (isVi ? 'Tiền gửi' : 'Bank deposit') :
       tx.asset_type === 'gold' ? (isVi ? 'Vàng' : 'Gold') : tx.asset_type

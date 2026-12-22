@@ -8,6 +8,7 @@
 // deep payloads for the server to render (#594). Both routes now call this
 // builder with the caller's own Supabase client, so the report can only ever
 // contain that user's real data.
+import { isFundSoldOut } from '@/lib/fundWithdrawal'
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import { isNavStale, insuranceStatus, insuranceNextDueDate, isPlanMonthRealized, isInCurrentCycle, realizedRecurringContributions } from '@/lib/finance'
@@ -470,7 +471,7 @@ export async function buildDashboardOverview(
   let unallocatedFundValue = 0
 
   for (const [, acc] of fundAccumMap) {
-    if (acc.totalUnits <= 0) continue // fully sold
+    if (isFundSoldOut(acc.totalUnits)) continue
     const currentValue = acc.currentNAV * acc.totalUnits
     const profitLoss = currentValue - acc.totalInvested
     const profitLossPercentage = acc.totalInvested > 0 ? (profitLoss / acc.totalInvested) * 100 : 0

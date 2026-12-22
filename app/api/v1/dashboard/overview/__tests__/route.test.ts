@@ -419,6 +419,29 @@ describe('GET /api/v1/dashboard/overview — a fund-parented withdrawal is count
     expect(d.netWorth.netWorth).toBe(0)
     expect(d.goals[0].funds).toHaveLength(0)
   })
+
+  // Sales post units at 4 decimals while purchases keep theirs in full, so
+  // selling everything can leave a sliver — which showed as a "0.00 units · 1 ₫" row.
+  it('treats the sliver a rounded "sell all" leaves behind as sold', async () => {
+    ledger([{ principal_withdrawn: 2_000_000, units_withdrawn: 49.99997 }])
+    const d = await overview()
+    expect(d.netWorth.netWorth).toBe(0)
+    expect(d.goals[0].funds).toHaveLength(0)
+  })
+
+  it('drops that sliver from the unallocated list too', async () => {
+    ledger([{ goal_id: null, principal_withdrawn: 2_000_000, units_withdrawn: 49.99997 }])
+    const rows = h.tables.active_investment_transactions.data as Record<string, unknown>[]
+    rows[0].goal_id = null
+    const d = await overview() as unknown as { unallocated: { funds: unknown[] } }
+    expect(d.unallocated.funds).toHaveLength(0)
+  })
+
+  it('keeps a small but real remainder', async () => {
+    ledger([{ principal_withdrawn: 1_999_960, units_withdrawn: 49.999 }])
+    const d = await overview()
+    expect(d.goals[0].funds).toHaveLength(1)
+  })
 })
 
 describe('GET /api/v1/dashboard/overview — optional gold price (#513)', () => {
