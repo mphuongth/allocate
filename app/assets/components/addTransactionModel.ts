@@ -10,6 +10,7 @@ import { previewBankWithdrawal, estimateReceivedForPrincipal } from '@/lib/bankW
 import { addDaysIso, addMonths, daysUntilIso } from '@/lib/dates'
 import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
 import { fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
+import type { TxField } from './formFieldError'
 
 export type AssetType = 'fund' | 'bank' | 'gold'
 
@@ -176,6 +177,22 @@ export type BuildResult =
   | { ok: true; payload: Record<string, unknown> }
   | { ok: false; errorKey: string }
 
+const FIELD_BY_ERROR: Record<string, TxField> = {
+  fundRequired: 'fund', bankRequired: 'bank', termRateRequired: 'rate', rateRequired: 'rate',
+  maturityRequired: 'maturity', maturityNotAfterDeposit: 'maturity',
+  goldQtyRequired: 'goldQty', goldPriceRequired: 'goldPrice', holdingRequired: 'holding', dateRequired: 'date',
+}
+
+/** The input a builder's refusal is about, so the form can point at it (#880). */
+export function errorField(errorKey: string, at: { dir: 'buy' | 'sell'; assetType: AssetType; sellOverMax: boolean; numSell: number }): TxField {
+  const known = FIELD_BY_ERROR[errorKey]
+  if (known) return known
+  // What is left is an amount: missing, or more than there is.
+  if (at.dir === 'buy') return 'amount'
+  if (at.assetType === 'gold') return 'goldQty'
+  return at.assetType === 'bank' && at.numSell > 0 && !at.sellOverMax ? 'received' : 'sellAmount'
+}
+
 // Every form field the buy/edit builders read. The sheet keeps fund `amount` and
 // bank `bankAmount` as separate inputs, mirrored here.
 export interface TxForm {
@@ -218,13 +235,23 @@ export interface StoredTerm {
 function depositGap(form: TxForm, stored?: StoredTerm): string | null {
   if (form.depositType === 'flex') return null
   if (form.depositType === 'term') {
-    const wasTerm = stored?.interest_rate != null
+    // A maturity is what makes a deposit a term one; a flexible one may have a rate too (#870).
+    const wasTerm = stored?.interest_rate != null && Boolean(stored.expiry_date)
     if (!form.bankCode && !(wasTerm && !stored?.bank_code)) return 'bankRequired'
     if (!form.rate) return 'termRateRequired'
-    if (!form.maturity && !(wasTerm && !stored?.expiry_date)) return 'maturityRequired'
+    if (!form.maturity) return 'maturityRequired'
   }
   return form.maturity && form.maturity <= form.date ? 'maturityNotAfterDeposit' : null
 }
+
+// The first gap in the order the form shows the fields: the bank comes before the amount.
+function firstBankGap(amount: number, gap: string | null): string | null {
+  return !amount && gap !== 'bankRequired' ? 'amountRequired' : gap
+}
+
+// A flexible deposit has no maturity: one typed before switching to it is out of
+// sight, so it is not sent.
+const maturityOf = (form: TxForm) => (form.depositType === 'flex' ? null : form.maturity || null)
 
 // Only a single term deposit has a target fund (20261001000001): a book's
 // tranches are settled by the book flows, a flex deposit never matures. An old
@@ -241,12 +268,13 @@ function fundUnits(units: string, amount: number, navV: number | null): number |
 }
 
 // Gold qty/price are in the selected unit; normalize to chỉ for storage (gold is
-// valued per chỉ). Returns null when qty or price is missing/zero.
+// valued per chỉ). Says which one when the qty or the price is missing/zero.
 function normalizeGold(goldQty: string, goldPrice: string, goldUnit: 'chi' | 'luong'):
-  { amountVnd: number; unitsInChi: number; pricePerChi: number } | null {
+  { amountVnd: number; unitsInChi: number; pricePerChi: number } | { errorKey: string } {
   const qty = Number(goldQty)
   const price = Number(goldPrice.replace(/\./g, ''))
-  if (!qty || !price) return null
+  if (!qty) return { errorKey: 'goldQtyRequired' }
+  if (!price) return { errorKey: 'goldPriceRequired' }
   const unitsInChi = goldUnit === 'luong' ? qty * 10 : qty
   const pricePerChi = goldUnit === 'luong' ? Math.round(price / 10) : price
   return { amountVnd: Math.round(qty * price), unitsInChi, pricePerChi }
@@ -269,12 +297,11 @@ export function buildEditPayload(form: TxForm, stored?: StoredTerm): BuildResult
   }
   if (assetType === 'bank') {
     const amt = Number(form.bankAmount.replace(/\./g, ''))
-    if (!amt) return { ok: false, errorKey: 'amountRequired' }
-    const gap = depositGap(form, stored)
+    const gap = firstBankGap(amt, depositGap(form, stored))
     if (gap) return { ok: false, errorKey: gap }
     return { ok: true, payload: {
       asset_type: 'bank', fund_id: null, investment_date: date, amount_vnd: amt,
-      interest_rate: form.rate ? Number(form.rate) : null, expiry_date: form.maturity || null,
+      interest_rate: form.rate ? Number(form.rate) : null, expiry_date: maturityOf(form),
       goal_id: goalId || null, notes: form.selectedBankName || note || null,
       bank_code: form.bankCode || null,
       // A book is edited through update_deposit_book, which has no target fund,
@@ -287,7 +314,7 @@ export function buildEditPayload(form: TxForm, stored?: StoredTerm): BuildResult
     } }
   }
   const gold = normalizeGold(form.goldQty, form.goldPrice, form.goldUnit)
-  if (!gold) return { ok: false, errorKey: 'amountRequired' }
+  if ('errorKey' in gold) return { ok: false, errorKey: gold.errorKey }
   return { ok: true, payload: {
     asset_type: 'gold', fund_id: null, investment_date: date,
     amount_vnd: gold.amountVnd, units: gold.unitsInChi, unit_price: gold.pricePerChi,
@@ -315,10 +342,10 @@ export function buildBuyPayload(form: TxForm, planId: string | null): BuildResul
   }
   if (assetType === 'bank') {
     const amt = Number(form.bankAmount.replace(/\./g, ''))
-    if (!amt) return { ok: false, errorKey: 'amountRequired' }
     // Joining a book: its goal, bank and maturity are the book's, copied down by
     // the route — sending ours would only say them twice.
     if (form.topUpBookId) {
+      if (!amt) return { ok: false, errorKey: 'amountRequired' }
       const { goal_id: _goal, ...joining } = base
       return { ok: true, payload: {
         ...joining, amount_vnd: amt, notes: form.note || null,
@@ -326,15 +353,12 @@ export function buildBuyPayload(form: TxForm, planId: string | null): BuildResul
         tops_up_deposit_id: form.topUpBookId,
       } }
     }
-    const gap = depositGap(form)
+    const gap = firstBankGap(amt, depositGap(form))
     if (gap) return { ok: false, errorKey: gap }
-    // A flex deposit asks for neither; a rate or maturity typed before switching
-    // to it is out of sight, so it is not sent.
-    const isFlex = form.depositType === 'flex'
     return { ok: true, payload: {
       ...base, amount_vnd: amt, notes: form.selectedBankName || note || null,
-      bank_code: form.bankCode || null, interest_rate: form.rate && !isFlex ? Number(form.rate) : null,
-      expiry_date: isFlex ? null : form.maturity || null,
+      bank_code: form.bankCode || null, interest_rate: form.rate ? Number(form.rate) : null,
+      expiry_date: maturityOf(form),
       ...(form.depositType === 'term' ? { target_fund_id: targetFund(form) } : {}),
       // An accumulating book: the route self-groups this anchor row for later top-ups.
       ...(form.depositType === 'accumulating' ? { accumulating: true } : {}),
@@ -342,7 +366,7 @@ export function buildBuyPayload(form: TxForm, planId: string | null): BuildResul
     } }
   }
   const gold = normalizeGold(form.goldQty, form.goldPrice, form.goldUnit)
-  if (!gold) return { ok: false, errorKey: 'amountRequired' }
+  if ('errorKey' in gold) return { ok: false, errorKey: gold.errorKey }
   return { ok: true, payload: {
     ...base, amount_vnd: gold.amountVnd, units: gold.unitsInChi, unit_price: gold.pricePerChi,
     notes: form.goldProvider || null,
@@ -386,8 +410,9 @@ export function buildSellPayload(
   if (!holding) return { ok: false, errorKey: 'holdingRequired' }
 
   if (holding.type === 'gold' && holding.transactionId) {
-    if (preview.numGoldSellQty <= 0) return { ok: false, errorKey: 'amountRequired' }
+    if (preview.numGoldSellQty <= 0) return { ok: false, errorKey: 'goldQtyRequired' }
     if (preview.isOverUnits) return { ok: false, errorKey: 'exceedsBalance' }
+    if (preview.goldProceeds <= 0) return { ok: false, errorKey: 'goldPriceRequired' }
     return { ok: true, payload: {
       transaction_type: 'withdrawal', asset_type: 'gold',
       parent_transaction_id: holding.transactionId,

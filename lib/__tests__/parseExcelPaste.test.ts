@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseExcelPaste } from '../parseExcelPaste'
+import { guessMapping, parseExcelPaste } from '../parseExcelPaste'
 
 const makeRow = (date: string, amount = '5000000', skip = '4900000', nav = '25219', units = '198.2') =>
   [date, amount, skip, nav, units].join('\t')
@@ -245,5 +245,59 @@ describe('parseExcelPaste — rows that need a second look (#822)', () => {
   it('ignores blank lines, including a row of empty cells', () => {
     const raw = [makeRow('2023-07-15'), '', '\t\t\t\t', makeRow('2023-08-15')].join('\r\n')
     expect(parseExcelPaste(raw)).toHaveLength(2)
+  })
+})
+
+describe('parseExcelPaste — which column is which (#864)', () => {
+  it('follows the names in the header row, in any order', () => {
+    const raw = 'NAV\tGhi chú\tCCQ\tNgày\tSố tiền\n25.000,00\tx\t400\t15/1/2026\t10.000.000'
+    expect(guessMapping(raw, 'fund')).toEqual(['price', null, 'units', 'date', 'amount'])
+    expect(parseExcelPaste(raw)[1]).toMatchObject({ investment_date: '2026-01-15', amount_vnd: 10_000_000, unit_price: 25_000, units: 400, error: undefined })
+  })
+
+  it('reads four fund columns without the skipped one', () => {
+    expect(parseExcelPaste('15/1/2026\t10000000\t25000\t400')[0]).toMatchObject({ unit_price: 25_000, units: 400, error: undefined })
+  })
+
+  it('uses the columns it is told to', () => {
+    const [row] = parseExcelPaste('400\t25000\t10000000\t15/1/2026', 'fund', ['units', 'price', 'amount', 'date'])
+    expect(row).toMatchObject({ investment_date: '2026-01-15', amount_vnd: 10_000_000, unit_price: 25_000, units: 400, error: undefined })
+  })
+
+  it('refuses the rows while a needed column is not mapped', () => {
+    expect(parseExcelPaste('15/1/2026\t10000000\t25000\t400', 'fund', ['date', 'amount', 'price', null])[0].error).toBe('tooFewColumns')
+  })
+})
+
+describe('parseExcelPaste — deposits and gold (#864)', () => {
+  const deposit = (...cells: string[]) => parseExcelPaste(cells.join('\t'), 'bank')[0]
+
+  it.each([
+    ['a term deposit', ['15/1/2026', '50.000.000', '5,5', '15/7/2026', 'VCB'], { amount_vnd: 50_000_000, interest_rate: 5.5, expiry_date: '2026-07-15', notes: 'VCB', error: undefined }],
+    ['a rate with a dot and a percent sign', ['15/1/2026', '50000000', '5.5%', '2026-07-15'], { interest_rate: 5.5, expiry_date: '2026-07-15', error: undefined }],
+    ['a flexible deposit', ['15/1/2026', '50000000'], { interest_rate: null, expiry_date: null, notes: null, error: undefined }],
+    // No NAV to check "500.000" against, and nobody deposits 500 đồng.
+    ['an amount that could be read as a decimal', ['15/1/2026', '500.000'], { amount_vnd: 500_000, error: undefined }],
+    ['no units and no price', ['15/1/2026', '50000000'], { unit_price: null, units: null }],
+  ])('reads %s', (_what, cells, expected) => {
+    expect(deposit(...cells)).toMatchObject(expected)
+  })
+
+  it.each([
+    ['a maturity without a rate', ['15/1/2026', '50000000', '', '15/7/2026'], 'rateMissing'],
+    ['a maturity before the start', ['15/1/2026', '50000000', '6', '15/1/2025'], 'badMaturity'],
+    ['a maturity without a day', ['15/1/2026', '50000000', '6', '7/2026'], 'badMaturity'],
+    ['a rate that is not one', ['15/1/2026', '50000000', '6 tháng'], 'badNumber'],
+    ['a fraction of a đồng', ['15/1/2026', '10,5'], 'badNumber'],
+    ['no amount', ['15/1/2026', ''], 'badNumber'],
+    ['zero', ['15/1/2026', '0'], 'notPositive'],
+    ['a date that is not one', ['31/2/2026', '50000000'], 'badDate'],
+  ])('refuses %s', (_what, cells, error) => {
+    expect(deposit(...cells).error).toBe(error)
+  })
+
+  it('reads gold like a fund: amount ÷ price must give the quantity', () => {
+    expect(parseExcelPaste('15/1/2026\t30.000.000\t15.000.000\t2\tPNJ', 'gold')[0]).toMatchObject({ unit_price: 15_000_000, units: 2, notes: 'PNJ', error: undefined })
+    expect(parseExcelPaste('15/1/2026\t30.000.000\t15.000.000\t3', 'gold')[0].error).toBe('mismatch')
   })
 })

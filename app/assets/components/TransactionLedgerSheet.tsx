@@ -1,14 +1,15 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
-import { Plus, Download, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Plus, ClipboardPaste, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
-import { fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
-import { parseExcelPaste, type ParsedRow } from '@/lib/parseExcelPaste'
+import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
+import LoadError from './LoadError'
+import ImportForm from './ImportForm'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txKind, txPrimaryName, fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
@@ -136,9 +137,14 @@ interface Props {
   locale: string
   onClose: () => void
   onChanged?: () => void
+  /** The newest rows, if the page behind already has them: shown until the first answer (#857). */
+  preview?: LedgerTransaction[]
+  /** One transaction shown on its own, with its edit and delete, without the list (#862). */
+  detail?: LedgerTransaction | null
+  onDetailClose?: () => void
 }
 
-export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged }: Props) {
+export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], detail = null, onDetailClose }: Props) {
   const t = useTranslations('transactions')
   const tc = useTranslations('common')
   const td = useTranslations('deleteTransaction')
@@ -149,6 +155,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  // Whether this opening has had an answer. Until then the preview stands in;
+  // after it, a reload must not bring back a row that was just deleted.
+  const [answered, setAnswered] = useState(false)
+  const listSeq = useRef(0)
 
   const [filters, setFilters] = useState<AppliedFilters>(EMPTY_FILTERS)
   const [dateFrom, setDateFrom] = useState('')
@@ -246,10 +257,6 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }, [])
 
   const [showImport, setShowImport] = useState(false)
-  const [importFundId, setImportFundId] = useState('')
-  const [importRaw, setImportRaw] = useState('')
-  const [importRows, setImportRows] = useState<ParsedRow[]>([])
-  const [importing, setImporting] = useState(false)
 
   const assetLabelOf = useCallback((a?: string | null): string => {
     if (!a) return '—'
@@ -272,6 +279,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }, [])
 
   const fetchTransactions = useCallback(async () => {
+    const seq = ++listSeq.current
+    if (!open) { setAnswered(false); return }
     setLoading(true)
     const params = new URLSearchParams({ page: String(page) })
     if (filters.asset_type) params.set('asset_type', filters.asset_type)
@@ -280,28 +289,34 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     if (filters.goal_id === 'unassigned') params.set('unassigned', 'true')
     else if (filters.goal_id) params.set('goal_id', filters.goal_id)
 
-    const res = await fetch(`/api/v1/investment-transactions?${params}`)
-    const data = res.ok ? await res.json() : { transactions: [], total: 0 }
-    setTransactions(data.transactions ?? [])
-    setTotal(data.total ?? 0)
+    const data = await fetch(`/api/v1/investment-transactions?${params}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+    // Closed, or asked again with other filters: this answers an old question.
+    if (seq !== listSeq.current) return
+    setTransactions(data?.transactions ?? [])
+    setTotal(data?.total ?? 0)
+    setLoadFailed(!data)
+    setAnswered(true)
     setLoading(false)
-  }, [page, filters])
+  }, [open, page, filters])
 
   // Load only while open — avoids fetching for every dashboard render.
   // Both fetchers set their loading flag before awaiting. Opening the ledger is
   // the trigger for the request, and the result can't be derived from anything
   // already rendered, so an effect is the right home even though the rule can't
   // tell this from a state sync.
-  useEffect(() => { if (open) { fetchGoals(); fetchFunds() } }, [open, fetchGoals, fetchFunds])
-  useEffect(() => { if (open) fetchTransactions() }, [open, fetchTransactions])
+  const active = open || detail != null
+  useEffect(() => { if (active) { fetchGoals(); fetchFunds() } }, [active, fetchGoals, fetchFunds])
+  useEffect(() => { fetchTransactions() }, [fetchTransactions])
 
   // Lock background scroll while the ledger is open. Re-assert when a nested
   // sheet (add/import/edit) closes, since those clear body.overflow on unmount.
   useEffect(() => {
-    if (!open) return
+    if (!active) return
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = '' }
-  }, [open, showAdd, editExisting, showImport, formMode, wdTx])
+  }, [active, showAdd, editExisting, showImport, formMode, wdTx])
 
   function setSelectFilter(key: 'asset_type' | 'goal_id', value: string) {
     setFilters((prev) => ({ ...prev, [key]: value }))
@@ -388,6 +403,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   function notifyChanged() {
     clearOverviewCache()
+    // What the detail shows is the row as it was.
+    onDetailClose?.()
     onChanged?.()
   }
 
@@ -429,39 +446,6 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setSaving(false)
   }
 
-  function handleImportPaste(raw: string) {
-    setImportRaw(raw)
-    setImportRows(raw.trim() ? parseExcelPaste(raw) : [])
-  }
-
-  async function handleImport() {
-    const validRows = importRows.filter((r) => !r.error)
-    if (!importFundId || validRows.length === 0) return
-    setImporting(true)
-    const res = await fetch('/api/v1/investment-transactions/batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        transactions: validRows.map((r) => ({
-          fund_id: importFundId,
-          investment_date: r.investment_date,
-          amount_vnd: r.amount_vnd,
-          unit_price: r.unit_price,
-          units: r.units,
-        })),
-      }),
-    })
-    setImporting(false)
-    if (res.ok) {
-      setShowImport(false)
-      setImportRaw('')
-      setImportRows([])
-      setImportFundId('')
-      await fetchTransactions()
-      notifyChanged()
-    }
-  }
-
   async function handleDelete(tx: LedgerTransaction) {
     setDeletingId(tx.transaction_id)
     const result = await deleteTransaction(tx.transaction_id)
@@ -489,6 +473,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   const totalPages = Math.max(1, Math.ceil(total / 20))
   const hasFilters = !!(filters.asset_type || filters.goal_id || filters.from_date || filters.to_date)
+  const standIn = loading && !answered && page === 1 && !hasFilters ? preview : []
+  const shown = standIn.length > 0 ? standIn : transactions
 
   // Held/merged settlements read neutrally — parked cash, not a red "−" spend.
   const dirMeta = (tx: LedgerTransaction) => {
@@ -534,20 +520,43 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     )
   }
 
+  // A plain withdrawal gets the narrow received-amount form (#705). A held
+  // settlement and a consumed one do not: their cash is a claim on a merge
+  // pool that other rows are already measured against.
+  const editorOf = (tx: LedgerTransaction) => (
+    txKind(tx) === 'withdrawal' ? () => openWithdrawEdit(tx)
+      : isWithdrawal(tx) ? null
+      : tx.asset_type === 'stock' ? () => openEdit(tx)
+      : () => setEditExisting(tx)
+  )
+
   const rowActions = (tx: LedgerTransaction) => (
     <span style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}>
       {!isWithdrawal(tx) && (
-        <button onClick={() => (tx.asset_type === 'stock' ? openEdit(tx) : setEditExisting(tx))} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
+        <button onClick={() => editorOf(tx)?.()} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
       )}
-      {/* A plain withdrawal gets the narrow received-amount form (#705). A held
-          settlement and a consumed one do not: their cash is a claim on a merge
-          pool that other rows are already measured against. */}
       {txKind(tx) === 'withdrawal' && (
         <button data-testid="tx-ledger-withdraw-edit" onClick={() => openWithdrawEdit(tx)} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
       )}
       <button data-testid="tx-ledger-delete" onClick={() => askDelete(tx)} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('delete')}><Trash size={14} color="var(--c-neg)" /></button>
     </span>
   )
+
+  // Only what this row has: a deposit has no units, a fund has no maturity.
+  const detailRows = (tx: LedgerTransaction): [string, string][] => {
+    const units = isWithdrawal(tx) ? tx.units_withdrawn : tx.units
+    const rows: [string, string | false][] = [
+      [t('colDate'), fmtTxDate(tx.investment_date, locale)],
+      [t('colGoal'), tx.savings_goals?.goal_name ?? t('noGoal')],
+      [tx.asset_type === 'fund' ? t('navAtBuy') : t('unitPrice'), tx.unit_price != null && fmtNav(tx.unit_price)],
+      [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && fmtUnits(units)],
+      [t('colInterest'), tx.interest_rate != null && `${tx.interest_rate.toLocaleString('vi-VN')}%`],
+      [t('colExpiry'), !!tx.expiry_date && fmtTxDate(tx.expiry_date, locale)],
+      // For most rows the note is the name already shown on top.
+      [t('colNotes'), tx.notes?.trim() !== txPrimaryName(tx, '') && (tx.notes?.trim() || false)],
+    ]
+    return rows.filter((r): r is [string, string] => !!r[1])
+  }
 
   return (
     <>
@@ -580,8 +589,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 <button onClick={resetFilters} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>{tc('reset')}</button>
               )}
               <div style={{ flex: 1 }} />
-              <button data-testid="tx-ledger-import" onClick={() => { setShowImport(true); setImportRaw(''); setImportRows([]); setImportFundId('') }} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>
-                <Download size={14} />{t('import')}
+              <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>
+                <ClipboardPaste size={14} />{t('import')}
               </button>
               <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ padding: '8px 14px', fontSize: 12 }}>
                 <Plus size={14} strokeWidth={2.4} />{t('add')}
@@ -591,8 +600,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             /* Mobile: actions on top, filters below */
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button data-testid="tx-ledger-import" onClick={() => { setShowImport(true); setImportRaw(''); setImportRows([]); setImportFundId('') }} className="cn-btn" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
-                  <Download size={14} />{t('import')}
+                <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
+                  <ClipboardPaste size={14} />{t('import')}
                 </button>
                 <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ flex: 1, minWidth: 0, justifyContent: 'center', fontSize: 12, gap: 5 }}>
                   <Plus size={14} strokeWidth={2.4} />{t('add')}
@@ -642,9 +651,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             </div>
           )}
 
-          {loading ? (
+          {loadFailed && !loading ? (
+            <LoadError isVI={locale === 'vi'} onRetry={fetchTransactions} />
+          ) : loading && standIn.length === 0 ? (
             <div style={{ padding: '40px 16px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</div>
-          ) : total === 0 && !hasFilters ? (
+          ) : shown.length === 0 && total === 0 && !hasFilters ? (
             /* Empty state */
             <div style={{ padding: '44px 20px', textAlign: 'center', border: '1px dashed var(--c-line-strong)', borderRadius: 14 }}>
               <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-card-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-muted)' }}>
@@ -652,13 +663,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               </div>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('empty')}</h3>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
-                <button onClick={() => { setShowImport(true); setImportRaw(''); setImportRows([]); setImportFundId('') }} className="cn-btn"><Download size={15} />{t('importModalTitle')}</button>
+                <button onClick={() => setShowImport(true)} className="cn-btn"><ClipboardPaste size={15} />{t('importModalTitle')}</button>
                 <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
               </div>
             </div>
           ) : (
             <>
-              {desktop && <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalCount', { count: total })}</div>}
+              {standIn.length > 0
+                ? <div role="status" style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('loadingMore')}</div>
+                : desktop && <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalCount', { count: total })}</div>}
 
               {desktop ? (
                 /* Desktop table */
@@ -672,8 +685,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       </tr>
                     </thead>
                     <tbody>
-                      {transactions.map((tx, i) => (
-                        <tr key={tx.transaction_id} data-testid="tx-ledger-row" style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--c-line)' : 'none' }}>
+                      {shown.map((tx, i) => (
+                        <tr key={tx.transaction_id} data-testid="tx-ledger-row" style={{ borderBottom: i < shown.length - 1 ? '1px solid var(--c-line)' : 'none' }}>
                           <td className="tabular" style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{fmtTxDate(tx.investment_date, locale)}</td>
                           <td style={{ padding: '11px 14px' }}><TxBadge tx={tx} /></td>
                           <td style={{ padding: '11px 14px', fontSize: 13, fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</td>
@@ -682,7 +695,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                           <td style={{ padding: '11px 10px 11px 4px', textAlign: 'right' }}>{rowActions(tx)}</td>
                         </tr>
                       ))}
-                      {transactions.length === 0 && (
+                      {shown.length === 0 && (
                         <tr><td colSpan={6} style={{ padding: '28px 14px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{t('noMatch')}</td></tr>
                       )}
                     </tbody>
@@ -691,7 +704,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               ) : (
                 /* Mobile list */
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
-                  {transactions.map((tx) => {
+                  {shown.map((tx) => {
                     const m = dirMeta(tx)
                     return (
                       <div key={tx.transaction_id} data-testid="tx-ledger-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}>
@@ -707,14 +720,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       </div>
                     )
                   })}
-                  {transactions.length === 0 && (
+                  {shown.length === 0 && (
                     <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{t('noMatch')}</div>
                   )}
                 </div>
               )}
 
               {/* Pagination */}
-              {totalPages > 1 && (
+              {standIn.length === 0 && totalPages > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('page')} {page} / {totalPages}</span>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -726,6 +739,33 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             </>
           )}
         </div>
+      </Shell>
+
+      {/* One transaction on its own, opened from Recent activity. */}
+      <Shell open={!!detail} onClose={() => onDetailClose?.()} title={t('detailTitle')} desktop={desktop} width={420} testId="tx-detail">
+        {detail && (
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
+              <TxBadge tx={detail} />
+              <div style={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{txPrimaryName(detail, assetLabelOf(detail.asset_type))}</div>
+              <div className="tabular" style={{ fontSize: 22, fontWeight: 700 }}>{fmt(detail.amount_vnd)}</div>
+            </div>
+            <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '8px 16px', fontSize: 13 }}>
+              {detailRows(detail).map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+                  <dd className="tabular" style={{ margin: 0, textAlign: 'right', fontWeight: 500, overflowWrap: 'anywhere' }}>{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => askDelete(detail)} className="cn-btn" style={{ flex: 1, justifyContent: 'center', color: 'var(--c-neg)' }}><Trash size={14} />{tc('delete')}</button>
+              {editorOf(detail) && (
+                <button type="button" onClick={() => editorOf(detail)?.()} className="cn-btn primary" style={{ flex: 1, justifyContent: 'center' }}><Edit2 size={14} />{tc('edit')}</button>
+              )}
+            </div>
+          </div>
+        )}
       </Shell>
 
       {/* Add / edit */}
@@ -851,64 +891,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
       {/* Import from Excel */}
       <Shell open={showImport} onClose={() => setShowImport(false)} title={t('importModalTitle')} desktop={desktop} width={640}>
-        <div style={{ display: 'grid', gap: 14 }}>
-          <Field label={t('assetFund')}>
-            <select value={importFundId} onChange={(e) => setImportFundId(e.target.value)} className="cn-input" style={{ cursor: 'pointer' }}>
-              <option value="">{t('selectFund')}</option>
-              {funds.map((f) => <option key={f.id} value={f.id}>{f.code} - {f.name}</option>)}
-            </select>
-          </Field>
-          <Field label={t('pasteFromExcel')}>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 6 }}>Tháng | Tiền chuyển | (skip) | NAV | CCQ</div>
-            <textarea value={importRaw} onChange={(e) => handleImportPaste(e.target.value)} rows={5} className="cn-input tabular" style={{ resize: 'vertical', fontFamily: 'monospace' }}
-              placeholder={'7/2023\t10,000,000\t9,876,543\t23,375.28\t422.52\n8/2023\t10,000,000\t9,876,543\t24,100.00\t409.81'} />
-          </Field>
-
-          {importRows.length > 0 && (
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', marginBottom: 6 }}>
-                {t('importPreview', { valid: importRows.filter((r) => !r.error).length, total: importRows.length })}
-              </div>
-              <div className="cn-card" style={{ overflow: 'hidden', maxHeight: 220, overflowY: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                  <thead>
-                    <tr style={{ background: 'var(--c-card-2)' }}>
-                      {[t('colImportDate'), t('colImportAmount'), t('colImportNav'), t('colImportUnits'), ''].map((h, i) => (
-                        <th key={i} style={{ padding: '7px 10px', textAlign: i === 0 ? 'left' : 'right', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', color: 'var(--c-muted)', letterSpacing: '0.05em' }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {importRows.map((r, i) => (
-                      <tr key={i} data-testid="import-preview-row" style={{ borderTop: '1px solid var(--c-line)', background: r.error === 'header' ? 'var(--c-card-2)' : r.error ? 'var(--c-neg-tint)' : 'var(--c-card)' }}>
-                        {/* A value that could not be read shows what was pasted instead. A row whose
-                            columns can't be told apart shows as one line. */}
-                        {r.error === 'header' || r.error === 'tooFewColumns' ? (
-                          <td colSpan={4} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}</td>
-                        ) : (
-                          <>
-                            <td style={{ padding: '7px 10px', color: 'var(--c-ink)' }}>{r.investment_date || r.cells[0] || '—'}</td>
-                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.amount_vnd) ? r.cells[1] || '—' : Math.round(r.amount_vnd).toLocaleString('vi-VN')}</td>
-                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.unit_price) ? r.cells[3] || '—' : fmtNav(r.unit_price)}</td>
-                            <td className="tabular" style={{ padding: '7px 10px', textAlign: 'right' }}>{isNaN(r.units) ? r.cells[4] || '—' : fmtUnits(r.units)}</td>
-                          </>
-                        )}
-                        <td style={{ padding: '7px 10px', textAlign: 'right' }}>{r.error ? <span style={{ color: r.error === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11 }}>{t(`importError_${r.error}`)}</span> : <span style={{ color: 'var(--c-pos)' }}>✓</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setShowImport(false)} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
-            <PendingButton onClick={handleImport} pending={importing} pendingLabel={t('importing')} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }} disabled={!importFundId || importRows.filter((r) => !r.error).length === 0}>
-              {t('importCount', { count: importRows.filter((r) => !r.error).length })}
-            </PendingButton>
-          </div>
-        </div>
+        <ImportForm
+          funds={funds}
+          goals={goals.filter((g) => !g.completed_at)}
+          locale={locale}
+          onCancel={() => setShowImport(false)}
+          onImported={() => { setShowImport(false); fetchTransactions(); notifyChanged() }}
+        />
       </Shell>
 
       {/* Add / edit — reuses the app's standard transaction modal. Stock rows

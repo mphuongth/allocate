@@ -23,6 +23,7 @@ import { useFundMutations } from './useFundMutations'
 // Fund/Goal/FundType are shared with the mobile view via useFundsData.
 
 import type { SortKey, TypeFilter } from '@/features/funds/contracts'
+import SupportedFundSelect from '@/features/funds/SupportedFundSelect'
 import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 
 // ─── Design constants ─────────────────────────────────────────────────────────
@@ -767,6 +768,17 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               <div style={{ padding: '10px 12px', background: 'var(--c-neg-tint)', border: '1px solid var(--c-neg)', borderRadius: 8, fontSize: 12, color: 'var(--c-neg)' }}>
                 {formError}
               </div>
+            )}
+            {modalMode === 'add' && (
+              <SupportedFundSelect
+                code={formCode}
+                className="cn-input"
+                labelStyle={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                onPick={f => {
+                  if (!formName.trim() || formName === formCode) setFormName(f.code)
+                  setFormCode(f.code); setFormNav(String(f.nav)); setFormAutoSync(true)
+                }}
+              />
             )}
             <FormField label={t('nameLabel')}>
               <input

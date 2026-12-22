@@ -579,9 +579,9 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     expect(rows[3]).toHaveTextContent('9/2023')
     expect(rows[4]).toHaveTextContent('1.151')
 
-    // Only the good row is sent.
+    // Only the good row is sent, once it is known not to be a repeat (#906).
     fireEvent.change(screen.getByDisplayValue('selectFund'), { target: { value: 'f1' } })
-    fireEvent.click(screen.getByText('importCount:{"count":1}'))
+    fireEvent.click(await screen.findByText('importCount:{"count":1}'))
     await vi.waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0].transactions.map((tx) => tx.investment_date)).toEqual(['2023-07-01'])
   })
@@ -593,5 +593,82 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     const box = screen.getByPlaceholderText(/7\/2023/) as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: box.placeholder } })
     expect(screen.getByText('importPreview:{"valid":2,"total":2}')).toBeInTheDocument()
+  })
+  // Pasting a table a second time used to record every purchase again, and
+  // everything landed outside any goal (#906).
+  it('import-goal-and-duplicates', async () => {
+    const recorded = (i: number, over = {}) => ({
+      transaction_id: `r${i}`, transaction_type: 'investment', asset_type: 'fund', fund_id: 'f1',
+      investment_date: '2023-07-20', amount_vnd: 1_000 + i, units: 1, unit_price: 1000, notes: null, ...over,
+    })
+    // Two pages of purchases in the range; the one that matters is on the second.
+    const history = [...Array.from({ length: 1000 }, (_, i) => recorded(i)), recorded(1000, { investment_date: '2023-07-01', amount_vnd: 1_000_000, units: 11.51 })]
+    const posted: { goal_id: string | null; transactions: { investment_date: string }[] }[] = []
+    const lookups: URLSearchParams[] = []
+    let refusal: object | null = { error: 'nope', code: 'goal_completed' }
+    let lookupFails = true
+    global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posted.push(JSON.parse(init.body as string))
+        return Promise.resolve({ ok: !refusal, json: async () => refusal ?? { inserted: 1, errors: [] } })
+      }
+      if (url.includes('savings-goals')) {
+        return Promise.resolve({ ok: true, json: async () => ({ goals: [
+          { goal_id: 'g1', goal_name: 'House' }, { goal_id: 'g2', goal_name: 'Done', completed_at: '2023-01-01' },
+        ] }) })
+      }
+      if (url.includes('/api/funds')) return Promise.resolve({ ok: true, json: async () => ({ funds: [{ id: 'f1', name: 'Fund', code: 'F' }] }) })
+      const params = new URL(url, 'http://x').searchParams
+      if (params.get('fund_id')) {
+        lookups.push(params)
+        const page = Number(params.get('page'))
+        return Promise.resolve({ ok: !lookupFails, json: async () => ({ transactions: history.slice((page - 1) * 1000, page * 1000), total: 1001 }) })
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ transactions: [], total: 0 }) })
+    })
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={() => {}} />)
+    fireEvent.click(await screen.findByTestId('tx-ledger-import'))
+    const goalPicker = screen.getByLabelText('importGoal')
+    await within(goalPicker).findByRole('option', { name: 'House' })
+    expect(within(goalPicker).queryByRole('option', { name: 'Done' })).toBeNull()
+    fireEvent.change(goalPicker, { target: { value: 'g1' } })
+    fireEvent.change(screen.getByLabelText('assetFund'), { target: { value: 'f1' } })
+    fireEvent.change(screen.getByPlaceholderText(/7\/2023/), {
+      target: {
+        value: [
+          '7/2023\t1.000.000\t\t86.000,00\t11,51', // recorded before
+          '8/2023\t1.000.000\t\t86.000,00\t11,51',
+          '8/2023\t1.000.000\t\t86.000,00\t11,51', // the row above again
+          '9/2023\t2.000.000\t\t86.000,00\t23,02',
+        ].join('\n'),
+      },
+    })
+
+    // Nothing can be imported while it is unknown what is already there.
+    const retry = await screen.findByTestId('load-error')
+    expect(screen.getByText('importCount:{"count":3}').closest('button')).toBeDisabled()
+    lookupFails = false
+    fireEvent.click(within(retry).getByRole('button'))
+
+    await screen.findByText('importDuplicate_ledger')
+    expect(lookups.at(-1)!.get('from_date')).toBe('2023-07-01')
+    expect(lookups.at(-1)!.get('to_date')).toBe('2023-09-01')
+    const rows = screen.getAllByTestId('import-preview-row')
+    const ticks = () => rows.map((r) => (within(r).getByRole('checkbox') as HTMLInputElement).checked)
+    expect(ticks()).toEqual([false, true, false, true])
+    expect(within(rows[0]).getByText('importDuplicate_ledger')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('importDuplicate_paste')).toBeInTheDocument()
+
+    // Two equal purchases in one day do happen: the user can still take the row.
+    fireEvent.click(within(rows[2]).getByRole('checkbox'))
+    fireEvent.click(screen.getByText('importCount:{"count":3}'))
+    // The server has the last word on the goal, and its refusal is said out loud.
+    expect(await screen.findByText('importGoalFinished')).toBeInTheDocument()
+    refusal = null
+    fireEvent.click(await screen.findByText('importCount:{"count":3}'))
+    await vi.waitFor(() => expect(posted).toHaveLength(2))
+    expect(posted[1].goal_id).toBe('g1')
+    expect(posted[1].transactions.map((tx) => tx.investment_date)).toEqual(['2023-08-01', '2023-08-01', '2023-09-01'])
+    await vi.waitFor(() => expect(screen.queryByLabelText('importGoal')).toBeNull())
   })
 })

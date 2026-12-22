@@ -34,7 +34,7 @@ const PAGES_WITH_OWN_HEADER = new Set(['/dashboard', '/planning', '/funds', '/se
 const PAGES_WITH_FULL_HEIGHT_DESKTOP = new Set(['/dashboard', '/planning', '/funds', '/settings'])
 
 function AuthenticatedLayoutInner({ children, email, initials, overlays }: { children: React.ReactNode; email: string; initials: string; overlays?: React.ReactNode }) {
-  const { mobileTopBar, openAddTransaction } = useNavigation()
+  const { mobileTopBar, openAddTransaction, openTransactions } = useNavigation()
   const pathname = usePathname()
   const hideDesktopHeader = PAGES_WITH_OWN_HEADER.has(pathname)
   const isFullHeightDesktop = PAGES_WITH_FULL_HEIGHT_DESKTOP.has(pathname)
@@ -72,11 +72,11 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
       </div>
 
       {/* Mobile bottom tab navigation — the center + is the add-transaction action */}
-      <MobileBottomTabs onAdd={openAddTransaction} />
+      <MobileBottomTabs onAdd={openAddTransaction} onTransactions={() => openTransactions('mobile')} />
       <OfflineBanner />
 
-      {/* Screen-owned overlays the whole app shell shows — today the
-          add-transaction sheet, passed down by the route group. They render
+      {/* Screen-owned overlays the whole app shell shows — the add-transaction
+          sheet and the transaction list, passed down by the route group. They render
           here so they sit above the tab bar, but the layout doesn't know what
           they are: it is shared chrome and must not import a screen (#600). */}
       {overlays}
