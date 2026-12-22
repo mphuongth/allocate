@@ -6,6 +6,7 @@ import {
   overviewErrorText,
   getCachedOverview,
   setCachedOverview,
+  overviewCacheGeneration,
 } from './overviewData'
 import type { DashboardData } from './contracts'
 
@@ -29,6 +30,11 @@ export interface OverviewState {
   loading: boolean
   /** Data is on screen and being refreshed — show the number pulse, not a skeleton. */
   refreshing: boolean
+  /**
+   * The figures on screen are a snapshot the server has not confirmed: painted
+   * while a refresh runs, or left there because that refresh failed.
+   */
+  stale: boolean
   error: string
   /** Pull-to-refresh travel in px (PWA only); 0 when not pulling. */
   pullY: number
@@ -63,6 +69,7 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [stale, setStale] = useState(false)
   const [error, setError] = useState('')
   const [pullY, setPullY] = useState(0)
   const [historyKey, setHistoryKey] = useState(0)
@@ -77,6 +84,7 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     const cached = !opts?.force && getCachedOverview(userId)
     if (cached) {
       setData(cached)
+      setStale(false)
       hasDataRef.current = true
       setLoading(false)
       return
@@ -91,6 +99,7 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
       const lastSnapshot = getCachedOverview(userId, { allowStale: true })
       if (lastSnapshot) {
         setData(lastSnapshot)
+        setStale(true)
         hasDataRef.current = true
         setLoading(false)
       }
@@ -104,9 +113,12 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     // Resilient load: retries once on a transient failure (e.g. the service
     // worker's synthetic "Offline" 503 from a slow cold start) and falls back to
     // the last cached snapshot before ever surfacing an error banner.
+    const generation = overviewCacheGeneration()
     const result = await loadOverview({
       getCache: (allowStale) => getCachedOverview(userId, { allowStale }),
-      setCache: (json) => setCachedOverview(userId, json),
+      setCache: (json) => {
+        if (overviewCacheGeneration() === generation) setCachedOverview(userId, json)
+      },
     })
 
     if (result.data) {
@@ -119,6 +131,7 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
         try { localStorage.setItem('pwa_last_fetch', String(Date.now())) } catch {}
       }
     }
+    setStale(!result.data || result.fromCache)
     setError(overviewErrorText(result, errorText) ?? '')
     setLoading(false)
     setRefreshing(false)
@@ -190,5 +203,5 @@ export function useOverviewData(userId: string, errorText: string): OverviewStat
     }
   }, [])
 
-  return { data, loading, refreshing, error, pullY, historyKey, bumpHistoryKey, refresh }
+  return { data, loading, refreshing, stale, error, pullY, historyKey, bumpHistoryKey, refresh }
 }

@@ -11,6 +11,7 @@ import { useAdoptCacheOnce } from '@/lib/useHydrated'
 import { businessYearMonth } from '@/lib/dates'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
+import { clearOverviewCache } from '@/features/dashboard/overviewData'
 // The plan's data shapes live in a layer-neutral contract module (#603) so the
 // shared derivations, actions and row model don't have to import a type out of
 // this `'use client'` component.
@@ -327,8 +328,9 @@ export default function PlanningClient() {
         loading={loading}
         error={loadError}
         onRetry={refetch}
-        onPlanCreated={(p) => { setPlan(p); refetch() }}
+        onPlanCreated={(p) => { clearOverviewCache(); setPlan(p); refetch() }}
         onPlanDeleted={() => {
+          clearOverviewCache()
           bustPlanCache(month, year)
           setPlan(null)
           setInvestments([])
@@ -364,8 +366,9 @@ export default function PlanningClient() {
         onPrev={navigatePrev}
         onNext={navigateNext}
         onToday={navigateToday}
-        onPlanCreated={(p) => { setPlan(p); refetch() }}
+        onPlanCreated={(p) => { clearOverviewCache(); setPlan(p); refetch() }}
         onPlanDeleted={() => {
+          clearOverviewCache()
           bustPlanCache(month, year)
           setPlan(null)
           setInvestments([])

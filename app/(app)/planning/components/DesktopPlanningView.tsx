@@ -86,7 +86,7 @@ interface Props {
 export default function DesktopPlanningView({
   month, year, plan, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onRefresh, onToast, challenge,
+  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -140,7 +140,10 @@ export default function DesktopPlanningView({
   // ── API handlers ──
   // Skip/restore/override/record actions are shared with the mobile view via
   // usePlanningActions so a fix lands on both surfaces (#467).
-  const actions = usePlanningActions({ plan, isVI, onRefresh, onToast })
+  const actions = usePlanningActions({ plan, isVI, onRefresh: reloadPlan, onToast })
+  // Every sheet below reports a save through this, so none can forget the
+  // Overview's cached snapshot.
+  const onRefresh = actions.refreshAfterWrite
   const park = useParkDca({ planId: plan?.id, isVI, variant: 'modal', onRefresh, onToast, unparkDca: actions.unparkDca })
 
   async function handleSetIncome() {

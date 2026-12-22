@@ -4,6 +4,7 @@ import type { GoalItem, GoalRow } from '@/lib/planning'
 import type { DepositSummary, EditableTransaction, PrefillTransaction } from '@/app/assets/components/AddTransactionSheet'
 import { fmt } from '@/lib/formatters'
 import type { RecordContext } from '@/app/assets/components/addTransactionModel'
+import { clearOverviewCache } from '@/features/dashboard/overviewData'
 import type { MonthlyPlan, FixedExpense, InsuranceMember, FundInvestment } from '@/features/planning/contracts'
 
 export type OverrideType = 'fe' | 'rec' | 'ins'
@@ -103,7 +104,11 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
   const failMsg = isVI ? 'Có lỗi, vui lòng thử lại' : 'Something went wrong — please try again'
 
   function fail() { toast.error(failMsg) }
-  function done(msg: string) { onRefresh(); onToast(msg) }
+  // What follows every successful write on this page, from an action here or from
+  // a sheet a view opens: the Overview counts deposits, recurring savings,
+  // insurance and the month's overrides, so its cached snapshot is now wrong (#814).
+  function refreshAfterWrite() { clearOverviewCache(); onRefresh() }
+  function done(msg: string) { refreshAfterWrite(); onToast(msg) }
 
   async function skipFixedExpense(expense: FixedExpense) {
     if (!plan) return
@@ -144,6 +149,8 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
     if (!plan) return
     const res = await fetch(`/api/v1/monthly-plans/${plan.id}/excluded-insurance/${member.member_id}`, { method: 'DELETE' }).catch(() => null)
     if (!res?.ok) return fail()
+    // The member counts again from here on, whatever happens to the second step.
+    clearOverviewCache()
     // Also drop any per-plan override so a restored member starts from its base
     // premium rather than a stale overridden amount. A failure here must NOT
     // report success — otherwise the member reads as restored while still using
@@ -230,6 +237,7 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
   }
 
   return {
+    refreshAfterWrite,
     skipFixedExpense, restoreFixedExpense,
     skipInsurance, restoreInsurance,
     skipRecurring, restoreRecurring,

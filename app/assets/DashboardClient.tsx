@@ -127,7 +127,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const [showAddInsurance, setShowAddInsurance] = useState(false)
   // Data loading — cache-first paint, silent refresh, the error banner and the
   // three PWA-only staleness rules — all belongs to useOverviewData now (#602).
-  const { data, loading, refreshing, error, pullY, historyKey, bumpHistoryKey, refresh: fetchData } =
+  const { data, loading, refreshing, stale, error, pullY, historyKey, bumpHistoryKey, refresh: fetchData } =
     useOverviewData(userId, tc('error'))
 
   const selectedGoal = data?.goals.find((g) => g.goalId === selectedGoalId) ?? null
@@ -890,6 +890,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onClose={() => setShowReportSheet(false)}
         data={data ? reportPreviewStats(data.netWorth, allSortedGoals) : null}
         onExport={handleGenerateReport}
+        refreshing={loading || refreshing}
+        stale={stale}
+        onRefresh={() => fetchData({ force: true })}
         desktop={isDesktop}
       />
 

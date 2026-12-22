@@ -17,6 +17,7 @@ import { useDialogMount } from '@/components/ui/useDialogMount'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { AffectsProgressControl } from './goalDetailShared'
+import { clearOverviewCache } from '@/features/dashboard/overviewData'
 
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
 interface Fund { id: string; name: string; code: string; nav: number }
@@ -70,16 +71,6 @@ const emptyTxForm = {
   notes: '',
   fund_id: '',
   goal_id: '',
-}
-
-// Busting the dashboard overview cache keeps the Recent activity card + net
-// worth panel in sync after a mutation in the ledger.
-function bustDashboardCache() {
-  try {
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith('dashboardOverviewCache'))
-      .forEach((k) => localStorage.removeItem(k))
-  } catch { /* ignore */ }
 }
 
 // ─── Modal (desktop) / bottom sheet (mobile) shell ──────────────────────────
@@ -397,7 +388,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }
 
   function notifyChanged() {
-    bustDashboardCache()
+    clearOverviewCache()
     onChanged?.()
   }
 

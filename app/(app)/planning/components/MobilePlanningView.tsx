@@ -72,7 +72,7 @@ type SheetState =
 export default function MobilePlanningView({
   month, year, plan, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPlanCreated, onPlanDeleted, onRefresh, onToast, challenge,
+  onRetry, onPlanCreated, onPlanDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -109,7 +109,10 @@ export default function MobilePlanningView({
   // ─── Skip/restore handlers ─────────────────────────────────────────────────
   // Shared with the desktop view via usePlanningActions so both surfaces stay
   // in lock-step (#467).
-  const actions = usePlanningActions({ plan, isVI, onRefresh, onToast })
+  const actions = usePlanningActions({ plan, isVI, onRefresh: reloadPlan, onToast })
+  // Every sheet below reports a save through this, so none can forget the
+  // Overview's cached snapshot.
+  const onRefresh = actions.refreshAfterWrite
   const park = useParkDca({ planId: plan?.id, isVI, variant: 'sheet', onRefresh, onToast, unparkDca: actions.unparkDca })
   const handleSkipFE = actions.skipFixedExpense
   const handleRestoreFE = actions.restoreFixedExpense

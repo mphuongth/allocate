@@ -246,3 +246,39 @@ describe('PlanningClient — debt installments', () => {
     }
   })
 })
+
+// Creating or deleting a plan moves the recurring money the Overview counts, so
+// both drop its cached snapshot (#814).
+describe('PlanningClient — the Overview snapshot', () => {
+  it('is dropped when the plan is created and when it is deleted', async () => {
+    localStorage.clear()
+    let exists = false
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') exists = true
+      if (init?.method === 'DELETE') exists = false
+      if (String(url).includes('/api/v1/monthly-plans?') && !exists) {
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none' }) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(FULL_PLAN) })
+    }))
+    const cached = 'dashboardOverviewCache_test'
+    try {
+      render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      await userEvent.click(await within(desktop).findByRole('button', { name: 'Set income' }))
+      const input = within(desktop).getByPlaceholderText('e.g. 45.000.000')
+      await userEvent.type(input, '45000000')
+      localStorage.setItem(cached, '{}')
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Save' }))
+      await within(desktop).findByRole('button', { name: 'Edit income' })
+      expect(localStorage.getItem(cached)).toBeNull()
+
+      localStorage.setItem(cached, '{}')
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Delete plan' }))
+      await userEvent.click(within(within(desktop).getByRole('dialog')).getByRole('button', { name: 'Delete plan' }))
+      await waitFor(() => expect(localStorage.getItem(cached)).toBeNull())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
