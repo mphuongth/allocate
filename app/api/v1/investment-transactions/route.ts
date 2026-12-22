@@ -8,6 +8,7 @@ import { readJsonBody } from '@/lib/apiBody'
 import { contentionError } from '@/lib/contention'
 import { archivedGoalError, completedGoalError } from '@/lib/assertOwned'
 import { recurringFoldAmount } from '@/lib/recurringFold'
+import { createServerTiming } from '@/lib/serverTiming'
 
 const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
 
@@ -17,9 +18,12 @@ const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
 // an internal fault and must not be echoed back (#588).
 const HELD_REFUSAL_PREFIX = 'held settlement: '
 
+// The response names how long each awaited step took, so a slow first open can
+// be read in the browser's network panel (#857).
 export async function GET(request: NextRequest) {
+  const timing = createServerTiming()
   const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await timing.measure('auth', () => supabase.auth.getUser())
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { searchParams } = new URL(request.url)
@@ -74,7 +78,7 @@ export async function GET(request: NextRequest) {
   // the point is one small request instead of one request per id.
   if (idFilter) query = query.in('transaction_id', idFilter)
 
-  const { data: transactions, error, count } = await query
+  const { data: transactions, error, count } = await timing.measure('list', () => query)
 
   if (error) return NextResponse.json({ error: 'Failed to fetch transactions' }, { status: 500 })
 
@@ -93,11 +97,11 @@ export async function GET(request: NextRequest) {
   ))
   let withParentNotes = transactions
   if (parentIds.length > 0) {
-    const { data: parents, error: parentErr } = await supabase
+    const { data: parents, error: parentErr } = await timing.measure('parents', () => supabase
       .from('investment_transactions')
       .select('transaction_id, notes')
       .eq('user_id', user.id)
-      .in('transaction_id', parentIds)
+      .in('transaction_id', parentIds))
     // Cosmetic fallback, not a correctness path: a failed lookup here means a
     // withdrawal row falls back to its asset-type label, same as it always
     // did — it must not turn an otherwise-successful list into a 500.
@@ -113,7 +117,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ transactions: withParentNotes, total: count ?? 0, page, limit })
+  return NextResponse.json({ transactions: withParentNotes, total: count ?? 0, page, limit }, { headers: { 'Server-Timing': timing.header() } })
 }
 
 export async function POST(request: NextRequest) {

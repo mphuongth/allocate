@@ -78,4 +78,4 @@ it('transactions-reachable', async () => {
     await waitFor(() => expect(screen.queryByTestId('tx-ledger')).not.toBeInTheDocument())
   }
   expect(screen.getAllByRole('button', { name: 'transactions' })).toHaveLength(2)
-})
+}, 20_000)

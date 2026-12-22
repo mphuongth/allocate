@@ -9,6 +9,7 @@ import DecimalInput from '@/components/ui/DecimalInput'
 import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import { parseExcelPaste, type ParsedRow } from '@/lib/parseExcelPaste'
 import AddTransactionSheet from './AddTransactionSheet'
+import LoadError from './LoadError'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txKind, txPrimaryName, fmtTxDate } from './transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
@@ -136,12 +137,14 @@ interface Props {
   locale: string
   onClose: () => void
   onChanged?: () => void
+  /** The newest rows, if the page behind already has them: shown until the first answer (#857). */
+  preview?: LedgerTransaction[]
   /** One transaction shown on its own, with its edit and delete, without the list (#862). */
   detail?: LedgerTransaction | null
   onDetailClose?: () => void
 }
 
-export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, detail = null, onDetailClose }: Props) {
+export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], detail = null, onDetailClose }: Props) {
   const t = useTranslations('transactions')
   const tc = useTranslations('common')
   const td = useTranslations('deleteTransaction')
@@ -152,6 +155,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  // Whether this opening has had an answer. Until then the preview stands in;
+  // after it, a reload must not bring back a row that was just deleted.
+  const [answered, setAnswered] = useState(false)
+  const listSeq = useRef(0)
 
   const [filters, setFilters] = useState<AppliedFilters>(EMPTY_FILTERS)
   const [dateFrom, setDateFrom] = useState('')
@@ -275,7 +283,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }, [])
 
   const fetchTransactions = useCallback(async () => {
-    if (!open) return
+    const seq = ++listSeq.current
+    if (!open) { setAnswered(false); return }
     setLoading(true)
     const params = new URLSearchParams({ page: String(page) })
     if (filters.asset_type) params.set('asset_type', filters.asset_type)
@@ -284,10 +293,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     if (filters.goal_id === 'unassigned') params.set('unassigned', 'true')
     else if (filters.goal_id) params.set('goal_id', filters.goal_id)
 
-    const res = await fetch(`/api/v1/investment-transactions?${params}`)
-    const data = res.ok ? await res.json() : { transactions: [], total: 0 }
-    setTransactions(data.transactions ?? [])
-    setTotal(data.total ?? 0)
+    const data = await fetch(`/api/v1/investment-transactions?${params}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+    // Closed, or asked again with other filters: this answers an old question.
+    if (seq !== listSeq.current) return
+    setTransactions(data?.transactions ?? [])
+    setTotal(data?.total ?? 0)
+    setLoadFailed(!data)
+    setAnswered(true)
     setLoading(false)
   }, [open, page, filters])
 
@@ -496,6 +510,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   const totalPages = Math.max(1, Math.ceil(total / 20))
   const hasFilters = !!(filters.asset_type || filters.goal_id || filters.from_date || filters.to_date)
+  const standIn = loading && !answered && page === 1 && !hasFilters ? preview : []
+  const shown = standIn.length > 0 ? standIn : transactions
 
   // Held/merged settlements read neutrally — parked cash, not a red "−" spend.
   const dirMeta = (tx: LedgerTransaction) => {
@@ -672,9 +688,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             </div>
           )}
 
-          {loading ? (
+          {loadFailed && !loading ? (
+            <LoadError isVI={locale === 'vi'} onRetry={fetchTransactions} />
+          ) : loading && standIn.length === 0 ? (
             <div style={{ padding: '40px 16px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</div>
-          ) : total === 0 && !hasFilters ? (
+          ) : shown.length === 0 && total === 0 && !hasFilters ? (
             /* Empty state */
             <div style={{ padding: '44px 20px', textAlign: 'center', border: '1px dashed var(--c-line-strong)', borderRadius: 14 }}>
               <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-card-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-muted)' }}>
@@ -688,7 +706,9 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             </div>
           ) : (
             <>
-              {desktop && <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalCount', { count: total })}</div>}
+              {standIn.length > 0
+                ? <div role="status" style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('loadingMore')}</div>
+                : desktop && <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalCount', { count: total })}</div>}
 
               {desktop ? (
                 /* Desktop table */
@@ -702,8 +722,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       </tr>
                     </thead>
                     <tbody>
-                      {transactions.map((tx, i) => (
-                        <tr key={tx.transaction_id} data-testid="tx-ledger-row" style={{ borderBottom: i < transactions.length - 1 ? '1px solid var(--c-line)' : 'none' }}>
+                      {shown.map((tx, i) => (
+                        <tr key={tx.transaction_id} data-testid="tx-ledger-row" style={{ borderBottom: i < shown.length - 1 ? '1px solid var(--c-line)' : 'none' }}>
                           <td className="tabular" style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{fmtTxDate(tx.investment_date, locale)}</td>
                           <td style={{ padding: '11px 14px' }}><TxBadge tx={tx} /></td>
                           <td style={{ padding: '11px 14px', fontSize: 13, fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</td>
@@ -712,7 +732,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                           <td style={{ padding: '11px 10px 11px 4px', textAlign: 'right' }}>{rowActions(tx)}</td>
                         </tr>
                       ))}
-                      {transactions.length === 0 && (
+                      {shown.length === 0 && (
                         <tr><td colSpan={6} style={{ padding: '28px 14px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{t('noMatch')}</td></tr>
                       )}
                     </tbody>
@@ -721,7 +741,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               ) : (
                 /* Mobile list */
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
-                  {transactions.map((tx) => {
+                  {shown.map((tx) => {
                     const m = dirMeta(tx)
                     return (
                       <div key={tx.transaction_id} data-testid="tx-ledger-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}>
@@ -737,14 +757,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       </div>
                     )
                   })}
-                  {transactions.length === 0 && (
+                  {shown.length === 0 && (
                     <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{t('noMatch')}</div>
                   )}
                 </div>
               )}
 
               {/* Pagination */}
-              {totalPages > 1 && (
+              {standIn.length === 0 && totalPages > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('page')} {page} / {totalPages}</span>
                   <div style={{ display: 'flex', gap: 6 }}>

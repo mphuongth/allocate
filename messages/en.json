@@ -382,6 +382,7 @@
     "receivedAmount": "Amount received (VND)",
     "editWithdrawHint": "Corrects the cash actually paid out. The principal this withdrawal took out of the holding is unchanged.",
     "ledgerTitle": "Transactions",
+    "loadingMore": "Loading more transactions…",
     "detailTitle": "Transaction details",
     "addTitle": "Add transaction",
     "editTitle": "Edit transaction",

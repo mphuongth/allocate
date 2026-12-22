@@ -130,6 +130,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
       desktop={desktop}
       locale={locale}
       onClose={() => setShowLedger(false)}
+      preview={txs}
       detail={detail}
       onDetailClose={() => setDetail(null)}
       onChanged={() => { setLocalKey((k) => k + 1); onChanged?.() }}
