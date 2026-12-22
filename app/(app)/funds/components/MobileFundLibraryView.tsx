@@ -23,6 +23,7 @@ import type { Fund, Goal, FundType, FundsData, FundsBusy } from './useFundsData'
 import { useFundMutations } from './useFundMutations'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 // Matches the design's exact icon paths (stroke-based, strokeWidth 1.75)
 const IconEdit = ({ size = 14, color = 'currentColor' }: { size?: number; color?: string }) => (
@@ -184,7 +185,7 @@ function Sheet({ open, onClose, testId, ariaLabel, dismissOnBackdrop = true, chi
         aria-label={ariaLabel}
         tabIndex={-1}
         data-testid={testId}
-        style={{ width: '100%', background: 'var(--c-card)', borderRadius: '16px 16px 0 0', outline: 'none', paddingBottom: 'env(safe-area-inset-bottom,0)', animation: open ? 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' : 'slide-down 180ms ease forwards' }}
+        style={{ width: '100%', background: 'var(--c-card)', borderRadius: '16px 16px 0 0', outline: 'none', paddingBottom: 'env(safe-area-inset-bottom,0)', boxShadow: SHEET_FILL, animation: open ? 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' : 'slide-down 180ms ease forwards' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '8px auto 0' }} />

@@ -14,6 +14,7 @@ import { bustPlanCaches } from '@/features/planning/planCache'
 import { newRecurringSaving, postRecurringSaving } from '@/features/planning/recurringSaving'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 interface Props {
   open: boolean
@@ -372,7 +373,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
           borderTopLeftRadius: 20, borderTopRightRadius: 20,
           display: 'flex', flexDirection: 'column',
           animation: open ? 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'slide-down 180ms ease forwards',
-          boxShadow: '0 -8px 24px rgba(0,0,0,0.12)',
+          boxShadow: `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.12)`,
         }}
       >
         {/* Drag handle */}

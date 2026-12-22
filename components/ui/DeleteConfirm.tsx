@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useId } from 'react'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 const cancelBtn: CSSProperties = {
   flex: 1, padding: '10px 0', borderRadius: 10, border: '1px solid var(--c-line)',
@@ -89,7 +90,7 @@ export default function DeleteConfirm({
       <DialogShell
         {...shared}
         overlayStyle={{ zIndex: 300, alignItems: 'flex-end' }}
-        panelStyle={{ width: '100%', background: 'var(--c-card)', borderRadius: '16px 16px 0 0', paddingBottom: 'env(safe-area-inset-bottom,0)', animation: 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' }}
+        panelStyle={{ width: '100%', background: 'var(--c-card)', borderRadius: '16px 16px 0 0', paddingBottom: 'env(safe-area-inset-bottom,0)', boxShadow: SHEET_FILL, animation: 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' }}
       >
         <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '8px auto 0' }} />
         <div style={{ padding: '14px 16px 0' }}>

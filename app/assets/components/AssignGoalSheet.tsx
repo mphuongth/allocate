@@ -10,6 +10,7 @@ import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 interface GoalOption {
   id: string
@@ -325,6 +326,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
           padding: '0 0 env(safe-area-inset-bottom,0)',
           maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+          boxShadow: SHEET_FILL,
           animation: open
             ? 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)'
             : 'slide-down 180ms ease forwards',

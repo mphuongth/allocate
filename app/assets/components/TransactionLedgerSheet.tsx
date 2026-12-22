@@ -18,6 +18,7 @@ import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { AffectsProgressControl } from './goalDetailShared'
 import { clearOverviewCache } from '@/features/dashboard/overviewData'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
 interface Fund { id: string; name: string; code: string; nav: number }
@@ -117,7 +118,7 @@ function Shell({ open, onClose, title, desktop, width = 520, testId, children }:
       onClose={onClose}
       labelledBy={titleId}
       overlayStyle={{ background: 'rgba(15,23,42,0.45)', zIndex: 100, alignItems: 'flex-end', animation: open ? 'fade-in 180ms ease' : 'fade-out 180ms ease forwards', pointerEvents: open ? 'auto' : 'none' }}
-      panelStyle={{ width: '100%', maxWidth: 520, maxHeight: '90dvh', background: 'var(--c-card)', borderTopLeftRadius: 20, borderTopRightRadius: 20, display: 'flex', flexDirection: 'column', overflow: 'hidden', animation: open ? 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' : 'slide-down 180ms ease forwards', boxShadow: '0 -8px 24px rgba(0,0,0,0.12)' }}
+      panelStyle={{ width: '100%', maxWidth: 520, maxHeight: '90dvh', background: 'var(--c-card)', borderTopLeftRadius: 20, borderTopRightRadius: 20, display: 'flex', flexDirection: 'column', overflow: 'hidden', animation: open ? 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' : 'slide-down 180ms ease forwards', boxShadow: `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.12)` }}
       panelProps={{ 'data-testid': testId }}
     >
         <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '6px auto 14px', flexShrink: 0 }} />

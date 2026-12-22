@@ -16,6 +16,7 @@ import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import type { MonthlyPlan, OtherExpense } from '@/features/planning/contracts'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const mounted = useDialogMount(open)
@@ -47,6 +48,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           // corners render square (issue #319).
           overflow: 'hidden', outline: 'none',
           paddingBottom: 'env(safe-area-inset-bottom,0)',
+          boxShadow: SHEET_FILL,
           animation: open ? 'slide-up 220ms cubic-bezier(0.2,0.8,0.2,1)' : 'slide-down 180ms ease forwards',
         }}
         onClick={(e) => e.stopPropagation()}

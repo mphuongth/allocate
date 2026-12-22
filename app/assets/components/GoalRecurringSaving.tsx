@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
 import RecurringSavingManager from '@/app/(app)/planning/components/RecurringSavingManager'
 import { todayIso } from '@/lib/dates'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 const TITLE_ID = 'goal-recurring-saving-title'
 
@@ -42,7 +43,7 @@ export default function GoalRecurringSaving({ goalId, goalName, isVi, sheet, onS
           panelStyle={{
             width: '100%', maxWidth: 460, maxHeight: sheet ? '90dvh' : 'calc(100vh - 48px)', overflowY: 'auto',
             boxSizing: 'border-box', background: 'var(--c-card)',
-            borderRadius: sheet ? '20px 20px 0 0' : 16, padding: sheet ? '20px 16px 32px' : 20,
+            borderRadius: sheet ? '20px 20px 0 0' : 16, boxShadow: sheet ? SHEET_FILL : undefined, padding: sheet ? '20px 16px 32px' : 20,
           }}
         >
           <h2 id={TITLE_ID} style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, color: 'var(--c-ink)' }}>{label}</h2>

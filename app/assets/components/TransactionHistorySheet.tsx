@@ -9,6 +9,7 @@ import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
+import { PAGE_FILL } from '@/components/ui/sheetFill'
 
 export interface PurchaseHistoryRow {
   purchase_date: string
@@ -66,6 +67,7 @@ export default function TransactionHistorySheet({
       aria-labelledby={TITLE_ID}
       style={{
         position: 'fixed', inset: 0, zIndex: 200,
+        boxShadow: PAGE_FILL,
         background: 'var(--c-canvas,#faf9f7)',
         animation: open
           ? 'pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1)'

@@ -18,6 +18,7 @@ import { goldCostBasis, goldUnitCost } from '@/lib/goldWithdrawal'
 import { fundReceivedPrefill, fundSaleFigures, fundSaleTax } from '@/lib/fundWithdrawal'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 const fmtVND = (n: number, _locale?: string) => fmt(n)
 
 interface Props {
@@ -438,7 +439,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             : (desktop ? 'fade-out 150ms ease forwards' : 'slide-down 180ms ease forwards'),
           boxShadow: desktop
             ? '0 24px 48px rgba(15,23,42,0.18), 0 8px 16px rgba(15,23,42,0.08)'
-            : '0 -8px 24px rgba(0,0,0,0.12)',
+            : `${SHEET_FILL}, 0 -8px 24px rgba(0,0,0,0.12)`,
         }}
       >
         {/* Drag handle — mobile bottom-sheet affordance only */}

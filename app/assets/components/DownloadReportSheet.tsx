@@ -10,6 +10,7 @@ import { formatBusinessDate } from '@/lib/dates'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
+import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 interface Props {
   open: boolean
@@ -297,6 +298,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
           padding: '0 0 env(safe-area-inset-bottom,0)',
+          boxShadow: SHEET_FILL,
           animation: open
             ? 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)'
             : 'slide-down 180ms ease forwards',

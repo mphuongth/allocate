@@ -5,6 +5,7 @@ import type { InsuranceData } from '@/features/dashboard/contracts'
 import DesktopInsuranceDetail from './DesktopInsuranceDetail'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
+import { PAGE_FILL } from '@/components/ui/sheetFill'
 
 interface Props {
   ins: InsuranceData | null
@@ -51,6 +52,7 @@ export default function InsuranceDetailSheet({ ins, open, locale, onClose, onCha
       aria-label={ins.insuranceName}
       style={{
         position: 'fixed', inset: 0, zIndex: 120,
+        boxShadow: PAGE_FILL,
         background: 'var(--c-canvas, #faf9f7)',
         overflowY: 'auto', overflowX: 'hidden',
         overscrollBehavior: 'contain',
