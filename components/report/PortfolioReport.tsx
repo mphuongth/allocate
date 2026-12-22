@@ -2,10 +2,11 @@ import { Document, Page, View, Text, StyleSheet, Font } from '@react-pdf/rendere
 import { Fragment } from 'react'
 import path from 'path'
 import type { DashboardData } from '@/features/dashboard/contracts'
-import { fmt, fmtPct } from '@/lib/formatters'
+import { fmt, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
-import { unallocatedSummary } from '@/lib/unallocatedSummary'
+import { assetTypeName } from '@/lib/assetTypeName'
+import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
 import { reportAllocation, type AllocationKind } from '@/lib/reportAllocation'
 
@@ -33,10 +34,11 @@ const labels = {
     lentOut: 'Đang cho vay',
     netWorth: 'Tài sản ròng',
     assetSection: 'Phân bổ tài sản',
-    mutualFunds: 'Quỹ đầu tư',
-    bankDeposit: 'Tiền gửi ngân hàng',
-    gold: 'Vàng',
-    stock: 'Cổ phiếu',
+    units: 'CCQ',
+    rate: 'Lãi suất',
+    perYear: 'năm',
+    matures: 'Đáo hạn',
+    deadline: 'Hạn',
     noAssets: 'Chưa có tài sản nào',
     goalsSection: 'Mục tiêu tiết kiệm',
     invested: 'Đã đầu tư',
@@ -68,10 +70,11 @@ const labels = {
     lentOut: 'Lent out',
     netWorth: 'Net Worth',
     assetSection: 'Asset Allocation',
-    mutualFunds: 'Mutual Funds',
-    bankDeposit: 'Bank Deposits',
-    gold: 'Gold',
-    stock: 'Stocks',
+    units: 'units',
+    rate: 'Interest',
+    perYear: 'year',
+    matures: 'Matures',
+    deadline: 'Deadline',
     noAssets: 'No assets yet',
     goalsSection: 'Savings Goals',
     invested: 'Invested',
@@ -111,6 +114,7 @@ const styles = StyleSheet.create({
   negative: { color: '#dc2626' },
   goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f9fafb', borderRadius: 4 },
   goalName: { fontSize: 11, fontWeight: 'bold', marginBottom: 6 },
+  terms: { marginBottom: 5 },
   indent: { paddingLeft: 8 },
   holdingsTitle: { fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
   holding: { marginBottom: 4 },
@@ -153,15 +157,31 @@ function ProfitText({ value, formatted }: { value: number; formatted: string }) 
   return <Text style={value >= 0 ? styles.positive : styles.negative}>{formatted}</Text>
 }
 
-function HoldingRow({ name, value, profitLoss, formattedProfit }: { name: string; value: string; profitLoss: number; formattedProfit: string }) {
+/** "2027-04-01" → "01/04/2027", "2028-06" → "06/2028". */
+const plainDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
+
+/** "1.000 CCQ · NAV ₫ 30.000,00", or "Lãi suất 6%/năm · Đáo hạn 01/04/2027". */
+function termsText({ fund, deposit }: UnallocatedHolding, locale: Locale) {
+  const l = labels[locale]
+  if (fund) return `${fmtUnits(fund.units)} ${l.units} · NAV ${fmtNav(fund.nav)}`
+  return [
+    deposit?.interestRate != null && `${l.rate} ${localizePct(`${Number(deposit.interestRate.toFixed(2))}%`, locale)}/${l.perYear}`,
+    deposit?.expiryDate && `${l.matures} ${plainDate(deposit.expiryDate)}`,
+  ].filter(Boolean).join(' · ')
+}
+
+// A word longer than a line is broken; the engine would run it off the page.
+const hyphenate = (word: string | null) => word?.match(/.{1,30}/gu) ?? []
+
+function HoldingRow({ name, terms, value, profitLoss, formattedProfit }: { name: string; terms: string; value: string; profitLoss: number; formattedProfit: string }) {
   return (
     <View style={styles.holding} wrap={false}>
       <View style={styles.row}>
-        <Text style={styles.holdingName}>{name}</Text>
+        <Text style={styles.holdingName} hyphenationCallback={hyphenate}>{name}</Text>
         <Text style={styles.value}>{value}</Text>
       </View>
       <View style={styles.row}>
-        <Text> </Text>
+        <Text style={styles.label}>{terms || ' '}</Text>
         <ProfitText value={profitLoss} formatted={formattedProfit} />
       </View>
     </View>
@@ -200,6 +220,7 @@ interface PortfolioReportProps {
 export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioReportProps) {
   const loc: Locale = (locale as Locale) in labels ? (locale as Locale) : 'vi'
   const l = labels[loc]
+  const isVi = loc === 'vi'
   const { netWorth, goals, byType } = data
   // Rendered on the server (UTC), so the zone has to be explicit or the PDF prints
   // yesterday while its own filename says today (#591).
@@ -221,12 +242,12 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
     netWorth.currentValue,
   )
   const allocationLabels: Record<AllocationKind, string> = {
-    funds: l.mutualFunds, bank: l.bankDeposit, gold: l.gold, stock: l.stock, lent: l.lentOut,
+    funds: assetTypeName('fund', isVi), bank: assetTypeName('bank', isVi), gold: assetTypeName('gold', isVi), stock: assetTypeName('stock', isVi), lent: l.lentOut,
   }
 
   // Everything still outside a goal, holding by holding, with the combined
   // total underneath.
-  const unallocated = unallocatedSummary(data.unallocated, locale === 'vi')
+  const unallocated = unallocatedSummary(data.unallocated, isVi)
 
   return (
     <Document>
@@ -288,14 +309,14 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
               const completion = goalCompletion(goal)
               // Every holding under the goal, plus what was spent for it, so the
               // printed figures reconcile with the goal card's value and bar.
-              const held = goalHoldingsSummary(goal, locale === 'vi')
-              // 7 = the most label rows a goal prints, plus the recurring line.
-              const height = cardHeight(goal.goalName, 7, held.items.map((item) => item.name))
+              const held = goalHoldingsSummary(goal, isVi)
+              // 8 = the most label rows a goal prints, plus the recurring line.
+              const height = cardHeight(goal.goalName, 8, held.items.map((item) => item.name))
               return (
               <Fragment key={goal.goalId}>
               {i === 0 && <Text style={styles.sectionTitle} minPresenceAhead={Math.min(height, PAGE_ROOM / 2)}>{l.goalsSection}</Text>}
               <View style={styles.goalCard} wrap={height > PAGE_ROOM}>
-                <Text style={styles.goalName}>{goal.goalName}</Text>
+                <Text style={styles.goalName} hyphenationCallback={hyphenate}>{goal.goalName}</Text>
                 <View style={styles.indent}>
                   {completion ? (
                     <>
@@ -329,6 +350,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
                       )}
                     </>
                   )}
+                  {goal.targetDate && <LabelRow label={l.deadline} value={plainDate(goal.targetDate)} />}
                   {(held.items.length > 0 || held.recurringValue > 0) && (
                     <>
                       <Text style={styles.holdingsTitle}>{l.holdings}</Text>
@@ -336,6 +358,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
                         <HoldingRow
                           key={item.id}
                           name={item.name}
+                          terms={termsText(item, loc)}
                           value={fmt(item.currentValue)}
                           profitLoss={item.profitLoss}
                           formattedProfit={profitText(item.profitLoss, item.profitLossPercentage, loc)}
@@ -354,11 +377,12 @@ export function PortfolioReport({ data, locale = 'vi', ownerName }: PortfolioRep
 
         {unallocated.hasHoldings && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle} minPresenceAhead={cardHeight(unallocated.items[0].name, 2, [])}>{l.unallocatedSection}</Text>
+            <Text style={styles.sectionTitle} minPresenceAhead={cardHeight(unallocated.items[0].name, 3, [])}>{l.unallocatedSection}</Text>
             {unallocated.items.map((item) => (
               <View key={item.id} style={styles.goalCard} wrap={false}>
-                <Text style={styles.goalName}>{item.name}</Text>
+                <Text style={styles.goalName} hyphenationCallback={hyphenate}>{item.name}</Text>
                 <View style={styles.indent}>
+                  {termsText(item, loc) !== '' && <Text style={[styles.label, styles.terms]}>{termsText(item, loc)}</Text>}
                   <LabelRow label={l.currentValue} value={fmt(item.currentValue)} />
                   <LabelRow
                     label={l.profitLoss}

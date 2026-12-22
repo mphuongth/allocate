@@ -89,11 +89,11 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
       expect(at, g.goalName).toHaveLength(1)
       for (const f of g.funds) expect(pagesWith(pages, f.fundName), f.fundName).toEqual(at)
     }
-    // A loose holding is a card of four lines: name, value, profit/loss.
+    // A loose holding is one card: name, units and NAV, value, profit/loss.
     for (const f of loose) {
       const [at] = pagesWith(pages, f.fundName)
       const card = pages[at].split(f.fundName)[1]
-      expect(card, f.fundName).toMatch(/^\s*Giá trị hiện tại\s+₫ 120\.000\s+Lãi \/ Lỗ\s+\+₫ 20\.000/)
+      expect(card, f.fundName).toMatch(/^\s*10 CCQ · NAV ₫ 12\.000,00\s+Giá trị hiện tại\s+₫ 120\.000\s+Lãi \/ Lỗ\s+\+₫ 20\.000/)
     }
     // No heading is left alone at the foot of a page.
     for (const title of ['Mục tiêu tiết kiệm', 'Đầu tư chưa phân bổ']) {
@@ -109,7 +109,7 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
       const at = pagesWith(pages, f.fundName)
       expect(at, f.fundName).toHaveLength(1)
       // The name and its figures stay together even here.
-      expect(pages[at[0]].split(f.fundName)[1], f.fundName).toMatch(/^\s*₫ 120\.000\s+\+₫ 20\.000/)
+      expect(pages[at[0]].split(f.fundName)[1], f.fundName).toMatch(/^\s*₫ 120\.000\s+10 CCQ · NAV ₫ 12\.000,00\s+\+₫ 20\.000/)
     }
   })
 })

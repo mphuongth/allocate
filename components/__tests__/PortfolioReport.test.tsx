@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import React from 'react'
 import type { DashboardData, GoalData } from '@/features/dashboard/contracts'
+import viMessages from '@/messages/vi.json'
 import { PortfolioReport } from '@/components/report/PortfolioReport'
 
 vi.mock('@react-pdf/renderer', () => ({
@@ -187,8 +188,8 @@ describe('PortfolioReport — asset allocation', () => {
         expect(rows.reduce((s, r) => s + digits(r[2]), 0), label).toBe(digits(currentValue))
         expect(rows.reduce((s, r) => s + digits(r[1]), 0), label).toBe(1000)
         expect(rows.map((r) => r[0]), label).toEqual([
-          ...(v.fund || v.etf ? ['Quỹ đầu tư'] : []),
-          ...(v.bank ? ['Tiền gửi ngân hàng'] : []),
+          ...(v.fund || v.etf ? ['Quỹ'] : []),
+          ...(v.bank ? ['Ngân hàng'] : []),
           ...(v.gold ? ['Vàng'] : []),
           ...(v.stock ? ['Cổ phiếu'] : []),
           ...(v.lent ? ['Đang cho vay'] : []),
@@ -198,7 +199,7 @@ describe('PortfolioReport — asset allocation', () => {
 
     const en = allocationLines(dataFor({ fund: 3_000_000, etf: 0, bank: 0, gold: 0, stock: 0, lent: 1_000_000, owed: 0 }), 'en')
     expect(en.lines).toEqual([
-      ['Mutual Funds', '75.0%', '₫ 3.000.000'],
+      ['Fund', '75.0%', '₫ 3.000.000'],
       ['Lent out', '25.0%', '₫ 1.000.000'],
       ['Total', '100.0%', '₫ 4.000.000'],
     ])
@@ -277,7 +278,8 @@ describe('PortfolioReport — unallocated holdings', () => {
     }
     render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
 
-    expect(screen.getByText('Tiền gửi')).toBeInTheDocument()
+    // Once in the asset allocation, once as the deposit's name.
+    expect(screen.getAllByText('Ngân hàng')).toHaveLength(2)
   })
 
   it('omits the section entirely when nothing is unallocated', () => {
@@ -294,7 +296,7 @@ describe('PortfolioReport — unallocated holdings', () => {
     render(React.createElement(PortfolioReport, { data, locale: 'en' }))
 
     expect(screen.getByText('Unallocated Investments')).toBeInTheDocument()
-    expect(screen.getByText('Bank deposit')).toBeInTheDocument()
+    expect(screen.getAllByText('Bank')).toHaveLength(2)
     expect(screen.getAllByText('Total')).toHaveLength(2)
   })
 })
@@ -340,6 +342,53 @@ describe('PortfolioReport — what each goal holds', () => {
     expect(screen.getByText('Sổ VCB 6 th.')).toBeInTheDocument()
     expect(screen.getByText('₫ 51.000.000')).toBeInTheDocument()
     expect(screen.getByText('+₫ 1.000.000 (+2,00%)')).toBeInTheDocument()
+  })
+
+  it('pdf-holding-details', () => {
+    // A book is rolled up into one line, at its amount-weighted rate.
+    const book = [
+      { ...goalDeposit, transactionId: 'b1', depositGroupId: 'b1', notes: 'Sổ tích lũy', amount: 10_000_000, interestRate: 5, expiryDate: '2027-02-01' },
+      { ...goalDeposit, transactionId: 'b2', depositGroupId: 'b1', amount: 30_000_000, interestRate: 6, expiryDate: '2027-02-01' },
+    ]
+    const goal: GoalData = { ...mockGoal, targetDate: '2028-06', funds: [goalFund], nonFunds: [goalDeposit, ...book] }
+    const data: DashboardData = {
+      ...mockData,
+      goals: [goal],
+      byType: { bank: 100_000_000, gold: 5_000_000, stock: 5_000_000 },
+      unallocated: {
+        totalValue: 0,
+        funds: [{ ...goalFund, fundId: 'f2', fundName: 'VESAF', quantity: 12.5, currentNAV: 31_250.42, goalId: null }],
+        nonFunds: [
+          { ...goalDeposit, transactionId: 'd2', notes: null, interestRate: 4.75, expiryDate: '2027-03-31' },
+          { ...goalDeposit, transactionId: 's1', type: 'stock', notes: null, interestRate: null, expiryDate: null },
+        ],
+      },
+    }
+    render(React.createElement(PortfolioReport, { data, locale: 'vi' }))
+
+    // In a goal…
+    expect(screen.getByText('1.000 CCQ · NAV ₫ 30.000,00')).toBeInTheDocument()
+    expect(screen.getByText('Lãi suất 6%/năm · Đáo hạn 01/04/2027')).toBeInTheDocument()
+    expect(screen.getByText('Lãi suất 5,75%/năm · Đáo hạn 01/02/2027')).toBeInTheDocument()
+    expect(screen.getByText('Hạn')).toBeInTheDocument()
+    expect(screen.getByText('06/2028')).toBeInTheDocument()
+    // …and outside one.
+    expect(screen.getByText('12,5 CCQ · NAV ₫ 31.250,42')).toBeInTheDocument()
+    expect(screen.getByText('Lãi suất 4,75%/năm · Đáo hạn 31/03/2027')).toBeInTheDocument()
+
+    // The app's own names, in the allocation and for a holding with no note.
+    const tx = viMessages.transactions
+    expect(screen.getByText(tx.assetFund)).toBeInTheDocument()
+    expect(screen.getAllByText(tx.assetBank)).toHaveLength(2)
+    expect(screen.getByText(tx.assetGold)).toBeInTheDocument()
+    expect(screen.getAllByText(tx.assetStock)).toHaveLength(2)
+    expect(document.body).not.toHaveTextContent('Tiền gửi')
+    cleanup()
+
+    render(React.createElement(PortfolioReport, { data, locale: 'en' }))
+    expect(screen.getByText('1.000 units · NAV ₫ 30.000,00')).toBeInTheDocument()
+    expect(screen.getByText('Interest 4.75%/year · Matures 31/03/2027')).toBeInTheDocument()
+    expect(screen.getAllByText('Bank')).toHaveLength(2)
   })
 
   it('names the recurring savings the plan credited, so the lines add up to the goal value', () => {
