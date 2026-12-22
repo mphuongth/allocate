@@ -58,6 +58,16 @@ describe('computeSellPreview — fund', () => {
     expect(s.sellDisabled).toBe(false)
   })
 
+  it('caps at whole đồng, so selling the rounded "All" figure is not over the max', () => {
+    const holding = { ...fund, currentValue: 44_644_087.56 }
+    const all = computeSellPreview({ assetType: 'fund', dir: 'sell', holding, sellAmount: '44644088', ...base })
+    expect(all.sellMax).toBe(44_644_088)
+    expect(all.sellDisabled).toBe(false)
+    expect(all.sellRemaining).toBe(0)
+    const over = computeSellPreview({ assetType: 'fund', dir: 'sell', holding, sellAmount: '44644089', ...base })
+    expect(over.sellDisabled).toBe(true)
+  })
+
   it('flags over-balance and disables the sell', () => {
     const s = computeSellPreview({ assetType: 'fund', dir: 'sell', holding: fund, sellAmount: '3000000', ...base })
     expect(s.sellOverMax).toBe(true)

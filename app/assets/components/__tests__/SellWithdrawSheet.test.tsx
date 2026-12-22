@@ -505,3 +505,45 @@ describe('SellWithdrawSheet — a fund sale records the cash separately from the
     })
   })
 })
+
+// A fund's value is units × NAV, so it carries a fraction of a đồng. The money
+// fields are integer-only and formatIntVN drops the decimal point, so an
+// unrounded "All" showed 44.644.087,556573965 as 44.644.087.556.573.965 — and
+// the next keystroke in the field turned that display into the real amount.
+describe('SellWithdrawSheet — a holding worth a fraction of a đồng', () => {
+  const dcds = {
+    type: 'fund' as const, name: 'Quỹ DCDS',
+    currentValue: 44_644_087.556573965, units: 517.331, navPerUnit: 44_644_087.556573965 / 517.331,
+    fundId: 'f1', purchasePrice: 85_000, costBasis: 44_187_928,
+  }
+  const value = (id: string) => (screen.getByTestId(id) as HTMLInputElement).value
+
+  it('"All" fills whole đồng and sells the entire holding', async () => {
+    const fetchMock = vi.fn((_url?: string, _init?: RequestInit) =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<SellWithdrawSheet item={dcds} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+
+    fireEvent.click(screen.getByTestId('sell-all-btn'))
+    expect(value('sell-amount-input')).toBe('44.644.088')
+    expect(value('sell-received-input')).toBe('44.644.088')
+
+    // Rounded up, it is above the raw value: that must not read as over the max.
+    expect(screen.getByTestId('sell-confirm-btn')).toBeEnabled()
+    fireEvent.click(screen.getByTestId('sell-confirm-btn'))
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions'))
+      expect(JSON.parse(String(post![1]!.body))).toMatchObject({
+        amount_vnd: 44_644_088, units_withdrawn: 517.331, principal_withdrawn: 44_187_928,
+      })
+    })
+  })
+
+  it('accepts the available figure typed by hand, and still refuses a đồng more', () => {
+    render(<SellWithdrawSheet item={dcds} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
+    fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '44644088' } })
+    expect(screen.getByTestId('sell-confirm-btn')).toBeEnabled()
+    fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '44644089' } })
+    expect(screen.getByTestId('sell-confirm-btn')).toBeDisabled()
+  })
+})
