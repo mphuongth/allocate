@@ -217,9 +217,9 @@ describe('buildBuyPayload', () => {
     expect(refusal({ depositType: 'accumulating', bankCode: '', maturity: '' }).ok).toBe(true)
   })
 
-  it('bank: a flex deposit does not send a rate or maturity left over from another type', () => {
+  it('bank: a flex deposit sends its own rate, but not a maturity left over from another type', () => {
     expect(ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'flex', date: '2025-12-01', rate: '6', maturity: '2025-06-01' }), null)))
-      .toMatchObject({ interest_rate: null, expiry_date: null })
+      .toMatchObject({ interest_rate: 6, expiry_date: null })
   })
 
   it('bank: only a term deposit has a target fund — a book or a flex deposit never sends one', () => {
@@ -272,10 +272,19 @@ describe('buildEditPayload', () => {
   })
 
   it('bank: an old gap does not block an edit, but a flex deposit made term is asked for everything', () => {
-    const f = form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '6', targetFundId: 'fund-e1' })
-    // Without a maturity the server would refuse the target, so it is not sent.
-    expect(ok(buildEditPayload(f, { bank_code: null, interest_rate: 6, expiry_date: null }))).toMatchObject({ interest_rate: 6, target_fund_id: null })
-    expect(buildEditPayload(f, { bank_code: null, interest_rate: null, expiry_date: null })).toEqual({ ok: false, errorKey: 'bankRequired' })
+    const f = form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', rate: '6', maturity: '2027-04-01' })
+    expect(ok(buildEditPayload(f, { bank_code: null, interest_rate: 6, expiry_date: '2027-04-01' }))).toMatchObject({ interest_rate: 6, bank_code: null })
+    // Whether or not the flexible deposit had a rate (#870).
+    for (const interest_rate of [null, 6]) {
+      const stored = { bank_code: null, interest_rate, expiry_date: null }
+      expect(buildEditPayload(f, stored)).toEqual({ ok: false, errorKey: 'bankRequired' })
+      expect(buildEditPayload({ ...f, bankCode: 'VCB', maturity: '' }, stored)).toEqual({ ok: false, errorKey: 'maturityRequired' })
+    }
+  })
+
+  it('bank: a term deposit edited into a flexible one loses its maturity and keeps the rate', () => {
+    const f = form({ assetType: 'bank', bankAmount: '5000000', depositType: 'flex', rate: '0.5', maturity: '2027-04-01' })
+    expect(ok(buildEditPayload(f, { bank_code: 'VCB', interest_rate: 6, expiry_date: '2027-04-01' }))).toMatchObject({ interest_rate: 0.5, expiry_date: null })
   })
 
   it('bank: editing a flex deposit clears any target fund; editing a book leaves the field alone', () => {

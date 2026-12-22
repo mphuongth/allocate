@@ -234,10 +234,11 @@ export interface StoredTerm {
 function depositGap(form: TxForm, stored?: StoredTerm): string | null {
   if (form.depositType === 'flex') return null
   if (form.depositType === 'term') {
-    const wasTerm = stored?.interest_rate != null
+    // A maturity is what makes a deposit a term one; a flexible one may have a rate too (#870).
+    const wasTerm = stored?.interest_rate != null && Boolean(stored.expiry_date)
     if (!form.bankCode && !(wasTerm && !stored?.bank_code)) return 'bankRequired'
     if (!form.rate) return 'termRateRequired'
-    if (!form.maturity && !(wasTerm && !stored?.expiry_date)) return 'maturityRequired'
+    if (!form.maturity) return 'maturityRequired'
   }
   return form.maturity && form.maturity <= form.date ? 'maturityNotAfterDeposit' : null
 }
@@ -246,6 +247,10 @@ function depositGap(form: TxForm, stored?: StoredTerm): string | null {
 function firstBankGap(amount: number, gap: string | null): string | null {
   return !amount && gap !== 'bankRequired' ? 'amountRequired' : gap
 }
+
+// A flexible deposit has no maturity: one typed before switching to it is out of
+// sight, so it is not sent.
+const maturityOf = (form: TxForm) => (form.depositType === 'flex' ? null : form.maturity || null)
 
 // Only a single term deposit has a target fund (20261001000001): a book's
 // tranches are settled by the book flows, a flex deposit never matures. An old
@@ -295,7 +300,7 @@ export function buildEditPayload(form: TxForm, stored?: StoredTerm): BuildResult
     if (gap) return { ok: false, errorKey: gap }
     return { ok: true, payload: {
       asset_type: 'bank', fund_id: null, investment_date: date, amount_vnd: amt,
-      interest_rate: form.rate ? Number(form.rate) : null, expiry_date: form.maturity || null,
+      interest_rate: form.rate ? Number(form.rate) : null, expiry_date: maturityOf(form),
       goal_id: goalId || null, notes: form.selectedBankName || note || null,
       bank_code: form.bankCode || null,
       // A book is edited through update_deposit_book, which has no target fund,
@@ -349,13 +354,10 @@ export function buildBuyPayload(form: TxForm, planId: string | null): BuildResul
     }
     const gap = firstBankGap(amt, depositGap(form))
     if (gap) return { ok: false, errorKey: gap }
-    // A flex deposit asks for neither; a rate or maturity typed before switching
-    // to it is out of sight, so it is not sent.
-    const isFlex = form.depositType === 'flex'
     return { ok: true, payload: {
       ...base, amount_vnd: amt, notes: form.selectedBankName || note || null,
-      bank_code: form.bankCode || null, interest_rate: form.rate && !isFlex ? Number(form.rate) : null,
-      expiry_date: isFlex ? null : form.maturity || null,
+      bank_code: form.bankCode || null, interest_rate: form.rate ? Number(form.rate) : null,
+      expiry_date: maturityOf(form),
       ...(form.depositType === 'term' ? { target_fund_id: targetFund(form) } : {}),
       // An accumulating book: the route self-groups this anchor row for later top-ups.
       ...(form.depositType === 'accumulating' ? { accumulating: true } : {}),

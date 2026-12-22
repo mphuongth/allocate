@@ -324,7 +324,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       setMaturity(existing.expiry_date || '')
       // A book is a book because it is grouped, whatever its rate — checking the
       // rate first showed every accumulating deposit as "term" on every edit.
-      setDepositType(existing.deposit_group_id != null ? 'accumulating' : existing.interest_rate != null ? 'term' : 'flex')
+      setDepositType(existing.deposit_group_id != null ? 'accumulating' : existing.expiry_date != null ? 'term' : 'flex')
       setTopUpLockDays(existing.top_up_lock_days != null ? String(existing.top_up_lock_days) : '')
       setBankCode(existing.bank_code || '')
       setTargetFundId(existing.target_fund_id || '')

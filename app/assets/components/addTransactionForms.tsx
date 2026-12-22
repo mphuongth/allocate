@@ -222,8 +222,6 @@ export function BuyBankFields({
   const amountField = useFormField('amount')
   const rateField = useFormField('rate')
   const maturityField = useFormField('maturity')
-  // A tranche of a book always carries its own rate, whatever type the form last showed.
-  const asksRate = joining || depositType !== 'flex'
   return (
     <>
       {/* Structured bank (FK) — the deposit points at a real bank, and the
@@ -278,7 +276,7 @@ export function BuyBankFields({
         </div>
       </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: asksRate ? '1.2fr 1fr' : '1fr', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 10 }}>
         <div>
           <label htmlFor={amountField.id} style={labelStyle}>{t('principal')}</label>
           <input
@@ -292,22 +290,23 @@ export function BuyBankFields({
           />
           {amountField.error}
         </div>
-        {asksRate && (
-          <div>
-            <label htmlFor={rateField.id} style={labelStyle}>{t('rate')}</label>
-            <input
-              {...rateField.input}
-              type="text"
-              inputMode="decimal"
-              value={formatDecimalVN(rate)}
-              onChange={(e) => setRate(parseDecimalVN(e.target.value))}
-              placeholder="5,5"
-              style={inputStyle}
-            />
-            {rateField.error}
-          </div>
-        )}
+        <div>
+          <label htmlFor={rateField.id} style={labelStyle}>{t('rate')}</label>
+          <input
+            {...rateField.input}
+            type="text"
+            inputMode="decimal"
+            value={formatDecimalVN(rate)}
+            onChange={(e) => setRate(parseDecimalVN(e.target.value))}
+            placeholder="5,5"
+            style={inputStyle}
+          />
+          {rateField.error}
+        </div>
       </div>
+      {depositType === 'flex' && !joining && (
+        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: -10 }}>{t('flexRateHint')}</div>
+      )}
       {depositType !== 'flex' && !joining && (
         <div>
           <label htmlFor={maturityField.id} style={labelStyle}>{t('maturity')}</label>

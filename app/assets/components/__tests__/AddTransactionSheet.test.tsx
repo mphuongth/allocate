@@ -777,6 +777,43 @@ describe('AddTransactionSheet — Save stays in reach on a phone (#908)', () => 
   })
 })
 
+describe('AddTransactionSheet — a flexible deposit can carry a rate (#870)', () => {
+  it('flexible-deposit-rate', async () => {
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve({ ok: true, json: () => Promise.resolve([]) }))
+    vi.stubGlobal('fetch', fetchMock)
+    const sent = (method: string) => fetchMock.mock.calls.filter((c) => c[1]?.method === method).map((c) => JSON.parse(String(c[1]!.body)))
+    const openFlex = () => {
+      const view = render(<AddTransactionSheet open onClose={vi.fn()} />)
+      fireEvent.click(screen.getByText('Bank'))
+      return view
+    }
+
+    // Without a rate, then with one.
+    for (const [typed, stored] of [['', null], ['0,5', 0.5]] as const) {
+      const { unmount } = openFlex()
+      fireEvent.click(await screen.findByTestId('deposit-type-flex'))
+      fireEvent.change(screen.getByLabelText('principal'), { target: { value: '10000000' } })
+      if (typed) fireEvent.change(screen.getByLabelText('rate'), { target: { value: typed } })
+      const before = sent('POST').length
+      fireEvent.click(screen.getByTestId('addtx-submit'))
+      await waitFor(() => expect(sent('POST')).toHaveLength(before + 1))
+      expect(sent('POST')[before]).toMatchObject({ asset_type: 'bank', interest_rate: stored, expiry_date: null })
+      unmount()
+    }
+
+    // Opened again: still flexible, with the rate, and saved as such.
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={{
+      transaction_id: 'tx1', asset_type: 'bank', investment_date: '2026-06-01', amount_vnd: 10_000_000, unit_price: null, units: null,
+      interest_rate: 0.5, expiry_date: null, notes: null, fund_id: null, goal_id: null, bank_code: null,
+    }} />)
+    await waitFor(() => expect(screen.getByLabelText('rate')).toHaveValue('0,5'))
+    expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(sent('PUT')).toHaveLength(1))
+    expect(sent('PUT')[0]).toMatchObject({ interest_rate: 0.5, expiry_date: null })
+  })
+})
+
 describe('AddTransactionSheet — prefill create mode (plan contribution)', () => {
   it('posts a new bank deposit carrying plan_id and goal_id', async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {

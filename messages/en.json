@@ -61,6 +61,7 @@
     "autoTopUp": "Auto",
     "principal": "Principal (₫)",
     "rate": "Rate (%/yr)",
+    "flexRateHint": "The rate is optional. With one, this deposit's value includes estimated interest up to today.",
     "maturity": "Maturity date",
     "targetFund": "Target fund (if not renewed)",
     "targetFundNone": "— None —",

@@ -8,8 +8,8 @@ import { businessTodayDate, businessYearMonth } from './dates'
 // — matching how a held-to-maturity Vietnamese term deposit pays and the
 // add-transaction preview. Accrual is capped at maturity (`min(asOf, expiry)`),
 // so an unrenewed overdue deposit stops earning at its maturity date rather than
-// running forever. Flex deposits (no rate) earn nothing here — callers keep them
-// on the `value = principal` branch. `asOf` defaults to now; pass it to value a
+// running forever. A flexible deposit has no expiry: with a rate it accrues to `asOf`,
+// without one it stays at its principal. `asOf` defaults to now; pass it to value a
 // deposit as of a fixed instant (and for deterministic tests).
 export function calcProjectedInterest(
   amount: number,
