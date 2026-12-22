@@ -1,4 +1,4 @@
-import { businessTodayDate, businessYearMonth } from './dates'
+import { businessTodayDate, businessYearMonth, todayIso } from './dates'
 
 // The single source of truth for a bank term deposit's accrued interest, used by
 // the dashboard/net-worth, the goals list and the goal-detail holding rows so
@@ -282,6 +282,20 @@ export function currentCycleSavings<T extends InsuranceSavingRow>(
 ): T[] {
   return rows.filter((r) =>
     isInCurrentCycle(insuranceSavingDate(r), member.last_payment_date, r.created_at, member.last_payment_marked_at))
+}
+
+/** How much is recorded toward the open cycle, in all and for the current business month. */
+export function insuranceCycleTotals(
+  rows: readonly InsuranceSavingRow[],
+  member: Parameters<typeof currentCycleSavings>[1],
+): { cycle_saved_vnd: number; cycle_saved_this_month_vnd: number } {
+  const thisMonth = todayIso().slice(0, 7)
+  const totals = { cycle_saved_vnd: 0, cycle_saved_this_month_vnd: 0 }
+  for (const r of currentCycleSavings(rows, member)) {
+    totals.cycle_saved_vnd += r.amount_saved_vnd
+    if (insuranceSavingDate(r).startsWith(thisMonth)) totals.cycle_saved_this_month_vnd += r.amount_saved_vnd
+  }
+  return totals
 }
 
 /**

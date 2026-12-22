@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateInteger } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
+import { insuranceCycleTotals } from '@/lib/finance'
 import { debtInstallmentsForMonth, type DebtRow } from '@/lib/debts'
 
 export async function GET(request: NextRequest) {
@@ -91,7 +92,8 @@ export async function GET(request: NextRequest) {
       })(),
       supabase
         .from('insurance_members')
-        .select('member_id, member_name, relationship, coverage_type, annual_payment_vnd, payment_date, last_payment_date')
+        // '*': last_payment_marked_at is not there until its migration has run (#907).
+        .select('*, insurance_savings(amount_saved_vnd, saved_date, created_at)')
         .eq('user_id', user.id),
       supabase
         .from('plan_excluded_insurance_members')
@@ -178,7 +180,9 @@ export async function GET(request: NextRequest) {
       direct_savings:          savRes.data ?? [],
       fixed_expense_overrides: overridesRes.data ?? [],
       fixed_expenses:          expRes.data ?? [],
-      insurance_members:       insRes.data ?? [],
+      insurance_members:       (insRes.data ?? []).map(({ insurance_savings, ...m }) => ({
+        ...m, ...insuranceCycleTotals(insurance_savings ?? [], m),
+      })),
       excluded_insurance:      exclRes.data ?? [],
       insurance_overrides:     insOverridesRes.data ?? [],
       goals:                   goalsRes.data ?? [],

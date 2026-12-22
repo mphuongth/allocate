@@ -12,6 +12,7 @@
 // the markup that shows it.
 
 import type { GoalItem, GoalRow } from '@/lib/planning'
+import { insuranceNextDueDate } from '@/lib/finance'
 import type { FixedExpense, InsuranceMember } from './contracts'
 
 // ─── Month labels ────────────────────────────────────────────────────────────
@@ -133,6 +134,31 @@ export function insuranceRow(member: InsuranceMember): InsuranceLine {
     amount: excluded ? 0 : (monthlyOverride ?? defaultMonthly),
     overrideDefault: monthlyOverride ?? defaultMonthly,
   }
+}
+
+/**
+ * What a premium will still be missing on its due date (#846): the fee, minus
+ * what is recorded toward it, minus what the plan sets aside from this month up
+ * to and including the due month. This month counts what its row says (override or
+ * skip) less what was already recorded for it, so the same money isn't counted
+ * twice; later months count a twelfth of the fee. Null when it is covered, or
+ * when there is no due date or no saved amount to judge by.
+ */
+export function insuranceShortfall(
+  member: InsuranceMember,
+  now: { year: number; month: number },
+): { missing: number; planned: number; due: string } | null {
+  const due = insuranceNextDueDate(member.payment_date, member.last_payment_date ?? null)
+  if (!due || member.cycle_saved_vnd === undefined) return null
+  const [dueYear, dueMonth] = due.split('-').map(Number)
+  const monthsLeft = (dueYear - now.year) * 12 + (dueMonth - now.month)
+
+  const fee = member.annual_payment_vnd
+  const thisMonth = Math.max(0, insuranceRow(member).amount - (member.cycle_saved_this_month_vnd ?? 0))
+  const planned = monthsLeft < 0 ? 0 : thisMonth + monthsLeft * (fee / 12)
+  const missing = Math.round(fee - member.cycle_saved_vnd - planned)
+  // Twelve monthly shares rounded to the đồng can miss the fee by a few đồng.
+  return missing < 12 ? null : { missing, planned: Math.round(planned), due }
 }
 
 /**
