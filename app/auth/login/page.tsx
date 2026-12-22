@@ -136,9 +136,12 @@ function LoginForm() {
             </div>
           </div>
 
-          {/* A "Forgot password?" control used to sit here with nothing behind
-              it — no handler, no reset flow (#568). Removed until the feature
-              exists; restore it together with the reset route. */}
+          <Link
+            href="/auth/forgot-password"
+            style={{ justifySelf: 'end', fontSize: 13, color: 'var(--c-navy)', fontWeight: 600, textDecoration: 'none' }}
+          >
+            {t('forgotPassword')}
+          </Link>
 
           <PendingButton
             type="submit"
