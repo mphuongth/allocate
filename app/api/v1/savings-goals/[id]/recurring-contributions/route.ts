@@ -6,8 +6,7 @@ import { isPlanMonthRealized, realizedRecurringContributions } from '@/lib/finan
 // Recurring savings are plan definitions, not logged transactions, so they never
 // appear in investment_transactions. This endpoint synthesizes read-only history
 // rows for a goal's recurring savings in months that have arrived (real-saved
-// model, mirroring insurance) — the same data the dashboard adds to goal
-// progress. Rows are shaped like the investment-transactions response so the goal
+// model) — the same data the dashboard adds to goal progress. Rows are shaped like the investment-transactions response so the goal
 // detail History tab can merge them directly.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

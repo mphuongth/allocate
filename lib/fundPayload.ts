@@ -252,9 +252,11 @@ export async function unpriceableFundCodeError(
     : await isFundCodePriceable(fields.code)
 
   if (priceable === false) {
-    return badRequest(isEtf
-      ? `Automatic price updates need a ticker the exchange lists. "${fields.code}" isn't one — check the code, or turn automatic updates off.`
-      : `Automatic NAV updates need a fund code the price feed lists. "${fields.code}" isn't one — check the code, or turn automatic updates off.`)
+    // `code` is what the form translates; the sentence is for everyone else (#834).
+    return NextResponse.json(isEtf
+      ? { error: `Automatic price updates need a ticker the exchange lists. "${fields.code}" isn't one — check the code, or turn automatic updates off.`, code: 'etf_code_unpriceable' }
+      : { error: `Automatic NAV updates need a fund code the price feed lists. "${fields.code}" isn't one — check the code, or turn automatic updates off.`, code: 'fund_code_unpriceable' },
+    { status: 400 })
   }
   return null
 }

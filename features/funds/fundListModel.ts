@@ -21,6 +21,18 @@ export const TYPE_META: Record<FundType, { label: string; labelVi: string; color
   etf:      { label: 'ETF',      labelVi: 'ETF',        color: 'var(--c-fund-etf)',      bg: 'var(--c-fund-etf-bg)' },
 }
 
+/**
+ * The message key for a save the server refused. Its own `error` sentence is
+ * English whatever the user's language, so it is never shown (#834).
+ */
+export function fundSaveErrorKey(status: number, code: unknown) {
+  if (status === 409) return 'codeExists'
+  if (code === 'fund_code_unpriceable') return 'codeUnpriceable'
+  if (code === 'etf_code_unpriceable') return 'etfCodeUnpriceable'
+  if (code === 'price_unavailable') return 'priceUnavailable'
+  return 'error'
+}
+
 export const TYPE_FILTERS: { v: TypeFilter; label: string; labelVi: string }[] = [
   { v: 'all',      label: 'All',      labelVi: 'Tất cả' },
   { v: 'equity',   label: 'Stock',    labelVi: 'Cổ phiếu' },

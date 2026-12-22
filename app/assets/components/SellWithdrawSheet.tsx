@@ -492,7 +492,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                     <span>{isBank ? (isVI ? 'Gốc khả dụng' : 'Principal available') : (isVI ? 'Khả dụng' : 'Available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(isBank ? bankPrincipal : maxAmount, locale)}</span></span>
                     {isBank && <span>{isVI ? 'Giá trị' : 'Value'}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(maxAmount, locale)}</span></span>}
                     {item.units != null && <span>{item.units.toLocaleString()} {isVI ? 'phần' : 'units'}</span>}
-                    {isBank && item.interestRate && <span>{item.interestRate}%/yr</span>}
+                    {isBank && item.interestRate && <span>{item.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
                   </div>
                 </div>
               </div>

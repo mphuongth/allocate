@@ -1,9 +1,9 @@
 'use client'
 
 import { Shield, ChevronRight } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState, formatInsuranceDueDate, insuranceDueColor } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insurancePaidState, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 
 interface Props {
   insuranceName: string
@@ -26,6 +26,7 @@ export default function InsuranceCard({
   savingsProgressPercentage, status, lastPaymentDate, dueDate, nextPaymentDate, isLast, onClick,
 }: Props) {
   const t = useTranslations('dashboard')
+  const isVi = useLocale() === 'vi'
 
   const { paidYear, effectiveStatus } = insurancePaidState(status, lastPaymentDate)
   const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
@@ -67,7 +68,7 @@ export default function InsuranceCard({
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-ink)' }}>{insuranceName}</span>
-          {coverageType && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>· {coverageType}</span>}
+          {coverageType && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>· {relationshipLabel(coverageType, isVi)}</span>}
         </div>
         <div style={{ marginTop: 4 }}>
           <div style={{ width: '100%', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden' }}>

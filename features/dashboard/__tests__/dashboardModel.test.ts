@@ -316,6 +316,11 @@ describe('nonFundToInvRow', () => {
     expect(nonFundToInvRow(nonFund(), false).successorDepositTxId).toBeNull()
   })
 
+  it('names an unnamed gold holding in the language (#834)', () => {
+    expect(nonFundToInvRow(nonFund({ type: 'gold', notes: null }), true).name).toBe('Vàng')
+    expect(nonFundToInvRow(nonFund({ type: 'gold', notes: null }), false).name).toBe('Gold')
+  })
+
   it('computes gain against the principal, and reports null when there is none', () => {
     expect(nonFundToInvRow(nonFund({ amount: 1_000_000, currentValue: 1_100_000 }), false).gainPct).toBeCloseTo(10)
     expect(nonFundToInvRow(nonFund({ amount: 0 }), false).gainPct).toBeNull()

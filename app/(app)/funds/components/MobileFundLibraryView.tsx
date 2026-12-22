@@ -11,7 +11,7 @@ import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 // Shared dialog a11y (Esc-to-close + focus trap + focus restore). Lives under
 // the Plan feature today; reused here so Funds sheets behave the same.
-import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
 import type { TypeFilter } from '@/features/funds/contracts'
 import { useCloseOnScroll, useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
@@ -657,7 +657,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       const json = await res.json()
       if (!res.ok) {
-        setFormError(res.status === 409 ? t('codeExists') : (json.error || t('error')))
+        setFormError(t(fundSaveErrorKey(res.status, json.code), { code: data.code }))
         return
       }
       setAddOpen(false)

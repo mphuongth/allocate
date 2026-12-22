@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Shield, Plus, AlertTriangle } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 
 interface Props {
@@ -153,7 +153,7 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{ins.insuranceName}</span>
                 {ins.coverageType && (
-                  <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>· {ins.coverageType}</span>
+                  <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>· {relationshipLabel(ins.coverageType, isVi)}</span>
                 )}
               </div>
               <div style={{ marginTop: 6 }}>
