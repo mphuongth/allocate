@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SignupPage from '../page'
+import enMessages from '../../../../messages/en.json'
+import viMessages from '../../../../messages/vi.json'
 
 const { signUpMock, pushMock, refreshMock, announceCacheOwnerMock } = vi.hoisted(() => ({
   signUpMock: vi.fn(),
@@ -70,5 +72,19 @@ describe('SignupPage — cache ownership', () => {
     await waitFor(() => expect(signUpMock).toHaveBeenCalled())
     expect(announceCacheOwnerMock).not.toHaveBeenCalled()
     expect(pushMock).not.toHaveBeenCalled()
+  })
+})
+
+// The 8-character rule used to appear only after someone broke it (#840).
+describe('SignupPage — password rule', () => {
+  it('signup-password-hint', () => {
+    render(<SignupPage />)
+
+    // Part of the page as it opens, and announced with the field itself.
+    expect(screen.getByText('passwordHint')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^passwordLabel/i)).toHaveAccessibleDescription('passwordHint')
+
+    expect(viMessages.auth.passwordHint).toBe('Ít nhất 8 ký tự')
+    expect(enMessages.auth.passwordHint).toBe('At least 8 characters')
   })
 })
