@@ -16,7 +16,7 @@ Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không ph
 
 ## Giới hạn của bản này
 
-- Prototype dùng code `main` tại b16478a (2026-12-23), không tự cập nhật khi code đổi. Bộ E2E của repo chạy trên nó: 237/238 pass; test còn lại dùng cookie phiên hỏng, thứ prototype không có.
+- Prototype dùng code `main` tại dee1e9d (2026-12-23), không tự cập nhật khi code đổi. Bộ E2E của repo chạy trên nó ở commit b16478a: 237/238 pass (sau #952 chỉ chạy lại 7 test bảo hiểm, đều pass); test còn lại dùng cookie phiên hỏng, thứ prototype không có.
 - Trong prototype: giá quỹ và giá vàng là số mẫu, email được giả lập trên trang, không tải được file (báo cáo PDF, file mẫu nhập liệu).
 - Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
 - Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app local ngày 2026-12-23 và đã sửa; các lỗi khác chưa tái hiện.
