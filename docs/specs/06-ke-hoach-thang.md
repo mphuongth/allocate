@@ -25,7 +25,7 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 | Theo mục tiêu | Mục tiêu, số khoản, % đã góp, kế hoạch, đã góp | "Gửi thêm", "Quản lý tiết kiệm", thao tác từng dòng |
 | Chi phí cố định | Tên, số tiền, trạng thái, kỳ trả góp nợ (chỉ đọc) | "Quản lý", menu "⋯" |
 | Bảo hiểm | Thành viên, quan hệ, mặc định, tháng này | "Thêm thành viên", menu "⋯" |
-| Khoản khác | Mô tả, số tiền (desktop mặc định đóng) | "Thêm khoản", sửa |
+| Khoản khác | Mô tả, số tiền (desktop mặc định đóng) | "Thêm khoản", sửa, xoá |
 | Thẻ phân bổ | Tổng, % thu nhập, thanh tỷ lệ, còn lại, "Đã góp tháng này" | Không |
 | Thử thách tiết kiệm | Xem spec 04. Hiện cả khi tháng chưa có kế hoạch | |
 
@@ -79,7 +79,7 @@ Artboard: `planMenus`, `planMenusM`.
 
 - **Artboard:** `planOverride(M)`, `planOtherAdd(M)`, `planOtherEdit(M)`.
 - Ghi đè: phải > 0 (muốn bằng 0 thì dùng "Bỏ qua"). Có nút "Mặc định: X".
-- Khoản khác: "Mô tả", "Số tiền (VND)". Mobile báo "Vui lòng nhập mô tả", "Vui lòng nhập số tiền hợp lệ". UI không có nút xoá khoản khác (xem mục cuối).
+- Khoản khác: "Mô tả", "Số tiền (VND)". Mobile báo "Vui lòng nhập mô tả", "Vui lòng nhập số tiền hợp lệ". Xoá: nút thùng rác trên từng dòng, có hỏi lại "Xoá khoản chi?" (`useDeleteOtherExpense.tsx`).
 
 ## 5. Quản lý tiết kiệm định kỳ
 
@@ -130,4 +130,4 @@ Artboard: `planMenus`, `planMenusM`.
 1. Lỗi server hiện nguyên văn tiếng Anh trên giao diện tiếng Việt: form chi phí cố định (`FixedExpenseManager.tsx`, `setFormError(error || …)`), ví dụ `"Active from" must be before "Active until".` (`lib/effectiveRange.ts`); form tiết kiệm định kỳ và "Gửi tiết kiệm thay" cũng hiện `error` của server.
 2. "Gửi tiết kiệm thay": dòng "Đáo hạn" hiện ngày dạng ISO `YYYY-MM-DD`, khác định dạng ngày ở chỗ khác.
 3. Dòng bị bỏ qua: desktop vẫn hiện số tiền (gạch ngang), mobile hiện 0 (gạch ngang). Không nhất quán.
-4. Không xoá được "Khoản khác" trên giao diện. API `DELETE /api/v1/monthly-plans/{id}/other-expenses/{expenseId}` có sẵn, nhưng không nơi nào trong `app`, `components`, `features` gọi nó (`planActions.ts` chỉ thêm và sửa).
+4. ~~Không xoá được "Khoản khác" trên giao diện.~~ Đã sửa ở #948 (issue #944), cả desktop và mobile.

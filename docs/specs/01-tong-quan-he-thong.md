@@ -93,6 +93,6 @@ Bảng trong danh sách có thể đã đổi cột ở migration sau. Một s�
 - Cấu hình Supabase production (độ dài mật khẩu, bật xác nhận email) không nằm trong repo. `supabase/config.toml` chỉ áp dụng cho local.
 
 ## Phát hiện khi đọc code
-1. Thanh offline là `fixed bottom-0 z-50`, thanh tab mobile là `z-40` (`OfflineBanner.tsx`, `MobileBottomTabs.tsx`). Khi mất mạng, thanh này che phần dưới thanh tab trên mobile. Chưa thử trên máy thật.
+1. ~~Thanh offline che thanh tab trên mobile.~~ Đã sửa ở #949 (issue #945): trên mobile thanh này nằm trong luồng trang, ở phía trên; desktop vẫn cố định ở đáy.
 2. `Header`, `UserMenu`, `ThemeToggleButton`, `Breadcrumb` không bao giờ hiện: cả 4 trang trong `(app)` đều nằm trong `PAGES_WITH_OWN_HEADER` (`AuthenticatedLayout.tsx`). Đây là code thừa. `UserMenu` còn đăng xuất kiểu `global`, khác Cài đặt (`local`).
 3. Nút + mobile có `aria-label="Add transaction"` viết cứng tiếng Anh. Nút đóng hộp thoại Cài đặt cũng là "Close". Ảnh hưởng người dùng trình đọc màn hình tiếng Việt.

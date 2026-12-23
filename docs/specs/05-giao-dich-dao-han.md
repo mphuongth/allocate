@@ -200,12 +200,10 @@ Mobile có `M-` cho Renew, Combine, Move, Withdraw. Khác: `txMaturityDone`, `tx
 
 ## Phát hiện khi đọc code
 
-Chỉ đọc code, chưa chạy lại trên app.
+Chỉ đọc code, chưa chạy lại trên app (trừ mục 1 và 2, đã tái hiện và đã sửa).
 
-1. **Chia nhiều quỹ: tổng lệch vẫn gửi được.** Form cảnh báo "Tổng các quỹ khác tiền thực nhận" (`maturityResolveMoveToFund.tsx:149,176`), nhưng nút vẫn bật vì `legsReady` không so tổng (`MaturityResolveSheet.tsx:349`). Request chỉ gửi từng phần, nên số ghi vào sổ là tổng các quỹ, không phải "Tiền thực nhận". Rủi ro: sai tiền.
-2. **Ghi chú bị mất khi gửi sổ mới có chọn ngân hàng.** `notes: form.selectedBankName || note` (`addTransactionModel.ts:359`, và dòng 305 khi sửa). Người dùng gõ ghi chú nhưng tên ngân hàng ghi đè.
+1. ~~Chia nhiều quỹ: tổng lệch vẫn gửi được.~~ Đã sửa ở #946 (issue #942): nút xác nhận chỉ bật khi tổng các quỹ bằng "Tiền thực nhận", form báo số tiền còn thiếu, và API cũng từ chối nếu tổng lệch.
+2. ~~Ghi chú bị mất khi gửi sổ mới có chọn ngân hàng.~~ Đã sửa ở #947 (issue #943): ghi chú người dùng gõ được giữ; tên ngân hàng chỉ dùng khi ghi chú trống.
 3. **Lỗi từ server hiện tiếng Anh** trong giao diện tiếng Việt (form hiển thị thẳng `body.error`, ví dụ "Investment date cannot be in the future.").
 4. **Ngày đáo hạn trong park DCA hiện dạng `2027-06-23`** (`ParkDcaSheet.tsx:204`), khác định dạng dd/mm/yyyy ở nơi khác.
 5. Nhiều chuỗi trong các sheet viết cứng theo `isVi`, không nằm trong `messages/vi.json`. Khó dịch và khó kiểm thử.
-
-Gợi ý kiểm thử trước: mục 1 và 2 (viết unit/component test đỏ trước khi sửa).

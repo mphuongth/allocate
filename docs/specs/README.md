@@ -16,14 +16,14 @@ Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không ph
 
 ## Giới hạn của bản này
 
-- Prototype chụp code ngày 2026-12-23, không tự cập nhật khi code đổi. Bộ E2E của repo chạy trên nó: 237/238 pass; test còn lại dùng cookie phiên hỏng, thứ prototype không có.
+- Prototype dùng code `main` tại b16478a (2026-12-23), không tự cập nhật khi code đổi. Bộ E2E của repo chạy trên bản trước đó (code f6eb5f1): 237/238 pass; test còn lại dùng cookie phiên hỏng, thứ prototype không có.
 - Trong prototype: giá quỹ và giá vàng là số mẫu, email được giả lập trên trang, không tải được file (báo cáo PDF, file mẫu nhập liệu).
 - Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
-- Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app local ngày 2026-12-23; các lỗi khác chưa.
+- Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app local ngày 2026-12-23 và đã sửa; các lỗi khác chưa tái hiện.
 
-## Lỗi nên kiểm tra trước (đã đối chiếu lại trong code)
+## Lỗi đã báo và đã sửa trên `main`
 
-1. Chuyển sổ đáo hạn vào nhiều quỹ: tổng từng quỹ lệch "Tiền thực nhận" vẫn gửi được (`MaturityResolveSheet.tsx:349`).
-2. Ghi chú nhập cho sổ ngân hàng bị tên ngân hàng ghi đè (`addTransactionModel.ts:305,359`).
-3. "Khoản khác" trong kế hoạch tháng không xoá được từ giao diện (`planActions.ts` chỉ có thêm và sửa).
-4. Thanh báo offline đè lên thanh tab trên mobile (`OfflineBanner.tsx:57`).
+1. #942: chuyển sổ đáo hạn vào nhiều quỹ khi tổng bị lệch. Sửa ở #946.
+2. #943: ghi chú sổ ngân hàng bị tên ngân hàng ghi đè. Sửa ở #947.
+3. #944: không xoá được "Khoản khác" trong kế hoạch tháng. Sửa ở #948.
+4. #945: thanh báo offline đè lên thanh tab trên mobile. Sửa ở #949.
