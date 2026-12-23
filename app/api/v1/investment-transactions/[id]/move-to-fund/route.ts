@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateDate, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
 import { completedGoalError } from '@/lib/assertOwned'
+import { splitRemainder } from '@/lib/depositMove'
 
 // Move a matured term deposit into a fund — its target fund, in the sheet —
 // instead of renewing it.
@@ -20,7 +21,9 @@ import { completedGoalError } from '@/lib/assertOwned'
 //
 // `legs` moves into several funds at once — a deposit that parked several DCA
 // lines going back into their funds: one call to move_deposit_to_funds
-// (20261003000003), one pair per fund.
+// (20261003000003), one pair per fund. `received_vnd` is then the whole payout,
+// and the legs must add up to it: the function closes the deposit in full
+// whatever they sum to, so a difference would vanish from the books (#942).
 const MOVE_PREFIX = 'move to fund: '
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -33,7 +36,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!parsed.ok) return parsed.response
   const { received_vnd, fund_id, units, unit_price, date, legs } = parsed.body
 
-  if (legs !== undefined) return moveToFunds(supabase, id, legs, date)
+  if (legs !== undefined) return moveToFunds(supabase, id, legs, received_vnd, date)
 
   let depositId: string
   let received: number
@@ -73,7 +76,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
-async function moveToFunds(supabase: Supabase, id: string, legs: unknown, date: unknown) {
+async function moveToFunds(supabase: Supabase, id: string, legs: unknown, receivedVnd: unknown, date: unknown) {
   let depositId: string
   let cleanLegs: { fund_id: string; received_vnd: number; units: number; unit_price: number }[]
   let cleanDate: string | null = null
@@ -90,6 +93,9 @@ async function moveToFunds(supabase: Supabase, id: string, legs: unknown, date: 
       return { fund_id: validateUUID(leg?.fund_id, 'fund_id'), received_vnd: received, units: legUnits, unit_price: nav }
     })
     if (new Set(cleanLegs.map((l) => l.fund_id)).size !== cleanLegs.length) throw new ValidationError('legs names a fund more than once')
+    if (splitRemainder(validateAmount(receivedVnd, 'received_vnd'), cleanLegs.map((l) => l.received_vnd)) !== 0) {
+      throw new ValidationError('legs must add up to received_vnd')
+    }
     if (date != null && date !== '') cleanDate = validateDate(date, 'date')
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
