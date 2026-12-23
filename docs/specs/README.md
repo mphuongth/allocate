@@ -1,6 +1,6 @@
 # Cairn: đặc tả (spec) viết lại từ code
 
-Prototype (235 màn hình): https://claude.ai/artifact/3Jsdoya4xeNN8CJzbY2y14
+Prototype bấm được (585 màn hình desktop + mobile, chụp từ app chạy local ngày 2026-12-23): https://claude.ai/artifact/NsyUAxvX9gjr9JF65mZoVo
 
 Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không phải yêu cầu sản phẩm đã được duyệt.
 
@@ -16,10 +16,10 @@ Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không ph
 
 ## Giới hạn của bản này
 
-- Prototype chỉ có giao diện sáng và tiếng Việt. Số liệu là giả, một số con số chưa khớp công thức.
-- Prototype bấm được để chuyển màn hình. Form không lưu dữ liệu.
-- Một số màn hình chưa có bản mobile. File PDF báo cáo chưa được vẽ.
-- Các lỗi trong spec được tìm bằng cách đọc code. Phần lớn chưa tái hiện trên app.
+- Prototype chủ yếu là giao diện sáng và tiếng Việt. Dữ liệu là giả. 581/585 màn lệch không quá 1% pixel so với ảnh chụp app, 4 màn lệch 1,25–3,55% (đo trước khi đóng gói thành trang).
+- Form không lưu dữ liệu. 322 màn tới được bằng cách bấm từ trang chính; 263 màn (lỗi, trống, đã nhập form, cuộn xuống) mở từ danh sách.
+- Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
+- Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app local ngày 2026-12-23; các lỗi khác chưa.
 
 ## Lỗi nên kiểm tra trước (đã đối chiếu lại trong code)
 
