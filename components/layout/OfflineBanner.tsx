@@ -54,7 +54,9 @@ export default function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-0 inset-x-0 z-50 px-4 py-3 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${
+      // In the page's flow on a phone: at the bottom it covered the tab bar for as
+      // long as the phone was offline (#945).
+      className={`shrink-0 md:fixed md:bottom-0 md:inset-x-0 md:z-50 px-4 py-3 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${
         isOnline ? 'bg-green-600 text-white' : 'bg-gray-900 dark:bg-gray-800 text-white'
       }`}
     >
