@@ -90,7 +90,7 @@ const defaultProps = {
   onNext: vi.fn(),
   onToday: vi.fn(),
   onPlanCreated: vi.fn(),
-  onPlanDeleted: vi.fn(), onIncomeSaved: vi.fn(), onOtherExpenseSaved: vi.fn(),
+  onPlanDeleted: vi.fn(), onIncomeSaved: vi.fn(), onOtherExpenseSaved: vi.fn(), onOtherExpenseDeleted: vi.fn(),
   onRefresh: vi.fn(),
   onToast: vi.fn(),
 }
@@ -702,5 +702,42 @@ describe('DesktopPlanningView — narrow desktop (iPad portrait, sidebar open)',
     const strip = screen.getByTestId('planning-summary-strip')
     expect(strip).toHaveClass('grid-cols-2', 'xl:grid-cols-4')
     expect(strip.style.gridTemplateColumns).toBe('')
+  })
+})
+
+describe('DesktopPlanningView — deleting an other expense (#944)', () => {
+  const expense = { id: 'o1', plan_id: 'plan-1', description: 'Family trip', amount_vnd: 6_000_000, created_at: '2026-05-01' }
+  const setup = async (ok: boolean) => {
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve({ ok, json: () => Promise.resolve([]) }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onOtherExpenseDeleted = vi.fn()
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} otherExpenses={[expense]} onOtherExpenseDeleted={onOtherExpenseDeleted} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Other/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete expense' }))
+    const deletes = () => fetchMock.mock.calls.filter((c) => c[1]?.method === 'DELETE').map((c) => c[0])
+    return { onOtherExpenseDeleted, deletes }
+  }
+
+  it('asks first, then deletes the line it was asked about', async () => {
+    const { onOtherExpenseDeleted, deletes } = await setup(true)
+    try {
+      expect(within(screen.getByTestId('oe-delete-overlay')).getByText(/Family trip/)).toBeInTheDocument()
+      expect(deletes()).toEqual([])
+      await userEvent.click(screen.getByTestId('oe-delete-confirm'))
+      await waitFor(() => expect(onOtherExpenseDeleted).toHaveBeenCalledWith('o1'))
+      expect(deletes()).toEqual(['/api/v1/monthly-plans/plan-1/other-expenses/o1'])
+      expect(screen.queryByTestId('oe-delete-overlay')).not.toBeInTheDocument()
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('keeps the line and says so when the server refuses', async () => {
+    const { onOtherExpenseDeleted } = await setup(false)
+    try {
+      toastErrorMock.mockClear()
+      await userEvent.click(screen.getByTestId('oe-delete-confirm'))
+      await waitFor(() => expect(toastErrorMock).toHaveBeenCalled())
+      expect(onOtherExpenseDeleted).not.toHaveBeenCalled()
+      expect(screen.getByTestId('oe-delete-overlay')).toBeInTheDocument()
+    } finally { vi.unstubAllGlobals() }
   })
 })

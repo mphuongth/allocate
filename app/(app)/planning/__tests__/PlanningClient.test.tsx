@@ -565,6 +565,31 @@ describe('PlanningClient — what was just saved shows at once', () => {
     }
   })
 
+  it('a deleted other expense leaves the list and the total at once (#944)', async () => {
+    localStorage.clear()
+    let reads = 0
+    const row = { id: 'o1', plan_id: 'plan-1', description: 'Laptop', amount_vnd: 20_000_000, created_at: '2026-05-02' }
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return Promise.resolve({ ok: true, status: 204 })
+      // The re-read behind the delete never answers: the page must not wait for it.
+      if (String(url).includes('/api/v1/monthly-plans?') && ++reads > 1) return new Promise(() => {})
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ...FULL_PLAN, other_expenses: [row] }) })
+    }))
+    try {
+      render(<PlanningClient />)
+      const desktop = screen.getByTestId('desktop-planning')
+      const header = await within(desktop).findByRole('button', { name: /^Other/ })
+      expect(header).toHaveTextContent(/20/)
+      await userEvent.click(header)
+      await userEvent.click(within(desktop).getByRole('button', { name: 'Delete expense' }))
+      await userEvent.click(screen.getByTestId('oe-delete-confirm'))
+      await waitFor(() => expect(screen.queryByText('Laptop')).not.toBeInTheDocument())
+      expect(header).not.toHaveTextContent(/20/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('keeps the saved figure when the re-read behind it fails', async () => {
     localStorage.clear()
     let reads = 0
