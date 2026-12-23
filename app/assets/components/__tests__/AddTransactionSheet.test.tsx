@@ -600,8 +600,50 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
       const body = JSON.parse(String((put![1] as RequestInit).body))
       expect(body.asset_type).toBe('bank')
       expect(body.bank_code).toBe('VCB')
-      // Name is derived from the selected bank now.
-      expect(body.notes).toBe('Vietcombank')
+      // The user's own note survives an edit that does not touch it (#943).
+      expect(body.notes).toBe('Sổ A')
+    })
+  })
+
+  it('keeps the note typed with a bank selected (#943)', async () => {
+    const fetchMock = withBanks()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} />)
+
+    fireEvent.click(screen.getByText('Bank'))
+    await screen.findByRole('option', { name: 'MB Bank' })
+    fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'MB' } })
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '7000000' } })
+    fillTerm('5.5', '2099-01-01')
+    fireEvent.change(screen.getByPlaceholderText('notePlaceholder'), { target: { value: 'Tiền thưởng Tết của mẹ' } })
+    fireEvent.click(screen.getByText('save'))
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions') && (c[1] as RequestInit)?.method === 'POST')
+      expect(post).toBeTruthy()
+      expect(JSON.parse(String((post![1] as RequestInit).body))).toMatchObject({ notes: 'Tiền thưởng Tết của mẹ', bank_code: 'MB' })
+    })
+  })
+
+  it('a deposit named after its bank opens with no note, and is renamed when its bank changes', async () => {
+    const fetchMock = withBanks()
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()}
+        existing={{
+          transaction_id: 'tx1', asset_type: 'bank', investment_date: '2026-06-01',
+          amount_vnd: 10_000_000, unit_price: null, units: null, interest_rate: 6,
+          expiry_date: '2026-12-01', notes: 'Vietcombank', fund_id: null, goal_id: null, bank_code: 'VCB',
+        }} />,
+    )
+    await screen.findByRole('option', { name: 'MB Bank' })
+    expect(screen.getByPlaceholderText('notePlaceholder')).toHaveValue('')
+    fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'MB' } })
+    fireEvent.click(screen.getByText('saveChanges'))
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === 'PUT')
+      expect(put).toBeTruthy()
+      expect(JSON.parse(String((put![1] as RequestInit).body))).toMatchObject({ notes: 'MB Bank', bank_code: 'MB' })
     })
   })
 
