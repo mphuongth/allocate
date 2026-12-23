@@ -506,3 +506,27 @@ describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycl
     expect(screen.getByTestId('insurance-history-total')).not.toHaveTextContent('900')
   })
 })
+
+// The panel is a 300px column on desktop, so nothing may squeeze its neighbour.
+describe('DesktopInsuranceDetail — fits the narrow desktop column', () => {
+  it('gives the status its own line, not a slice of the name', () => {
+    render(<DesktopInsuranceDetail ins={{ ...ins, status: 'on_track' }} locale="vi" onClose={vi.fn()} />)
+    const heading = screen.getByTestId('insurance-heading')
+    expect(within(heading).getByText('John Doe')).toBeInTheDocument()
+    expect(within(heading).getByText('Chưa đến hạn')).toBeInTheDocument()
+  })
+
+  it("moves a planned month's amount to a new line instead of breaking its label", async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ entries: [], pending: [{ month: '2026-12', amount: 12_650_000, closed: false }] }),
+    })))
+    render(<DesktopInsuranceDetail ins={ins} locale="vi" onClose={vi.fn()} />)
+    const title = await screen.findByText('Tháng 12/2026')
+    const label = title.parentElement!
+    expect(label).toHaveStyle({ whiteSpace: 'nowrap' })
+    expect(within(label).getByText('Chưa xác nhận')).toBeInTheDocument()
+    expect(label.parentElement).toHaveStyle({ flexWrap: 'wrap' })
+    expect(within(label.parentElement!).getByText(/12\.650\.000/)).toBeInTheDocument()
+  })
+})
