@@ -27,7 +27,7 @@ import { MergeSourcesSection } from './maturityResolveMergeSources'
 import { RecurringRedepositSection } from './maturityResolveRecurring'
 import { CombineNewCycleSection } from './maturityResolveNewCycle'
 import { RenewOrMoveAdvisor, MoveToFundSection, MultiMoveToFundSection, fundLabel, type MoveFund, type MoveLeg } from './maturityResolveMoveToFund'
-import { interestAtMaturity, fundUnitsFor, splitByShares } from '@/lib/depositMove'
+import { interestAtMaturity, fundUnitsFor, splitByShares, splitRemainder } from '@/lib/depositMove'
 import { resolveRenewThreshold, suggestMaturityAction } from '@/lib/renewThreshold'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
@@ -346,7 +346,8 @@ export function MaturityResolveBody({
     const nav = legNavOverride[p.fund.id] ?? String(p.fund.nav)
     return { fund: p.fund, received, nav, units: fundUnitsFor(Number(received) || 0, Number(nav) || null) }
   })
-  const legsReady = moveLegs.every((l) => Number(l.received) > 0 && l.units != null)
+  const moveRemainder = splitRemainder(moveReceivedNum, moveLegs.map((l) => Number(l.received) || 0))
+  const legsReady = moveRemainder === 0 && moveLegs.every((l) => Number(l.received) > 0 && l.units != null)
 
   useEffect(() => {
     // Combine needs the deposit's goal scope. When the caller doesn't wire it
@@ -634,6 +635,7 @@ export function MaturityResolveBody({
             units: l.units,
             unit_price: Number(l.nav),
           })),
+          received_vnd: Math.round(moveReceivedNum),
           date: todayIso(),
         }),
       })
@@ -971,7 +973,7 @@ export function MaturityResolveBody({
       {/* Inputs per mode */}
       {!hasSuccessor && mode === 'move' && isMultiMove && (
         <MultiMoveToFundSection
-          isVi={isVi} received={moveReceived} setReceived={setMoveReceived} legs={moveLegs}
+          isVi={isVi} received={moveReceived} setReceived={setMoveReceived} legs={moveLegs} remainder={moveRemainder}
           setLegReceived={(id, v) => setLegReceivedOverride((o) => ({ ...o, [id]: v }))}
           setLegNav={(id, v) => setLegNavOverride((o) => ({ ...o, [id]: v }))}
         />

@@ -5,6 +5,7 @@ import { MaturityResolveBody } from '../MaturityResolveSheet'
 import { todayIso, addDaysIso } from '@/lib/dates'
 import { fundUnitsFor, interestAtMaturity, splitByShares } from '@/lib/depositMove'
 import { formatIntVN } from '@/lib/numberFormat'
+import { fmt } from '@/lib/formatters'
 import type { InvRow } from '../goalDetailShared'
 
 // A deposit that parked several DCA lines (one 4M deposit for two funds) goes
@@ -94,6 +95,7 @@ describe('MaturityResolveBody — a deposit parked for several funds', () => {
         { fund_id: 'f-e1', received_vnd: PART_E1, units: fundUnitsFor(PART_E1, 25_000), unit_price: 25_000 },
         { fund_id: 'f-dc', received_vnd: PART_DC, units: fundUnitsFor(PART_DC, 90_000), unit_price: 90_000 },
       ],
+      received_vnd: PAYOUT,
       date: todayIso(),
     })
     expect(await screen.findByTestId('maturity-moved')).toHaveTextContent(/E1VFVN30.*DCDS/)
@@ -107,12 +109,47 @@ describe('MaturityResolveBody — a deposit parked for several funds', () => {
     const field = await screen.findByTestId('move-leg-received-f-dc')
     await user.clear(field)
     await user.type(field, '3000000')
+    const total = screen.getByTestId('move-received')
+    await user.clear(total)
+    await user.type(total, String(PART_E1 + 3_000_000))
+    // The untouched fund's part follows the new total; put it back by hand.
+    const other = screen.getByTestId('move-leg-received-f-e1')
+    await user.clear(other)
+    await user.type(other, String(PART_E1))
     expect(screen.getByTestId('move-leg-units-f-dc')).toHaveTextContent('33,33')
     await user.click(screen.getByTestId('maturity-confirm'))
 
     await waitFor(() => expect(moveBody(fetchMock)).toBeTruthy())
     expect(moveBody(fetchMock).legs[1]).toMatchObject({ fund_id: 'f-dc', received_vnd: 3_000_000 })
     expect(moveBody(fetchMock).legs[0]).toMatchObject({ fund_id: 'f-e1', received_vnd: PART_E1 })
+  })
+
+  // The deposit closes in full whatever the funds add up to, so a difference is
+  // money that leaves the books without a trace (#942).
+  it.each([
+    ['less', 1_000_000, 'left to split'],
+    ['more', 9_000_000, 'over the cash received'],
+  ])('does not move when the funds add up to %s than the cash received', async (_l, dcds, says) => {
+    const user = userEvent.setup()
+    const fetchMock = api()
+    renderSheet()
+    await user.click(await screen.findByRole('button', { name: /move to fund/i }))
+    const field = await screen.findByTestId('move-leg-received-f-dc')
+    await user.clear(field)
+    await user.type(field, String(dcds))
+
+    const off = screen.getByTestId('move-legs-off')
+    expect(off).toHaveTextContent(fmt(Math.abs(PAYOUT - PART_E1 - dcds)).replace(/\s/g, ' '))
+    expect(off).toHaveTextContent(says)
+    expect(screen.getByTestId('maturity-confirm')).toBeDisabled()
+    await user.click(screen.getByTestId('maturity-confirm'))
+    expect(moveBody(fetchMock)).toBeUndefined()
+
+    // Splitting it whole again lets the move through.
+    await user.clear(field)
+    await user.type(field, String(PART_DC))
+    expect(screen.queryByTestId('move-legs-off')).not.toBeInTheDocument()
+    expect(screen.getByTestId('maturity-confirm')).toBeEnabled()
   })
 
   it('keeps the single-fund move for a deposit parked for one fund', async () => {

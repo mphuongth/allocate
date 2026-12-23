@@ -136,17 +136,17 @@ export interface MoveLeg {
 // total the bank paid, then one row per fund with its part (suggested from the
 // share it put in, editable) and the units that part buys.
 export function MultiMoveToFundSection({
-  isVi, received, setReceived, legs, setLegReceived, setLegNav,
+  isVi, received, setReceived, legs, remainder, setLegReceived, setLegNav,
 }: {
   isVi: boolean
+  /** The payout less what the funds take; the move waits until it is 0. */
+  remainder: number
   received: string
   setReceived: (v: string) => void
   legs: MoveLeg[]
   setLegReceived: (fundId: string, v: string) => void
   setLegNav: (fundId: string, v: string) => void
 }) {
-  const legsTotal = legs.reduce((sum, l) => sum + (Number(l.received) || 0), 0)
-  const off = Math.round(legsTotal) !== Math.round(Number(received) || 0)
   return (
     <div data-testid="move-to-fund" style={{ display: 'grid', gap: 12 }}>
       <MoneyField label={isVi ? 'Tiền thực nhận' : 'Cash received'} value={received} onChange={setReceived} testId="move-received" />
@@ -170,11 +170,11 @@ export function MultiMoveToFundSection({
             </div>
           </div>
         ))}
-        {off && (
+        {remainder !== 0 && (
           <p data-testid="move-legs-off" style={{ margin: 0, fontSize: 11.5, color: 'var(--c-neg)', lineHeight: 1.4 }}>
-            {isVi
-              ? `Tổng các quỹ (${fmt(legsTotal)}) khác tiền thực nhận.`
-              : `The funds add up to ${fmt(legsTotal)}, not the cash received.`}
+            {remainder > 0
+              ? (isVi ? `Còn ${fmt(remainder)} chưa chia vào quỹ nào. Hãy chia hết tiền thực nhận.` : `${fmt(remainder)} is left to split. Split all of the cash received.`)
+              : (isVi ? `Tổng các quỹ vượt tiền thực nhận ${fmt(-remainder)}.` : `The funds add up to ${fmt(-remainder)} over the cash received.`)}
           </p>
         )}
       </div>

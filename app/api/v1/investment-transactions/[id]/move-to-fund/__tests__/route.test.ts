@@ -121,9 +121,11 @@ describe('POST /api/v1/investment-transactions/[id]/move-to-fund', () => {
       { fund_id: FUND2, received_vnd: 1_545_000, units: 77.25, unit_price: 20_000 },
     ]
 
+    const TOTAL = 2_575_000
+
     it('moves into every fund in one call', async () => {
       h.result = { data: [{ withdrawal_id: 'wd-1', purchase_id: 'buy-1' }, { withdrawal_id: 'wd-2', purchase_id: 'buy-2' }], error: null }
-      const res = await call({ legs: LEGS, date: '2026-04-01' })
+      const res = await call({ legs: LEGS, received_vnd: TOTAL, date: '2026-04-01' })
       expect(res.status).toBe(201)
       expect(await res.json()).toEqual({ moves: [{ withdrawal_id: 'wd-1', purchase_id: 'buy-1' }, { withdrawal_id: 'wd-2', purchase_id: 'buy-2' }] })
       expect(h.calls).toEqual([{ name: 'move_deposit_to_funds', args: {
@@ -145,13 +147,24 @@ describe('POST /api/v1/investment-transactions/[id]/move-to-fund', () => {
       ['no units', [{ ...LEGS[0], units: 0 }]],
       ['no NAV', [{ ...LEGS[0], unit_price: 0 }]],
     ])('refuses %s without calling the database', async (_l, legs) => {
-      expect((await call({ legs })).status).toBe(400)
+      expect((await call({ legs, received_vnd: TOTAL })).status).toBe(400)
+      expect(h.calls).toHaveLength(0)
+    })
+
+    // Closing the deposit in full while the funds get part of the payout loses
+    // the rest without a trace (#942).
+    it.each([
+      ['less than', 3_000_000],
+      ['more than', 2_000_000],
+      ['an unstated', undefined],
+    ])('refuses funds that add up to %s payout, without calling the database', async (_l, received_vnd) => {
+      expect((await call({ legs: LEGS, received_vnd })).status).toBe(400)
       expect(h.calls).toHaveLength(0)
     })
 
     it("states the function's own rule as a 400", async () => {
       h.result = { data: null, error: { code: '23514', message: 'move to fund: the deposit has not matured yet' } }
-      const res = await call({ legs: LEGS })
+      const res = await call({ legs: LEGS, received_vnd: TOTAL })
       expect(res.status).toBe(400)
       expect(await res.json()).toMatchObject({ error: 'the deposit has not matured yet', code: 'move_refused' })
     })
