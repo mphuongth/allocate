@@ -1,6 +1,6 @@
 # Cairn: đặc tả (spec) viết lại từ code
 
-Prototype bấm được (585 màn hình desktop + mobile, chụp từ app chạy local ngày 2026-12-23): https://claude.ai/artifact/NsyUAxvX9gjr9JF65mZoVo
+Prototype chạy được (code UI, API và database schema thật của app, chạy ngay trong trình duyệt; dữ liệu mất khi đóng tab): https://claude.ai/artifact/NsyUAxvX9gjr9JF65mZoVo
 
 Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không phải yêu cầu sản phẩm đã được duyệt.
 
@@ -16,8 +16,8 @@ Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không ph
 
 ## Giới hạn của bản này
 
-- Prototype chủ yếu là giao diện sáng và tiếng Việt. Dữ liệu là giả. 581/585 màn lệch không quá 1% pixel so với ảnh chụp app, 4 màn lệch 1,25–3,55% (đo trước khi đóng gói thành trang).
-- Form không lưu dữ liệu. 322 màn tới được bằng cách bấm từ trang chính; 263 màn (lỗi, trống, đã nhập form, cuộn xuống) mở từ danh sách.
+- Prototype chụp code ngày 2026-12-23, không tự cập nhật khi code đổi. Bộ E2E của repo chạy trên nó: 237/238 pass; test còn lại dùng cookie phiên hỏng, thứ prototype không có.
+- Trong prototype: giá quỹ và giá vàng là số mẫu, email được giả lập trên trang, không tải được file (báo cáo PDF, file mẫu nhập liệu).
 - Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
 - Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app local ngày 2026-12-23; các lỗi khác chưa.
 
