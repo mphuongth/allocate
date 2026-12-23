@@ -66,6 +66,7 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
             />
           </div>
         )}
+        <OfflineBanner />
         <main className={`flex-1 overflow-y-auto px-4 py-4 pb-[calc(112px+var(--tab-lift))] md:pb-4${isFullHeightDesktop ? ' md:p-0 md:overflow-hidden md:flex md:flex-col' : ' md:px-6'}`}>
           {children}
         </main>
@@ -73,7 +74,6 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
 
       {/* Mobile bottom tab navigation — the center + is the add-transaction action */}
       <MobileBottomTabs onAdd={openAddTransaction} onTransactions={() => openTransactions('mobile')} />
-      <OfflineBanner />
 
       {/* Screen-owned overlays the whole app shell shows — the add-transaction
           sheet and the transaction list, passed down by the route group. They render

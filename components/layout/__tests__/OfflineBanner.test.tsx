@@ -88,4 +88,16 @@ describe('OfflineBanner', () => {
     act(() => { vi.advanceTimersByTime(3000) })
     expect(screen.queryByRole('status')).toBeNull()
   })
+
+  // Fixed to the bottom, it lay over the mobile tab bar and took every tap on it
+  // for as long as the phone was offline (#945). jsdom has no layout, so this
+  // pins the classes: in the page's flow on a phone, floating only from md up.
+  it('takes its own room on mobile instead of covering the tab bar', () => {
+    setOnline(false)
+    render(<OfflineBanner />)
+    const classes = screen.getByRole('status').className.split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['shrink-0', 'md:fixed', 'md:bottom-0']))
+    expect(classes).not.toContain('fixed')
+    expect(classes).not.toContain('bottom-0')
+  })
 })
