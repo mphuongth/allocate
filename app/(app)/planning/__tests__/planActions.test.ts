@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, type Mock } from 'vitest'
-import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
+import { saveIncome, deletePlan, saveOtherExpense, deleteOtherExpense } from '../planActions'
 
 function mockFetch(impl: (url?: string, init?: RequestInit) => Promise<unknown>): Mock {
   const m = vi.fn(impl)
@@ -90,5 +90,20 @@ describe('planActions.saveOtherExpense', () => {
   it('flags a network error when fetch throws', async () => {
     mockFetch(() => Promise.reject(new Error('x')))
     expect(await saveOtherExpense({ planId: 'p1', description: 'x', amountVnd: 1 })).toEqual({ ok: false, networkError: true })
+  })
+})
+
+describe('planActions.deleteOtherExpense', () => {
+  it('DELETEs the expense by plan and id', async () => {
+    const m = mockFetch(() => Promise.resolve({ ok: true }))
+    expect(await deleteOtherExpense('p1', 'oe1')).toEqual({ ok: true })
+    expect(m).toHaveBeenCalledWith('/api/v1/monthly-plans/p1/other-expenses/oe1', { method: 'DELETE' })
+  })
+
+  it('reports a refusal and a network error without throwing', async () => {
+    mockFetch(() => Promise.resolve({ ok: false }))
+    expect(await deleteOtherExpense('p1', 'oe1')).toEqual({ ok: false })
+    mockFetch(() => Promise.reject(new Error('x')))
+    expect(await deleteOtherExpense('p1', 'oe1')).toEqual({ ok: false, networkError: true })
   })
 })

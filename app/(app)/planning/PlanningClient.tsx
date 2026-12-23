@@ -394,6 +394,13 @@ export default function PlanningClient() {
     void fetchPlan({ force: true, quiet: true })
   }
 
+  function handleOtherExpenseDeleted(id: string) {
+    clearOverviewCache()
+    if (!isShown()) { bustPlanCaches(); return }
+    setOtherExpenses((rows) => rows.filter((o) => o.id !== id))
+    void fetchPlan({ force: true, quiet: true })
+  }
+
   function handlePlanDeleted() {
     clearOverviewCache()
     bustPlanCaches()
@@ -432,6 +439,7 @@ export default function PlanningClient() {
         onPlanDeleted={handlePlanDeleted}
         onIncomeSaved={handleIncomeSaved}
         onOtherExpenseSaved={handleOtherExpenseSaved}
+        onOtherExpenseDeleted={handleOtherExpenseDeleted}
         onRefresh={refetch}
         onToast={showToast}
         challenge={challenge}
@@ -465,6 +473,7 @@ export default function PlanningClient() {
         onPlanDeleted={handlePlanDeleted}
         onIncomeSaved={handleIncomeSaved}
         onOtherExpenseSaved={handleOtherExpenseSaved}
+        onOtherExpenseDeleted={handleOtherExpenseDeleted}
         onRefresh={refetch}
         onToast={showToast}
         challenge={challenge}

@@ -32,6 +32,16 @@ export function fundUnitsFor(receivedVnd: number, nav: number | null): number | 
   return Math.round((receivedVnd / nav) * 100) / 100
 }
 
+/**
+ * What a split leaves over: the payout less the parts, in whole đồng (negative
+ * when the parts take more than was paid). A move closes the deposit in full
+ * whatever its parts add up to, so anything but 0 is money lost from — or
+ * invented in — the books (#942).
+ */
+export function splitRemainder(receivedVnd: number, parts: number[]): number {
+  return Math.round(receivedVnd) - parts.reduce((sum, p) => sum + Math.round(p), 0)
+}
+
 /** How long a purchase priced at an estimated NAV asks to be corrected. */
 const UNIT_ESTIMATE_REMINDER_DAYS = 7
 

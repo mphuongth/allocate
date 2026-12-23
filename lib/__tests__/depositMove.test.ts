@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { interestAtMaturity, fundUnitsFor, isUnitEstimateDue, splitByShares } from '@/lib/depositMove'
+import { interestAtMaturity, fundUnitsFor, isUnitEstimateDue, splitByShares, splitRemainder } from '@/lib/depositMove'
 import { suggestMaturityAction, resolveRenewThreshold, DEFAULT_RENEW_MIN_RATE_PCT } from '@/lib/renewThreshold'
 
 // What a matured term deposit pays and where it goes. Interest is simple, on
@@ -129,5 +129,18 @@ describe('splitByShares', () => {
   it('returns nothing for no shares, and zeros for no money', () => {
     expect(splitByShares(1000, [])).toEqual([])
     expect(splitByShares(0, [1, 2])).toEqual([0, 0])
+  })
+})
+
+// What decides whether a move may close the deposit (#942): the amounts are the
+// reported case, a 5,024,658 ₫ payout of which only 2,000,000 ₫ reached a fund.
+describe('splitRemainder', () => {
+  it('says what a split leaves over, or takes too much of', () => {
+    expect(splitRemainder(5_024_658, [1_000_000, 1_000_000])).toBe(3_024_658)
+    expect(splitRemainder(2_000_000, [1_000_000, 1_500_000])).toBe(-500_000)
+  })
+  it('is 0 for the suggested split, however it rounds', () => {
+    expect(splitRemainder(5_024_658, splitByShares(5_024_658, [1, 1, 1]))).toBe(0)
+    expect(splitRemainder(1_000.4, [999.6])).toBe(0)
   })
 })

@@ -11,7 +11,7 @@ import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
-import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { FormErrorProvider, type TxField } from './formFieldError'
@@ -212,6 +212,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   }, [goals, goalId])
   const [date, setDate] = useState(todayIso())
   const [note, setNote] = useState('')
+  const [noteTouched, setNoteTouched] = useState(false)
 
   // fund fields
   const [fundId, setFundId] = useState('')
@@ -272,9 +273,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const idPrefix = useId()
   const keyboard = useKeyboardViewport(open && !desktop)
 
-  // A bank deposit's name is the selected bank (there's no separate name field).
-  // Falls back to the general note, then null, when no bank is chosen.
+  // A bank deposit has no separate name field: it is shown by its note, or by the
+  // selected bank when the note is empty (#943).
   const selectedBankName = banks.find((b) => b.code === bankCode)?.name ?? ''
+  // An edited deposit's stored note may be just the bank's name, put there because
+  // the user wrote none. It is not their note, and must not outlive a change of
+  // bank. Once they type, the field is theirs, bank's name or not.
+  const storedBankName = banks.find((b) => b.code === existing?.bank_code)?.name
+  const shownNote = !noteTouched && assetType === 'bank' && isBankLabel(note, storedBankName) ? '' : note
 
   useEffect(() => {
     if (open) {
@@ -317,6 +323,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // routes other types to its inline form.
   useEffect(() => {
     if (!open || !existing) return
+    setNoteTouched(false)
     const at: AssetType = (existing.asset_type === 'bank' || existing.asset_type === 'gold') ? existing.asset_type : 'fund'
     setAssetType(at)
     setDir('buy')
@@ -339,10 +346,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       setBankCode(existing.bank_code || '')
       setTargetFundId(existing.target_fund_id || '')
       setTargetTouched(true)
-      // Legacy deposits stored their name only as free text (no bank_code). Keep
-      // that text alive in the general note so editing doesn't silently drop it;
-      // structured deposits derive their name from the bank, so leave note blank.
-      setNote(existing.bank_code ? '' : (existing.notes || ''))
+      // A note that only repeats the bank's name shows as empty (shownNote).
+      setNote(existing.notes || '')
     } else {
       setGoldProvider(existing.notes || 'PNJ')
       setGoldUnit('chi')
@@ -492,6 +497,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setGoalId('')
     setDate(todayIso())
     setNote('')
+    setNoteTouched(false)
     setFundId('')
     setNewFund(EMPTY_NEW_FUND)
     setTypingFund(false)
@@ -635,7 +641,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setError('')
     const refuse = (errorKey: string) => setError(t(errorKey), errorField(errorKey, { dir, assetType, sellOverMax, numSell }))
     const form: TxForm = {
-      assetType, date, goalId, note,
+      assetType, date, goalId, note: shownNote,
       fundId, amount, units, nav, selectedFundNav: selectedFund?.nav,
       bankCode, selectedBankName, depositType, bankAmount, rate: effectiveRate, maturity, topUpLockDays, topUpBookId: asksTarget && chosenBook ? chosenBook.id : '', targetFundId,
       goldProvider, goldUnit, goldQty, goldPrice,
@@ -942,8 +948,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             <label style={labelStyle}>{t('note')}</label>
             <textarea
               rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+              value={shownNote}
+              onChange={(e) => { setNoteTouched(true); setNote(e.target.value) }}
               placeholder={t('notePlaceholder')}
               style={{ ...inputStyle, resize: 'none' }}
             />
