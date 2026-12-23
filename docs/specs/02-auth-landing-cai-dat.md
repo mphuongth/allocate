@@ -1,0 +1,75 @@
+# 02. Trang công khai, đăng nhập và cài đặt
+
+## A. Landing `/` (`app/page.tsx`)
+Artboard: `Landing.dc.html`, `publicM-Landing.dc.html`.
+- Vào được khi chưa đăng nhập. Đã đăng nhập thì chuyển `/dashboard`. Auth lỗi thì vẫn hiện trang.
+- Bố cục: thanh nav dính (liên kết Xem trước, Tính năng, Cách hoạt động, Kế hoạch tháng; nút VI/EN; Đăng nhập; Bắt đầu ngay) → hero + mockup → tour 4 màn hình (tab, ảnh thật trong `public/tour`, mobile đổi ảnh dưới 640px) → 6 tính năng → 3 bước → giới thiệu kế hoạch tháng → CTA → footer (chính sách, điều khoản).
+- Mobile (≤640px): ẩn liên kết nav, mockup điện thoại thay mockup desktop, 1 cột.
+- Trong prototype, mockup và ảnh tour chỉ là hình thay thế.
+
+## B. Chính sách `/privacy`, điều khoản `/terms` (`app/LegalPage.tsx`)
+Artboard: `publicPrivacy.dc.html`, `publicTerms.dc.html`. Công khai, rộng tối đa 720px, có nút đổi ngôn ngữ và liên kết sang trang còn lại. Privacy có 5 mục, Terms có 4 mục.
+
+## C. Đăng nhập và tài khoản (`app/auth/*`)
+Layout chung (`AuthLayout.tsx`): desktop là thẻ rộng 380px ở giữa, logo phía trên. Mobile là toàn màn hình, không thẻ, dòng đổi trang nằm ở đáy.
+
+### C1. Đăng nhập `/auth/login`
+Artboard: `Login.dc.html`, `publicM-Login.dc.html`, `publicLoginError.dc.html`, `publicLoginExpired.dc.html`.
+- Trường: Email, Mật khẩu (có nút hiện/ẩn). Liên kết "Quên mật khẩu?", "Đăng ký".
+- `supabase.auth.signInWithPassword`. Sai: "Email hoặc mật khẩu không đúng." Lỗi mạng: "Không thể kết nối…".
+- Nút có trạng thái "Đang đăng nhập…" rồi "Đang chuyển trang…". Thành công thì tải lại cả trang tới `next` (đã lọc) hoặc `/dashboard`.
+- `?expired=true` hiện "Phiên làm việc đã hết hạn".
+
+### C2. Đăng ký `/auth/signup`
+Artboard: `publicSignup.dc.html`, `publicM-Signup.dc.html`, `publicSignupErrors.dc.html`, `publicSignupSent.dc.html`.
+| Trường | Luật | Thông báo |
+| --- | --- | --- |
+| Họ và tên | bắt buộc | "Nhập họ và tên của bạn." |
+| Email | bắt buộc, đúng dạng | "Nhập email của bạn." / "Email này chưa đúng…" |
+| Mật khẩu | bắt buộc, ≥ 8 (kiểm tra cả khi rời ô) | "Mật khẩu phải có ít nhất 8 ký tự." |
+- Lỗi đầu tiên được focus. Lỗi từ server luôn hiện cùng một câu "Không thể tạo tài khoản" để không lộ email đã đăng ký.
+- Nếu Supabase không trả phiên: màn "Kiểm tra email". Ngược lại vào `/dashboard`.
+- Tên lưu ở `user_metadata.full_name`. Cuối trang có liên kết chính sách và điều khoản (mở tab mới).
+
+### C3. Quên mật khẩu `/auth/forgot-password`
+Artboard: `publicForgot.dc.html`, `publicForgotDeadLink.dc.html`, `publicForgotSent.dc.html`.
+- Luôn báo "đã gửi" dù email có tài khoản hay không. Chỉ hiện lỗi quá nhiều yêu cầu hoặc mất kết nối.
+- Gửi lại cùng email trong 60 giây: không gọi API, giữ màn đã gửi.
+- `?error=link`: báo link hết hạn, đã dùng, hoặc mở ở trình duyệt khác.
+
+### C4. Callback và đặt mật khẩu mới
+Artboard: `publicReset.dc.html`, `publicResetError.dc.html`, `publicComplete.dc.html`, `publicAuthError.dc.html`.
+- `/auth/callback` đổi `code` lấy phiên. Loại khôi phục mật khẩu: đặt cookie `cairn-recovery` (30 phút) rồi tới `/auth/reset-password`. Loại khác: `/auth/complete` (xóa cache rồi vào `/dashboard`). Lỗi: flow khôi phục về màn link hỏng, còn lại `/auth/auth-code-error`.
+- `/auth/reset-password` chỉ mở khi cookie khớp người đang đăng nhập. Mật khẩu ≥ 8. Nếu tab khác đã đổi tài khoản thì từ chối. Lỗi có thể: trùng mật khẩu cũ, quá dễ đoán, quá nhiều lần, mất kết nối.
+
+### C5. Offline `/~offline`
+Artboard: `publicOffline.dc.html`. Chữ tiếng Anh viết cứng. Nút "Go back" tới `/dashboard`.
+
+## D. Cài đặt `/settings`
+Artboard: `Settings.dc.html`, `M-Settings.dc.html`, `publicSettingsLoading.dc.html`.
+Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản).
+- Desktop: tiêu đề "Tùy chọn", 2 cột. Trái: Hồ sơ, Tùy chỉnh, Lạm phát, Sổ tiết kiệm, Đăng xuất, phiên bản. Phải: Đồng bộ giá, Dữ liệu, Tài khoản.
+- Mobile: một cột. Ngôn ngữ và Giao diện là sheet chọn rồi bấm "Áp dụng". Desktop bấm là áp dụng ngay.
+
+| Chức năng | Hành vi | API | Artboard |
+| --- | --- | --- | --- |
+| Sửa hồ sơ | Chỉ sửa tên; email chỉ đọc. Lưu xong hiện "Đã lưu" 1,4 giây rồi đóng. Lỗi: toast, form giữ nguyên. Bấm nền không đóng. | `auth.updateUser` + `refreshSession` | `publicSettingsProfile`, `publicSettingsSaved`, `publicM-SettingsProfile` |
+| Ngôn ngữ | Ghi cookie rồi refresh | — | `publicM-SettingsLanguage` |
+| Giao diện | Sáng / Tối / Hệ thống | — | `publicM-SettingsAppearance` |
+| Tỉ lệ lạm phát | Ô trống = mặc định 4; nhập 0 = không lạm phát; nhận dấu phẩy; 0–100. Nút Lưu tắt khi sai. | `GET/PUT /api/v1/user-settings` | trong trang |
+| Ngưỡng gửi lại | Như trên, mặc định 8 | như trên | trong trang |
+| Đồng bộ giá | Gọi song song NAV và vàng. Trạng thái: đang tải / đã cập nhật / một phần / quá nhiều / thất bại, giữ 3 giây. Không chạy được NAV nào và vàng lỗi = thất bại. Thành công thì xóa cache tổng quan và quỹ. | `POST /api/v1/funds/refresh-nav`, `POST /api/v1/gold-price/refresh`, `GET /api/v1/prices/last-sync` | `publicSettingsSync` |
+| Xuất dữ liệu | Mở sheet tải báo cáo PDF (xem spec tổng quan tài sản) | `GET /api/v1/dashboard/overview`, `/api/v1/report` | — |
+| Đổi mật khẩu | Chỉ hiện với tài khoản email. Kiểm tra mật khẩu cũ bằng một client tạm, mật khẩu mới ≥ 8. | Supabase Auth | `publicSettingsPassword`, `publicSettingsPasswordError`, `publicM-SettingsPassword` |
+| Xóa tài khoản | Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "chưa rõ đã xóa hay chưa". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
+| Đăng xuất | Chỉ trình duyệt này (`scope: local`), xóa cache, về login. Lỗi: toast, không xóa. | Supabase Auth | trong trang |
+
+## Chưa chắc / cần xác nhận
+- Supabase production có bắt xác nhận email không? Local là không (`enable_confirmations = false`), nên màn "Kiểm tra email" không xuất hiện ở local.
+- Giá vàng ghi "DOJI" theo chuỗi giao diện; nguồn lấy thật xem `lib/scrape-gold.ts` (chưa đọc chi tiết).
+
+## Phát hiện khi đọc code
+1. Trang `/~offline` chỉ có tiếng Anh, trong khi app mặc định tiếng Việt (`app/~offline/page.tsx`).
+2. Mật khẩu tối thiểu 8 chỉ kiểm tra ở giao diện. `supabase/config.toml` đặt `minimum_password_length = 6`, nên gọi thẳng API Auth ở local có thể đặt 6 ký tự. Cần kiểm tra cấu hình production.
+3. Số phiên bản "Cairn v0.4" viết cứng ở 2 view Cài đặt; `package.json` là `0.1.0`.
+4. Footer landing "© 2026" viết cứng trong `messages`, sẽ cũ từ năm 2027.
