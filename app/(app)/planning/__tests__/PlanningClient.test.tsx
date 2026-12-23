@@ -26,6 +26,15 @@ vi.mock('@/components/navigation/NavigationContext', () => ({
   useNavigation: () => ({ setMobileTopBar: vi.fn() }),
 }))
 
+// A failed load is tried again before it is reported. That has its own tests at
+// the end of this file; the rest are about what is shown once it has given up,
+// so they skip the waiting.
+const pacing = vi.hoisted(() => ({ retryDelays: [] as number[] }))
+vi.mock('@/lib/readPacing', async (original) => ({
+  ...(await original<typeof import('@/lib/readPacing')>()),
+  get READ_RETRY_DELAYS_MS() { return pacing.retryDelays },
+}))
+
 const FULL_PLAN = {
   id: 'plan-1', month: 5, year: 2026, salary_vnd: 45_000_000,
   fixed_expense_overrides: [], fixed_expenses: [], excluded_insurance: [],
@@ -438,7 +447,7 @@ describe('PlanningClient — changing month', () => {
       expect(screen.queryByRole('button', { name: 'Edit income' })).not.toBeInTheDocument()
 
       // The late save answers: it must not reload the old month over the new one.
-      await flush()
+      await waitFor(() => expect(pending).toHaveLength(1))
       const newMonth = pending.pop()!
       save.answer({ ok: true, status: 200, json: () => Promise.resolve({}) })
       await flush()
@@ -451,7 +460,7 @@ describe('PlanningClient — changing month', () => {
 
       // Back again: a save now goes to the plan of the month in the title.
       await userEvent.click(screen.getByTestId('prev-month'))
-      await flush()
+      await waitFor(() => expect(pending).toHaveLength(1))
       const back = pending.pop()!
       back.answer({ ok: true, status: 200, json: () => Promise.resolve(planFor(back.url)) })
       await userEvent.click(await within(desktop).findByRole('button', { name: 'Edit income' }))
@@ -699,5 +708,77 @@ describe('PlanningClient — a save made outside the page (#928)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('PlanningClient — stepping quickly through months', () => {
+  const planReads = (mock: ReturnType<typeof vi.fn>) =>
+    mock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/api/v1/monthly-plans?'))
+  const challengeReads = (mock: ReturnType<typeof vi.fn>) =>
+    mock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/api/v1/savings-challenges?'))
+
+  function setUp(answer: (url: string) => { ok: boolean; status: number; body: unknown }) {
+    pacing.retryDelays = [1_500, 4_000]
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-23T03:00:00Z'))
+    localStorage.clear()
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+      const u = String(url)
+      if (u.includes('/api/v1/monthly-plans?')) {
+        const { ok, status, body } = answer(u)
+        return Promise.resolve({ ok, status, json: () => Promise.resolve(body) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ challenge: null, days: [] }) })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+  const tearDown = () => { pacing.retryDelays = []; vi.unstubAllGlobals(); vi.useRealTimers(); localStorage.clear() }
+
+  it('loads only the month it stops on, not every month passed on the way', async () => {
+    const fetchMock = setUp((u) => ({
+      ok: true, status: 200, body: { ...FULL_PLAN, month: Number(new URL(u, 'http://x').searchParams.get('month')) },
+    }))
+    try {
+      render(<PlanningClient />)
+      await screen.findAllByRole('button', { name: 'Edit income' })
+      fetchMock.mockClear()
+
+      for (let i = 0; i < 9; i++) act(() => { screen.getByTestId('prev-month').click() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
+
+      expect(planReads(fetchMock)).toEqual(['/api/v1/monthly-plans?month=3&year=2026&full=true'])
+      expect(challengeReads(fetchMock)).toHaveLength(1)
+      expect(challengeReads(fetchMock)[0]).toContain('month=3')
+      expect(screen.getAllByRole('button', { name: 'Edit income' }).length).toBeGreaterThan(0)
+    } finally { tearDown() }
+  })
+
+  it('tries a month again on its own before asking the user to', async () => {
+    let failures = 2
+    const fetchMock = setUp(() => failures-- > 0
+      ? { ok: false, status: 503, body: { error: 'Offline' } }
+      : { ok: true, status: 200, body: { ...FULL_PLAN, month: 12 } })
+    try {
+      render(<PlanningClient />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000) })
+      expect(screen.queryByTestId('planning-error-state')).not.toBeInTheDocument()
+      expect(screen.getByTestId('planning-loading')).toBeInTheDocument()
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      expect(planReads(fetchMock)).toHaveLength(3)
+      expect(screen.queryByTestId('planning-error-state')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Edit income' }).length).toBeGreaterThan(0)
+    } finally { tearDown() }
+  })
+
+  it('does not repeat a read the server refused for good', async () => {
+    const fetchMock = setUp(() => ({ ok: false, status: 401, body: { error: 'Unauthorized' } }))
+    try {
+      render(<PlanningClient />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      expect(planReads(fetchMock)).toHaveLength(1)
+      expect(screen.getAllByTestId('planning-error-state').length).toBeGreaterThan(0)
+    } finally { tearDown() }
   })
 })

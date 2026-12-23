@@ -28,6 +28,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { rememberChallenge } from './lastSeenChallenge'
+import { MONTH_SETTLE_MS, READ_RETRY_DELAYS_MS } from '@/lib/readPacing'
 import { challengeMonthState, type ChallengeMonthState } from '@/lib/savingsChallenge'
 
 // Not exported: consumers read it through SavingsChallengeState['challenge'],
@@ -71,13 +72,6 @@ export type SavingsChallengeState = {
 
 const BASE = '/api/v1/savings-challenges'
 
-// Waits before each automatic re-read of a month that failed to load. A failed
-// read is almost always the backend waking up after the app sat idle, and the
-// dashboard card has no retry button of its own: it hides on an error. Without
-// this, one slow first request hid the card until the next full page load.
-// Reads only — a write that fails is reported, never repeated on its own.
-const READ_RETRY_DELAYS_MS = [1_500, 4_000]
-
 async function refusalMessage(res: Response, fallback: string): Promise<string> {
   try {
     const body = await res.json()
@@ -117,9 +111,11 @@ export function useSavingsChallenge(
 
   useEffect(() => {
     const wanted = `${year}-${month}`
+    // Stepped to from another month: it may only be on the way to a third.
+    const passing = wantedRef.current !== '' && wantedRef.current !== wanted
     wantedRef.current = wanted
     let cancelled = false
-    let retryTimer: ReturnType<typeof setTimeout> | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
     setLoading(true)
     setError(false)
 
@@ -139,12 +135,14 @@ export function useSavingsChallenge(
         })
         .catch(() => {
           if (cancelled || wantedRef.current !== wanted) return
-          // Still loading between attempts: flashing the error state (and on
+          // The dashboard card has no retry button of its own and hides on an
+          // error, so without this one slow first request hid it until the next
+          // full page load. Still loading between attempts: flashing the error state (and on
           // Planning, its retry button) for a read that is about to be retried
           // anyway would only invite a second, overlapping request.
           const delay = READ_RETRY_DELAYS_MS[attempt]
           if (delay !== undefined) {
-            retryTimer = setTimeout(() => read(attempt + 1), delay)
+            timer = setTimeout(() => read(attempt + 1), delay)
             return
           }
           // NOT "no challenge yet": that shape offers the step picker, and
@@ -157,11 +155,12 @@ export function useSavingsChallenge(
           setLoading(false)
         })
     }
-    read(0)
+    if (passing) timer = setTimeout(() => read(0), MONTH_SETTLE_MS)
+    else read(0)
 
     return () => {
       cancelled = true
-      clearTimeout(retryTimer)
+      clearTimeout(timer)
     }
   }, [year, month, reloadKey])
 

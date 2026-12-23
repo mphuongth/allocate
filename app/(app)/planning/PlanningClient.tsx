@@ -9,6 +9,7 @@ import MobilePlanningView from './components/MobilePlanningView'
 import DesktopPlanningView from './components/DesktopPlanningView'
 import { useAdoptCacheOnce } from '@/lib/useHydrated'
 import { businessYearMonth } from '@/lib/dates'
+import { MONTH_SETTLE_MS, READ_RETRY_DELAYS_MS, READ_RETRY_WINDOW_MS } from '@/lib/readPacing'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
 import { bustPlanCaches, planCacheKey } from '@/features/planning/planCache'
@@ -162,23 +163,35 @@ export default function PlanningClient() {
     const quiet = !!opts?.quiet && !awaitedLoad.current
     awaitedLoad.current = !quiet
 
-    let res: Response
+    let res: Response | null = null
     let p
-    try {
-      res = await fetch(`/api/v1/monthly-plans?month=${month}&year=${year}&full=true`)
-      // Read the body inside the guard too: a response cut off mid-body (a
-      // function timing out) throws here, and an uncaught throw left the page
-      // on whatever it showed before — the skeleton after a Retry.
-      if (res.ok) p = await res.json()
-    } catch {
+    const startedAt = Date.now()
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch(`/api/v1/monthly-plans?month=${month}&year=${year}&full=true`)
+        // Read the body inside the guard too: a response cut off mid-body (a
+        // function timing out) throws here, and an uncaught throw left the page
+        // on whatever it showed before — the skeleton after a Retry.
+        if (res.ok) p = await res.json()
+      } catch {
+        res = null
+      }
       if (stale()) return
+      // Only a failure that may pass is worth asking about again, and only while
+      // the user has not been left looking at the skeleton for long.
+      const mayPass = !res || res.status >= 500 || res.status === 429
+      const delay = READ_RETRY_DELAYS_MS[attempt]
+      if (!mayPass || quiet || delay === undefined || Date.now() - startedAt > READ_RETRY_WINDOW_MS) break
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      if (stale()) return
+    }
+    if (!res) {
       awaitedLoad.current = false
       if (quiet) return
       setLoadError(true)
       setLoading(false)
       return
     }
-    if (stale()) return
     awaitedLoad.current = false
     if (quiet && !res.ok && res.status !== 404) return
     if (res.ok) {
@@ -255,13 +268,22 @@ export default function PlanningClient() {
     setLoading(false)
   }, [month, year, showPlanData])
 
-  // fetchPlan raises its own loading flag before awaiting, which is what the
-  // rule sees. Fetching on mount is the effect's job, and there is nothing to
-  // derive from: the answer only exists after the request. Hoisting the flag to
-  // render time would mean rendering a loading state for a fetch that hasn't
-  // been issued.
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- data load; see above
-  useEffect(() => { fetchPlan() }, [fetchPlan])
+  // The month on screen loads at once; one stepped to from another month loads
+  // when the stepping stops, since it may only be on the way to a third.
+  const loadedMonth = useRef('')
+  useEffect(() => {
+    const wanted = `${year}-${month}`
+    const passing = loadedMonth.current !== '' && loadedMonth.current !== wanted
+    loadedMonth.current = wanted
+    const timer = passing ? setTimeout(() => { void fetchPlan() }, MONTH_SETTLE_MS) : undefined
+    if (!passing) void fetchPlan()
+    return () => {
+      clearTimeout(timer)
+      // Whatever is in flight is for a month no longer shown.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a node: its latest value is the point
+      loadSeq.current++
+    }
+  }, [fetchPlan, month, year])
 
   // A save from a sheet outside this page (the bottom tabs' "+") can belong to the
   // month on screen. This page's own saves reload through their callbacks.
