@@ -227,6 +227,28 @@ export interface StoredTerm {
   bank_code?: string | null
   interest_rate: number | null
   expiry_date: string | null
+  deposit_group_id?: string | null
+  notes?: string | null
+}
+
+/**
+ * Whether a stored note is only the name of the bank the deposit is stored under,
+ * written there because the user left the note empty. Another bank's name is a
+ * note the user typed.
+ */
+export function isBankLabel(note: string, storedBankName: string | undefined): boolean {
+  const n = note.trim().toLowerCase()
+  return n !== '' && n === storedBankName?.toLowerCase()
+}
+
+// A deposit is shown by its notes: what the user wrote, else the bank's name (#943).
+const depositNotes = (form: TxForm) => form.note.trim() || form.selectedBankName || null
+
+// Editing any tranche of a book writes its notes to every tranche: they are the
+// book's name. A note left as it was, at the same bank, is therefore not sent.
+function leavesBookName(form: TxForm, stored?: StoredTerm): boolean {
+  if (!stored?.deposit_group_id || form.bankCode !== (stored.bank_code ?? '')) return false
+  return form.note.trim() === (stored.notes ?? '').trim()
 }
 
 // Why a deposit cannot be saved yet (#815). A term deposit names its bank, rate
@@ -302,7 +324,7 @@ export function buildEditPayload(form: TxForm, stored?: StoredTerm): BuildResult
     return { ok: true, payload: {
       asset_type: 'bank', fund_id: null, investment_date: date, amount_vnd: amt,
       interest_rate: form.rate ? Number(form.rate) : null, expiry_date: maturityOf(form),
-      goal_id: goalId || null, notes: form.selectedBankName || note || null,
+      goal_id: goalId || null, ...(leavesBookName(form, stored) ? {} : { notes: depositNotes(form) }),
       bank_code: form.bankCode || null,
       // A book is edited through update_deposit_book, which has no target fund,
       // so the field is left out rather than sent as a no-op.
@@ -356,7 +378,7 @@ export function buildBuyPayload(form: TxForm, planId: string | null): BuildResul
     const gap = firstBankGap(amt, depositGap(form))
     if (gap) return { ok: false, errorKey: gap }
     return { ok: true, payload: {
-      ...base, amount_vnd: amt, notes: form.selectedBankName || note || null,
+      ...base, amount_vnd: amt, notes: depositNotes(form),
       bank_code: form.bankCode || null, interest_rate: form.rate ? Number(form.rate) : null,
       expiry_date: maturityOf(form),
       ...(form.depositType === 'term' ? { target_fund_id: targetFund(form) } : {}),

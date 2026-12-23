@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, lastRecording, sameTermMaturity,
+  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, lastRecording, sameTermMaturity,
   type PreviewHolding, type TxForm, type BookCandidateRow,
 } from '../addTransactionModel'
 
@@ -198,6 +198,14 @@ describe('buildBuyPayload', () => {
     expect(term).not.toHaveProperty('accumulating')
   })
 
+  it('bank: the note the user typed is kept; the bank is only the name of a deposit without one (#943)', () => {
+    const bank = { assetType: 'bank' as const, bankAmount: '7000000', bankCode: 'TCB', selectedBankName: 'Techcombank', rate: '5.5', maturity: '2027-04-01' }
+    for (const build of [(f: TxForm) => buildBuyPayload(f, null), (f: TxForm) => buildEditPayload(f)]) {
+      expect(ok(build(form({ ...bank, note: 'Tiền thưởng Tết của mẹ' })))).toMatchObject({ notes: 'Tiền thưởng Tết của mẹ', bank_code: 'TCB' })
+      expect(ok(build(form({ ...bank, note: '  ' })))).toMatchObject({ notes: 'Techcombank', bank_code: 'TCB' })
+    }
+  })
+
   it('bank: a term deposit carries the fund it moves to at maturity', () => {
     const p = ok(buildBuyPayload(form({ assetType: 'bank', bankAmount: '5000000', depositType: 'term', bankCode: 'VCB', rate: '6', maturity: '2027-04-01', targetFundId: 'fund-e1' }), null))
     expect(p).toMatchObject({ target_fund_id: 'fund-e1' })
@@ -242,7 +250,33 @@ describe('buildBuyPayload', () => {
   })
 })
 
+describe('isBankLabel', () => {
+  it('reads a note that is just the stored bank’s name as the label, whatever its case', () => {
+    expect(isBankLabel(' PVcombank ', 'PVcomBank')).toBe(true)
+  })
+  it('leaves anything else to the user, another bank’s name included', () => {
+    expect(isBankLabel('Vietcombank', 'Techcombank')).toBe(false)
+    expect(isBankLabel('Techcombank của mẹ', 'Techcombank')).toBe(false)
+    expect(isBankLabel('Techcombank', undefined)).toBe(false)
+    expect(isBankLabel('', 'Techcombank')).toBe(false)
+  })
+})
+
 describe('buildEditPayload', () => {
+  // A book's notes are its name and an edit of any tranche writes them to all of
+  // them (update_deposit_book), so a note nobody touched is not sent.
+  it('bank: an edit that leaves a book’s note and bank alone sends no notes', () => {
+    const book = { assetType: 'bank' as const, bankAmount: '5000000', depositType: 'accumulating' as const, bankCode: 'VCB', selectedBankName: 'Vietcombank', note: 'Tháng 5' }
+    const stored = { bank_code: 'VCB', interest_rate: 6, expiry_date: null, deposit_group_id: 'b1', notes: 'Tháng 5' }
+    expect(ok(buildEditPayload(form(book), stored))).not.toHaveProperty('notes')
+    expect(ok(buildEditPayload(form({ ...book, note: 'Sổ Tết' }), stored))).toMatchObject({ notes: 'Sổ Tết' })
+    // Named after its bank: moves with it.
+    expect(ok(buildEditPayload(form({ ...book, note: '', bankCode: 'TCB', selectedBankName: 'Techcombank' }), { ...stored, notes: 'Vietcombank' })))
+      .toMatchObject({ notes: 'Techcombank', bank_code: 'TCB' })
+    // Cleared: back to the bank's name.
+    expect(ok(buildEditPayload(form({ ...book, note: '' }), stored))).toMatchObject({ notes: 'Vietcombank' })
+  })
+
   // Choosing "Tích luỹ" on a term deposit used to send nothing: the save said
   // it worked and the deposit stayed a term deposit.
   it('asks for an accumulating book when "Tích luỹ" is chosen, with its lock window', () => {
