@@ -625,6 +625,27 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
     })
   })
 
+  it('keeps a note that is another bank’s name through an edit (#943)', async () => {
+    const fetchMock = withBanks()
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()}
+        existing={{
+          transaction_id: 'tx1', asset_type: 'bank', investment_date: '2026-06-01',
+          amount_vnd: 10_000_000, unit_price: null, units: null, interest_rate: 6,
+          expiry_date: '2026-12-01', notes: 'MB Bank', fund_id: null, goal_id: null, bank_code: 'VCB',
+        }} />,
+    )
+    await screen.findByRole('option', { name: 'MB Bank' })
+    expect(screen.getByPlaceholderText('notePlaceholder')).toHaveValue('MB Bank')
+    fireEvent.click(screen.getByText('saveChanges'))
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === 'PUT')
+      expect(put).toBeTruthy()
+      expect(JSON.parse(String((put![1] as RequestInit).body))).toMatchObject({ notes: 'MB Bank', bank_code: 'VCB' })
+    })
+  })
+
   it('a deposit named after its bank opens with no note, and is renamed when its bank changes', async () => {
     const fetchMock = withBanks()
     vi.stubGlobal('fetch', fetchMock)

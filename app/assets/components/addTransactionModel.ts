@@ -232,13 +232,13 @@ export interface StoredTerm {
 }
 
 /**
- * Whether a stored note is only the bank's name, written there because the user
- * left the note empty. Any bank's, whatever the case — the same test the renewal
- * and collapse RPCs use to rename a deposit that moves bank.
+ * Whether a stored note is only the name of the bank the deposit is stored under,
+ * written there because the user left the note empty. Another bank's name is a
+ * note the user typed.
  */
-export function isBankLabel(note: string, banks: { name: string }[]): boolean {
+export function isBankLabel(note: string, storedBankName: string | undefined): boolean {
   const n = note.trim().toLowerCase()
-  return n !== '' && banks.some((b) => b.name.toLowerCase() === n)
+  return n !== '' && n === storedBankName?.toLowerCase()
 }
 
 // A deposit is shown by its notes: what the user wrote, else the bank's name (#943).

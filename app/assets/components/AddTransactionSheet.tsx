@@ -279,7 +279,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // An edited deposit's stored note may be just the bank's name, put there because
   // the user wrote none. It is not their note, and must not outlive a change of
   // bank. Once they type, the field is theirs, bank's name or not.
-  const shownNote = !noteTouched && assetType === 'bank' && isBankLabel(note, banks) ? '' : note
+  const storedBankName = banks.find((b) => b.code === existing?.bank_code)?.name
+  const shownNote = !noteTouched && assetType === 'bank' && isBankLabel(note, storedBankName) ? '' : note
 
   useEffect(() => {
     if (open) {

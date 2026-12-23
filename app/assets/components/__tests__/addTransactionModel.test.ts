@@ -251,14 +251,14 @@ describe('buildBuyPayload', () => {
 })
 
 describe('isBankLabel', () => {
-  const banks = [{ name: 'PVcomBank' }, { name: 'Techcombank' }]
-  it('reads a note that is just some bank’s name as the label, whatever its case', () => {
-    expect(isBankLabel(' PVcombank ', banks)).toBe(true)
-    expect(isBankLabel('Techcombank', banks)).toBe(true)
+  it('reads a note that is just the stored bank’s name as the label, whatever its case', () => {
+    expect(isBankLabel(' PVcombank ', 'PVcomBank')).toBe(true)
   })
-  it('leaves anything else to the user', () => {
-    expect(isBankLabel('Techcombank của mẹ', banks)).toBe(false)
-    expect(isBankLabel('', banks)).toBe(false)
+  it('leaves anything else to the user, another bank’s name included', () => {
+    expect(isBankLabel('Vietcombank', 'Techcombank')).toBe(false)
+    expect(isBankLabel('Techcombank của mẹ', 'Techcombank')).toBe(false)
+    expect(isBankLabel('Techcombank', undefined)).toBe(false)
+    expect(isBankLabel('', 'Techcombank')).toBe(false)
   })
 })
 
