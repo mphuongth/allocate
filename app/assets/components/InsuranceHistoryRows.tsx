@@ -30,13 +30,16 @@ function Row({ testId, recorded, title, note, amount, children }: {
       }}>
         {recorded ? <Check size={12} strokeWidth={2.5} /> : <Clock size={12} strokeWidth={2.5} />}
       </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 500 }}>{title}</div>
-        <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{note}</div>
+      {/* In a narrow column the amount drops below the label; the label never breaks. */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10, rowGap: 2 }}>
+        <div style={{ whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 12, fontWeight: 500 }}>{title}</div>
+          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>{note}</div>
+        </div>
+        <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', color: recorded ? 'var(--c-ink)' : 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
+          {fmt(amount)}
+        </span>
       </div>
-      <span style={{ fontSize: 12, fontWeight: 600, color: recorded ? 'var(--c-ink)' : 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
-        {fmt(amount)}
-      </span>
       {children}
     </div>
   )

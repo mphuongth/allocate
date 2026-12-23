@@ -347,7 +347,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               >
                 {initialsFor(ins.insuranceName)}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div data-testid="insurance-heading" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {ins.insuranceName}
                 </div>
@@ -359,14 +359,15 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     {isVi ? 'Hạn đóng' : 'Due'} {formatInsuranceDueDate(due)}
                   </div>
                 )}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-                <span style={{ width: 7, height: 7, borderRadius: 999, background: dotColor }} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: dotColor }}>
-                  {paidThisYear
-                    ? (isVi ? `Đã thanh toán ${paidYear}` : `Paid for ${paidYear}`)
-                    : insuranceStatusLabel(ins.status, isVi)}
-                </span>
+                {/* On its own line: beside the name it left the 300px column no room for either. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 999, background: dotColor }} />
+                  <span style={{ fontSize: 11, fontWeight: 600, color: dotColor }}>
+                    {paidThisYear
+                      ? (isVi ? `Đã thanh toán ${paidYear}` : `Paid for ${paidYear}`)
+                      : insuranceStatusLabel(ins.status, isVi)}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -441,7 +442,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 padding: '10px 12px', background: 'var(--c-navy-tint)',
                 borderRadius: 10, marginTop: 12, border: '1px solid rgba(15,42,74,0.08)',
               }}>
-                <Calendar size={13} color="var(--c-navy)" />
+                <Calendar size={13} color="var(--c-navy)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <p style={{ margin: 0, fontSize: 11, color: 'var(--c-navy)', lineHeight: 1.5 }}>
                   {isVi
                     ? 'Bạn đã tích lũy đủ số tiền. Xác nhận khi đã chuyển phí cho công ty bảo hiểm.'
