@@ -98,3 +98,13 @@ export async function saveOtherExpense(params: {
     return { ok: false, networkError: true }
   }
 }
+
+/** Delete an ad-hoc "other" expense. Like deletePlan, only ok / networkError. */
+export async function deleteOtherExpense(planId: string, id: string): Promise<PlanActionResult> {
+  try {
+    const res = await fetch(`/api/v1/monthly-plans/${planId}/other-expenses/${id}`, { method: 'DELETE' })
+    return res.ok ? { ok: true } : { ok: false }
+  } catch {
+    return { ok: false, networkError: true }
+  }
+}

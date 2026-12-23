@@ -30,6 +30,7 @@ import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
 import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
+import { useDeleteOtherExpense } from './useDeleteOtherExpense'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
 import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { businessYearMonth } from '@/lib/dates'
@@ -85,6 +86,7 @@ interface Props {
   // The server took the save: show the new figure without waiting for a reload.
   onIncomeSaved: (salaryVnd: number) => void
   onOtherExpenseSaved: (row: OtherExpense) => void
+  onOtherExpenseDeleted: (id: string) => void
   onRefresh: () => void
   onToast: (msg: string) => void
   challenge: SavingsChallengeState
@@ -95,7 +97,7 @@ interface Props {
 export default function DesktopPlanningView({
   month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onRefresh: reloadPlan, onToast, challenge,
+  onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -159,6 +161,7 @@ export default function DesktopPlanningView({
   // Every sheet below reports a save through this, so none can forget the
   // Overview's cached snapshot.
   const onRefresh = actions.refreshAfterWrite
+  const otherDelete = useDeleteOtherExpense({ planId: plan?.id, isVI, variant: 'modal', onDeleted: onOtherExpenseDeleted, onToast })
   const park = useParkDca({ planId: plan?.id, isVI, variant: 'modal', onRefresh, onToast, unparkDca: actions.unparkDca })
 
   async function handleSetIncome() {
@@ -620,10 +623,15 @@ export default function DesktopPlanningView({
                       <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(o.amount_vnd)}</span>
                       </td>
-                      <td style={{ padding: '10px 8px 10px 4px', textAlign: 'right', width: 36 }}>
-                        <button aria-label="Edit" onClick={() => openOtherModal(o)} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
-                          <EditIcon size={13} />
-                        </button>
+                      <td style={{ padding: '10px 8px 10px 4px', width: 64 }}>
+                        <div style={{ display: 'flex', gap: 2 }}>
+                          <button aria-label="Edit" onClick={() => openOtherModal(o)} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+                            <EditIcon size={13} />
+                          </button>
+                          <button aria-label={isVI ? 'Xoá khoản chi' : 'Delete expense'} onClick={() => otherDelete.askDelete(o)} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}>
+                            <TrashIcon size={13} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -778,6 +786,8 @@ export default function DesktopPlanningView({
           </div>
         </DModal>
       )}
+
+      {otherDelete.dialog}
 
       {showFEManage && (
         <DModal onClose={() => setShowFEManage(false)} title={isVI ? 'Quản lý chi phí cố định' : 'Manage fixed expenses'} width={460}>

@@ -12,9 +12,10 @@ import { useParkDca } from './useParkDca'
 import DebtInstallmentNote from './DebtInstallmentNote'
 import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
-import { EditIcon } from './planningIcons'
+import { EditIcon, TrashIcon } from './planningIcons'
 import { GoalAllocationRow, PlanLineItem } from './planningRows'
 import { NoPlanState, PlanErrorState, SalaryCard, AllocationSummaryCard, FixedExpIcon, BudgetSection } from './planningCards'
+import { useDeleteOtherExpense } from './useDeleteOtherExpense'
 import { Sheet, SalarySheet, DeletePlanSheet, OtherExpenseSheet, SimpleOverrideSheet } from './planningSheets'
 import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
@@ -58,6 +59,7 @@ interface Props {
   // The server took the save: show the new figure without waiting for a reload.
   onIncomeSaved: (salaryVnd: number) => void
   onOtherExpenseSaved: (row: OtherExpense) => void
+  onOtherExpenseDeleted: (id: string) => void
   onRefresh: () => void
   onToast: (msg: string) => void
   challenge: SavingsChallengeState
@@ -79,7 +81,7 @@ type SheetState =
 export default function MobilePlanningView({
   month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
-  onRetry, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onRefresh: reloadPlan, onToast, challenge,
+  onRetry, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -123,6 +125,7 @@ export default function MobilePlanningView({
   // Every sheet below reports a save through this, so none can forget the
   // Overview's cached snapshot.
   const onRefresh = actions.refreshAfterWrite
+  const otherDelete = useDeleteOtherExpense({ planId: plan?.id, isVI, variant: 'sheet', onDeleted: onOtherExpenseDeleted, onToast })
   const park = useParkDca({ planId: plan?.id, isVI, variant: 'sheet', onRefresh, onToast, unparkDca: actions.unparkDca })
   const handleSkipFE = actions.skipFixedExpense
   const handleRestoreFE = actions.restoreFixedExpense
@@ -423,16 +426,24 @@ export default function MobilePlanningView({
                     <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)' }}>
                       {o.description}
                     </div>
+                    {/* Under the name: beside two 44px buttons it left the name no room. */}
+                    <div style={{ marginTop: 2, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--c-ink)' }}>
+                      {fmt(o.amount_vnd)}
+                    </div>
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--c-ink)' }}>
-                    {fmt(o.amount_vnd)}
-                  </span>
                   <button
                     onClick={() => { setSheet({ type: 'other-expense', existing: o }) }}
                     aria-label="Edit expense"
                     style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   >
                     <EditIcon size={14} color="var(--c-muted)" />
+                  </button>
+                  <button
+                    onClick={() => otherDelete.askDelete(o)}
+                    aria-label={isVI ? 'Xoá khoản chi' : 'Delete expense'}
+                    style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  >
+                    <TrashIcon size={14} color="var(--c-neg)" />
                   </button>
                 </div>
               ))}
@@ -512,6 +523,8 @@ export default function MobilePlanningView({
           onToast={onToast}
         />
       )}
+
+      {otherDelete.dialog}
 
       {/* ─── Manage fixed expenses sheet ───────────────────────────────────── */}
       <Sheet
