@@ -529,4 +529,13 @@ describe('DesktopInsuranceDetail — fits the narrow desktop column', () => {
     expect(label.parentElement).toHaveStyle({ flexWrap: 'wrap' })
     expect(within(label.parentElement!).getByText(/12\.650\.000/)).toBeInTheDocument()
   })
+
+  it('wraps the relationship choices instead of pushing the edit form out of its card', () => {
+    render(<DesktopInsuranceDetail ins={ins} locale="vi" onClose={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('insurance-edit-btn'))
+    const choice = screen.getByRole('button', { name: 'Bản thân' })
+    expect(choice).toHaveStyle({ whiteSpace: 'nowrap' })
+    expect(choice.parentElement).toHaveStyle({ flexWrap: 'wrap' })
+    expect(within(choice.parentElement!).getAllByRole('button')).toHaveLength(5)
+  })
 })

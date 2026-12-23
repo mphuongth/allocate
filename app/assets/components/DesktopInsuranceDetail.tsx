@@ -277,12 +277,13 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
       </div>
 
       {editing ? (
-        <div className="cn-card" style={{ padding: 16, display: 'grid', gap: 14 }}>
+        <div className="cn-card" style={{ padding: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           <Field label={isVi ? 'Họ tên' : 'Full name'}>
             <input value={editName} onChange={(e) => setEditName(e.target.value)} className="cn-input" autoFocus />
           </Field>
           <Field label={isVi ? 'Mối quan hệ' : 'Relationship'}>
-            <div style={{ display: 'flex', gap: 8 }}>
+            {/* Five choices do not fit one row of the 300px desktop column. */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {COVERAGE_OPTIONS.map((o) => {
                 const active = editCoverage === o.value
                 return (
@@ -291,7 +292,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     type="button"
                     onClick={() => setEditCoverage(o.value)}
                     style={{
-                      flex: 1, padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 600,
+                      flex: '1 1 auto', whiteSpace: 'nowrap', padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 600,
                       background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
                       color: active ? '#fff' : 'var(--c-muted)',
                       border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`,
@@ -720,7 +721,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'grid', gap: 6 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 }}>
       <label style={{
         fontSize: 11, fontWeight: 600, letterSpacing: '0.05em',
         textTransform: 'uppercase', color: 'var(--c-muted)',
