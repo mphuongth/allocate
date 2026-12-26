@@ -3,6 +3,7 @@
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { GoalExcessNote, OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalOutlookBadge } from './GoalStatusBadge'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
@@ -84,6 +85,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
         </div>
       )}
 
+      <GoalOutlookBadge goal={goal} isVi={isVi} style={{ marginTop: 8 }} />
       <GoalExcessNote amount={excess} isVi={isVi} style={{ marginTop: 6 }} />
       {goal.progressPercentage !== null && creditedWithdrawn > 0 && (
         <ProgressCreditNote amount={creditedWithdrawn} isVi={isVi} style={{ marginTop: 6 }} />

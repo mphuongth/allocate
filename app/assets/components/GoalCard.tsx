@@ -4,9 +4,11 @@ import { useTranslations } from 'next-intl'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { GoalExcessNote, OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalOutlookBadge } from './GoalStatusBadge'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
+import type { PlannedLine } from '@/lib/goalForecast'
 import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
   profitLossPercentage: number
   progressPercentage: number | null
   transactionCount: number
+  plannedLines?: PlannedLine[]
   // The completion snapshot (#650) — spread in from GoalData by the dashboard.
   completedAt?: string | null
   completionValue?: number | null
@@ -29,7 +32,7 @@ interface Props {
 
 export default function GoalCard({
   goalName, targetAmount, targetDate, currentValue, progressValue, locale,
-  profitLoss, profitLossPercentage, progressPercentage, transactionCount,
+  profitLoss, profitLossPercentage, progressPercentage, transactionCount, plannedLines,
   completedAt, completionValue, completionPercentage,
   onClick,
 }: Props) {
@@ -113,6 +116,7 @@ export default function GoalCard({
               transition: 'width 400ms ease',
             }} />
           </div>
+          <GoalOutlookBadge goal={{ targetAmount, targetDate: targetDate ?? null, currentValue, progressValue, progressPercentage, completedAt, plannedLines }} isVi={locale === 'vi'} style={{ marginTop: 8 }} />
           <GoalExcessNote amount={excess} isVi={locale === 'vi'} style={{ marginTop: 6 }} />
           {targetAmount != null && creditedWithdrawn > 0 && (
             <ProgressCreditNote amount={creditedWithdrawn} isVi={locale === 'vi'} style={{ marginTop: 6 }} />

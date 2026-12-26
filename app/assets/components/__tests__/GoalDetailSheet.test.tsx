@@ -706,7 +706,7 @@ describe('GoalDetailSheet — progress credit note (decoupled progress vs net wo
     render(<GoalDetailSheet {...baseProps} goal={{ ...creditedGoal, progressValue: 90_900_000, progressPercentage: 76 }} />)
     await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
-    await waitFor(() => expect(screen.getByText('Still needed')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Still needed today')).toBeInTheDocument())
     expect(screen.queryByTestId('progress-gather-note')).not.toBeInTheDocument()
   })
 })
@@ -1115,7 +1115,7 @@ describe('GoalDetailSheet — a deadline that has passed (#825)', () => {
 
     // The calculator's floor of one month is arithmetic, not time remaining.
     await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+    await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     expect(screen.getByText('Months left').nextSibling).toHaveTextContent('0')
     expect(screen.queryByText(/early/)).not.toBeInTheDocument()
 

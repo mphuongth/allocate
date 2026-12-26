@@ -18,11 +18,13 @@ import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts
 import TransactionHistorySheet, { type PurchaseHistoryRow } from './TransactionHistorySheet'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { MaturityResolveSheet } from './MaturityResolveSheet'
-import { GD_COLORS, TypeIcon, OverdueBadge, GoalExcessNote, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
+import { GD_COLORS, TypeIcon, OverdueBadge, GoalExcessNote, ProgressCreditNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
-import { ASSUMED_MONTHS, computeGoalCalculator, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
+import { describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
+import GoalForecast from './GoalForecast'
+import { GoalOutlookBadge } from './GoalStatusBadge'
 import InflationOutlookCard from './InflationOutlookCard'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { RenewalLines } from './RenewalLines'
@@ -35,8 +37,6 @@ import PendingButton from '@/components/ui/PendingButton'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
 import GoalRecurringSaving from './GoalRecurringSaving'
-import GoalAssumedDeadline from './GoalAssumedDeadline'
-import GoalPriceBasis, { calculatorGoal, type PriceBasis } from './GoalPriceBasis'
 import { goalCompletion } from '@/lib/finishGoal'
 import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import { invToSellItem } from './invToSellItem'
@@ -99,9 +99,6 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   const [purchaseHistory, setPurchaseHistory] = useState<PurchaseHistoryRow[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState(false)
-  const [assumedMonths, setAssumedMonths] = useState(ASSUMED_MONTHS)
-  const [monthlyContrib, setMonthlyContrib] = useState('')
-  const [priceBasis, setPriceBasis] = useState<PriceBasis>('today')
 
   useEffect(() => {
     if (open) {
@@ -226,9 +223,6 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   const invRows: InvRow[] = buildInvRows(transactions, goal.funds, goldPricePerChi, isVI, bookNames, goal.nonFunds)
     .filter((row) => !unassignedIds.includes(row.id))
 
-  // Calculator (shared projection math — #467). `monthly` is parsed here (the
-  // input is comma-formatted on this surface) and drives the shared derivation.
-  const monthly = Math.max(0, parseFloat(monthlyContrib.replace(/,/g, '')) || 0)
   const isOverdue = isGoalOverdue(goal)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
@@ -236,8 +230,6 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   // whenever there is no target, no deadline, or the deadline has arrived.
   const inflationRate = resolveInflationRate(goal.inflationRatePct, userInflationRatePct)
   const inflation = goalInflationOutlook(goal, inflationRate)
-  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(calculatorGoal(goal, inflation, priceBasis), monthly, assumedMonths)
-  const projectedMonths = monthsToGoal ?? 0
   // Without a deadline the card drops to a ladder of horizons rather than
   // assuming a date — see InflationOutlookCard. Computed unconditionally; the
   // card prefers `inflation` whenever it exists.
@@ -326,6 +318,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               </div>
             )}
             {isOverdue && <OverdueBadge isVi={isVI} style={{ marginBottom: 8 }} />}
+            <GoalOutlookBadge goal={goal} isVi={isVI} style={{ marginBottom: 8 }} />
             <p style={{ fontSize: 12, color: 'var(--c-muted)', marginBottom: 4 }}>
               {completion ? (isVI ? 'Giá trị khi hoàn thành' : 'Value at completion') : (isVI ? 'Giá trị hiện tại' : 'Current value')}
             </p>
@@ -561,136 +554,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
 
           {/* Calculator tab */}
           {activeTab === 'calculator' && (
-            <div style={{ display: 'grid', gap: 12 }}>
-              <GoalPriceBasis targetAmount={goal.targetAmount} outlook={inflation} value={priceBasis} onChange={setPriceBasis} isVi={isVI} />
-              {!goal.targetDate && goal.targetAmount && <GoalAssumedDeadline value={assumedMonths} onChange={setAssumedMonths} isVi={isVI} />}
-              {/* Amount input */}
-              <div style={{ padding: 16, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 14 }}>
-                <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                  {isVI ? 'Nếu tôi đóng góp mỗi tháng' : 'If I contribute per month'}
-                </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--c-canvas,#faf9f7)', border: '2px solid var(--c-navy)', borderRadius: 10, minWidth: 0 }}>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatIntVN(monthlyContrib)}
-                      onChange={(e) => setMonthlyContrib(parseIntVN(e.target.value))}
-                      placeholder="0"
-                      style={{
-                        flex: 1, border: 'none', outline: 'none',
-                        fontSize: 18, fontWeight: 700, fontFamily: 'inherit',
-                        background: 'transparent', color: 'var(--c-ink)',
-                        letterSpacing: '-0.02em', minWidth: 0, width: '100%',
-                      }}
-                    />
-                    <span style={{ fontSize: 15, color: 'var(--c-muted)', flexShrink: 0 }}>₫</span>
-                  </div>
-                  {goal.targetAmount && neededPerMonth > 0 && (
-                    <button
-                      onClick={() => setMonthlyContrib(String(minPerMonth))}
-                      style={{
-                        flexShrink: 0, padding: '8px 10px',
-                        background: 'var(--c-navy-tint)', color: 'var(--c-navy)',
-                        border: '1px solid var(--c-navy-tint)', borderRadius: 10,
-                        fontSize: 11, fontWeight: 600, cursor: 'pointer',
-                        fontFamily: 'inherit', lineHeight: 1.3,
-                        textAlign: 'center', whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {isVI ? 'Tối thiểu' : 'Min'}
-                    </button>
-                  )}
-                </div>
-
-                {/* Quick presets */}
-                {goal.targetAmount && neededPerMonth > 0 && (
-                  <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                    {[0.5, 1, 1.5, 2].map((mul) => {
-                      const preset = Math.round(neededPerMonth * mul / 100000) * 100000 || Math.round(neededPerMonth * mul)
-                      const isActive = monthly === preset
-                      return (
-                        <button
-                          key={mul}
-                          onClick={() => setMonthlyContrib(String(preset))}
-                          style={{
-                            padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 500,
-                            background: isActive ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                            color: isActive ? '#fff' : 'var(--c-muted)',
-                            border: '1px solid var(--c-line)', cursor: 'pointer',
-                            fontFamily: 'inherit', transition: 'all 120ms',
-                          }}
-                        >
-                          {fmtCompact(preset, locale)}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Result card */}
-              {monthly > 0 && projectedDate && goal.targetAmount && (
-                <div style={{
-                  padding: 16, borderRadius: 14,
-                  background: isOnTrack ? 'var(--c-pos-tint)' : 'var(--c-warn-tint)',
-                  border: `1px solid ${isOnTrack ? 'rgba(4,120,87,0.15)' : 'rgba(180,83,9,0.15)'}`,
-                }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginBottom: 6 }}>
-                    {isVI ? 'Dự kiến hoàn thành' : 'Projected completion'}
-                  </div>
-                  <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.025em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
-                    {projectedDate.toLocaleDateString(isVI ? 'vi-VN' : 'en-GB', { month: 'long', year: 'numeric' })}
-                  </div>
-                  <div style={{ fontSize: 12, color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginTop: 6, opacity: 0.85 }}>
-                    {isVI ? `Sau ${projectedMonths} tháng` : `In ${projectedMonths} ${projectedMonths === 1 ? 'month' : 'months'}`}
-                    {goal.targetDate && !isOverdue && (isOnTrack
-                      ? (isVI ? ` · ${monthsLeft - projectedMonths} tháng sớm hơn` : ` · ${monthsLeft - projectedMonths} ${monthsLeft - projectedMonths === 1 ? 'month' : 'months'} early`)
-                      : (isVI ? ` · ${projectedMonths - monthsLeft} tháng trễ hạn` : ` · ${projectedMonths - monthsLeft} ${projectedMonths - monthsLeft === 1 ? 'month' : 'months'} late`)
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Key numbers */}
-              {monthly > 0 && goal.targetAmount && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden' }}>
-                  {[
-                    { l: isVI ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining, locale), c: 'var(--c-ink)' },
-                    { l: isVI ? 'Tháng còn lại' : 'Months left', v: String(isOverdue ? 0 : monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVI ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth, locale) : '—', c: 'var(--c-muted)' },
-                    { l: isOnTrack ? (isVI ? 'Dư/tháng' : 'Surplus/mo') : (isVI ? 'Thiếu/tháng' : 'Gap/month'), v: neededPerMonth > 0 ? fmtCompact(gap, locale) : '—', c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
-                  ].map((k, i) => (
-                    <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-                      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
-                      <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2, color: k.c, fontVariantNumeric: 'tabular-nums' }}>{k.v}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {monthly > 0 && goal.targetAmount && creditedWithdrawn > 0 && remaining > 0 && (
-                <ProgressGatherNote amount={creditedWithdrawn} isVi={isVI} />
-              )}
-
-
-              {/* Empty state */}
-              {monthly <= 0 && (
-                <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--c-muted)' }}>
-                  <Target size={32} color="var(--c-line-strong)" />
-                  <p style={{ margin: '10px 0 0', fontSize: 13 }}>
-                    {isVI ? 'Nhập số tiền để xem dự báo' : 'Enter an amount to see your projection'}
-                  </p>
-                </div>
-              )}
-
-              {/* No target set */}
-              {!goal.targetAmount && monthly > 0 && (
-                <p style={{ fontSize: 13, color: 'var(--c-muted)', textAlign: 'center', padding: '8px 0' }}>
-                  {isVI ? 'Đặt mục tiêu để xem dự báo thời gian.' : 'Set a target amount to see projected completion date.'}
-                </p>
-              )}
-            </div>
+            <GoalForecast key={goal.goalId} goal={goal} inflation={inflation} isVi={isVI} />
           )}
 
           {/* History tab */}

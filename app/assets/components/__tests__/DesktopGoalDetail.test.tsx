@@ -458,7 +458,7 @@ describe('DesktopGoalDetail — calculator reconciles its shortfall against net 
     render(<DesktopGoalDetail {...baseProps} goal={{ ...creditedGoal, progressValue: 90_900_000, progressPercentage: 76 }} />)
     await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
-    await waitFor(() => expect(screen.getByText('Still needed')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Still needed today')).toBeInTheDocument())
     expect(screen.queryByTestId('progress-gather-note')).not.toBeInTheDocument()
   })
 })
@@ -481,7 +481,7 @@ describe('DesktopGoalDetail — calculator in current or future prices (#854)', 
     await userEvent.click(min)
     expect(amount).toHaveValue('5.200.000')
     // Paying that minimum lands on the deadline, and the goal itself is unchanged.
-    expect(screen.getByText('In 12 months · 0 months early')).toBeInTheDocument()
+    expect(screen.getByText('In 12 months · on time')).toBeInTheDocument()
     expect(screen.getByText(/^Target 60/)).toBeInTheDocument()
   })
 

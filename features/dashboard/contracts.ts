@@ -7,8 +7,9 @@
 // `'use client'` component — a UI edit could break all three, and there was no
 // answer to "where does this type belong?".
 //
-// Layer-neutral by construction: no React, no `'use client'`, no imports. Any
-// layer may depend on it; it depends on nothing.
+// Layer-neutral by construction: no React, no `'use client'`, type imports only.
+
+import type { PlannedLine } from '@/lib/goalForecast'
 
 export interface FundBreakdownItem {
   fundId: string
@@ -55,6 +56,9 @@ export interface GoalData {
   // frozen from then on: a completed goal reads "Completed · 100%" from these
   // three, never from its (now zero) live balance. Optional for back-compat with
   // cached overview payloads predating the field.
+  // What the plan pays into this goal every month (lib/goalForecast). Absent when
+  // it could not be read or in a payload cached before the field: then no status.
+  plannedLines?: PlannedLine[]
   completedAt?: string | null
   completionValue?: number | null
   completionPercentage?: number | null

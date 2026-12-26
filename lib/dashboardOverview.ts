@@ -20,6 +20,7 @@ import { createServerTiming, type ServerTiming } from '@/lib/serverTiming'
 import { todayIso } from '@/lib/dates'
 import { buildDebtsOverview, type DebtRow } from '@/lib/debts'
 import { buildLoansGivenOverview, type LoanGivenRow } from '@/lib/loansGiven'
+import { plannedLinesByGoal } from '@/lib/goalForecast'
 import { isUnitEstimateDue } from '@/lib/depositMove'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -124,7 +125,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes, dcaFundsRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -180,6 +181,12 @@ export async function buildDashboardOverview(
       .select('transaction_id, renewed_from_transaction_id, goal_id, amount_vnd, interest_earned_vnd, created_at')
       .eq('user_id', userId)
       .not('renewed_from_transaction_id', 'is', null),
+    // Which goals the funds' DCA pays into — for the goals' outlook only.
+    supabase
+      .from('funds')
+      .select('name, code, is_dca, dca_monthly_amount_vnd, dca_goal_id')
+      .eq('user_id', userId)
+      .eq('is_dca', true),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -590,6 +597,11 @@ export async function buildDashboardOverview(
     }
   }
 
+  // Commentary on the goals, not a figure of theirs: a failed read leaves it out.
+  const plannedByGoal = dcaFundsRes.error
+    ? null
+    : plannedLinesByGoal(dcaFundsRes.data ?? [], recSavingsRes.data ?? [], today.slice(0, 7))
+
   const goalsOutput = Array.from(goalMap.values()).map((g) => {
     const profitLoss = g.currentValue - g.totalInvested
     const profitLossPercentage = g.totalInvested > 0 ? (profitLoss / g.totalInvested) * 100 : 0
@@ -622,6 +634,7 @@ export async function buildDashboardOverview(
       funds: g.funds,
       nonFunds: g.nonFunds,
       heldForMerge: g.heldForMerge,
+      ...(plannedByGoal ? { plannedLines: plannedByGoal.get(g.goalId) ?? [] } : {}),
     }
   })
 
