@@ -418,6 +418,17 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setWdSaving(false)
   }
 
+  // One paste can be a hundred rows; taking a wrong one back must not be a hundred
+  // deletes. A row something else already builds on is refused by the server and stays.
+  async function undoImport(ids: string[]) {
+    let kept = 0
+    for (const id of ids) if (!(await deleteTransaction(id)).ok) kept += 1
+    if (kept > 0) toast.error(t('importUndoKept', { count: kept }))
+    else toast.success(t('importUndone', { count: ids.length }))
+    await fetchTransactions()
+    notifyChanged()
+  }
+
   function notifyChanged() {
     clearOverviewCache()
     // What the detail shows is the row as it was.
@@ -942,7 +953,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           goals={goals.filter((g) => !g.completed_at)}
           locale={locale}
           onCancel={() => setShowImport(false)}
-          onImported={() => { setShowImport(false); fetchTransactions(); notifyChanged() }}
+          onImported={(ids) => {
+            setShowImport(false); fetchTransactions(); notifyChanged()
+            if (ids.length > 0) toast.success(t('importedToast', { count: ids.length }), { duration: 15_000, action: { label: t('importUndo'), onClick: () => undoImport(ids) } })
+          }}
         />
       </Shell>
 

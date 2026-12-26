@@ -162,7 +162,8 @@ export function txPrimaryName(tx: LedgerTransaction, assetLabel: string): string
 
 export function fmtTxDate(d: string, locale: string): string {
   if (!d) return '—'
-  return new Date(d + 'T00:00:00').toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-GB', {
+  if (locale === 'vi') return d.slice(0, 10).split('-').reverse().join('/')
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
   })
 }

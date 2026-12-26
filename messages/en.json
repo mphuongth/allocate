@@ -151,7 +151,10 @@
     "remainingPrincipal": "Remaining principal",
     "recordBuyTitle": "Record purchase",
     "recordBuyConfirm": "Confirm purchase",
-    "recordBuyHint": "This is a buy in your plan. It counts as an asset only after you confirm it."
+    "recordBuyHint": "This is a buy in your plan. It counts as an asset only after you confirm it.",
+    "discardTitle": "Discard what you entered?",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
   },
   "common": {
     "save": "Save",
@@ -527,7 +530,11 @@
     "amountRequired": "Amount must be greater than 0.",
     "dateRequired": "Investment date is required.",
     "filters": "Filters",
-    "filtersOn": "Filters ({count})"
+    "filtersOn": "Filters ({count})",
+    "importTotal": "{count, plural, one {# row} other {# rows}} to import, {amount} in total",
+    "importUndo": "Undo",
+    "importUndone": "Removed {count, plural, one {# imported transaction} other {# imported transactions}}",
+    "importUndoKept": "{count, plural, one {# transaction} other {# transactions}} could not be removed. Delete them in the list."
   },
   "expenses": {
     "title": "Fixed Expenses",
@@ -647,7 +654,6 @@
     "unassigned": "Unassigned",
     "items": "items",
     "expiry": "exp",
-    "perYear": "%/yr",
     "totalLabel": "Total",
     "refreshNav": "Refresh NAV (Unallocated Only)",
     "colType": "Type",
@@ -975,7 +981,8 @@
     "trackerNote": "This is only a tracker. The amount is not added to your assets.",
     "stepTotal": "{total}/month",
     "stepTotalFrom": "{total} from day {day}",
-    "stepExplain": "Day 1 asks the most, and each day after asks one step less. Under each step are its first days.",
+    "stepExplain": "Day 1 asks the most, and each day after asks one step less.",
+    "stepExplainDays": "Under each step are its first days.",
     "stepFirstDays": "Day {days}: {amounts}",
     "stepOf": "{step} a step · {total}/month",
     "stepOfFrom": "{step} a step · from day {day}",

@@ -20,7 +20,7 @@
 
 import { Fragment, useState, useEffect, useRef } from 'react'
 import { RefreshCw, Pencil, ArrowDownToLine, AlertTriangle, Check, Building2, X, Plus, PiggyBank, TrendingUp } from 'lucide-react'
-import { fmt, fmtCompact } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtRate } from '@/lib/formatters'
 import PendingButton from '@/components/ui/PendingButton'
 import { fieldLabel, moneyInput, dateInput, MoneyField, WithdrawSection, HeldPoolSection, DestinationBankField } from './maturityResolveFields'
 import { MergeSourcesSection } from './maturityResolveMergeSources'
@@ -783,7 +783,7 @@ export function MaturityResolveBody({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-            {fmtCompact(principal, locale)}{inv.interestRate != null ? ` · ${inv.interestRate}%/${t.perYr}` : ''}
+            {fmtCompact(principal, locale)}{inv.interestRate != null ? ` · ${fmtRate(inv.interestRate, isVi)}` : ''}
           </div>
         </div>
         <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: pill.bg, color: pill.color }}>{pill.text}</span>
@@ -1061,7 +1061,7 @@ export function MaturityResolveBody({
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-navy)' }}>{t.newCycle}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span data-testid="maturity-new-principal" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>{fmt(newPrincipal)}</span>
-                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{rate}%/{t.perYr}</span>}
+                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{fmtRate(rate, isVi)}</span>}
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, background: 'var(--c-line)' }}>

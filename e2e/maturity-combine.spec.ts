@@ -57,7 +57,8 @@ test.describe('Term-deposit maturity — combine (merge recurring into re-deposi
     })
     try {
       await gotoFreshDashboard(page)
-      // Before: deposit (≈12.7M w/ interest) + the synthesized recurring (2M).
+      // Before: the deposit alone (≈12.7M w/ interest). A planned recurring adds
+      // nothing until it is recorded.
       const before = await goalProgressValue(page, goal.goal_id)
 
       // Open the resolve modal from the Needs attention card.
@@ -74,11 +75,11 @@ test.describe('Term-deposit maturity — combine (merge recurring into re-deposi
       await page.getByRole('button', { name: /Save new deposit|Lưu sổ mới/i }).click()
       await expectRenewalCommitted(page)
 
-      // After: the recurring now lives inside the deposit principal and is
-      // suppressed as a standalone contribution — progress must NOT have jumped by
-      // the full recurring amount on top of the folded-in deposit.
+      // After: the recurring now lives inside the deposit principal, and only there —
+      // progress grows by it exactly once.
       const after = await goalProgressValue(page, goal.goal_id)
-      expect(after).toBeLessThan(before + RECURRING / 2)
+      expect(after).toBeGreaterThan(before + RECURRING / 2)
+      expect(after).toBeLessThan(before + RECURRING * 1.5)
     } finally {
       await api.deleteRecurringSaving(saving.saving_id) // cascades the fulfillment row
       await api.deleteTransactionCascade(deposit.transaction_id)

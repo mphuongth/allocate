@@ -9,7 +9,7 @@ import { SUCCESS_FLASH_MS } from '../successFlash'
 import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
-import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
+import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct, fmtRate } from '@/lib/formatters'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import AssignGoalSheet from './AssignGoalSheet'
@@ -440,7 +440,7 @@ export default function UnallocatedSection({
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(fund.currentValue, locale)}</div>
                 <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(fund.profitLossPercentage).color }}>
-                  {fmtPct(fund.profitLossPercentage)}
+                  {fmtPct(fund.profitLossPercentage, isVI)}
                 </div>
               </div>
               {rowEnd(`fund:${fund.fundId}`)}
@@ -485,7 +485,7 @@ export default function UnallocatedSection({
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {typeLabel}
-                  {item.interestRate != null && ` · ${item.interestRate}${t('perYear')}`}
+                  {item.interestRate != null && ` · ${fmtRate(item.interestRate, isVI)}`}
                   {item.type === 'gold' && item.units != null && ` · ${fmtGoldUnits(item.units, isVI)}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>
@@ -496,7 +496,7 @@ export default function UnallocatedSection({
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue, locale)}</div>
                 <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(plPct).color }}>
-                  {fmtPct(plPct)}
+                  {fmtPct(plPct, isVI)}
                 </div>
               </div>
               {rowEnd(`tx:${item.transactionId}`)}
@@ -536,7 +536,7 @@ export default function UnallocatedSection({
                 ...gainTone(actionGainPct),
                 fontVariantNumeric: 'tabular-nums',
               }}>
-                {fmtPct(actionGainPct)}
+                {fmtPct(actionGainPct, isVI)}
               </span>
             )}
           </div>

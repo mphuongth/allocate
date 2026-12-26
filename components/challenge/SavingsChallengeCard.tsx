@@ -309,7 +309,7 @@ function StepChoices({
   const id = useId()
   return (
     <>
-      <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('stepExplain')}</p>
+      <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('stepExplain')}<span className="hidden md:inline"> {t('stepExplainDays')}</span></p>
       <div
         role="group"
         aria-label={t('pickPrompt')}
@@ -320,7 +320,7 @@ function StepChoices({
           // grid does — two or three to a row on a phone, more on a desktop panel —
           // instead of a fixed column count that would squeeze the month total out
           // of the narrow case.
-          gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
           gap: 8,
         }}
       >
@@ -357,7 +357,8 @@ function StepChoices({
               <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
                 {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total, locale), day: fromDay })}
               </span>
-              <span id={`${id}-${unitVnd}`} style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
+              {/* On a phone ten of these made the picker a screen and a half tall (screen readers still get it). */}
+              <span id={`${id}-${unitVnd}`} className="hidden md:block" style={{ marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
                 {firstDaysText}
               </span>
             </button>

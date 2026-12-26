@@ -375,7 +375,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               {[
                 { label: isVI ? 'Vốn đã góp' : 'Invested', value: fmtCompact(goal.totalInvested, locale), color: 'var(--c-ink)' },
                 { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
-                { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage), color: gainTone(goal.profitLossPercentage).color },
+                { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage, isVI), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
                   <p style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 2 }}>{label}</p>
@@ -536,7 +536,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                       <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
                       {inv.gainPct != null && (
                         <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                          {fmtPct(inv.gainPct)}
+                          {fmtPct(inv.gainPct, isVI)}
                         </div>
                       )}
                     </div>

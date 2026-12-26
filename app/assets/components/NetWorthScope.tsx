@@ -1,6 +1,6 @@
 'use client'
 
-import { fmtCompact } from '@/lib/formatters'
+import { fmt } from '@/lib/formatters'
 
 /**
  * What the net worth figure covers and how it is worked out. "Net worth" alone read
@@ -15,18 +15,17 @@ export default function NetWorthScope({ totalAssets, totalLiabilities, totalLent
   breakdownTotal: number
   isVi: boolean
 }) {
-  const money = (v: number) => fmtCompact(v, isVi ? 'vi' : 'en')
   const lines = isVi ? [
     'Chỉ gồm những gì bạn ghi nhận trong Cairn, không phải toàn bộ tài sản của bạn. Cairn không theo dõi tiền mặt và số dư tài khoản thanh toán.',
-    `Tài sản ròng = tổng tài sản (${money(totalAssets)}) − nợ (${money(totalLiabilities)}).`,
-    ...(totalLent > 0 ? [`Tổng tài sản đã gồm ${money(totalLent)} đang cho vay (phần gốc chưa thu). Khoản này không phải vốn đầu tư.`] : []),
-    ...(breakdownTotal > 0 ? [`Phần trăm trong biểu đồ tính trên ${money(breakdownTotal)}${totalLent > 0 ? ', không gồm khoản cho vay' : ''}.`] : []),
+    `Tài sản ròng = tổng tài sản (${fmt(totalAssets)}) − nợ (${fmt(totalLiabilities)}).`,
+    ...(totalLent > 0 ? [`Tổng tài sản đã gồm ${fmt(totalLent)} đang cho vay (phần gốc chưa thu). Khoản này không phải vốn đầu tư.`] : []),
+    ...(breakdownTotal > 0 ? [`Phần trăm trong biểu đồ tính trên ${fmt(breakdownTotal)}${totalLent > 0 ? ', không gồm khoản cho vay' : ''}.`] : []),
     ...(totalLent > 0 ? ['Tỷ suất tổng thể tính trên vốn đã góp cộng với tiền đang cho vay.'] : []),
   ] : [
     'Only what you record in Cairn, not everything you own. Cairn does not track cash or everyday account balances.',
-    `Net worth = total assets (${money(totalAssets)}) − liabilities (${money(totalLiabilities)}).`,
-    ...(totalLent > 0 ? [`Total assets include ${money(totalLent)} lent out (principal not yet back). That is not invested money.`] : []),
-    ...(breakdownTotal > 0 ? [`Percentages in the chart are of ${money(breakdownTotal)}${totalLent > 0 ? ', without money lent out' : ''}.`] : []),
+    `Net worth = total assets (${fmt(totalAssets)}) − liabilities (${fmt(totalLiabilities)}).`,
+    ...(totalLent > 0 ? [`Total assets include ${fmt(totalLent)} lent out (principal not yet back). That is not invested money.`] : []),
+    ...(breakdownTotal > 0 ? [`Percentages in the chart are of ${fmt(breakdownTotal)}${totalLent > 0 ? ', without money lent out' : ''}.`] : []),
     ...(totalLent > 0 ? ['The overall return is worked out on money put in plus money lent out.'] : []),
   ]
   return (

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, within, fireEvent } from '@testing-library/react'
 import TransactionLedgerSheet from '../TransactionLedgerSheet'
 import enMessages from '../../../../messages/en.json'
 import viMessages from '../../../../messages/vi.json'
@@ -15,7 +15,8 @@ vi.mock('next-intl', () => ({
 // the ledger rows.
 vi.mock('../AddTransactionSheet', () => ({ default: () => null }))
 const toastError = vi.fn()
-vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m) } }))
+const toastSuccess = vi.fn()
+vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m), success: (...a: unknown[]) => toastSuccess(...a) } }))
 
 // The ledger ("Xem tất cả") shares txKind with the Recent activity card and the
 // goal-detail History tab. A held-for-merge settlement is parked cash, not a spend,
@@ -620,10 +621,15 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     const lookups: URLSearchParams[] = []
     let refusal: object | null = { error: 'nope', code: 'goal_completed' }
     let lookupFails = true
+    const removed: string[] = []
     global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        removed.push(url.split('/').at(-1)!)
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      }
       if (init?.method === 'POST') {
         posted.push(JSON.parse(init.body as string))
-        return Promise.resolve({ ok: !refusal, json: async () => refusal ?? { inserted: 1, errors: [] } })
+        return Promise.resolve({ ok: !refusal, json: async () => refusal ?? { inserted: 3, ids: ['n1', 'n2', 'n3'], errors: [] } })
       }
       if (url.includes('savings-goals')) {
         return Promise.resolve({ ok: true, json: async () => ({ goals: [
@@ -672,6 +678,9 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     expect(within(rows[0]).getByText('importDuplicate_ledger')).toBeInTheDocument()
     expect(within(rows[2]).getByText('importDuplicate_paste')).toBeInTheDocument()
 
+    expect(screen.getByTestId('import-total')).toHaveTextContent('"count":2')
+    expect(screen.getByTestId('import-total')).toHaveTextContent('3.000.000')
+
     // Two equal purchases in one day do happen: the user can still take the row.
     fireEvent.click(within(rows[2]).getByRole('checkbox'))
     fireEvent.click(screen.getByText('importCount:{"count":3}'))
@@ -683,6 +692,12 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     expect(posted[1].goal_id).toBe('g1')
     expect(posted[1].transactions.map((tx) => tx.investment_date)).toEqual(['2023-08-01', '2023-08-01', '2023-09-01'])
     await vi.waitFor(() => expect(screen.queryByLabelText('importGoal')).toBeNull())
+
+    // The whole paste can be taken back at once, and only that paste.
+    const { action } = toastSuccess.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<void> } }
+    await act(() => action.onClick())
+    expect(removed).toEqual(['n1', 'n2', 'n3'])
+    expect(toastSuccess).toHaveBeenLastCalledWith('importUndone:{"count":3}')
   })
 })
 

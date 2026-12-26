@@ -95,7 +95,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
       {!completion && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 11, color: 'var(--c-muted)' }}>
           <span style={{ color: gainTone(goal.profitLossPercentage).color, fontWeight: 500 }}>
-            {isPos ? '+' : ''}{fmtCompact(goal.profitLoss, locale)} · {fmtPct(goal.profitLossPercentage)}
+            {isPos ? '+' : ''}{fmtCompact(goal.profitLoss, locale)} · {fmtPct(goal.profitLossPercentage, isVi)}
           </span>
           {goal.transactionCount > 0 && (
             <span>{goal.transactionCount} {isVi ? 'giao dịch' : goal.transactionCount === 1 ? 'transaction' : 'transactions'}</span>

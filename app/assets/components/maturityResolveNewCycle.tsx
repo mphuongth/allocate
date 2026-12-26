@@ -4,7 +4,7 @@
 // maturity date (anchored to old-maturity + term, with a reset), the mark-recurring-
 // deposited guard, and the new-cycle preview. The sheet owns the state + the derived
 // newPrincipal/newMaturity (from maturityResolveModel) and passes them in.
-import { fmt, fmtCompact } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtRate } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fieldLabel, moneyInput, dateInput } from './maturityResolveFields'
@@ -85,7 +85,7 @@ export function CombineNewCycleSection({
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-navy)' }}>{t.newCycle}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span data-testid="maturity-new-principal" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>{fmt(newPrincipal)}</span>
-                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{rate}%/{t.perYr}</span>}
+                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{fmtRate(rate, isVi)}</span>}
               </span>
             </div>
             <div style={{ background: 'var(--c-card)', padding: '9px 12px' }}>

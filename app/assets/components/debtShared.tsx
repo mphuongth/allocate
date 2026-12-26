@@ -24,10 +24,9 @@ export const DEBT_STATUS_KEY = {
   paid_off: 'statusPaidOff',
 } as const
 
-/** A plain YYYY-MM-DD date as dd/mm/yyyy — no Date object, so no zone shift. */
+/** A plain YYYY-MM-DD date as dd/mm/yyyy, or a YYYY-MM month as mm/yyyy — no Date object, so no zone shift. */
 export function fmtIsoDate(iso: string): string {
-  const [y, m, d] = iso.slice(0, 10).split('-')
-  return `${d}/${m}/${y}`
+  return iso.slice(0, 10).split('-').reverse().join('/')
 }
 
 // The dashboard's dialog chrome (AddInsuranceMemberModal, CreateGoalSheet, …):

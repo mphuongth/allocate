@@ -1599,3 +1599,28 @@ describe('AddTransactionSheet — recording a planned DCA buy', () => {
     expect(screen.queryByText('recordBuyTitle')).not.toBeInTheDocument()
   })
 })
+
+describe('AddTransactionSheet — leaving with something typed', () => {
+  it('asks first, and keeps what was typed when told to', () => {
+    const onClose = vi.fn()
+    render(<AddTransactionSheet open onClose={onClose} />)
+    const amount = document.querySelector<HTMLInputElement>('input[inputmode=numeric]')!
+    fireEvent.input(amount, { target: { value: '5000000' } })
+    fireEvent.click(screen.getByLabelText('Close'))
+    expect(screen.getByTestId('addtx-discard')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('keepEditing'))
+    expect(amount.value).toContain('5')
+    fireEvent.click(screen.getByLabelText('Close'))
+    fireEvent.click(screen.getByText('discard'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes at once when nothing was typed', () => {
+    const onClose = vi.fn()
+    render(<AddTransactionSheet open onClose={onClose} />)
+    fireEvent.click(screen.getByLabelText('Close'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})

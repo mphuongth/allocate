@@ -284,9 +284,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const storedBankName = banks.find((b) => b.code === existing?.bank_code)?.name
   const shownNote = !noteTouched && assetType === 'bank' && isBankLabel(note, storedBankName) ? '' : note
 
+  const typed = useRef(false)
+  const [asking, setAsking] = useState(false)
+
   useEffect(() => {
     if (open) {
       setMounted(true)
+      typed.current = false
+      setAsking(false)
       // Fetch funds + goals in parallel
       Promise.all([
         fetch('/api/funds').then(r => r.json()),
@@ -980,7 +985,25 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   )
 
   // Outside the scrolling body, so Save is in reach however long the form is (#908).
-  const footer = (
+  // A tap beside the sheet, Escape or ✕ is easy to do by accident; with something
+  // typed it asks first. "Cancel" says what it does and needs no second question.
+  const leave = () => {
+    if (typed.current && !asking) setAsking(true)
+    else onClose()
+  }
+
+  const footer = asking ? (
+    <div role="alertdialog" aria-labelledby={`${TITLE_ID}-discard`} data-testid="addtx-discard" style={{
+      flexShrink: 0, display: 'grid', gap: 10, borderTop: '1px solid var(--c-line)',
+      padding: desktop ? '12px 20px 16px' : '12px 16px calc(12px + env(safe-area-inset-bottom, 0px))',
+    }}>
+      <p id={`${TITLE_ID}-discard`} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t('discardTitle')}</p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</button>
+        <button type="button" autoFocus onClick={() => setAsking(false)} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', minHeight: 44 }}>{t('keepEditing')}</button>
+      </div>
+    </div>
+  ) : (
     <div data-testid="addtx-footer" style={{
       flexShrink: 0, display: 'grid', gap: 8, borderTop: '1px solid var(--c-line)',
       padding: desktop ? '12px 20px 16px' : '12px 16px calc(12px + env(safe-area-inset-bottom, 0px))',
@@ -1030,7 +1053,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   if (desktop) {
     return (
       <DialogShell
-        onClose={onClose}
+        onClose={leave}
         labelledBy={TITLE_ID}
         overlayStyle={{
           zIndex: 200, padding: 24,
@@ -1046,9 +1069,9 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
             <h3 id={TITLE_ID} style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-            <button onClick={onClose} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label="Close"><X size={18} /></button>
+            <button onClick={leave} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label="Close"><X size={18} /></button>
           </div>
-          <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>
+          <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }} onInput={() => { typed.current = true }}>
             {formBody}
           </div>
           {footer}
@@ -1058,7 +1081,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
   return (
     <DialogShell
-      onClose={onClose}
+      onClose={leave}
       labelledBy={TITLE_ID}
       overlayStyle={{
         background: 'rgba(15, 23, 42, 0.45)',
@@ -1086,7 +1109,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             {title}
           </h3>
           <button
-            onClick={onClose}
+            onClick={leave}
             style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}
             aria-label="Close"
           >
@@ -1095,7 +1118,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         </div>
 
         {/* Scrollable form body */}
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', touchAction: 'pan-y', padding: '0 16px 20px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', touchAction: 'pan-y', padding: '0 16px 20px' }} onInput={() => { typed.current = true }}>
           {formBody}
         </div>
         {footer}

@@ -43,7 +43,7 @@ describe('NetWorthCard — what the figure covers', () => {
   it('does not call money lent out invested, and says the chart leaves it out', () => {
     render(<NetWorthCard {...baseProps} totalInvested={410_000_000} totalLent={10_000_000} allocationBar={{ fund: 490_000_000, bank: 0, gold: 0, stock: 0 }} />)
     expect(screen.getByText('invested').parentElement).toHaveTextContent('400.0M')
-    expect(screen.getByTestId('net-worth-scope')).toHaveTextContent('of 490.0M ₫, without money lent out')
+    expect(screen.getByTestId('net-worth-scope')).toHaveTextContent('of 490.000.000 ₫, without money lent out')
   })
 })
 

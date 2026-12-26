@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { Download } from 'lucide-react'
 import PendingButton from '@/components/ui/PendingButton'
-import { fmtNav, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtNav, fmtUnits } from '@/lib/formatters'
 import { guessMapping, IMPORT_FIELDS, parseExcelPaste, type ColumnMapping, type ImportField, type ImportKind, type ParsedRow } from '@/lib/parseExcelPaste'
 import { downloadTemplate, templateText } from '@/lib/importTemplate'
 import { findDuplicates } from '@/lib/importDuplicates'
@@ -18,7 +18,8 @@ interface Props {
   goals: { goal_id: string; goal_name: string }[]
   locale: string
   onCancel: () => void
-  onImported: () => void
+  /** The transactions it created, so the caller can offer to take them back. */
+  onImported: (ids: string[]) => void
 }
 
 const KINDS = ['fund', 'bank', 'gold'] as const
@@ -154,7 +155,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     if (res?.ok) {
       const refused = answer?.errors?.length ?? 0
       if (refused > 0) toast.error(t('importRefused', { count: refused }))
-      onImported()
+      onImported(answer?.ids ?? [])
       return
     }
     setError(t(answer?.code === 'goal_completed' ? 'importGoalFinished' : 'importFailed'))
@@ -223,7 +224,8 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
       {rows.length > 0 && (
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', marginBottom: 6 }}>
-            {t('importPreview', { valid: rows.filter((r) => !r.error).length, total: rows.length })}
+            <span>{t('importPreview', { valid: rows.filter((r) => !r.error).length, total: rows.length })}</span>
+            {toImport.length > 0 && <> · <span data-testid="import-total" className="tabular">{t('importTotal', { count: toImport.length, amount: fmt(toImport.reduce((sum, r) => sum + r.amount_vnd, 0)) })}</span></>}
           </div>
           {duplicateCount > 0 && (
             <div data-testid="import-duplicates" style={{ fontSize: 12, lineHeight: 1.5, padding: '8px 10px', borderRadius: 8, marginBottom: 8, background: 'var(--c-warn-tint)', color: 'var(--c-warn)' }}>

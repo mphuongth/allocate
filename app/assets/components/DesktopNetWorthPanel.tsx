@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowDownToLine } from 'lucide-react'
-import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo, fmtShare } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
@@ -122,7 +122,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             padding: '3px 7px', borderRadius: 999, fontSize: 11, fontWeight: 600,
             ...gainTone(netWorth.overallProfitLossPercentage),
           }}>
-            {fmtPct(netWorth.overallProfitLossPercentage)}
+            {fmtPct(netWorth.overallProfitLossPercentage, isVi)}
           </span>
           <span style={{ fontSize: 12, color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
             <Amount locale={locale} value={netWorth.overallProfitLoss} signed />
@@ -227,7 +227,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
                     )}
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', minWidth: 32, textAlign: 'right' }}>
-                    {seg.pct.toFixed(seg.pct < 10 ? 1 : 0)}%
+                    {fmtShare(seg.pct, isVi)}
                   </span>
                   <span data-testid={`allocation-value-${seg.type}`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
                     <Amount locale={locale} value={seg.value} />

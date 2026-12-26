@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ChevronDown, TrendingUp, TrendingDown } from 'lucide-react'
-import { fmt, fmtCompact, fmtGoldUnits, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtShare } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
@@ -85,7 +85,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
                 )}
               </span>
               <span style={{ fontSize: 12, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', minWidth: 36, textAlign: 'right' }}>
-                {pct.toFixed(pct < 10 ? 1 : 0)}%
+                {fmtShare(pct, isVi)}
               </span>
               <span data-testid={`allocation-value-${s.key}`} style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
                 {fmtCompact(s.value, locale)}
@@ -127,6 +127,7 @@ export default function NetWorthCard({
 }: Props) {
   const locale = useLocale()
   const t = useTranslations('dashboard')
+  const isVi = locale === 'vi'
   const plPositive = overallProfitLoss >= 0
   // The figure, the trend and one tap for the rest: on a phone the full breakdown
   // pushed what needs doing below the fold.
@@ -190,7 +191,7 @@ export default function NetWorthCard({
             ? <TrendingUp size={12} strokeWidth={2.2} />
             : <TrendingDown size={12} strokeWidth={2.2} />}
           <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {fmtPct(overallProfitLossPercentage)}
+            {fmtPct(overallProfitLossPercentage, isVi)}
           </span>
         </span>
         <span style={{
@@ -278,7 +279,7 @@ export default function NetWorthCard({
       {/* Allocation bar */}
       {allocationBar && <AllocationBar {...allocationBar} locale={locale} />}
       <NetWorthScope
-        totalAssets={totalAssets} totalLiabilities={totalLiabilities} totalLent={totalLent} isVi={locale === 'vi'}
+        totalAssets={totalAssets} totalLiabilities={totalLiabilities} totalLent={totalLent} isVi={isVi}
         breakdownTotal={allocationBar ? allocationBar.fund + allocationBar.bank + allocationBar.gold + allocationBar.stock + (allocationBar.etf ?? 0) : 0}
       />
       </>}

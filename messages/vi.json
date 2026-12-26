@@ -151,7 +151,10 @@
     "remainingPrincipal": "Tiền gốc còn lại",
     "recordBuyTitle": "Ghi nhận giao dịch mua",
     "recordBuyConfirm": "Xác nhận đã mua",
-    "recordBuyHint": "Đây là lần mua đang có trong kế hoạch. Chỉ khi bạn bấm xác nhận, khoản này mới được tính vào tài sản."
+    "recordBuyHint": "Đây là lần mua đang có trong kế hoạch. Chỉ khi bạn bấm xác nhận, khoản này mới được tính vào tài sản.",
+    "discardTitle": "Bỏ những gì vừa nhập?",
+    "discard": "Bỏ",
+    "keepEditing": "Nhập tiếp"
   },
   "common": {
     "save": "Lưu",
@@ -527,7 +530,11 @@
     "amountRequired": "Số tiền phải lớn hơn 0.",
     "dateRequired": "Ngày đầu tư là bắt buộc.",
     "filters": "Bộ lọc",
-    "filtersOn": "Bộ lọc ({count})"
+    "filtersOn": "Bộ lọc ({count})",
+    "importTotal": "sẽ nhập {count} dòng, tổng {amount}",
+    "importUndo": "Hoàn tác",
+    "importUndone": "Đã bỏ {count} giao dịch vừa nhập",
+    "importUndoKept": "Còn {count} giao dịch chưa bỏ được. Hãy xóa từng giao dịch trong danh sách."
   },
   "expenses": {
     "title": "Chi phí Cố định",
@@ -647,7 +654,6 @@
     "unassigned": "Chưa gán",
     "items": "mục",
     "expiry": "đáo hạn",
-    "perYear": "%/năm",
     "totalLabel": "Tổng",
     "refreshNav": "Làm mới NAV (Chưa phân bổ)",
     "colType": "Loại",
@@ -975,7 +981,8 @@
     "trackerNote": "Chỉ là bảng đánh dấu, số tiền này không được cộng vào tài sản.",
     "stepTotal": "{total}/tháng",
     "stepTotalFrom": "{total} từ ngày {day}",
-    "stepExplain": "Ngày 1 để dành nhiều nhất, mỗi ngày sau giảm đúng một mức. Dưới mỗi mức là số tiền của các ngày đầu.",
+    "stepExplain": "Ngày 1 để dành nhiều nhất, mỗi ngày sau giảm đúng một mức.",
+    "stepExplainDays": "Dưới mỗi mức là số tiền của các ngày đầu.",
     "stepFirstDays": "Ngày {days}: {amounts}",
     "stepOf": "Mức {step} · {total}/tháng",
     "stepOfFrom": "Mức {step} · từ ngày {day}",

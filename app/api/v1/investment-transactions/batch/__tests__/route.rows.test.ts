@@ -20,10 +20,10 @@ vi.mock('@/lib/supabase-server', () => ({
       const c: Record<string, unknown> = {
         select: () => c, eq: () => c, in: () => c,
         maybeSingle: async () => ({ data: h.goal, error: null }),
-        insert: async (rows: typeof h.inserted) => {
+        insert: (rows: typeof h.inserted) => ({ select: async () => {
           if (!h.insertError) h.inserted = rows
-          return { error: h.insertError }
-        },
+          return { data: h.insertError ? null : rows.map((_, i) => ({ transaction_id: `t${i}` })), error: h.insertError }
+        } }),
         then: (resolve: (v: unknown) => void) => resolve({ data: [{ id: '550e8400-e29b-41d4-a716-446655440000' }], error: null }),
       }
       return c
@@ -105,7 +105,7 @@ describe('POST batch — deposits and gold (#864)', () => {
   it('refuses only the row dated after today, and lets a deposit mature later (#930)', async () => {
     const today = todayIso()
     const res = await post(undefined, [{ ...gold, investment_date: today }, { ...gold, investment_date: addDaysIso(today, 1) }])
-    expect(await res.json()).toEqual({ inserted: 1, errors: [{ index: 1, message: 'Investment date cannot be in the future.' }] })
+    expect(await res.json()).toEqual({ inserted: 1, ids: ['t0'], errors: [{ index: 1, message: 'Investment date cannot be in the future.' }] })
     expect(h.inserted).toEqual([expect.objectContaining({ investment_date: today })])
 
     expect((await post(undefined, [{ ...deposit, investment_date: today, expiry_date: addDaysIso(today, 180) }])).status).toBe(201)

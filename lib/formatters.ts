@@ -28,7 +28,19 @@ export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
     : `${units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
-export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`
+export const fmtPct = (n: number, isVi = false) =>
+  decimalMark(isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`, isVi)
+
+/** A share of a whole ("39%", "3,6%"): one decimal only where it matters. */
+export const fmtShare = (n: number, isVi: boolean) => decimalMark(`${n.toFixed(n < 10 ? 1 : 0)}%`, isVi)
+
+/** A yearly rate as the user reads it ("4,5%/năm"). */
+export const fmtRate = (rate: number | string, isVi: boolean) =>
+  decimalMark(`${rate}%/${isVi ? 'năm' : 'yr'}`, isVi)
+
+function decimalMark(text: string, isVi: boolean): string {
+  return isVi ? text.replace('.', ',') : text
+}
 
 /**
  * Coarse "N ago" for the NAV-updated label under the net-worth figure. Reports

@@ -5,7 +5,7 @@
 
 import { useState, type CSSProperties } from 'react'
 import { TrendingUp, Building, Coins, BarChart2, Target, RefreshCw, Plus } from 'lucide-react'
-import { fmtCompact } from '@/lib/formatters'
+import { fmtCompact, fmtRate } from '@/lib/formatters'
 import { fmtProgressPct } from '@/lib/goalProgress'
 import { todayIso } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
@@ -310,7 +310,7 @@ export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
   const cells: { l: string; v: string; tone?: Maturity['tone'] }[] = []
   if (inv.interestRate != null) {
     const rate = Math.round(inv.interestRate * 10) / 10
-    cells.push({ l: acc ? (isVi ? 'Lãi suất TB' : 'Avg rate') : (isVi ? 'Lãi suất' : 'Interest rate'), v: `${rate}%/${isVi ? 'năm' : 'yr'}` })
+    cells.push({ l: acc ? (isVi ? 'Lãi suất TB' : 'Avg rate') : (isVi ? 'Lãi suất' : 'Interest rate'), v: fmtRate(rate, isVi) })
   }
   if (m) {
     cells.push({ l: isVi ? 'Ngày đáo hạn' : 'Maturity', v: m.formatted })
@@ -354,7 +354,7 @@ export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
                 </span>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{fmtCompact(tr.amount, locale)}</span>
-                  {tr.rate != null && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{tr.rate}%/{isVi ? 'năm' : 'yr'}</span>}
+                  {tr.rate != null && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{fmtRate(tr.rate, isVi)}</span>}
                 </span>
               </div>
             ))}

@@ -21,10 +21,10 @@ vi.mock('@/lib/supabase-server', () => {
       select: () => c,
       eq: () => c,
       in: () => c,
-      insert: async (rows: unknown[]) => {
+      insert: (rows: unknown[]) => ({ select: async () => {
         h.inserted = rows
-        return { error: null }
-      },
+        return { data: rows.map((_, i) => ({ transaction_id: `t${i}` })), error: null }
+      } }),
       then: (resolve: (v: unknown) => void) => resolve({ data: h.funds, error: null }),
     }
     return c
@@ -71,7 +71,10 @@ describe('POST /api/v1/investment-transactions/batch — body limit', () => {
     const res = await post(fullImport)
 
     expect(res.status).toBe(201)
-    expect(await res.json()).toEqual({ inserted: 500, errors: [] })
+    const answer = await res.json()
+    expect(answer).toMatchObject({ inserted: 500, errors: [] })
+    // What an undo needs: every row it made.
+    expect(answer.ids).toHaveLength(500)
     expect(h.inserted).toHaveLength(500)
   })
 

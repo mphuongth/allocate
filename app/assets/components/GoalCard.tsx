@@ -134,7 +134,7 @@ export default function GoalCard({
           color: gainTone(profitLossPercentage).color,
           fontWeight: 500, fontVariantNumeric: 'tabular-nums',
         }}>
-          {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss, locale)} · {fmtPct(profitLossPercentage)}
+          {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss, locale)} · {fmtPct(profitLossPercentage, locale === 'vi')}
         </span>
         <span>{t('transactions', { count: transactionCount })}</span>
       </div>

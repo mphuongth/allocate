@@ -563,7 +563,7 @@ export function InvestmentActionSheet({
                     ...gainTone(inv.gainPct),
                     fontVariantNumeric: 'tabular-nums',
                   }}>
-                    {fmtPct(inv.gainPct)}
+                    {fmtPct(inv.gainPct, isVI)}
                   </span>
                 )}
               </div>

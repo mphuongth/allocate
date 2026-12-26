@@ -1,5 +1,6 @@
 'use client'
 
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { useRef } from 'react'
 import { ChevronLeft, ArrowUpRight, ArrowDownRight, Plus } from 'lucide-react'
 import { useLocale } from 'next-intl'
@@ -135,7 +136,7 @@ export default function TransactionHistorySheet({
               {isPositive
                 ? <ArrowUpRight size={12} strokeWidth={2.2} />
                 : <ArrowDownRight size={12} strokeWidth={2.2} />}
-              {fmtPct(profitLossPercentage)}
+              {fmtPct(profitLossPercentage, isVI)}
             </span>
             <span style={{
               fontSize: 13, fontVariantNumeric: 'tabular-nums',
@@ -198,11 +199,6 @@ export default function TransactionHistorySheet({
               const amountPaid = row.units != null && row.nav_at_purchase != null
                 ? Math.round(row.units * row.nav_at_purchase)
                 : null
-              // Parse the plain YYYY-MM-DD as a local date so the displayed day
-              // never shifts a month/year for users behind UTC (new Date(str)
-              // would read it as UTC midnight).
-              const [py, pm, pd] = row.purchase_date.slice(0, 10).split('-').map(Number)
-              const purchaseDate = new Date(py, (pm ?? 1) - 1, pd ?? 1)
               return (
                 <div
                   key={i}
@@ -224,7 +220,7 @@ export default function TransactionHistorySheet({
                       {isVI ? 'Mua' : 'Buy'}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                      {purchaseDate.toLocaleDateString(isVI ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {fmtTxDate(row.purchase_date, locale)}
                       {row.units != null && <>{' · '}{fmtUnits(row.units)} {isVI ? 'CCQ' : 'units'}</>}
                     </div>
                   </div>

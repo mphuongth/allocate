@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { TermHints } from '@/components/ui/TermHint'
-import { fmt } from '@/lib/formatters'
+import { fmt, fmtRate } from '@/lib/formatters'
 import { formatIntVN, parseIntVN, formatDecimalVN } from '@/lib/numberFormat'
 import { fundReceivedPrefill } from '@/lib/fundWithdrawal'
 import { TYPE_META } from '@/features/funds/fundListModel'
@@ -606,7 +606,7 @@ export function SellForm({
                         <span>{assetType === 'bank' ? t('principalAvailable') : t('available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{fmt(sellMax)}</span></span>
                         {assetType === 'bank' && <span>{t('valueShort')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}>{fmt(selectedHolding.currentValue)}</span></span>}
                         {selectedHolding.units != null && <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedHolding.units.toLocaleString('vi-VN')} {t(assetType === 'gold' ? 'chiShort' : 'unitsShort')}</span>}
-                        {assetType === 'bank' && selectedHolding.interestRate != null && <span>{selectedHolding.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
+                        {assetType === 'bank' && selectedHolding.interestRate != null && <span>{fmtRate(selectedHolding.interestRate, isVI)}</span>}
                       </div>
                     </div>
                   </div>

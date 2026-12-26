@@ -4,7 +4,7 @@ import { useState, useMemo, useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowDownRight, ArrowDownToLine, Building, Check, Coins, Shield, TrendingUp, Wallet, X } from 'lucide-react'
 import { iconHit } from './iconHit'
-import { fmt, fmtGoldUnits, fmtHoldingUnits } from '@/lib/formatters'
+import { fmt, fmtGoldUnits, fmtHoldingUnits, fmtRate } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
@@ -500,7 +500,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                     <span>{isBank ? (isVI ? 'Gốc khả dụng' : 'Principal available') : (isVI ? 'Khả dụng' : 'Available')}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(isBank ? bankPrincipal : maxAmount, locale)}</span></span>
                     {isBank && <span>{isVI ? 'Giá trị' : 'Value'}: <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{fmtVND(maxAmount, locale)}</span></span>}
                     {item.units != null && <span>{fmtHoldingUnits(item.units, item.type, isVI)}</span>}
-                    {isBank && item.interestRate && <span>{item.interestRate}{isVI ? '%/năm' : '%/yr'}</span>}
+                    {isBank && item.interestRate && <span>{fmtRate(item.interestRate, isVI)}</span>}
                   </div>
                 </div>
               </div>

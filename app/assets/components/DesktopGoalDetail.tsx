@@ -284,7 +284,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             {[
               { l: isVi ? 'Vốn đã góp' : 'Invested', v: fmtCompact(goal.totalInvested, locale), c: 'var(--c-ink)' },
               { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
-              { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: gainTone(goal.profitLossPercentage).color },
+              { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage, isVi), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
@@ -403,7 +403,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
                     {inv.gainPct != null && (
                       <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                        {fmtPct(inv.gainPct)}
+                        {fmtPct(inv.gainPct, isVi)}
                       </div>
                     )}
                   </div>
@@ -819,7 +819,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
                   fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999,
                   ...gainTone(inv.gainPct),
                 }}>
-                  {fmtPct(inv.gainPct)}
+                  {fmtPct(inv.gainPct, isVi)}
                 </span>
               )}
             </div>
