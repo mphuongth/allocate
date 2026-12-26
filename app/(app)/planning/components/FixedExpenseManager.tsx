@@ -259,8 +259,8 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 10, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{e.expense_name}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 8px' }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', overflowWrap: 'anywhere', minWidth: 0 }}>{e.expense_name}</span>
                   <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[e.category] || '#475569', background: (CATEGORY_COLORS[e.category] || '#475569') + '1a' }}>
                     {catLabel(e.category)}
                   </span>

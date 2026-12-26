@@ -21,6 +21,8 @@ vi.mock('@/lib/supabase-server', () => {
     const chain: Record<string, unknown> = {
       select: () => chain,
       eq: () => chain,
+      in: () => chain,
+      not: () => chain,
       or: () => chain,
       order: () => chain,
       then: (resolve: (v: unknown) => void) =>
@@ -67,6 +69,28 @@ describe('GET /api/v1/recurring-savings', () => {
     h.user = null
     const res = await GET(req())
     expect(res.status).toBe(401)
+  })
+
+  // The maturity sheet folds the month into the renewed deposit. Money already
+  // recorded for the month is in a deposit of its own, and must not go in twice.
+  it('says what the month still misses once some of it is recorded', async () => {
+    h.results.recurring_savings = { data: [SAVING], error: null }
+    h.results.monthly_plans = { data: [{ id: 'plan-6' }], error: null }
+    h.results.recurring_saving_overrides = { data: [{ recurring_saving_id: 'saving-1', monthly_amount_override_vnd: 2_334_488 }], error: null }
+    h.results.active_investment_transactions = { data: [{ recurring_saving_id: 'saving-1', amount_vnd: 1_000_000 }], error: null }
+    const one = await (await GET(req('?month=6&year=2026'))).json()
+    expect(one.savings[0]).toMatchObject({ remaining_vnd: 1_334_488, fulfilled: false })
+
+    h.results.active_investment_transactions = { data: [{ recurring_saving_id: 'saving-1', amount_vnd: 2_334_488 }], error: null }
+    const all = await (await GET(req('?month=6&year=2026'))).json()
+    expect(all.savings[0]).toMatchObject({ remaining_vnd: 0, fulfilled: true })
+  })
+
+  it('fails closed when what was recorded cannot be read', async () => {
+    h.results.recurring_savings = { data: [SAVING], error: null }
+    h.results.monthly_plans = { data: [{ id: 'plan-6' }], error: null }
+    h.results.active_investment_transactions = { data: null, error: { message: 'boom' } }
+    expect((await GET(req('?month=6&year=2026'))).status).toBe(500)
   })
 
   it('returns the savings when no month is requested', async () => {

@@ -1571,6 +1571,47 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(postTo(m)).toBeUndefined()
   })
 
+  // Case A: the book already has a bank, a term and a rate.
+  it('asks only the amount and the date for a top-up, and shows the book\'s rate as something to change', async () => {
+    const m = fetchWith([anchor('b1')])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
+    await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
+    expect(screen.queryByTestId('bank-select')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('deposit-type-term')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('5,5')).not.toBeInTheDocument()
+    expect(screen.getByTestId('book-rate')).toHaveTextContent('bookRateUsed')
+
+    fireEvent.click(screen.getByRole('button', { name: 'changeRate' }))
+    fireEvent.change(screen.getByPlaceholderText('5,5'), { target: { value: '4,8' } })
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.body).toMatchObject({ interest_rate: 4.8 })
+  })
+
+  // Case C: a term deposit takes no money before it matures.
+  it('says where the money waits when the recurring belongs to a term deposit', async () => {
+    const m = fetchWith([anchor('t1', { deposit_group_id: null, notes: 'Techcombank', expiry_date: '2027-06-15' })])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: 't1' }} planLine={planLine} />)
+    expect(await screen.findByTestId('record-waits')).toHaveTextContent('recordWaits')
+    // Money that waits has no term of its own unless the user gives it one.
+    expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1', recurring_saving_id: 's1' })
+  })
+
+  it('shows what the month comes to beside Save, not in the middle of the form', async () => {
+    vi.stubGlobal('fetch', fetchWith([anchor('b1')]))
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
+    const preview = await screen.findByTestId('plan-line-preview')
+    const date = document.querySelector('input[type="date"]')!
+    expect(date.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('addtx-footer')).toHaveTextContent('sumPlan')
+  })
+
   it('leaves the choice open when the linked book refuses today, and its successor takes the month along', async () => {
     const m = fetchWith([anchor('b1', { expiry_date: '2026-11-20', top_up_lock_days: 30 }), anchor('b2')])
     vi.stubGlobal('fetch', m)

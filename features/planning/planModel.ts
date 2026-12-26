@@ -11,7 +11,8 @@
 // genuinely differ; what they must agree on is the *state* each row is in, not
 // the markup that shows it.
 
-import type { ContributionStatus, GoalItem, GoalRow } from '@/lib/planning'
+import type { ContributionStatus } from '@/lib/planning'
+import { businessYearMonth } from '@/lib/dates'
 import { fmtCompact } from '@/lib/formatters'
 import { insuranceNextDueDate } from '@/lib/finance'
 import type { FixedExpense, InsuranceMember } from './contracts'
@@ -34,26 +35,22 @@ export function monthLabel(month: number, year: number, isVI: boolean, opts?: { 
   return `${names[month - 1]} ${year}`
 }
 
-// ─── By-goal rows ────────────────────────────────────────────────────────────
-
-/** The line under an allocation: what happened to it this month, or what it is. */
-export function goalItemSublabel(item: GoalItem, isVI: boolean): string {
-  if (item.parkedIn) {
-    const label = isVI ? 'Gửi tiết kiệm thay' : 'Parked in a deposit'
-    return item.parkedIn.name ? `${label} · ${item.parkedIn.name}` : label
-  }
-  if (item.skipped) return isVI ? 'Bỏ qua tháng này' : 'Skipped this month'
-  if (item.overridden) return isVI ? 'Đã ghi đè tháng này' : 'Overridden this month'
-  if (item.recorded) {
-    return item.type === 'bank'
-      ? (isVI ? 'Đã gửi tháng này' : 'Deposited this month')
-      : (isVI ? 'Đã mua' : 'Recorded')
-  }
-  if (item.type === 'fund') return isVI ? 'Quỹ đầu tư' : 'Fund'
-  return item.isRecurring
-    ? (isVI ? 'Tiết kiệm định kỳ' : 'Recurring saving')
-    : (isVI ? 'Tiết kiệm' : 'Direct saving')
+/** The month by its own name inside a sentence, whichever month is on screen. */
+export function monthInText(month: number, year: number, isVI: boolean): string {
+  return isVI ? `tháng ${month}/${year}` : `${SHORT_MONTHS_EN[month - 1]} ${year}`
 }
+
+/**
+ * The month inside a sentence: "this month" only while it is, its own name otherwise,
+ * so nothing said about a past or coming month can be read as about today's.
+ */
+export function monthPhrase(month: number, year: number, isVI: boolean): string {
+  const now = businessYearMonth()
+  if (now.month === month && now.year === year) return isVI ? 'tháng này' : 'this month'
+  return monthInText(month, year, isVI)
+}
+
+// ─── By-goal rows ────────────────────────────────────────────────────────────
 
 /** Where a line stands against its plan, in the words the plan uses. */
 export function contributionLabel(status: ContributionStatus, isVI: boolean): string {
@@ -63,23 +60,6 @@ export function contributionLabel(status: ContributionStatus, isVI: boolean): st
     case 'full': return isVI ? 'Đã góp đủ' : 'Fully in'
     case 'over': return isVI ? 'Đã góp vượt kế hoạch' : 'Beyond the plan'
   }
-}
-
-/**
- * A goal's progress bar: how much of what was planned has actually been logged.
- * The bar caps at 100%, and a goal with nothing planned but money in reads as
- * full — there is no shortfall to show — without being "met", since it had no
- * target to meet.
- */
-export function goalProgress(entry: Pick<GoalRow, 'totalAllocated' | 'contributed'>): { pct: number; met: boolean } {
-  const { totalAllocated, contributed } = entry
-  if (totalAllocated > 0) {
-    return {
-      pct: Math.min(100, Math.round((contributed / totalAllocated) * 100)),
-      met: contributed >= totalAllocated,
-    }
-  }
-  return { pct: contributed > 0 ? 100 : 0, met: false }
 }
 
 // ─── Fixed expense / insurance rows ──────────────────────────────────────────
@@ -173,6 +153,27 @@ export function insuranceShortfall(
 }
 
 /**
+ * A premium as the plan shows it: what is still missing today, apart from what would
+ * still be missing on the due date if the plan is followed. `perMonth` is what each
+ * month up to the due one must add to close that second gap.
+ */
+export function insuranceOutlook(member: InsuranceMember, now: { year: number; month: number }) {
+  const due = insuranceNextDueDate(member.payment_date, member.last_payment_date ?? null, member.prev_payment_date ?? null)
+  const saved = member.cycle_saved_vnd ?? null
+  const short = insuranceShortfall(member, now)?.missing ?? 0
+  const [y, m] = (due ?? '').split('-').map(Number)
+  const monthsLeft = due ? Math.max(1, (y - now.year) * 12 + (m - now.month) + 1) : 0
+  return {
+    fee: member.annual_payment_vnd,
+    due,
+    saved,
+    missingNow: saved === null ? null : Math.max(0, member.annual_payment_vnd - saved),
+    shortAtDue: short,
+    perMonth: short > 0 ? Math.ceil(short / monthsLeft) : 0,
+  }
+}
+
+/**
  * The note under a debt's installment line. The plan only shows the debt — its
  * amount and schedule are edited from the dashboard's Debts section — so the
  * line says where to go instead of offering skip/override.
@@ -220,5 +221,5 @@ export function savedPercentNote(saved: { goals: number; insurance: number; chal
   ]
   const counted = parts.filter((p) => p.v > 0)
   const list = (counted.length ? counted.map((p) => `${p.l} ${fmtCompact(p.v, locale)}`) : parts.map((p) => p.l)).join(' + ')
-  return isVI ? `Tỷ lệ tiết kiệm = (${list}) ÷ thu nhập` : `Savings rate = (${list}) ÷ income`
+  return isVI ? `(${list}) ÷ thu nhập` : `(${list}) ÷ income`
 }

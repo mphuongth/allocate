@@ -27,7 +27,7 @@ describe('LinkLostBadge', () => {
 
     const detail = screen.getByTestId('plan-link-lost-detail-rs1')
     expect(detail.textContent).toMatch(/standalone deposit/i)   // what happens now
-    expect(detail.textContent).toMatch(/Edit recurring plan/i)  // how to fix it
+    expect(detail.textContent).toMatch(/Edit the recurring plan/i)  // how to fix it
   })
 
   it('closes again on a second tap', async () => {
@@ -53,13 +53,13 @@ describe('LinkLostBadge', () => {
     const detail = screen.getByTestId('plan-link-lost-detail-rs1')
     expect(detail.textContent).not.toMatch(/standalone deposit/i)
     expect(detail.textContent).toMatch(/no longer linked/i)
-    expect(detail.textContent).toMatch(/Edit recurring plan/i)  // still actionable
+    expect(detail.textContent).toMatch(/Edit the recurring plan/i)  // still actionable
   })
 
   it('carries the Vietnamese copy too', async () => {
     render(<LinkLostBadge item={lost} isVI />)
     await userEvent.click(screen.getByTestId('plan-link-lost-rs1'))
-    expect(screen.getByTestId('plan-link-lost-detail-rs1').textContent).toMatch(/Sửa kế hoạch định kỳ/)
+    expect(screen.getByTestId('plan-link-lost-detail-rs1').textContent).toMatch(/Sửa mức định kỳ/)
   })
 })
 
@@ -83,7 +83,7 @@ describe('LinkLostBadge — the deposit was closed, not deleted', () => {
     const detail = screen.getByTestId('plan-link-lost-detail-rs1')
     expect(detail.textContent).not.toMatch(/deleted/i)
     expect(detail.textContent).toMatch(/standalone deposit/i)   // it was a book
-    expect(detail.textContent).toMatch(/Edit recurring plan/i)
+    expect(detail.textContent).toMatch(/Edit the recurring plan/i)
   })
 
   // The repair of a legacy closed book cannot know whether the target was a book:
@@ -96,7 +96,7 @@ describe('LinkLostBadge — the deposit was closed, not deleted', () => {
     const detail = screen.getByTestId('plan-link-lost-detail-rs1')
     expect(detail.textContent).not.toMatch(/standalone deposit/i)
     expect(detail.textContent).toMatch(/closed/i)
-    expect(detail.textContent).toMatch(/Edit recurring plan/i)
+    expect(detail.textContent).toMatch(/Edit the recurring plan/i)
   })
 
   it('says it in Vietnamese too, without the word for deleted', async () => {
@@ -106,7 +106,7 @@ describe('LinkLostBadge — the deposit was closed, not deleted', () => {
     await userEvent.click(badge)
     const detail = screen.getByTestId('plan-link-lost-detail-rs1')
     expect(detail.textContent).not.toMatch(/xoá/)
-    expect(detail.textContent).toMatch(/Sửa kế hoạch định kỳ/)
+    expect(detail.textContent).toMatch(/Sửa mức định kỳ/)
   })
 
   // Everything stamped before the reason existed was a deletion, and the delete

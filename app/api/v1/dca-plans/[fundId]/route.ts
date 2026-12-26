@@ -4,6 +4,7 @@ import { ValidationError, validateAmount, validateUUID, validateYearMonth } from
 import { readJsonBody } from '@/lib/apiBody'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { shiftYm } from '@/lib/recurringPeriods'
+import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
 
 /**
  * Start a fund's DCA or change it, from a month on: `from_month` null means every
@@ -70,4 +71,36 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
   }
   return new NextResponse(null, { status: 204 })
+}
+
+/** Remove a DCA set up by mistake. One that was bought in is ended instead (recurring-off). */
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ fundId: string }> }) {
+  const { fundId: rawId } = await params
+  const supabase = await createSupabaseServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  let fundId: string
+  try {
+    fundId = validateUUID(rawId, 'fund_id')
+  } catch (e) {
+    if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
+    throw e
+  }
+
+  const failed = () => NextResponse.json({ error: 'Failed to delete the DCA' }, { status: 500 })
+  const [fundRes, periods] = await Promise.all([
+    supabase.from('funds').select('name, code, fund_type, nav, nav_auto_sync').eq('id', fundId).eq('user_id', user.id).eq('is_dca', true).maybeSingle(),
+    loadRecurringPeriods(supabase, user.id),
+  ])
+  if (fundRes.error || !periods) return failed()
+  const fund = fundRes.data
+  if (!fund) return NextResponse.json({ error: 'DCA not found' }, { status: 404 })
+  if (periods.of(fundId).last_recorded_month) {
+    return NextResponse.json({ error: 'This DCA has recorded purchases. End it instead.', code: 'has_records' }, { status: 409 })
+  }
+  const { error } = await supabase.rpc('disable_fund_dca', {
+    p_fund_id: fundId, p_name: fund.name, p_code: fund.code, p_fund_type: fund.fund_type, p_nav: fund.nav, p_nav_auto_sync: fund.nav_auto_sync,
+  })
+  return error ? failed() : new NextResponse(null, { status: 204 })
 }

@@ -493,8 +493,10 @@ test.describe('Term-deposit holding pool — Plan-page invariant', () => {
       const afterFold = await planGoal(page, goal.goal_id)
       expect(afterFold.planned).toBe(REC)
       expect(afterFold.contributed).toBe(REC)
+      // A goal with nothing missing is folded; its line is one press away.
+      if (!(await recRow.isVisible())) await page.getByTestId(`plan-goal-${goal.goal_id}`).getByRole('button', { expanded: false }).first().click()
       await expect(recRow).toHaveAttribute('data-recorded', 'true')
-      await expect(recRow.getByText(/Đã gửi|Saved/).first()).toBeVisible()
+      await expect(recRow.getByTestId('plan-line-progress')).toHaveAttribute('data-status', 'full')
 
       const { data: fulfillments } = await svc
         .from('recurring_saving_fulfillments').select('*').eq('recurring_saving_id', rec.saving_id)

@@ -4,7 +4,7 @@
 import type { GoalRow } from '@/lib/planning'
 import type { OtherExpense } from './contracts'
 
-export type AdjustKind = 'rec' | 'dca' | 'other'
+type AdjustKind = 'rec' | 'dca' | 'other'
 
 export interface AdjustLine {
   key: string
@@ -36,6 +36,29 @@ export function adjustableLines(byGoal: GoalRow[], otherExpenses: OtherExpense[]
     key: `other:${o.id}`, kind: 'other', id: o.id, name: o.description, goalName: null,
     amount: o.amount_vnd, base: o.amount_vnd, contributed: 0,
   }))]
+}
+
+/** What a line can still give up: never below what is already in. */
+const roomOf = (line: AdjustLine, amount = line.amount) => Math.max(0, amount - line.contributed)
+
+/**
+ * `cut` taken from a group of lines, each by its share of what it can give. The last
+ * đồng land on the line with the most room, so the group gives exactly `cut`. Null
+ * when the group cannot give that much.
+ */
+export function spreadCut(lines: AdjustLine[], amounts: Record<string, number>, cut: number, keepAboveZero: boolean): Record<string, number> | null {
+  const now = (l: AdjustLine) => amounts[l.key] ?? l.amount
+  const room = (l: AdjustLine) => Math.max(0, roomOf(l, now(l)) - (keepAboveZero && l.contributed === 0 && l.kind !== 'other' ? 1 : 0))
+  const total = lines.reduce((s, l) => s + room(l), 0)
+  if (cut <= 0 || total < cut) return null
+  const cuts = lines.map((l) => ({ l, cut: Math.floor((cut * room(l)) / total) }))
+  let left = cut - cuts.reduce((s, c) => s + c.cut, 0)
+  for (const c of [...cuts].sort((a, b) => room(b.l) - room(a.l))) {
+    const more = Math.min(left, room(c.l) - c.cut)
+    c.cut += more
+    left -= more
+  }
+  return Object.fromEntries(cuts.map((c) => [c.l.key, now(c.l) - c.cut]))
 }
 
 export type AdjustScope = 'month' | 'from'

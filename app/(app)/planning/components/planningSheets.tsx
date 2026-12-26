@@ -16,11 +16,15 @@ import PendingButton from '@/components/ui/PendingButton'
 import { TrashIcon } from './planningIcons'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import type { MonthlyPlan, OtherExpense } from '@/features/planning/contracts'
+import { NewPlanNote, DeletePlanNote } from './planNotes'
+import { monthInText } from '@/features/planning/planModel'
+import { X } from 'lucide-react'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  const isVI = useLocale() === 'vi'
   const mounted = useDialogMount(open)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open && mounted, onClose)
@@ -44,7 +48,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         aria-label={title}
         tabIndex={-1}
         style={{
-          width: '100%', background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
+          width: '100%', maxHeight: '92dvh', display: 'flex', flexDirection: 'column',
+          background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
           // overflow:hidden forces iOS WebKit to clip the rounded top corners —
           // without it the slide-up transform composites the layer and the
           // corners render square (issue #319).
@@ -55,11 +60,15 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '8px auto 0' }} />
-        <div style={{ padding: '14px 16px 0' }}>
-          <p style={{ fontWeight: 700, fontSize: 16, color: 'var(--c-ink)', marginBottom: 16 }}>{title}</p>
+        <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '8px auto 0', flexShrink: 0 }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px 6px 16px', flexShrink: 0 }}>
+          <p style={{ flex: 1, minWidth: 0, margin: 0, fontWeight: 700, fontSize: 16, color: 'var(--c-ink)' }}>{title}</p>
+          <button type="button" onClick={onClose} aria-label={isVI ? 'Đóng' : 'Close'}
+            style={{ minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', color: 'var(--c-muted)', cursor: 'pointer' }}>
+            <X size={20} />
+          </button>
         </div>
-        <div style={{ padding: '0 16px 24px' }}>{children}</div>
+        <div style={{ padding: '4px 16px 24px', overflowY: 'auto', overscrollBehavior: 'contain' }}>{children}</div>
       </div>
     </div>
   )
@@ -71,8 +80,8 @@ export function SuggestedIncomeNote({ from, isVI }: { from: string; isVI: boolea
   return (
     <p data-testid="suggested-income-note" style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>
       {isVI
-        ? `Gợi ý từ thu nhập tháng ${month}. Bạn có thể chỉnh sửa số tiền cho tháng này.`
-        : `Suggested from your ${month} income. You can change the amount for this month.`}
+        ? `Gợi ý từ thu nhập tháng ${month}. Bạn có thể sửa số tiền trước khi lưu.`
+        : `Suggested from your ${month} income. You can change it before saving.`}
     </p>
   )
 }
@@ -131,7 +140,7 @@ export function SalarySheet({
     setSaving(false)
   }
 
-  const label = isVI ? (plan ? 'Sửa thu nhập' : 'Thêm thu nhập') : (plan ? 'Edit income' : 'Set income')
+  const label = `${isVI ? (plan ? 'Sửa thu nhập' : 'Thêm thu nhập') : (plan ? 'Edit income' : 'Set income')} · ${monthInText(month, year, isVI)}`
 
   return (
     <Sheet open={open} onClose={onClose} title={label}>
@@ -156,6 +165,7 @@ export function SalarySheet({
           autoFocus
         />
         {!plan && suggestedIncome && suggestedIncomeFrom && typed === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
+        {!plan && <NewPlanNote isVI={isVI} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button
             onClick={onClose}
@@ -211,15 +221,9 @@ export function DeletePlanSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={isVI ? 'Xóa kế hoạch tháng?' : 'Delete monthly plan?'}>
+    <Sheet open={open} onClose={onClose} title={isVI ? `Xóa kế hoạch ${monthLabel}?` : `Delete the ${monthLabel} plan?`}>
       <div style={{ display: 'grid', gap: 16 }}>
-        <div style={{ padding: '12px 14px', background: 'var(--c-neg-tint)', borderRadius: 10 }}>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', lineHeight: 1.5 }}>
-            {isVI
-              ? `Toàn bộ dữ liệu kế hoạch cho ${monthLabel} sẽ bị xoá vĩnh viễn.`
-              : `All plan data for ${monthLabel} will be permanently deleted.`}
-          </p>
-        </div>
+        <DeletePlanNote month={monthLabel} isVI={isVI} />
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             onClick={onClose}
@@ -251,15 +255,26 @@ export function DeletePlanSheet({
   )
 }
 
+/** A one-off stays in its month; what comes back every month belongs elsewhere. */
+export function OneOffNote({ month, isVI }: { month: string; isVI: boolean }) {
+  return (
+    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>
+      {isVI ? `Chỉ tính trong ${month}. Khoản lặp lại hằng tháng thì thêm ở Chi phí cố định.` : `Counts in ${month} only. For something that comes back every month, add a fixed expense.`}
+    </p>
+  )
+}
+
 // ─── Other expense sheet ──────────────────────────────────────────────────────
 
 export function OtherExpenseSheet({
-  open, onClose, existing, planId, onSaved, onToast,
+  open, onClose, existing, planId, month, onSaved, onToast,
 }: {
   open: boolean
   onClose: () => void
   existing: OtherExpense | null
   planId: string
+  /** The month on screen, by its own name. */
+  month: string
   /** The stored row, or nothing when the server's answer could not be read. */
   onSaved: (row?: OtherExpense) => void
   onToast: (msg: string) => void
@@ -294,12 +309,13 @@ export function OtherExpenseSheet({
     setSaving(false)
   }
 
-  const title = isVI ? (existing ? 'Sửa khoản chi' : 'Thêm khoản chi') : (existing ? 'Edit expense' : 'Add expense')
+  const title = `${isVI ? (existing ? 'Sửa khoản khác' : 'Thêm khoản khác') : (existing ? 'Edit expense' : 'Add expense')} · ${month}`
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <div style={{ display: 'grid', gap: 14 }}>
         {error && <p style={{ color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
+        <OneOffNote month={month} isVI={isVI} />
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }}>
             {isVI ? 'Mô tả' : 'Description'}
@@ -366,12 +382,14 @@ export function OtherExpenseSheet({
 // ─── Main MobilePlanningView ──────────────────────────────────────────────────
 
 export function SimpleOverrideSheet({
-  open, onClose, type, name, defaultAmount, amount = defaultAmount, isVI, onSaved,
+  open, onClose, type, name, month, defaultAmount, amount = defaultAmount, isVI, onSaved,
 }: {
   open: boolean
   onClose: () => void
   type: OverrideType
   name: string
+  /** The month on screen, by its own name. */
+  month: string
   defaultAmount: number
   /** What the month holds now, when it already has an amount of its own. */
   amount?: number
@@ -396,18 +414,19 @@ export function SimpleOverrideSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={overrideTitle(type, isVI)}>
+    <Sheet open={open} onClose={onClose} title={overrideTitle(month, isVI)}>
       <div style={{ display: 'grid', gap: 14 }}>
         <div style={{ fontSize: 13, color: 'var(--c-muted)' }}>{name}</div>
-        <OverrideScope type={type} isVI={isVI} />
+        <OverrideScope type={type} month={month} isVI={isVI} />
         {error && <p style={{ color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <input
           type="text"
           inputMode="numeric"
+          aria-label={isVI ? `Số tiền ${month} (VND)` : `Amount for ${month} (VND)`}
           value={formatIntVN(value)}
           onChange={(e) => setValue(parseIntVN(e.target.value))}
           style={{
-            width: '100%', padding: '10px 12px', fontSize: 15,
+            width: '100%', padding: '10px 12px', fontSize: 16,
             border: '1px solid var(--c-line)', borderRadius: 10,
             background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
           }}

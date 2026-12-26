@@ -37,7 +37,7 @@ describe('AddInsuranceMemberModal — responsive presentation', () => {
     expect(screen.getByText('Relationship')).toBeInTheDocument()
     expect(screen.queryByText('Coverage type')).not.toBeInTheDocument()
     // The date is the annual premium due date, not a policy start date.
-    expect(screen.getByText('Payment date')).toBeInTheDocument()
+    expect(screen.getByText('Premium due date')).toBeInTheDocument()
     expect(screen.queryByText('Start date')).not.toBeInTheDocument()
   })
 
@@ -62,6 +62,7 @@ describe('AddInsuranceMemberModal — already-paid cycle', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { container } = render(<AddInsuranceMemberModal open onClose={vi.fn()} locale="vi" />)
     fireEvent.change(screen.getByPlaceholderText('VD. Linh Nguyễn'), { target: { value: 'Minh' } })
+    fireEvent.change(screen.getByLabelText('Phí bảo hiểm năm (₫)'), { target: { value: '9000000' } })
     fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: date } })
     return fetchMock
   }
@@ -100,5 +101,24 @@ describe('AddInsuranceMemberModal — already-paid cycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm thành viên' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(sentBody(fetchMock).already_paid).toBeUndefined()
+  })
+})
+
+// A made-up premium or due date would be planned for as if it were the policy's (brief 7, §9).
+describe('AddInsuranceMemberModal — nothing is assumed', () => {
+  it('starts without a premium or a due date, and cannot be saved until both are given', () => {
+    const { container } = render(<AddInsuranceMemberModal open onClose={vi.fn()} locale="vi" />)
+    const premium = screen.getByLabelText('Phí bảo hiểm năm (₫)')
+    const due = container.querySelector<HTMLInputElement>('input[type="date"]')!
+    const save = screen.getByRole('button', { name: 'Thêm thành viên' })
+    expect(premium).toHaveValue('')
+    expect(premium).toHaveAttribute('placeholder', 'VD. 12.000.000')
+    expect(due).toHaveValue('')
+
+    fireEvent.change(screen.getByPlaceholderText('VD. Linh Nguyễn'), { target: { value: 'Minh' } })
+    fireEvent.change(premium, { target: { value: '9000000' } })
+    expect(save).toBeDisabled()
+    fireEvent.change(due, { target: { value: '2999-01-15' } })
+    expect(save).toBeEnabled()
   })
 })

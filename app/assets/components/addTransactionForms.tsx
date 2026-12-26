@@ -4,7 +4,8 @@
 // so each asset's inputs live in a focused component; the sheet keeps the
 // orchestration (state, effects, dir/assetType gating, submit) and passes the
 // relevant state down. Business math stays in addTransactionModel.ts.
-import { useTranslations } from 'next-intl'
+import { useState } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { TermHints } from '@/components/ui/TermHint'
 import { fmt, fmtNav, fmtRate, fmtUnits } from '@/lib/formatters'
@@ -148,7 +149,7 @@ export function BuyBankFields({
   banks, bankCode, setBankCode, depositType, setDepositType,
   bankAmount, setBankAmount, rate, setRate, maturity, setMaturity, topUpLockDays, setTopUpLockDays, date,
   funds = [], targetFundId = '', setTargetFundId,
-  joining = false, lockType = false, inputStyle, labelStyle,
+  joining = false, bookRate = null, lockType = false, inputStyle, labelStyle,
 }: {
   banks: Bank[]
   bankCode: string
@@ -171,6 +172,8 @@ export function BuyBankFields({
   /** Paying into an existing book: its bank, type, maturity and lock window are
    *  the book's, so only the amount and the tranche's rate are asked. */
   joining?: boolean
+  /** The rate of the book paid into: used as it is until the user says this deposit has another. */
+  bookRate?: number | null
   /** Editing a book: the savings type and its lock window are fixed — the PUT
    *  has no way to group or ungroup a deposit, so offering the switch would
    *  promise a change that silently never happens. */
@@ -179,6 +182,9 @@ export function BuyBankFields({
   labelStyle: React.CSSProperties
 }) {
   const t = useTranslations('addTx')
+  const isVI = useLocale() === 'vi'
+  const [ownRate, setOwnRate] = useState(false)
+  const usesBookRate = joining && bookRate != null && !ownRate && Number(rate) === bookRate
   const bankField = useFormField('bank')
   const amountField = useFormField('amount')
   const rateField = useFormField('rate')
@@ -237,7 +243,7 @@ export function BuyBankFields({
         </div>
       </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: usesBookRate ? '1fr' : '1.2fr 1fr', gap: 10 }}>
         <div>
           <label htmlFor={amountField.id} style={labelStyle}>{t('principal')}</label>
           <input
@@ -251,7 +257,12 @@ export function BuyBankFields({
           />
           {amountField.error}
         </div>
-        <div>
+        {usesBookRate ? (
+          <div data-testid="book-rate" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 13, color: 'var(--c-muted)' }}>
+            {t('bookRateUsed', { rate: fmtRate(bookRate, isVI) })}
+            <LinkButton onClick={() => setOwnRate(true)}>{t('changeRate')}</LinkButton>
+          </div>
+        ) : <div>
           <label htmlFor={rateField.id} style={labelStyle}>{t('rate')}</label>
           <DecimalInput
             {...rateField.input}
@@ -262,7 +273,7 @@ export function BuyBankFields({
             style={inputStyle}
           />
           {rateField.error}
-        </div>
+        </div>}
       </div>
       {depositType === 'flex' && !joining && (
         <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: -10 }}>{t('flexRateHint')}</div>

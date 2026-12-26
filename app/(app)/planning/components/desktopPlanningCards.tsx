@@ -48,15 +48,18 @@ export function DModal({ onClose, title, width = 400, children }: {
 
 // ─── PlanTable — collapsible section ─────────────────────────────────────────
 
-export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, action, children }: {
+export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, action, rows, testId, children }: {
   icon: React.ReactNode; iconColor: string; title: string; total: number
   defaultOpen?: boolean; action?: React.ReactNode; children: React.ReactNode
+  /** The children lay themselves out: no table around them. */
+  rows?: boolean
+  testId?: string
 }) {
   const locale = useLocale()
   const [open, setOpen] = useState(defaultOpen)
   const toggle = () => setOpen(o => !o)
   return (
-    <div style={{ background: 'var(--c-card)', borderRadius: 16, border: '1px solid var(--c-line)', boxShadow: 'var(--shadow-card)', overflow: 'hidden', marginBottom: 12 }}>
+    <div data-testid={testId} style={{ background: 'var(--c-card)', borderRadius: 16, border: '1px solid var(--c-line)', boxShadow: 'var(--shadow-card)', overflow: 'hidden', marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', borderBottom: open ? '1px solid var(--c-line)' : 'none' }}>
         <button
           onClick={toggle}
@@ -74,7 +77,7 @@ export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, a
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
       </div>
-      {open && (
+      {open && (rows ? children :
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           {children}
         </table>
@@ -113,7 +116,9 @@ function StackedBar({ segments, total }: { segments: { color: string; value: num
 
 // ─── Allocation card (navy sidebar) ──────────────────────────────────────────
 
-export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, otherTotal, contributedTotal, challengeSaved = 0, isVI }: {
+export function AllocationCard({ month, salary, totalGoalAmount, fixedTotal, insTotal, otherTotal, contributedTotal, challengeSaved = 0, isVI }: {
+  /** The month on screen, by its own name. */
+  month: string
   salary: number; totalGoalAmount: number; fixedTotal: number; insTotal: number; otherTotal: number; contributedTotal: number
   // Set aside in this month's savings challenge — off "Còn lại", as on the strip.
   challengeSaved?: number
@@ -134,7 +139,7 @@ export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, 
   return (
     <div data-testid="planning-alloc-card" style={{ padding: '18px 20px', background: 'var(--c-btn-primary)', color: '#fff', borderRadius: 16, boxShadow: 'var(--shadow-card)' }}>
       <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
-        {isVI ? 'Phân bổ tháng này' : "This month's allocation"}
+        {isVI ? `Phân bổ ${month}` : `${month} allocation`}
       </div>
       <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
         {fmtCompact(totalAllocated, locale)}
@@ -142,7 +147,7 @@ export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, 
       {/* Over budget, say how much over rather than a rounded share (#767). */}
       <div data-testid="planning-alloc-headline" style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
         {remaining < 0
-          ? <span style={{ color: '#fca5a5' }}>⚠ {isVI ? 'Vượt ngân sách' : 'Over budget by'} {fmtCompact(-remaining, locale)}</span>
+          ? <span style={{ color: '#fca5a5' }}>⚠ {isVI ? 'Vượt thu nhập' : 'Over budget by'} {fmtCompact(-remaining, locale)}</span>
           : <>{pct(totalAllocated)} {isVI ? 'thu nhập' : 'of income'}</>}
       </div>
       <div style={{ marginTop: 14, padding: 2, background: 'rgba(255,255,255,0.08)', borderRadius: 999 }}>
@@ -160,7 +165,7 @@ export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.12)', marginTop: 2 }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: remaining >= 0 ? 'rgba(255,255,255,0.25)' : '#fca5a5', flexShrink: 0 }} />
           <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: remaining >= 0 ? 'rgba(255,255,255,0.8)' : '#fca5a5' }}>
-            {isVI ? 'Còn lại' : 'Remaining'}
+            {isVI ? 'Còn lại chưa phân bổ' : 'Remaining'}
           </span>
           <span style={{ fontSize: 13, fontWeight: 700, color: remaining >= 0 ? '#86efac' : '#fca5a5', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {remaining >= 0 ? '+' : ''}{fmtCompact(remaining, locale)}
@@ -171,7 +176,7 @@ export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, 
       {totalGoalAmount > 0 && (
         <div data-testid="planning-contributed" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{isVI ? 'Đã góp tháng này' : 'Contributed this month'}</span>
+            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{isVI ? 'Đã góp cho mục tiêu' : 'Contributed to goals'}</span>
             <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
               {fmtCompact(contributedTotal, locale)} <span style={{ color: 'rgba(255,255,255,0.45)' }}>/ {fmtCompact(totalGoalAmount, locale)}</span>
             </span>

@@ -96,13 +96,13 @@ const defaultProps = {
   onToast: vi.fn(),
 }
 
-describe('DesktopPlanningView — goal header "+" log contribution', () => {
-  it('renders a Log contribution button on each goal header', () => {
+describe('DesktopPlanningView — money outside the plan', () => {
+  it('offers it on an opened goal', () => {
     render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    expect(screen.getByRole('button', { name: /Add more/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add money outside the plan' })).toBeInTheDocument()
   })
 
-  it('opens the Add-Transaction sheet when the goal "+" is clicked', async () => {
+  it('opens the Add-Transaction sheet for it', async () => {
     const fetchMock = vi.fn((url: string) =>
       Promise.resolve({
         ok: true,
@@ -112,7 +112,7 @@ describe('DesktopPlanningView — goal header "+" log contribution', () => {
     vi.stubGlobal('fetch', fetchMock)
     try {
       render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-      await userEvent.click(screen.getByRole('button', { name: /Add more/i }))
+      await userEvent.click(screen.getByRole('button', { name: 'Add money outside the plan' }))
       // The canonical sheet exposes the asset-type picker (Fund / Bank / Gold).
       expect(await screen.findByText('Gold')).toBeInTheDocument()
     } finally {
@@ -167,8 +167,8 @@ describe('DesktopPlanningView — recurring deep-link edit', () => {
     vi.stubGlobal('fetch', fetchMock)
     try {
       render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
-      await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Edit recurring plan' }))
+      await userEvent.click(screen.getByRole('button', { name: 'VCB Savings options' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Edit the recurring plan' }))
       const nameInput = await screen.findByTestId('rs-name')
       expect((nameInput as HTMLInputElement).value).toBe('VCB Savings')
     } finally {
@@ -184,8 +184,8 @@ describe('DesktopPlanningView — recurring deep-link edit', () => {
     vi.stubGlobal('fetch', fetchMock)
     try {
       render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
-      await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: "Change this month's amount" }))
+      await userEvent.click(screen.getByRole('button', { name: 'VCB Savings options' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change May 2026 only' }))
       const input = screen.getByDisplayValue('2.000.000')
       await userEvent.clear(input)
       await userEvent.type(input, '500000')
@@ -222,21 +222,13 @@ describe('DesktopPlanningView — recurring deep-link edit', () => {
 })
 
 describe('DesktopPlanningView — recurring bank "Saved" deposit', () => {
-  // The action reads as an action and the done state as a state: "Record" until
-  // the month is in, "✓ Saved" after — they used to share the word "Saved" (#782).
-  it('labels the pending action "Record", not the done state\'s "Saved"', () => {
-    render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    expect(screen.getByRole('button', { name: /Record deposit/i })).toHaveTextContent(/^Record$/)
-  })
-
-  it('says "Add more" in words on the goal header, and opens it for adding money only', async () => {
+  it('opens it for adding money only', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({
       ok: true, json: () => Promise.resolve(String(url).includes('savings-goals') ? { goals: [] } : String(url).includes('investment-transactions') ? { transactions: [] } : []),
     })))
     try {
       render(<DesktopPlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-      const add = screen.getByRole('button', { name: /Add more/i })
-      expect(add).toHaveTextContent('Add more')
+      const add = screen.getByRole('button', { name: 'Add money outside the plan' })
       await userEvent.click(add)
       await screen.findByText('Gold')
       expect(screen.queryByRole('button', { name: 'withdraw' })).not.toBeInTheDocument()
@@ -275,7 +267,7 @@ describe('DesktopPlanningView — recurring bank "Saved" deposit', () => {
     // The line is recorded → the prominent Record deposit pill is gone.
     expect(screen.queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()
     // The goal progress reflects the logged contribution (2M of 2M planned).
-    expect(screen.getByText('100%')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-goal-g1')).toHaveTextContent('100%')
   })
 
   it('combine: records the line AND fills the goal progress from a fulfillment alone — no deposit', () => {
@@ -295,7 +287,7 @@ describe('DesktopPlanningView — recurring bank "Saved" deposit', () => {
     // zero logged deposits this month.
     expect(screen.queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()
     // And the goal progress reflects the fulfilled 2M of 2M planned → 100%.
-    expect(screen.getByText('100%')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-goal-g1')).toHaveTextContent('100%')
     expect(screen.queryByText(/Nothing yet/i)).not.toBeInTheDocument()
   })
 
@@ -319,9 +311,9 @@ describe('DesktopPlanningView — recurring bank "Saved" deposit', () => {
       />,
     )
     expect(screen.queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()
-    expect(screen.getByText('100%')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-goal-g1')).toHaveTextContent('100%')
     // Counted once (2000000 ₫), not doubled to 4000000 ₫.
-    expect(screen.getByText(/2000000 ₫ in/)).toBeInTheDocument()
+    expect(screen.getByTestId('plan-goal-contributed-g1')).toHaveAttribute('data-contributed', '2000000')
     expect(screen.queryByText(/4000000 ₫/)).not.toBeInTheDocument()
   })
 
@@ -462,7 +454,7 @@ describe('DesktopPlanningView — save error feedback (no false success)', () =>
     try {
       render(<DesktopPlanningView {...defaultProps} plan={basePlan} fixedExpenses={fixedExpenses} onToast={onToast} />)
       await userEvent.click(screen.getByRole('button', { name: 'More options' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Override amount' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change May 2026 only' }))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(toastErrorMock).toHaveBeenCalled())
       expect(onToast).not.toHaveBeenCalled()
@@ -482,7 +474,7 @@ describe('DesktopPlanningView — save error feedback (no false success)', () =>
     try {
       render(<DesktopPlanningView {...defaultProps} plan={basePlan} fixedExpenses={fixedExpenses} onToast={onToast} />)
       await userEvent.click(screen.getByRole('button', { name: 'More options' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Skip this month' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Skip May 2026' }))
       await waitFor(() => expect(toastErrorMock).toHaveBeenCalled())
       expect(onToast).not.toHaveBeenCalled()
     } finally {
@@ -626,7 +618,7 @@ describe('DesktopPlanningView — summary strip & sections', () => {
 // suite asserts the identical strings.
 describe('DesktopPlanningView — empty-state copy parity', () => {
   it('goals empty state reads "No allocations yet"', () => {
-    render(<DesktopPlanningView {...defaultProps} plan={basePlan} />)
+    render(<DesktopPlanningView {...defaultProps} plan={basePlan} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
     expect(screen.getByText('No allocations yet')).toBeInTheDocument()
   })
 

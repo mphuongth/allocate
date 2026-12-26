@@ -1,19 +1,12 @@
 'use client'
 
-// The desktop planning table's row components (#467): a goal's item row
-// (DGoalItemRow, with a kebab menu) and the generic plan-table row (DPlanRow) used
-// by the fixed/insurance sections, plus the shared kebab MenuBtn. Prop-driven and
-// layout-only — DesktopPlanningView owns the data + action handlers.
+// A line of the desktop plan's fixed and insurance tables, with its menu. Prop-driven
+// and layout-only — DesktopPlanningView owns the data and the actions.
 import { useState, useRef } from 'react'
-import { Check, Plus, RefreshCw, MoreHorizontal, X, PiggyBank } from 'lucide-react'
+import { Check, MoreHorizontal, RefreshCw, X } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
-import { type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
-import { goalItemSublabel } from '@/features/planning/planModel'
 import { EditIcon } from './planningIcons'
-import { goalItemMenu, goalRowActionsLabel, menuTop, PlanLineProgress, type GoalItemHandlers } from './goalItemActions'
-import { LinkLostBadge } from './LinkLostBadge'
-import TermHint from '@/components/ui/TermHint'
 
 function MenuBtn({ icon, label, onClick, danger, noBorder }: {
   icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean; noBorder?: boolean
@@ -26,9 +19,11 @@ function MenuBtn({ icon, label, onClick, danger, noBorder }: {
   )
 }
 
-export function DPlanRow({ primary, secondary, amount, relationship, defaultAmount, muted, last, isVI, readOnly, onSkip, onRestore, onOverride }: {
+export function DPlanRow({ primary, secondary, amount, relationship, defaultAmount, muted, last, isVI, when, readOnly, onSkip, onRestore, onOverride }: {
   primary: string; secondary?: React.ReactNode; amount: number; relationship?: string; defaultAmount?: number; muted?: boolean
   last?: boolean; isVI: boolean
+  /** The month on screen (planModel's monthPhrase). */
+  when: string
   // No skip/override menu: a line edited somewhere else (a debt's installment).
   // The cell stays so the amount column lines up with its neighbours.
   readOnly?: boolean
@@ -75,12 +70,12 @@ export function DPlanRow({ primary, secondary, amount, relationship, defaultAmou
             <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
             <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 170, overflow: 'hidden' }}>
               {muted ? (
-                <MenuBtn icon={<Check size={13} />} label={isVI ? 'Bao gồm tháng này' : 'Include this month'} onClick={() => { onRestore?.(); setOpen(false) }} noBorder />
+                <MenuBtn icon={<Check size={13} />} label={isVI ? `Tính lại ${when}` : `Include ${when}`} onClick={() => { onRestore?.(); setOpen(false) }} noBorder />
               ) : (
                 <>
-                  <MenuBtn icon={<EditIcon size={13} />} label={isVI ? 'Ghi đè số tiền' : 'Override amount'} onClick={() => { onOverride?.(); setOpen(false) }} />
-                  {onRestore && <MenuBtn icon={<RefreshCw size={13} />} label={isVI ? 'Khôi phục mặc định' : 'Restore default'} onClick={() => { onRestore(); setOpen(false) }} />}
-                  <MenuBtn icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onSkip?.(); setOpen(false) }} danger noBorder />
+                  <MenuBtn icon={<EditIcon size={13} />} label={isVI ? `Điều chỉnh riêng ${when}` : `Change ${when} only`} onClick={() => { onOverride?.(); setOpen(false) }} />
+                  {onRestore && <MenuBtn icon={<RefreshCw size={13} />} label={isVI ? 'Khôi phục mức mặc định' : 'Restore default'} onClick={() => { onRestore(); setOpen(false) }} />}
+                  <MenuBtn icon={<X size={13} />} label={isVI ? `Bỏ qua ${when}` : `Skip ${when}`} onClick={() => { onSkip?.(); setOpen(false) }} danger noBorder />
                 </>
               )}
             </div>
@@ -90,95 +85,3 @@ export function DPlanRow({ primary, secondary, amount, relationship, defaultAmou
     </tr>
   )
 }
-
-// ─── DGoalItemRow — line item under a goal ───────────────────────────────────
-// Recurring savings get a kebab (save more / edit / skip). Fund DCA lines get a
-// "Buy" pill to record the actual purchase, plus skip / restore for the month.
-
-export function DGoalItemRow({ item, isVI, ...h }: GoalItemHandlers & { item: GoalItem; isVI: boolean }) {
-  const [open, setOpen] = useState(false)
-  const [menuPos, setMenuPos] = useState({ top: 0, right: 0 })
-  const btnRef = useRef<HTMLButtonElement>(null)
-  useCloseOnScroll(open, () => setOpen(false))
-  const skipped = !!item.skipped
-  const recorded = !!item.recorded
-  const started = (item.contributed ?? 0) > 0
-
-  const sublabel = goalItemSublabel(item, isVI)
-  const menu = goalItemMenu(item, h, isVI)
-
-  function openMenu() {
-    if (btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect()
-      setMenuPos({ top: menuTop(r, menu.length), right: window.innerWidth - r.right })
-    }
-    setOpen(true)
-  }
-
-  // Recording is the row's own button until something is in; after that the
-  // progress under the name offers what is left.
-  const record = skipped || item.parkedIn || started || recorded ? null
-    : item.isRecurring ? { run: h.onRecordDeposit, label: isVI ? 'Ghi nhận đã gửi' : 'Record deposit', title: isVI ? 'Ghi nhận đã gửi — số tiền, ngày' : 'Record deposit — amount, date', text: isVI ? 'Ghi nhận' : 'Record' }
-    : item.isFundDca ? { run: h.onRecordBuy, label: isVI ? 'Ghi nhận mua' : 'Record buy', title: isVI ? 'Ghi nhận mua — giá, số CCQ, ngày' : 'Record buy — price, units, date', text: isVI ? 'Mua' : 'Buy' }
-    : null
-
-  return (
-    <tr
-      data-testid={item.isRecurring && item.recurringId ? `plan-recurring-${item.recurringId}` : item.fundId ? `plan-dca-${item.fundId}` : undefined}
-      data-recorded={item.isRecurring || item.isFundDca ? (recorded ? 'true' : 'false') : undefined}
-      style={{ borderBottom: '1px solid var(--c-line)', background: 'var(--c-card)', opacity: skipped ? 0.5 : 1 }}
-    >
-      <td style={{ padding: '9px 16px 9px 44px', verticalAlign: 'middle' }}>
-        <div style={{ fontSize: 12, fontWeight: 500, textDecoration: skipped ? 'line-through' : 'none' }}>{item.name}</div>
-        <div style={{ fontSize: 11, color: item.overridden ? 'var(--c-navy)' : recorded ? 'var(--c-pos)' : 'var(--c-muted)', marginTop: 1 }}>
-          {sublabel}
-          {item.isDCA && <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontSize: 11, fontWeight: 700 }}><TermHint term="dca" /></span>}
-          {item.linkLost && <span style={{ marginLeft: 6 }}><LinkLostBadge item={item} isVI={isVI} /></span>}
-        </div>
-        <PlanLineProgress item={item} isVI={isVI} onTopUp={h.onTopUp} onOverride={h.onOverride} />
-      </td>
-      <td style={{ padding: '9px 12px', textAlign: 'right', verticalAlign: started ? 'top' : 'middle' }}>
-        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', textDecoration: skipped ? 'line-through' : 'none' }}>{fmt(item.amount)}</span>
-      </td>
-      <td style={{ padding: '9px 8px 9px 4px', textAlign: 'right', verticalAlign: started ? 'top' : 'middle', width: 96 }}>
-        {item.isFundDca && skipped && !item.parkedIn ? (
-          <button onClick={h.onDcaRestore} aria-label={isVI ? 'Khôi phục khoản góp' : 'Restore DCA'} style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <Check size={12} />{isVI ? 'Khôi phục' : 'Restore'}
-          </button>
-        ) : menu.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
-            {item.parkedIn ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-navy)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                <PiggyBank size={13} />{isVI ? 'Đã gửi TK' : 'Parked'}
-              </span>
-            ) : recorded ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                <Check size={13} />{item.isRecurring ? (isVI ? 'Đã gửi' : 'Saved') : (isVI ? 'Đã mua' : 'Bought')}
-              </span>
-            ) : record && (
-              <button onClick={record.run} aria-label={record.label} title={record.title}
-                style={{ padding: '4px 10px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-                <Plus size={12} strokeWidth={2.4} />{record.text}
-              </button>
-            )}
-            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label={goalRowActionsLabel(item, isVI)} aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
-              <MoreHorizontal size={14} />
-            </button>
-            {open && (
-              <>
-                <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
-                <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-                  {menu.map((m, i) => (
-                    <MenuBtn key={m.key} icon={m.icon} label={m.label} danger={m.danger} noBorder={i === menu.length - 1} onClick={() => { m.run(); setOpen(false) }} />
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-      </td>
-    </tr>
-  )
-}
-
-// ─── Stacked bar ─────────────────────────────────────────────────────────────

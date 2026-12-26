@@ -30,7 +30,10 @@ const overview = {
   goals: [goal('g1', 'House'), goal('g2', 'Car')],
   unallocated: { totalValue: 0, funds: [], nonFunds: [] },
   byType: { bank: 0, gold: 0, stock: 0 },
-  insurance: [], debts: [], loansGiven: [], estimatedPurchases: [],
+  insurance: [{
+    insuranceId: 'i1', insuranceName: 'Minh Tran', coverageType: 'Self', annualPremium: 12_000_000, amountSaved: 0, savingsProgressPercentage: 0, status: 'on_track',
+    nextPaymentDate: '2099-01-15', dueDate: '2099-01-15', lastPaymentDate: null, paidPeriod: null,
+  }], debts: [], loansGiven: [], estimatedPurchases: [],
 }
 
 const realPush = window.history.pushState
@@ -119,13 +122,22 @@ describe('DashboardClient — a goal has its own address (#867)', () => {
     render(<DashboardClient userId="u1" />)
     await userEvent.click(await screen.findByText('House'))
     await userEvent.click(await screen.findByTestId('goal-add-recurring'))
-    expect(screen.getByTestId('recurring-saving-manager')).toBeInTheDocument()
+    expect(screen.getByTestId('recurring-saving-form')).toBeInTheDocument()
     await browserBack()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'House' })).not.toBeInTheDocument())
 
     await userEvent.click(screen.getByText('House'))
     expect(await screen.findByRole('dialog', { name: 'House' })).toBeInTheDocument()
-    expect(screen.queryByTestId('recurring-saving-manager')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('recurring-saving-form')).not.toBeInTheDocument()
+  })
+
+  it('opens an insurance member from its link, and closing it cleans the address', async () => {
+    mobile()
+    window.history.replaceState(null, '', '/dashboard?insurance=i1')
+    render(<DashboardClient userId="u1" />)
+    const sheet = await screen.findByRole('dialog', { name: /Minh Tran/ })
+    await userEvent.click(within(sheet).getAllByRole('button', { name: /close|back/i })[0])
+    await waitFor(() => expect(path()).toBe('/dashboard'))
   })
 
   it('says a goal is not there, once the server confirms it, and shows the Overview', async () => {

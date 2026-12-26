@@ -106,7 +106,7 @@ describe('usePlanningActions (#467 shared planning actions)', () => {
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ recurring_saving_id: 'r1', monthly_amount_override_vnd: 500_000 })
     // Regression guard: a recurring override must NOT hit the insurance endpoint.
     expect(calls.some(c => c.url.includes('/insurance-overrides'))).toBe(false)
-    expect(onToast).toHaveBeenCalledWith("This month's plan updated")
+    expect(onToast).toHaveBeenCalledWith('Adjusted for 6/2026 only')
     // A DCA line has a month amount of its own too; the fund is never written.
     expect(await actions.saveOverride({ type: 'dca', id: 'f1', amount: 2_000_000 })).toBe(true)
     expect(calls[1].url).toBe('/api/v1/monthly-plans/plan-1/dca-amounts')

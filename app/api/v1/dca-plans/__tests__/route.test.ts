@@ -32,7 +32,7 @@ vi.mock('@/lib/supabase-server', () => ({
 vi.mock('@/lib/assertOwned', () => ({ ownershipError: async () => null, archivedGoalError: async () => null }))
 
 const { GET } = await import('../route')
-const { PUT } = await import('../[fundId]/route')
+const { PUT, DELETE } = await import('../[fundId]/route')
 const ID = '22222222-2222-4222-8222-222222222222'
 const GOAL = '44444444-4444-4444-8444-444444444444'
 const put = (body: unknown) => PUT(
@@ -97,5 +97,25 @@ describe('the DCA plans', () => {
     h.user = null
     expect((await put({ amount_vnd: 1 })).status).toBe(401)
     expect(h.calls).toEqual([])
+  })
+
+  it('deletes only a DCA that was never bought in', async () => {
+    const del = (id = ID) => DELETE(new Request('https://app.test/x') as unknown as NextRequest, { params: Promise.resolve({ fundId: id }) })
+    h.fund = { name: 'VESAF', code: 'VESAF', fund_type: 'equity', nav: 30_000, nav_auto_sync: true }
+    h.recorded = [{ item_id: ID, last_month: '2026-12-01' }]
+    const refused = await del()
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toMatchObject({ code: 'has_records' })
+    expect(h.calls).toEqual([])
+
+    h.recorded = []
+    expect((await del()).status).toBe(204)
+    expect(h.calls).toEqual([['disable_fund_dca', { p_fund_id: ID, p_name: 'VESAF', p_code: 'VESAF', p_fund_type: 'equity', p_nav: 30_000, p_nav_auto_sync: true }]])
+
+    expect((await del('nope')).status).toBe(400)
+    h.fund = null
+    expect((await del()).status).toBe(404)
+    h.user = null
+    expect((await del()).status).toBe(401)
   })
 })

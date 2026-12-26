@@ -25,8 +25,8 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
   const isVi = locale === 'vi'
   const [name, setName] = useState('')
   const [coverage, setCoverage] = useState('Self')
-  const [premium, setPremium] = useState<number>(12_000_000)
-  const [startDate, setStartDate] = useState(() => todayIso())
+  const [premium, setPremium] = useState<number>(0)
+  const [startDate, setStartDate] = useState('')
   const [alreadyPaid, setAlreadyPaid] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,8 +39,8 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
       setMounted(true)
       setName('')
       setCoverage('Self')
-      setPremium(12_000_000)
-      setStartDate(todayIso())
+      setPremium(0)
+      setStartDate('')
       setAlreadyPaid(false)
       setSubmitting(false)
       setError(null)
@@ -68,16 +68,16 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
   // missed premium isn't hidden. A future due date can't be paid yet.
   const dueHasArrived = !!startDate && startDate <= todayIso()
   const sendAlreadyPaid = dueHasArrived && alreadyPaid
-  const canSubmit = name.trim().length > 0 && premium > 0 && !submitting
+  const canSubmit = name.trim().length > 0 && premium > 0 && !!startDate && !submitting
 
   const t = isVi
     ? { title: 'Thêm thành viên BH', name: 'Họ tên', namePh: 'VD. Linh Nguyễn',
         coverage: 'Mối quan hệ', premium: 'Phí bảo hiểm năm (₫)',
-        start: 'Ngày đóng phí', alreadyPaid: 'Kỳ này đã đóng', monthly: 'Đóng góp hàng tháng',
+        premiumPh: 'VD. 12.000.000', start: 'Ngày đến hạn đóng phí', alreadyPaid: 'Kỳ này đã đóng', monthly: 'Cần để dành mỗi tháng',
         save: 'Thêm thành viên', saving: 'Đang lưu...', cancel: 'Hủy' }
     : { title: 'Add insurance member', name: 'Full name', namePh: 'e.g. Linh Nguyen',
         coverage: 'Relationship', premium: 'Annual premium (₫)',
-        start: 'Payment date', alreadyPaid: 'This cycle is already paid', monthly: 'Monthly contribution',
+        premiumPh: 'e.g. 12.000.000', start: 'Premium due date', alreadyPaid: 'This cycle is already paid', monthly: 'To set aside each month',
         save: 'Add member', saving: 'Saving...', cancel: 'Cancel' }
 
   async function handleSubmit() {
@@ -92,7 +92,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
           member_name: name.trim(),
           relationship: coverage,
           annual_payment_vnd: premium,
-          payment_date: startDate || null,
+          payment_date: startDate,
           ...(sendAlreadyPaid ? { already_paid: true } : {}),
         }),
       })
@@ -153,6 +153,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
           inputMode="numeric"
           value={premium ? formatIntVN(String(premium)) : ''}
           onChange={(e) => setPremium(Number(parseIntVN(e.target.value)))}
+          placeholder={t.premiumPh}
           className="cn-input"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         />
@@ -170,7 +171,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
           {t.monthly}
         </div>
         <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-          {fmtCompact(monthly, locale)}
+          {premium ? fmtCompact(monthly, locale) : '—'}
         </div>
       </div>
 

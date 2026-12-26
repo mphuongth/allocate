@@ -6,12 +6,12 @@ import { Target, Shield, ShoppingCart, Plus, Settings } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import FixedExpenseManager from './FixedExpenseManager'
 import SavingsChallengeCard from '@/components/challenge/SavingsChallengeCard'
-import RecurringSavingManager from './RecurringSavingManager'
+import RecurringManager from './RecurringManager'
 import { useParkDca } from './useParkDca'
 import DebtInstallmentNote from './DebtInstallmentNote'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
-import { GoalAllocationRow, PlanLineItem } from './planningRows'
+import { PlanLineItem } from './planningRows'
 import { NoPlanState, PlanErrorState, SalaryCard, AllocationSummaryCard, FixedExpIcon, BudgetSection } from './planningCards'
 import { useDeleteOtherExpense } from './useDeleteOtherExpense'
 import { Sheet, SalarySheet, DeletePlanSheet, OtherExpenseSheet, SimpleOverrideSheet } from './planningSheets'
@@ -19,8 +19,11 @@ import { type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, type OverrideType } from '../usePlanningActions'
 import { useContributionSheet } from './useContributionSheet'
-import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
-import { relationshipLabel } from '@/app/assets/components/insuranceShared'
+import { monthLabel as formatMonthLabel, monthInText, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
+import { useGoalPlan, type RecurringTarget } from './useGoalPlan'
+import PlanOverview from './PlanOverview'
+import InsurancePlanNote from './InsurancePlanNote'
+import { businessYearMonth } from '@/lib/dates'
 import AdjustAllocation from './AdjustAllocation'
 import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { MobilePlanningSkeleton } from './PlanningSkeleton'
@@ -77,7 +80,7 @@ type SheetState =
   | { type: 'override-rec'; item: GoalItem }
   | { type: 'other-expense'; existing: OtherExpense | null }
   | { type: 'manage-fixed' }
-  | { type: 'manage-recurring'; editId?: string }
+  | { type: 'manage-recurring'; target: RecurringTarget }
 
 // ─── Main MobilePlanningView ──────────────────────────────────────────────────
 
@@ -89,12 +92,6 @@ export default function MobilePlanningView({
   const locale = useLocale()
   const isVI = locale === 'vi'
   const [sheet, setSheet] = useState<SheetState>(null)
-  const [openGoals, setOpenGoals] = useState<ReadonlySet<string>>(new Set())
-  const toggleGoal = (goalId: string) => setOpenGoals((was) => {
-    const next = new Set(was)
-    if (!next.delete(goalId)) next.add(goalId)
-    return next
-  })
   // The one-off just saved, tinted so it is easy to find in the list.
   const [savedOtherId, setSavedOtherId] = useState<string | null>(null)
   // Recording a DCA buy opens the canonical Add-Transaction sheet in edit mode,
@@ -111,7 +108,7 @@ export default function MobilePlanningView({
   // Derived model shared with the desktop view via usePlanningDerivations (#467).
   const {
     byGoal,
-    totalGoals, contributedTotal, totalFixed, totalInsurance, totalOther, totalOutflow, remaining, totalDebt,
+    totalGoals, totalFixed, totalInsurance, totalOther, totalOutflow, remaining, totalDebt,
   } = usePlanningDerivations({
     plan, investments, savings, fixedExpenses, debtInstallments, insuranceMembers, otherExpenses,
     recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, isVI,
@@ -136,17 +133,21 @@ export default function MobilePlanningView({
   const handleRestoreFE = actions.restoreFixedExpense
   const handleSkipIns = actions.skipInsurance
   const handleRestoreIns = actions.restoreInsurance
-  const handleSkipRec = actions.skipRecurring
-  const handleRestoreRec = actions.restoreRecurring
-  const handleDcaSkip = actions.skipDca
-  const handleDcaRestore = actions.restoreDca
-
   function openOverrideLine(item: GoalItem) {
     const id = item.recurringId ?? item.fundId
     if (!id) return
     setOverrideTarget({ type: item.isFundDca ? 'dca' : 'rec', id, name: item.name, defaultAmount: item.baseAmount ?? item.amount, amount: item.amount })
     setSheet({ type: 'override-rec', item })
   }
+
+  const goalPlan = useGoalPlan({
+    desktop: false, isVI, year, month, ready: !loading && !error && !!plan, byGoal, goals, actions, contribution, park,
+    onAdjust: openOverrideLine, onManage: (target) => setSheet({ type: 'manage-recurring', target }), onChanged: onRefresh,
+  })
+  const { when } = goalPlan
+  const ownMonth = monthInText(month, year, isVI)
+  const now = businessYearMonth()
+  const current = month === now.month && year === now.year
 
   // ─── Override sheet helpers ────────────────────────────────────────────────
 
@@ -192,27 +193,25 @@ export default function MobilePlanningView({
             />
 
             {/* Summary strip */}
-            <div style={{
+            <div data-testid="mobile-summary-strip" style={{
               border: '1px solid var(--c-line)',
               borderRadius: 16, boxShadow: 'var(--shadow-card)',
               display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
               gap: 1, overflow: 'hidden', background: 'var(--c-line)',
             } as React.CSSProperties}>
               {[
-                { l: isVI ? 'Đã phân bổ' : 'Allocated', v: fmtCompact(totalOutflow, locale), c: 'var(--c-ink)' },
-                { l: isVI ? 'Còn lại' : 'Remaining', v: fmtCompact(remaining, locale), c: remaining >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' },
-                { l: isVI ? '% Tiết kiệm' : 'Saved %', v: savedPct != null ? `${savedPct}%` : '—', c: 'var(--c-navy)' },
+                { l: isVI ? 'Phân bổ dự kiến' : 'Allocated', v: fmtCompact(totalOutflow, locale), c: 'var(--c-ink)' },
+                { l: isVI ? 'Còn lại chưa phân bổ' : 'Remaining', v: fmtCompact(remaining, locale), c: remaining >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { l: isVI ? 'Tỷ lệ tiết kiệm' : 'Saved %', v: savedPct != null ? `${savedPct}%` : '—', c: 'var(--c-navy)' },
               ].map((k, i) => (
-                <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
+                <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: 11, lineHeight: 1.35, color: 'var(--c-muted)' }}>{k.l}</div>
                   <div style={{ fontSize: 13, fontWeight: 600, color: k.c, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                     {k.v}
                   </div>
                 </div>
               ))}
-              <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '8px 12px', fontSize: 11, color: 'var(--c-muted)' }}>
-                {savedPercentNote(saved, isVI)}
-              </div>
+              <PlanOverview totals={goalPlan.totals} savedNote={savedPercentNote(saved, isVI)} isVI={isVI} pad={12} />
             </div>
 
             <AdjustAllocation
@@ -223,7 +222,7 @@ export default function MobilePlanningView({
               onSaved={onRefresh}
             />
 
-            <InsuranceShortfallNotice collapsible members={insuranceMembers} month={month} year={year} isVI={isVI} />
+            <InsuranceShortfallNotice collapsible members={insuranceMembers} month={month} year={year} isVI={isVI} onAdjust={openOverrideIns} />
 
             {/* Allocation summary card */}
             <AllocationSummaryCard
@@ -232,7 +231,6 @@ export default function MobilePlanningView({
               totalFixed={totalFixed}
               totalInsurance={totalInsurance}
               totalOther={totalOther}
-              contributedTotal={contributedTotal}
               challengeSaved={challenge.view.savedVnd}
               isVI={isVI}
             />
@@ -248,8 +246,8 @@ export default function MobilePlanningView({
               action={
                 <button
                   data-testid="mobile-manage-savings"
-                  onClick={() => setSheet({ type: 'manage-recurring' })}
-                  aria-label={isVI ? 'Quản lý tiết kiệm định kỳ' : 'Manage recurring savings'}
+                  onClick={() => setSheet({ type: 'manage-recurring', target: { tab: 'saving' } })}
+                  aria-label={isVI ? 'Quản lý khoản định kỳ' : 'Manage recurring items'}
                   style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', fontSize: 12, fontWeight: 600, color: 'var(--c-navy)', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit', borderRadius: 6 }}
                 >
                   <Settings size={14} />
@@ -257,33 +255,7 @@ export default function MobilePlanningView({
                 </button>
               }
             >
-              {byGoal.length === 0 ? (
-                <div style={{ padding: '12px 14px', fontSize: 13, color: 'var(--c-muted)' }}>
-                  {isVI ? 'Chưa có phân bổ nào' : 'No allocations yet'}
-                </div>
-              ) : (
-                byGoal.map((entry) => (
-                  <GoalAllocationRow
-                    key={entry.goalId}
-                    entry={entry}
-                    openGoals={openGoals}
-                    onToggleGoal={toggleGoal}
-                    isVI={isVI}
-                    onRecSkip={handleSkipRec}
-                    onRecRestore={(item) => item.isFundDca ? actions.restoreDcaAmount(item) : handleRestoreRec(item)}
-                    onRecOverride={openOverrideLine}
-                    onRecEdit={(item) => setSheet({ type: 'manage-recurring', editId: item.recurringId ?? undefined })}
-                    onRecordBuy={(item) => contribution.openLine(entry, item)}
-                    onRecordDeposit={(item) => contribution.openLine(entry, item)}
-                    onTopUp={(item) => contribution.openLine(entry, item)}
-                    onLogContribution={() => contribution.openContribution(entry)}
-                    onDcaSkip={handleDcaSkip}
-                    onDcaRestore={handleDcaRestore}
-                    onDcaPark={(item) => park.openPark(item, entry.items)}
-                    onDcaUnpark={(item) => park.askUnpark(item, entry.items)}
-                  />
-                ))
-              )}
+              {goalPlan.section}
             </BudgetSection>
 
             {/* Fixed expenses section */}
@@ -314,8 +286,8 @@ export default function MobilePlanningView({
                 {fixedExpenses.map((fe, i) => {
                   const row = fixedExpenseRow(fe)
                   const secondary = row.skipped
-                    ? (isVI ? 'Bỏ qua tháng này' : 'Skipped')
-                    : row.overridden ? (isVI ? '(đã ghi đè)' : '(overridden)') : null
+                    ? (isVI ? `Bỏ qua ${when}` : `Skipped ${when}`)
+                    : row.overridden ? (isVI ? `Đã điều chỉnh riêng · mặc định ${fmt(fe.amount_vnd)}` : `Own amount · default ${fmt(fe.amount_vnd)}`) : null
                   return (
                     <PlanLineItem
                       key={fe.expense_id}
@@ -325,7 +297,7 @@ export default function MobilePlanningView({
                       muted={row.skipped}
                       overridden={row.overridden}
                       last={i === fixedExpenses.length - 1 && debtInstallments.length === 0}
-                      isVI={isVI}
+                      isVI={isVI} when={when}
                       onSkip={() => handleSkipFE(fe)}
                       onRestore={() => handleRestoreFE(fe)}
                       onOverride={() => openOverrideFE(fe)}
@@ -339,7 +311,7 @@ export default function MobilePlanningView({
                     secondary={<DebtInstallmentNote paid={d.paid} isVI={isVI} />}
                     amount={d.amount_vnd}
                     last={i === debtInstallments.length - 1}
-                    isVI={isVI}
+                    isVI={isVI} when={when}
                     readOnly
                   />
                 ))}
@@ -375,25 +347,16 @@ export default function MobilePlanningView({
                 )}
                 {insuranceMembers.map((m, i) => {
                   const row = insuranceRow(m)
-                  // A phone has no room for Relationship/Default columns (the desktop
-                  // table carries those), so the relationship rides the subtitle line.
-                  // When overridden, append the default so the user still sees it.
-                  const rel = relationshipLabel(m.relationship, isVI)
-                  const secondary = row.excluded
-                    ? (isVI ? 'Bỏ qua tháng này' : 'Skipped')
-                    : row.overridden
-                      ? `${rel ? rel + ' · ' : ''}${isVI ? 'mặc định ' : 'default '}${fmt(row.defaultMonthly)}`
-                      : (rel || (isVI ? 'Đóng góp tháng' : 'Monthly contribution'))
                   return (
                     <PlanLineItem
                       key={m.member_id}
                       primary={m.member_name}
-                      secondary={secondary}
+                      secondary={<InsurancePlanNote member={m} isVI={isVI} when={when} current={current} relationship />}
                       amount={row.amount}
                       muted={row.excluded}
                       overridden={row.overridden}
                       last={i === insuranceMembers.length - 1}
-                      isVI={isVI}
+                      isVI={isVI} when={when}
                       onSkip={() => handleSkipIns(m)}
                       onRestore={() => handleRestoreIns(m)}
                       onOverride={() => openOverrideIns(m)}
@@ -415,13 +378,13 @@ export default function MobilePlanningView({
                 <div
                   key={o.id}
                   style={{
-                    padding: '10px 14px 10px 60px', display: 'flex', alignItems: 'center', gap: 8,
+                    padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8,
                     background: o.id === savedOtherId ? 'var(--c-pos-tint)' : undefined,
                     borderBottom: i === otherExpenses.length - 1 ? 'none' : '1px solid var(--c-line)',
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)' }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4, overflowWrap: 'anywhere', color: 'var(--c-ink)' }}>
                       {o.description}
                     </div>
                     {/* Under the name: beside two 44px buttons it left the name no room. */}
@@ -445,11 +408,11 @@ export default function MobilePlanningView({
                   </button>
                 </div>
               ))}
-              <div style={{ padding: '10px 14px 12px 60px' }}>
+              <div style={{ padding: '6px 14px 10px' }}>
                 <button
                   onClick={() => { setSheet({ type: 'other-expense', existing: null }) }}
                   style={{
-                    padding: '4px 0', fontSize: 12, color: 'var(--c-navy)',
+                    minHeight: 44, padding: 0, fontSize: 13, fontWeight: 600, color: 'var(--c-navy)',
                     border: 'none', background: 'transparent', cursor: 'pointer',
                     fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 4,
                   }}
@@ -465,7 +428,7 @@ export default function MobilePlanningView({
         {/* The savings challenge stands outside the plan: it is a habit, not a
             line of the budget, so a month with no salary entered still runs one. */}
         <div style={{ marginTop: 16 }}>
-          <SavingsChallengeCard year={year} month={month} state={challenge} />
+          <SavingsChallengeCard year={year} month={month} state={challenge} folded />
         </div>
       </div>
 
@@ -502,6 +465,7 @@ export default function MobilePlanningView({
           onClose={() => { setSheet(null); setOverrideTarget(null) }}
           name={overrideTarget.name}
           type={overrideTarget.type}
+          month={ownMonth}
           defaultAmount={overrideTarget.defaultAmount}
           amount={overrideTarget.amount}
           isVI={isVI}
@@ -516,6 +480,7 @@ export default function MobilePlanningView({
           onClose={() => setSheet(null)}
           existing={sheet?.type === 'other-expense' ? sheet.existing : null}
           planId={plan.id}
+          month={ownMonth}
           onSaved={(row) => {
             if (!row) return onRefresh()
             setSavedOtherId(row.id)
@@ -542,14 +507,15 @@ export default function MobilePlanningView({
       <Sheet
         open={sheet?.type === 'manage-recurring'}
         onClose={() => setSheet(null)}
-        title={isVI ? 'Tiết kiệm định kỳ' : 'Recurring savings'}
+        title={isVI ? 'Khoản định kỳ' : 'Recurring items'}
       >
         {sheet?.type === 'manage-recurring' && (
-          <RecurringSavingManager goals={goals} viewedMonth={`${year}-${String(month).padStart(2, '0')}`} onChange={onRefresh} onToast={onToast} variant="sheet" editSavingId={sheet.type === 'manage-recurring' ? sheet.editId : undefined} />
+          <RecurringManager goals={goals} year={year} month={month} lines={plan ? byGoal.flatMap((g) => g.items) : null} target={sheet.target} onChange={onRefresh} onToast={onToast} variant="sheet" />
         )}
       </Sheet>
 
       {contribution.sheet}
+      {goalPlan.dialogs}
 
       {park.dialogs}
 

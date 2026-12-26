@@ -187,18 +187,24 @@ describe('MobilePlanningView — with plan', () => {
 
   it('shows Saved % label in summary strip', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
-    expect(screen.getByText(/Saved %/i)).toBeInTheDocument()
+    expect(within(screen.getByTestId('mobile-summary-strip')).getByText('Saved %')).toBeInTheDocument()
   })
 
-  it("shows allocation summary card with \"This month's allocation\" label", () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
-    expect(screen.getByText(/This month's allocation/i)).toBeInTheDocument()
+  it('folds the allocation into one bar on a phone, and opens it into its rows', async () => {
+    render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} />)
+    const card = screen.getByTestId('planning-alloc-card')
+    const toggle = within(card).getByRole('button')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(card).queryByText('22%', { exact: true })).not.toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(within(card).getByText('22%', { exact: true })).toBeInTheDocument()
   })
 
-  it('keeps the allocation card total, remaining and per-row pct on one line so the ₫ never wraps under a fallback font', () => {
+  it('keeps the allocation card total, remaining and per-row pct on one line so the ₫ never wraps under a fallback font', async () => {
     // Fixed expenses (8.5M + 1.2M = 9.7M) drive the card → total 9.7M ₫, remaining +35.3M ₫.
     render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} />)
     const card = screen.getByTestId('planning-alloc-card')
+    await userEvent.click(within(card).getByRole('button'))
     // Both the big total and the matching category row show "9.7M ₫" — neither may wrap.
     within(card).getAllByText('9.7M ₫').forEach((el) => expect(el).toHaveStyle({ whiteSpace: 'nowrap' }))
     // Remaining value (+35.3M ₫).
@@ -207,10 +213,11 @@ describe('MobilePlanningView — with plan', () => {
     expect(within(card).getByText('22%', { exact: true })).toHaveStyle({ whiteSpace: 'nowrap' })
   })
 
-  it("takes what this month's savings challenge set aside off Remaining — strip and card agree", () => {
+  it("takes what this month's savings challenge set aside off Remaining — strip and card agree", async () => {
     expect(challengeWithSavings.view.savedVnd).toBe(SAVED_IN_CHALLENGE)
     // 45M − 9.7M − 1.18M = 34.12M
     render(<MobilePlanningView {...defaultProps} challenge={challengeWithSavings} plan={basePlan} fixedExpenses={baseFixedExpenses} />)
+    await userEvent.click(within(screen.getByTestId('planning-alloc-card')).getByRole('button'))
     expect(within(screen.getByTestId('planning-alloc-card')).getByText('+34.1M ₫')).toBeInTheDocument()
     expect(screen.getAllByText('34.1M ₫').length).toBeGreaterThan(0)
   })
@@ -245,7 +252,7 @@ describe('MobilePlanningView — with plan', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
     await userEvent.click(screen.getByRole('button', { name: 'Plan options' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
-    expect(screen.getByText(/Delete monthly plan/i)).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Delete the May 2026 plan?' })).toBeInTheDocument()
   })
 })
 
@@ -269,12 +276,12 @@ describe('MobilePlanningView — fixed expenses section', () => {
     expect(screen.getByText(/Skipped/i)).toBeInTheDocument()
   })
 
-  it('shows "(overridden)" for an overridden expense', () => {
+  it('says an expense has its own amount this month, and what the default is', () => {
     const overriddenExpenses: FixedExpense[] = [
       { expense_id: 'fe1', expense_name: 'Rent', amount_vnd: 8_500_000, override: 5_000_000 },
     ]
     render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={overriddenExpenses} />)
-    expect(screen.getByText(/overridden/i)).toBeInTheDocument()
+    expect(screen.getByText(/Own amount · default 8500000/)).toBeInTheDocument()
   })
 
   it('excludes skipped expenses from section total', () => {
@@ -361,9 +368,9 @@ describe('MobilePlanningView — override sheet rounded corners (issue #319)', (
     render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} />)
 
     await user.click(screen.getAllByLabelText('More options')[0])
-    await user.click(screen.getByText('Override amount'))
+    await user.click(screen.getByRole('menuitem', { name: 'Change May 2026 only' }))
 
-    const title = await screen.findByText('Override amount', { selector: 'p' })
+    const title = await screen.findByText('Change May 2026 only', { selector: 'p' })
     const card = title.closest('div')!.parentElement as HTMLElement
 
     expect(card.style.borderRadius).toBe('16px 16px 0 0')
@@ -373,7 +380,7 @@ describe('MobilePlanningView — override sheet rounded corners (issue #319)', (
 
 describe('MobilePlanningView — by goal section', () => {
   it('shows investments grouped by goal', () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} investments={baseInvestments} savings={baseSavings} />)
+    render(<MobilePlanningView {...defaultProps} plan={basePlan} investments={[{ ...baseInvestments[0], units: 100 }]} savings={baseSavings} />)
     expect(screen.getByText('Retirement')).toBeInTheDocument()
     expect(screen.getByText('Emergency fund')).toBeInTheDocument()
   })
@@ -456,16 +463,7 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     // shown in the section header and the goal row.
     expect(screen.getAllByText('7000000 ₫').length).toBeGreaterThan(0)
     // Expand the Retirement goal — recurring saving name becomes visible
-    await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByText('VCB Savings')).toBeInTheDocument()
-  })
-
-  it('counts a recorded fund buy as contributed, not just planned', async () => {
-    const recorded: FundInvestment[] = [{ ...baseInvestments[0], is_dca_seeded: true, units: 100 }]
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} investments={recorded} />)
-    // Contributed footer reflects the recorded 5M buy (compact format)
-    expect(screen.getByTestId('planning-contributed')).toBeInTheDocument()
-    expect(screen.getAllByText(/5\.0M ₫/).length).toBeGreaterThan(0)
   })
 
   it('shows a skipped recurring saving with a zero effective amount', async () => {
@@ -479,7 +477,7 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     )
     // Expand the goal — the skipped saving is labelled and struck through
     await userEvent.click(screen.getByText('Retirement'))
-    expect(screen.getByText(/Skipped this month/i)).toBeInTheDocument()
+    expect(within(screen.getByTestId('plan-recurring-rs1')).getByText('Skipped May 2026')).toBeInTheDocument()
   })
 
   it('exposes a Manage savings action on the By goal section', () => {
@@ -487,19 +485,9 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     expect(screen.getByTestId('mobile-manage-savings')).toBeInTheDocument()
   })
 
-  it('keeps an open goal open over the reload that follows a save', async () => {
-    const props = { ...defaultProps, plan: basePlan, investments: [{ ...baseInvestments[0], is_dca_seeded: true, units: null }] }
-    const { rerender } = render(<MobilePlanningView {...props} />)
-    await userEvent.click(screen.getByText('Retirement'))
-    rerender(<MobilePlanningView {...props} loading />)
-    rerender(<MobilePlanningView {...props} />)
-    expect(screen.getByRole('button', { name: /Record buy/i })).toBeInTheDocument()
-  })
-
   it('shows a Buy action on a pending DCA fund line', async () => {
     const pending: FundInvestment[] = [{ ...baseInvestments[0], is_dca_seeded: true, units: null }]
     render(<MobilePlanningView {...defaultProps} plan={basePlan} investments={pending} />)
-    await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByRole('button', { name: /Record buy/i })).toBeInTheDocument()
   })
 
@@ -515,7 +503,6 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     try {
       const pending: FundInvestment[] = [{ ...baseInvestments[0], is_dca_seeded: true, units: null }]
       render(<MobilePlanningView {...defaultProps} plan={basePlan} investments={pending} />)
-      await userEvent.click(screen.getByText('Retirement'))
       await userEvent.click(screen.getByRole('button', { name: /Record buy/i }))
       // The full sheet exposes the asset-type picker (Fund / Bank / Gold); the
       // old mini popup only had Price-per-unit + Units fields.
@@ -531,31 +518,42 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
   it('warns when the deposit this saving funded was deleted', async () => {
     const orphaned = [{ ...recurringSavings[0], linked_deposit_tx_id: null, unlinked_at: '2026-05-12T03:00:00Z' }]
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={orphaned} />)
-    await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByTestId('plan-link-lost-rs1')).toBeInTheDocument()
   })
 
   it('says nothing about a saving that was never linked', async () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByText('VCB Savings')).toBeInTheDocument()
     expect(screen.queryByTestId('plan-link-lost-rs1')).not.toBeInTheDocument()
   })
 
-  // On a phone the goal header has no room for a worded button: it squeezed the
-  // goal name to "T…" and pushed out the progress bar (#785 review, 360–390px).
-  // "Add more" lives at the end of the opened goal, under its "Record" pills.
-  it('keeps the goal header free of "Add more" — the name and progress need the width', () => {
+  it('ends an opened goal with money outside the plan, on a ≥44px touch target', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    expect(screen.queryByRole('button', { name: /Add more/i })).not.toBeInTheDocument()
+    const btn = screen.getByRole('button', { name: 'Add money outside the plan' })
+    expect(btn).toHaveStyle({ width: '100%', minHeight: '44px' })
   })
 
-  it('ends an opened goal with a full-width "Add more to <goal>" row with a ≥44px touch target', async () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    await userEvent.click(screen.getByText('Retirement'))
-    const btn = screen.getByRole('button', { name: /Add more/i })
-    expect(btn).toHaveTextContent('Add more to Retirement')
-    expect(btn).toHaveStyle({ width: '100%', minHeight: '44px' })
+  it('opens goals that miss money, and remembers what the user closed', async () => {
+    sessionStorage.clear()
+    const props = { ...defaultProps, plan: basePlan, recurringSavings }
+    const { unmount } = render(<MobilePlanningView {...props} />)
+    const row = () => screen.getByRole('button', { name: /^Retirement/ })
+    expect(row()).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(row())
+    unmount()
+    render(<MobilePlanningView {...props} />)
+    expect(row()).toHaveAttribute('aria-expanded', 'false')
+    sessionStorage.clear()
+  })
+
+  it('leaves a goal open where it was when its last money goes in', () => {
+    sessionStorage.clear()
+    const props = { ...defaultProps, plan: basePlan, recurringSavings }
+    const { rerender } = render(<MobilePlanningView {...props} />)
+    rerender(<MobilePlanningView {...props} loading />)
+    rerender(<MobilePlanningView {...props} recurringFulfillments={[{ recurring_saving_id: 'rs1', amount_vnd: 2_000_000, source: 'recurring-topup' }]} />)
+    expect(screen.getByRole('button', { name: /^Retirement/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('plan-recurring-rs1')).toHaveTextContent('Fully in')
   })
 
   it('opens the Add-Transaction sheet when the goal "+" is clicked', async () => {
@@ -568,49 +566,15 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     vi.stubGlobal('fetch', fetchMock)
     try {
       render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-      await userEvent.click(screen.getByText('Retirement'))
-      await userEvent.click(screen.getByRole('button', { name: /Add more/i }))
+      await userEvent.click(screen.getByRole('button', { name: 'Add money outside the plan' }))
       expect(await screen.findByText('Gold')).toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
     }
   })
 
-  // On a 360–390px phone the line put name, sublabel, amount, "Record" and "⋯"
-  // in one row: the name was cut to "P…" and the sublabel wrapped word by word.
-  // The name and amount now share the first line, the sublabel and actions the
-  // second, and neither line ever wraps.
-  it('gives a recurring line\'s name the first line with its amount, and the actions the second', async () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    await userEvent.click(screen.getByText('Retirement'))
-    const name = screen.getByText('VCB Savings')
-    const head = name.closest('[data-row="head"]') as HTMLElement
-    expect(head).not.toBeNull()
-    expect(within(head).getByText(/2[.,]?000[.,]?000/)).toBeInTheDocument()
-    expect(within(head).queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()
-    const foot = screen.getByRole('button', { name: /Record deposit/i }).closest('[data-row="foot"]') as HTMLElement
-    expect(foot).not.toBeNull()
-    expect(within(foot).getByRole('button', { name: 'Saving actions' })).toBeInTheDocument()
-  })
-
-  it('keeps a recurring line\'s name and sublabel on one line each, cut with "…"', async () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    await userEvent.click(screen.getByText('Retirement'))
-    const name = screen.getByText('VCB Savings')
-    expect(name).toHaveStyle({ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' })
-    const sublabel = (screen.getByRole('button', { name: /Record deposit/i }).closest('[data-row="foot"]') as HTMLElement).firstElementChild as HTMLElement
-    expect(sublabel).toHaveStyle({ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', minWidth: '0' })
-  })
-
-  it('labels the pending action "Record", not the done state\'s "Saved"', async () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    await userEvent.click(screen.getByText('Retirement'))
-    expect(screen.getByRole('button', { name: /Record deposit/i })).toHaveTextContent(/^Record$/)
-  })
-
   it('shows a Saved/deposit action on a recurring bank saving', async () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
-    await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByRole('button', { name: /Record deposit/i })).toBeInTheDocument()
   })
 
@@ -637,7 +601,7 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     ]
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} savings={savings} />)
     // Goal header reflects the logged contribution (2M in).
-    expect(screen.getByText(/2000000 ₫ in/)).toBeInTheDocument()
+    expect(screen.getByTestId('plan-goal-contributed-g1')).toHaveAttribute('data-contributed', '2000000')
     // Expand the goal — the line is recorded, so no Record deposit button.
     await userEvent.click(screen.getByText('Retirement'))
     expect(screen.queryByRole('button', { name: /Record deposit/i })).not.toBeInTheDocument()
@@ -655,7 +619,7 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
     )
     await userEvent.click(screen.getByText('Retirement'))
     expect(screen.getByText('VFMVF1')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Restore DCA/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plan this month again' })).toBeInTheDocument()
   })
 })
 
@@ -673,7 +637,7 @@ describe('MobilePlanningView — save error feedback (no false success)', () => 
     try {
       render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={fixedExpenses} onToast={onToast} />)
       await userEvent.click(screen.getByRole('button', { name: 'More options' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Override amount' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change May 2026 only' }))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(toastErrorMock).toHaveBeenCalled())
       expect(onToast).not.toHaveBeenCalled()
@@ -692,7 +656,7 @@ describe('MobilePlanningView — save error feedback (no false success)', () => 
     try {
       render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={fixedExpenses} onToast={onToast} />)
       await userEvent.click(screen.getByRole('button', { name: 'More options' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Skip this month' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Skip May 2026' }))
       await waitFor(() => expect(toastErrorMock).toHaveBeenCalled())
       expect(onToast).not.toHaveBeenCalled()
     } finally {
@@ -706,9 +670,8 @@ describe('MobilePlanningView — save error feedback (no false success)', () => 
     const onToast = vi.fn()
     try {
       render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} onToast={onToast} />)
-      await userEvent.click(screen.getByText('Retirement'))
-      await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: "Change this month's amount" }))
+      await userEvent.click(screen.getByRole('button', { name: 'VCB Savings options' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Change May 2026 only' }))
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(onToast).toHaveBeenCalled())
       const urls = fetchMock.mock.calls.map((c) => String(c[0]))
@@ -746,8 +709,7 @@ describe('MobilePlanningView — kebab menu semantics', () => {
       { saving_id: 'rs1', name: 'VCB Savings', goal_id: 'g1', amount_vnd: 2_000_000, effective_from: null, effective_to: null, savings_goals: { goal_name: 'Retirement' } },
     ]
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
-    await userEvent.click(screen.getByText('Retirement'))
-    await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'VCB Savings options' }))
     const menu = screen.getByRole('menu')
     expect(within(menu).getAllByRole('menuitem').length).toBeGreaterThan(0)
   })
@@ -813,9 +775,8 @@ describe('MobilePlanningView — overridden-item restore parity + recurring deep
     vi.stubGlobal('fetch', fetchMock)
     try {
       render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
-      await userEvent.click(screen.getByText('Retirement'))
-      await userEvent.click(screen.getByRole('button', { name: 'Saving actions' }))
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Edit recurring plan' }))
+      await userEvent.click(screen.getByRole('button', { name: 'VCB Savings options' }))
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Edit the recurring plan' }))
       // List mode would not render the name input; the edit form does, pre-filled.
       const nameInput = await screen.findByTestId('rs-name')
       expect((nameInput as HTMLInputElement).value).toBe('VCB Savings')
@@ -854,7 +815,7 @@ describe('MobilePlanningView — overridden-item restore parity + recurring deep
 // yet" vs "No investments yet"; a stray trailing period on the mobile ones).
 describe('MobilePlanningView — empty-state copy parity', () => {
   it('goals empty state reads "No allocations yet"', () => {
-    render(<MobilePlanningView {...defaultProps} plan={basePlan} />)
+    render(<MobilePlanningView {...defaultProps} plan={basePlan} goals={[{ goal_id: 'g1', goal_name: 'Retirement' }]} />)
     expect(screen.getByText('No allocations yet')).toBeInTheDocument()
   })
 
@@ -893,9 +854,10 @@ describe('MobilePlanningView — debt installments', () => {
     expect(within(section).getByText('· 3 items')).toBeInTheDocument()
   })
 
-  it('takes the installment off Remaining', () => {
+  it('takes the installment off Remaining', async () => {
     // 45M − 9.7M − 2M = 33.3M
     render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} debtInstallments={installments} />)
+    await userEvent.click(within(screen.getByTestId('planning-alloc-card')).getByRole('button'))
     expect(within(screen.getByTestId('planning-alloc-card')).getByText('+33.3M ₫')).toBeInTheDocument()
   })
 

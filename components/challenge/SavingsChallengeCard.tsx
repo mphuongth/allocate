@@ -38,15 +38,18 @@ const cardStyle: React.CSSProperties = {
 }
 
 export default function SavingsChallengeCard({
-  year, month, state,
+  year, month, state, folded = false,
 }: {
   year: number
   month: number
   state: SavingsChallengeState
+  /** Starts as its figures alone, with the calendar behind a button. */
+  folded?: boolean
 }) {
   const t = useTranslations('challenge')
   const locale = useLocale()
   const { challenge, unitVnd, view, loading, error, busy } = state
+  const [open, setOpen] = useState(!folded)
   const [picking, setPicking] = useState(false)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
 
@@ -81,7 +84,8 @@ export default function SavingsChallengeCard({
     return (
       <section style={cardStyle}>
         <Header title={t('title')} subtitle={view.isCurrentMonth ? t('pickPrompt') : t('monthClosedEmpty')} />
-        {view.isCurrentMonth && (
+        {view.isCurrentMonth && !open && <FoldButton open={false} label={t('openSteps')} onClick={() => setOpen(true)} />}
+        {view.isCurrentMonth && open && (
           <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} fromDay={view.today ?? 1} t={t} />
         )}
         {view.isCurrentMonth && <TrackerNote t={t} />}
@@ -104,7 +108,7 @@ export default function SavingsChallengeCard({
             ? t('stepOfFrom', { step: fmt(unitVnd), day: view.startDay })
             : t('stepOf', { step: fmt(unitVnd), total: fmt(view.targetVnd) })}
         />
-        {confirmed && view.isCurrentMonth && (
+        {open && confirmed && view.isCurrentMonth && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {canEditStep ? (
               <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
@@ -167,8 +171,9 @@ export default function SavingsChallengeCard({
 
       <Progress view={view} t={t} />
       <TrackerNote t={t} />
+      {folded && <FoldButton open={open} label={t(open ? 'closeCalendar' : 'openCalendar')} onClick={() => { setOpen(!open); setPicking(false) }} />}
 
-      {view.startDay > 1 && (
+      {open && view.startDay > 1 && (
         <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
           {t('startNote', { day: view.startDay })}
         </p>
@@ -183,7 +188,7 @@ export default function SavingsChallengeCard({
         </p>
       )}
 
-      <div
+      {open && <div
         role="group"
         aria-label={t('daysLabel')}
         style={{
@@ -239,9 +244,13 @@ export default function SavingsChallengeCard({
             </button>
           )
         })}
-      </div>
+      </div>}
     </section>
   )
+}
+
+function FoldButton({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return <button type="button" aria-expanded={open} onClick={onClick} style={{ ...ghost, marginTop: 12, minHeight: 44, width: '100%', justifyContent: 'center' }}>{label}</button>
 }
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {

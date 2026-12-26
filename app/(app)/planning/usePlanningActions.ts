@@ -245,9 +245,7 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
           : { url: `/api/v1/monthly-plans/${plan.id}/insurance-overrides`, body: { member_id: input.id, monthly_amount_override_vnd: input.amount } }
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     if (!res?.ok) { fail(); return false }
-    done(input.type === 'dca' || input.type === 'rec'
-      ? (isVI ? 'Đã cập nhật kế hoạch tháng này' : "This month's plan updated")
-      : (isVI ? 'Đã ghi đè' : 'Override saved'))
+    done(isVI ? `Đã điều chỉnh riêng tháng ${plan.month}/${plan.year}` : `Adjusted for ${plan.month}/${plan.year} only`)
     return true
   }
 

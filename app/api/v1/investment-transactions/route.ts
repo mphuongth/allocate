@@ -10,6 +10,7 @@ import { contentionError } from '@/lib/contention'
 import { archivedGoalError, completedGoalError, ownershipError } from '@/lib/assertOwned'
 import { recurringFoldAmount } from '@/lib/recurringFold'
 import { loadRenewals } from '@/lib/renewals'
+import { matchRecordedMonths } from '@/app/api/v1/recurring-savings/pinRecordedMonths'
 import { createServerTiming } from '@/lib/serverTiming'
 import { parseMoveInto, parseTradeDetails } from '@/lib/tradeInput'
 
@@ -90,8 +91,19 @@ export async function GET(request: NextRequest) {
   if (goal_id) query = query.eq('goal_id', goal_id)
   if (plan_id) query = query.eq('plan_id', plan_id)
   if (fundId) query = query.eq('fund_id', fundId)
-  // What was put in for one recurring saving.
-  if (recurringId) query = query.eq('recurring_saving_id', recurringId)
+  // What was put in for one recurring saving: recorded for it, named by one of its
+  // months, or settling one by date, goal and amount as deposits did before.
+  if (recurringId) {
+    const [settled, matched] = await Promise.all([
+      supabase.from('recurring_saving_fulfillments').select('deposit_tx_id').eq('user_id', user.id).eq('recurring_saving_id', recurringId).not('deposit_tx_id', 'is', null),
+      matchRecordedMonths(supabase, user.id, recurringId),
+    ])
+    if (settled.error || !matched) return NextResponse.json({ error: 'Failed to fetch transactions' }, { status: 500 })
+    const ids = [...new Set([...(settled.data ?? []).map((f) => f.deposit_tx_id as string), ...matched.map((m) => m.deposit.id)])]
+    query = ids.length > 0
+      ? query.or(`recurring_saving_id.eq.${recurringId},transaction_id.in.(${ids.join(',')})`)
+      : query.eq('recurring_saving_id', recurringId)
+  }
   // The sale or withdrawal whose money bought this one.
   if (paidFor) query = query.eq('moved_to_fund_tx_id', paidFor)
   if (unassigned === 'true') query = query.is('goal_id', null)

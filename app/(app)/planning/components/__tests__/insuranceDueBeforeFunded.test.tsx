@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { challengeMonthState } from '@/lib/savingsChallenge'
 import MobilePlanningView from '../MobilePlanningView'
 import DesktopPlanningView from '../DesktopPlanningView'
@@ -49,12 +49,24 @@ describe('planning: a premium due before it is saved up (#846)', () => {
       locale = 'vi'
       const { rerender, unmount } = render(<View {...props([member])} />)
       expect(screen.getByTestId('insurance-shortfall'))
-        .toHaveTextContent(/Phí bảo hiểm của Minh còn thiếu 11\.000\.000\s?₫, hạn đóng 22\/12\/2026/)
+        .toHaveTextContent(/Phí bảo hiểm của Minh: dự kiến thiếu 11\.000\.000\s?₫ khi đến hạn 22\/12\/2026/)
 
       locale = 'en'
       rerender(<View {...props([member])} />)
       expect(screen.getByTestId('insurance-shortfall'))
-        .toHaveTextContent(/Minh.s insurance premium is 11\.000\.000\s?₫ short, due 22\/12\/2026/)
+        .toHaveTextContent(/Minh.s insurance premium: expected 11\.000\.000\s?₫ short when due 22\/12\/2026/)
+      unmount()
+    }
+  })
+
+  it('offers what to do about it: the set-aside, or the member', () => {
+    for (const View of views) {
+      const { unmount } = render(<View {...props([member])} />)
+      const notice = screen.getByTestId('insurance-shortfall')
+      expect(within(notice).getByRole('link', { name: 'Xem chi tiết' })).toHaveAttribute('href', '/dashboard?insurance=i1')
+      fireEvent.click(within(notice).getByRole('button', { name: 'Điều chỉnh khoản để dành' }))
+      expect(screen.getByRole('dialog')).toHaveTextContent('Minh')
+      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toBeInTheDocument()
       unmount()
     }
   })
@@ -73,9 +85,9 @@ describe('planning: a premium due before it is saved up (#846)', () => {
     const two = [member, { ...member, member_id: 'i2', member_name: 'An', payment_date: '2026-12-28' }]
     const { unmount } = render(<MobilePlanningView {...props(two)} />)
     const notice = screen.getByTestId('insurance-shortfall')
-    expect(notice.querySelector('summary')).toHaveTextContent(/2 khoản phí bảo hiểm còn thiếu tổng 22\.000\.000\s?₫, hạn gần nhất 22\/12\/2026/)
+    expect(notice.querySelector('summary')).toHaveTextContent(/2 khoản phí bảo hiểm dự kiến thiếu tổng 22\.000\.000\s?₫ khi đến hạn, gần nhất 22\/12\/2026/)
     expect(notice.querySelector('details')).not.toHaveAttribute('open')
-    expect(notice).toHaveTextContent('Phí bảo hiểm của An còn thiếu')
+    expect(notice).toHaveTextContent('Phí bảo hiểm của An: dự kiến thiếu')
     unmount()
     render(<DesktopPlanningView {...props(two)} />)
     expect(screen.getByTestId('insurance-shortfall').querySelector('details')).toBeNull()

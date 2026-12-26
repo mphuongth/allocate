@@ -148,12 +148,14 @@ interface Props {
   onChanged?: () => void
   /** The newest rows, if the page behind already has them: shown until the first answer (#857). */
   preview?: LedgerTransaction[]
+  /** Only the rows of one plan line or goal: its own title and query, and no filters. */
+  scope?: { title: string; params: Record<string, string>; empty: string } | null
   /** One transaction shown on its own, with its edit and delete, without the list (#862). */
   detail?: LedgerTransaction | null
   onDetailClose?: () => void
 }
 
-export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], detail: shownDetail = null, onDetailClose: closeShownDetail }: Props) {
+export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], scope = null, detail: shownDetail = null, onDetailClose: closeShownDetail }: Props) {
   // On a phone a row opens its detail, which is where edit and delete live.
   const [picked, setPicked] = useState<LedgerTransaction | null>(null)
   const detail = shownDetail ?? picked
@@ -308,6 +310,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     if (!open) { setAnswered(false); return }
     setLoading(true)
     const params = new URLSearchParams({ page: String(page), include_history: 'true' })
+    for (const [k, v] of Object.entries(scope?.params ?? {})) params.set(k, v)
     if (filters.asset_type) params.set('asset_type', filters.asset_type)
     if (filters.from_date) params.set('from_date', filters.from_date)
     if (filters.to_date) params.set('to_date', filters.to_date)
@@ -324,7 +327,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setLoadFailed(!data)
     setAnswered(true)
     setLoading(false)
-  }, [open, page, filters])
+  }, [open, page, filters, scope])
 
   // Load only while open — avoids fetching for every dashboard render.
   // Both fetchers set their loading flag before awaiting. Opening the ledger is
@@ -635,10 +638,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   return (
     <>
-      <Shell open={open} onClose={onClose} title={t('ledgerTitle')} desktop={desktop} width={880} testId="tx-ledger">
+      <Shell open={open} onClose={onClose} title={scope?.title ?? t('ledgerTitle')} desktop={desktop} width={880} testId="tx-ledger">
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           {/* Toolbar */}
-          {desktop ? (
+          {scope ? null : desktop ? (
             /* Desktop: filters left, actions right */
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
               <Field label={t('lblAsset')}>
@@ -738,11 +741,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-card-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-muted)' }}>
                 <Calendar size={24} />
               </div>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('empty')}</h3>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
+              <h3 style={{ margin: 0, fontSize: scope ? 14 : 16, fontWeight: scope ? 500 : 700 }}>{scope?.empty ?? t('empty')}</h3>
+              {!scope && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
                 <button onClick={() => setShowImport(true)} className="cn-btn"><ClipboardPaste size={15} />{t('importModalTitle')}</button>
                 <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
-              </div>
+              </div>}
             </div>
           ) : (
             <>

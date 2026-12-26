@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validatePlanMonthFilter, validateText, validateUUID, validateYearMonth, type PlanMonthFilter } from '@/lib/validation'
 import { linkRefusalMessage, validateLinkedDeposit } from './linkValidation'
@@ -64,9 +65,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
     }
     const fulfilledSet = new Set((fulfilled ?? []).map((f) => f.recurring_saving_id))
+    const recorded = await recordedInMonth(supabase, user.id, planMonth)
+    if (!recorded) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
     return NextResponse.json({
       // Paused that month: nothing to put in, so nothing to offer.
-      savings: savings.filter((s) => !offKindIn(rowsOf(off, s.saving_id), ym)).map((s) => ({ ...s, fulfilled: fulfilledSet.has(s.saving_id) })),
+      savings: savings.filter((s) => !offKindIn(rowsOf(off, s.saving_id), ym)).map((s) => {
+        const remaining = Math.max(0, (recorded.planned.get(s.saving_id) ?? s.amount_vnd) - (recorded.paid.get(s.saving_id) ?? 0))
+        return { ...s, remaining_vnd: remaining, fulfilled: fulfilledSet.has(s.saving_id) || remaining === 0 }
+      }),
     })
   }
 
@@ -78,6 +84,28 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({ savings })
+}
+
+/**
+ * What the month plans for each saving when it has its own amount, and what is
+ * already recorded for it: that money sits in a deposit of its own, so folding
+ * the saving into another one may only take the rest. Null when unreadable.
+ */
+async function recordedInMonth(supabase: SupabaseClient, userId: string, { ym }: PlanMonthFilter) {
+  const planned = new Map<string, number>()
+  const paid = new Map<string, number>()
+  const plans = await supabase.from('monthly_plans').select('id').eq('user_id', userId).eq('month', Number(ym.slice(5))).eq('year', Number(ym.slice(0, 4)))
+  if (plans.error) return null
+  const ids = (plans.data ?? []).map((p) => p.id)
+  if (ids.length === 0) return { planned, paid }
+  const [own, deposits] = await Promise.all([
+    supabase.from('recurring_saving_overrides').select('recurring_saving_id, monthly_amount_override_vnd').in('plan_id', ids),
+    supabase.from('active_investment_transactions').select('recurring_saving_id, amount_vnd').eq('user_id', userId).in('plan_id', ids).not('recurring_saving_id', 'is', null),
+  ])
+  if (own.error || deposits.error) return null
+  for (const o of own.data ?? []) planned.set(o.recurring_saving_id, o.monthly_amount_override_vnd)
+  for (const d of deposits.data ?? []) paid.set(d.recurring_saving_id, (paid.get(d.recurring_saving_id) ?? 0) + d.amount_vnd)
+  return { planned, paid }
 }
 
 export async function POST(request: NextRequest) {

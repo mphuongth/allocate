@@ -36,9 +36,39 @@ beforeEach(() => {
 })
 
 describe('AdjustAllocation', () => {
-  it('says nothing while the month balances', () => {
-    show({ remaining: 0 })
+  it('can be opened with nothing missing, and says where the month stands', () => {
+    show({ remaining: 1_500_000 })
     expect(screen.queryByTestId('plan-deficit')).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-balance')).toHaveTextContent(/1\.500\.000/)
+    open()
+    expect(screen.getByTestId('adjust-gap-before')).toHaveTextContent(/Dư 1\.500\.000/)
+    type('dca:f1', '4500000')
+    expect(screen.getByTestId('adjust-gap-after')).toHaveTextContent(/Vừa đủ/)
+    expect(confirm()).toBeEnabled()
+  })
+
+  it('says nothing when nothing can be adjusted', () => {
+    show({ remaining: 0, byGoal: [], otherExpenses: [] })
+    expect(screen.queryByTestId('plan-balance')).not.toBeInTheDocument()
+  })
+
+  it('cuts a whole group by what is missing, and never below what is in', () => {
+    const [tcb, vesaf] = goal.items
+    show({ byGoal: [{ ...goal, items: [tcb, { ...tcb, name: 'VCB', recurringId: 'r2', amount: 1_000_000, contributed: 0 }, vesaf] }] }); open()
+    expect(screen.getByTestId('adjust-gap-before')).toHaveTextContent(/Thiếu 2\.700\.000/)
+    fireEvent.click(within(screen.getByTestId('adjust-group-rec')).getByRole('button', { name: /^Giảm đều cả nhóm 2\.700\.000/ }))
+    // By how much each can give: 4 of r1 (1 is in), 1 of r2.
+    expect(within(screen.getByTestId('adjust-rec:r1')).getByRole('textbox')).toHaveValue('2.840.000')
+    expect(within(screen.getByTestId('adjust-rec:r2')).getByRole('textbox')).toHaveValue('460.000')
+    expect(screen.getByTestId('adjust-gap-after')).toHaveTextContent(/Vừa đủ/)
+  })
+
+  it('keeps a line that is fully in apart: it can only go up', () => {
+    const [tcb, vesaf] = goal.items
+    show({ byGoal: [{ ...goal, items: [tcb, { ...vesaf, contributed: 3_000_000, recorded: true }] }] }); open()
+    const done = screen.getByTestId('adjust-group-done')
+    expect(within(done).getByTestId('adjust-dca:f1')).toBeInTheDocument()
+    expect(within(done).queryByRole('button', { name: /Giảm/ })).not.toBeInTheDocument()
   })
 
   it('shows what is missing, and balances as a flexible line comes down', () => {
@@ -71,7 +101,7 @@ describe('AdjustAllocation', () => {
 
   it('by default changes this month only, and can be undone', async () => {
     const onSaved = show(); open()
-    fireEvent.click(within(screen.getByTestId('adjust-dca:f1')).getByRole('button', { name: 'Giảm đủ' }))
+    fireEvent.click(within(screen.getByTestId('adjust-dca:f1')).getByRole('button', { name: /^Giảm đủ 2\.700\.000/ }))
     type('rec:r1', '4500000')
     fireEvent.click(confirm())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
@@ -90,7 +120,7 @@ describe('AdjustAllocation', () => {
 
   it('changes the recurring plan from this month on when asked', async () => {
     const onSaved = show(); open()
-    fireEvent.click(screen.getByRole('radio', { name: 'Từ tháng này trở đi' }))
+    fireEvent.click(screen.getByRole('radio', { name: `Từ tháng ${month}/${year} trở đi` }))
     type('rec:r1', '4000000'); type('dca:f1', '1000000')
     fireEvent.click(confirm())
     await waitFor(() => expect(onSaved).toHaveBeenCalled())

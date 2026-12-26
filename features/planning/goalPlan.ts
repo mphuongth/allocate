@@ -76,16 +76,17 @@ export function percentText(pct: number, isVI: boolean): string {
   return `${String(shown).replace('.', isVI ? ',' : '.')}%`
 }
 
-export function lineStatusLabel(status: LineStatus, isVI: boolean): string {
+/** `when`: the month as planModel's monthPhrase says it. */
+export function lineStatusLabel(status: LineStatus, isVI: boolean, when = isVI ? 'tháng này' : 'this month'): string {
   switch (status) {
     case 'none': return isVI ? 'Chưa góp' : 'Nothing yet'
     case 'upcoming': return isVI ? 'Chưa đến kỳ' : 'Not due yet'
     case 'partial': return isVI ? 'Đã góp một phần' : 'Partly in'
     case 'full': return isVI ? 'Đã góp đủ' : 'Fully in'
     case 'over': return isVI ? 'Góp vượt kế hoạch' : 'Beyond the plan'
-    case 'skipped': return isVI ? 'Bỏ qua tháng này' : 'Skipped this month'
+    case 'skipped': return isVI ? `Bỏ qua ${when}` : `Skipped ${when}`
     case 'paused': return isVI ? 'Đang tạm dừng' : 'Paused'
-    case 'parked': return isVI ? 'Đã gửi tiết kiệm thay' : 'Parked in a deposit'
+    case 'parked': return isVI ? 'Đã gửi tiết kiệm thay' : 'Put in a deposit instead'
   }
 }
 

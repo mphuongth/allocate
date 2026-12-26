@@ -40,7 +40,7 @@ test('desktop planning: a DCA fund is grouped under its goal with a Buy action a
   // The DCA fund is seeded under its goal (goal_id fix) and shows a Record buy pill.
   // CI runs the app in Vietnamese, so match the aria-label bilingually.
   await expect(desktop.getByText('E2E DCA Fund')).toBeVisible({ timeout: 8_000 })
-  await expect(desktop.getByRole('button', { name: /Record buy|Ghi nhận mua/i }).first()).toBeVisible()
+  await expect(desktop.getByRole('button', { name: /Record buy|Ghi nhận đã mua/i }).first()).toBeVisible()
   // The allocation card shows the contributed-this-month footer.
   await expect(desktop.getByTestId('planning-contributed')).toBeVisible()
 
@@ -49,6 +49,6 @@ test('desktop planning: a DCA fund is grouped under its goal with a Buy action a
   // The picker is localized (the app renders `isVi ? 'Vàng' : 'Gold'`), so match both;
   // the old comment claimed these labels were hard-coded English and the assertion could
   // not pass against the Vietnamese default locale.
-  await desktop.getByRole('button', { name: /Record buy|Ghi nhận mua/i }).first().click()
+  await desktop.getByRole('button', { name: /Record buy|Ghi nhận đã mua/i }).first().click()
   await expect(page.getByRole('button', { name: /^(Gold|Vàng)$/ })).toBeVisible({ timeout: 5_000 })
 })

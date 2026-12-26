@@ -216,6 +216,8 @@ export interface GoalItem {
   amount: number
   /** What went in this month, over every deposit or purchase of this line. */
   contributed?: number
+  /** The deposits and purchases that make it up. */
+  txIds?: string[]
   baseAmount?: number
   isDCA?: boolean
   isFundDca?: boolean // a fund DCA plan line (gets Buy / skip actions)
@@ -319,14 +321,14 @@ export function buildByGoal(
     const first = rows.find((i) => i.is_dca_seeded && i.units != null)
     const goalId = first ? first.goal_id : p.goal_id
     // Only this fund for this goal: a purchase turned to another is not this line's.
-    const contributed = rows
-      .filter((i) => i.units != null && (i.is_dca_seeded || i.goal_id === goalId))
-      .reduce((s, i) => s + i.amount_vnd, 0)
+    const bought = rows.filter((i) => i.units != null && (i.is_dca_seeded || i.goal_id === goalId))
+    const contributed = bought.reduce((s, i) => s + i.amount_vnd, 0)
     const row = ensure(goalId, first?.savings_goals?.goal_name ?? p.savings_goals?.goal_name)
     row.totalAllocated += p.amount_vnd
     row.items.push({
       name: p.funds?.name ?? first?.funds?.name ?? 'Unknown fund',
       type: 'fund', amount: p.amount_vnd, baseAmount: p.funds?.dca_monthly_amount_vnd ?? p.amount_vnd, contributed,
+      txIds: bought.flatMap((i) => i.transaction_id ?? []),
       isDCA: true, isFundDca: true, fundId: p.fund_id,
       transactionId: rows.find((i) => i.is_dca_seeded && i.units == null)?.transaction_id,
       recorded: contributed > 0 && contributed >= p.amount_vnd,
@@ -347,7 +349,7 @@ export function buildByGoal(
         name: inv.funds?.name ?? 'Unknown fund',
         type: 'fund', amount: inv.amount_vnd, baseAmount: inv.amount_vnd,
         isDCA: true, isFundDca: true, fundId: inv.fund_id, skipped: false,
-        parkedIn: inv.parked,
+        parkedIn: inv.parked, txIds: [inv.parked.transactionId],
       })
       continue
     }
@@ -380,7 +382,7 @@ export function buildByGoal(
   // and also let us mark the matching recurring-saving line as recorded this
   // month (the deposit isn't linked to a specific saving, so we match greedily
   // on goal + amount — one deposit completes one planned line).
-  const depositPool = new Map<string, number[]>()
+  const depositPool = new Map<string, { amount: number; id?: string }[]>()
   // A deposit a DCA was parked in belongs to that DCA line, never to a
   // recurring saving that happens to share its amount — matched by the live
   // id, or, after a renewal, by the first cycle that now carries the month.
@@ -390,7 +392,7 @@ export function buildByGoal(
   const settlingIds = new Set([...(fulfillments?.values() ?? [])].flatMap((f) => f.depositTxId ?? []))
   const settledHere = new Map<string, number>()
   // Deposits recorded for a saving, at any amount, and as many as it took.
-  const linked = new Map<string, { ids: Set<string>; total: number }>()
+  const linked = new Map<string, { ids: Set<string>; txIds: string[]; total: number }>()
   for (const sav of directSavings) {
     const row = ensure(sav.goal_id, sav.savings_goals?.goal_name)
     row.contributed += sav.amount_vnd
@@ -398,8 +400,9 @@ export function buildByGoal(
     const settling = ids.find((id) => settlingIds.has(id))
     if (settling) settledHere.set(settling, sav.amount_vnd)
     if (sav.recurring_saving_id) {
-      const l = linked.get(sav.recurring_saving_id) ?? { ids: new Set<string>(), total: 0 }
+      const l = linked.get(sav.recurring_saving_id) ?? { ids: new Set<string>(), txIds: [], total: 0 }
       ids.forEach((id) => l.ids.add(id))
+      if (sav.transaction_id) l.txIds.push(sav.transaction_id)
       l.total += sav.amount_vnd
       linked.set(sav.recurring_saving_id, l)
       continue
@@ -407,8 +410,9 @@ export function buildByGoal(
     if (settling || ids.some((id) => parkedIds.has(id))) continue
     const key = sav.goal_id ?? UNALLOCATED
     const pool = depositPool.get(key)
-    if (pool) pool.push(sav.amount_vnd)
-    else depositPool.set(key, [sav.amount_vnd])
+    const entry = { amount: sav.amount_vnd, id: sav.transaction_id }
+    if (pool) pool.push(entry)
+    else depositPool.set(key, [entry])
   }
 
   for (const r of recurring) {
@@ -429,16 +433,22 @@ export function buildByGoal(
     // so this is the only place its money lands → drives the progress bar); a
     // top-up fulfillment does NOT, since its tranche already counts in directSavings.
     let contributed = own?.total ?? 0
+    const txIds = [...(own?.txIds ?? [])]
     if (!r.skipped) {
       if (fulfilled && !(fulfilled.depositTxId && own?.ids.has(fulfilled.depositTxId))) {
         // The deposit it names may have been edited since: what it holds now counts.
+        if (fulfilled.depositTxId) txIds.push(fulfilled.depositTxId)
         contributed += (fulfilled.depositTxId && settledHere.get(fulfilled.depositTxId)) || fulfilled.amount
         const counted = fulfilled.countedAsDeposit || (!!fulfilled.depositTxId && settledHere.has(fulfilled.depositTxId))
         if (!counted) row.contributed += fulfilled.amount
       } else if (!own) {
         const pool = depositPool.get(r.goalId ?? UNALLOCATED)
-        const i = pool ? pool.indexOf(r.amount) : -1
-        if (pool && i !== -1) { pool.splice(i, 1); contributed = r.amount }
+        const i = pool ? pool.findIndex((d) => d.amount === r.amount) : -1
+        if (pool && i !== -1) {
+          const [{ id }] = pool.splice(i, 1)
+          if (id) txIds.push(id)
+          contributed = r.amount
+        }
       }
     }
     row.items.push({
@@ -446,6 +456,7 @@ export function buildByGoal(
       type: 'bank',
       amount: planned,
       contributed,
+      txIds,
       baseAmount: r.baseAmount,
       isRecurring: true,
       recurringId: r.id,

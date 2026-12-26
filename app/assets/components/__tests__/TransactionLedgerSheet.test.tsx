@@ -791,3 +791,18 @@ describe('TransactionLedgerSheet — on a phone', () => {
     expect(document.querySelectorAll('input[type=date]')).toHaveLength(2)
   })
 })
+
+// Opened from a plan line: only its transactions, under its own name (brief 7, §4).
+describe('TransactionLedgerSheet — scoped to one plan line', () => {
+  it('asks only for that line, says so in the title, and offers no filters', async () => {
+    const fetchMock = vi.fn((url: string) => Promise.resolve({ ok: true, json: async () => (String(url).includes('investment-transactions') ? { transactions: [], total: 0 } : { goals: [], funds: [] }) }))
+    global.fetch = fetchMock as unknown as typeof fetch
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={vi.fn()} scope={{ title: 'Techcombank · tháng 12/2026', params: { recurring_saving_id: 's-1' }, empty: 'Chưa có giao dịch nào' }} />)
+    expect(await screen.findByText('Chưa có giao dịch nào')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Techcombank · tháng 12/2026' })).toBeInTheDocument()
+    const asked = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('investment-transactions'))
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every((u) => u.includes('recurring_saving_id=s-1'))).toBe(true)
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+})

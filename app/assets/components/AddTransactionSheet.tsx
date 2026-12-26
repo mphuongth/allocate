@@ -13,7 +13,7 @@ import { fundSaveErrorKey, priceTerm } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
 import PlanMonthChoice from './PlanMonthChoice'
 import { ymOf } from '@/lib/planPeriod'
-import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, leavesPlanLine, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, DepositTargetPicker, NEW_FUND_ID, buySummary } from './addTransactionForms'
 import LoadError from './LoadError'
 import AssetPicker, { type AssetOption } from './AssetPicker'
@@ -22,7 +22,7 @@ import { MoneyDestination, SaleFields, saleMessage, saleSummary, useSale } from 
 import { DateAndNote, GoldAmountFields, GoldKindFields, Segmented, TradeFooter, inputStyle, labelStyle } from './tradeUi'
 import { isBankLike, type TxProblem } from './saleModel'
 import { savedToast } from './savedToast'
-import { fmtNav } from '@/lib/formatters'
+import { fmtCompact, fmtNav } from '@/lib/formatters'
 import { GOLD_KINDS, type GoldKind } from '@/lib/tradeInput'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
@@ -381,11 +381,15 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const booksLoading = asksTarget && !booksError && booksGoal !== goalId
 
   const books = useMemo(() => listTopUpBooks(bookRows, goalId, date), [bookRows, goalId, date])
+  // Linked to a term deposit: it is not one of the books, and no reason to pick another.
+  const linkedTerm = record?.linkedBookId
+    ? bookRows.find((r) => r.transaction_id === record.linkedBookId && !r.deposit_group_id && r.expiry_date) ?? null : null
   // A pick the goal or date has since ruled out (no longer an open book) gives
   // way to the default, like no pick at all.
   const pickValid = bookPick === 'new' || books.some((b) => b.id === bookPick && b.status === 'open')
   const bookChoice = booksLoading || booksError ? ''
     : pickValid ? bookPick
+    : linkedTerm ? 'new'
     : record ? recordDefaultChoice(books, record.linkedBookId)
     : defaultBookChoice(books)
   const chosenBook = books.find((b) => b.id === bookChoice) ?? null
@@ -405,7 +409,17 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // Recording a recurring as a new deposit starts from the last one: same bank,
   // rate and term (#861). Only empty fields are filled. It waits for the banks:
   // without them a recurring named after one could be lent another's deposit.
-  const last = record && asksTarget && bookChoice === 'new' && banks.length > 0 ? lastRecording({ name: record.name, amount: record.planned ?? record.amount }, bookRows, banks) : null
+  // A term deposit takes no money before it matures, so this saving waits in a
+  // deposit of its own, in the same bank, until the two are merged.
+  const waitsFor = asksTarget && bookChoice === 'new' ? linkedTerm : null
+  const waitsForId = waitsFor?.transaction_id
+  useEffect(() => {
+    if (!waitsFor) return
+    setDepositType('flex')
+    setBankCode((v) => v || (waitsFor.bank_code ?? ''))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitsForId])
+  const last = record && !waitsFor && asksTarget && bookChoice === 'new' && banks.length > 0 ? lastRecording({ name: record.name, amount: record.planned ?? record.amount }, bookRows, banks) : null
   const lastKey = last ? `${last.bankCode}:${last.deposit?.date ?? ''}` : ''
   const suggestedMaturity = last?.deposit?.expiry ? sameTermMaturity({ date: last.deposit.date, expiry: last.deposit.expiry }, date) : ''
   useEffect(() => {
@@ -746,10 +760,16 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setError('')
   }
   const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, wholeUnits })
-  const summary = dir === 'sell' ? saleSummary(sale, t, isVI) : buySummary({
+  const traded = dir === 'sell' ? saleSummary(sale, t, isVI) : buySummary({
     assetType, purchase, fee: Number(fee) || 0, nav: Number(nav) || selectedFund?.nav || 0, navConfirmed, unitsTyped: units !== '',
     goldUnit, goldQty, goldPrice, bankAmount: Number(bankAmount) || 0, rate: effectiveRate, maturity: chosenBook ? chosenBook.expiryDate ?? '' : depositType === 'flex' ? '' : maturity,
   }, t, isVI)
+  // Beside Save, whatever part of the form is on screen: what the plan line comes to.
+  const feedsLine = planLine && dir === 'buy' && countedNow > 0
+    && !leavesPlanLine(planLine, { fundId: assetType === 'fund' ? fundId : '', goalId }) && (!planLine.ym || !countedYm || countedYm === planLine.ym)
+  const summary = traded && feedsLine
+    ? { ...traded, facts: [{ text: t('sumPlan', { before: fmtCompact(planLine.contributed, isVI ? 'vi' : 'en'), after: fmtCompact(planLine.contributed + countedNow, isVI ? 'vi' : 'en'), planned: fmtCompact(planLine.planned, isVI ? 'vi' : 'en') }) }, ...traded.facts] }
+    : traded
   const isAllName = selectedHolding ? [selectedHolding.name, selectedHolding.source].filter(Boolean).join(' · ') : ''
 
   const goalSelect = dir === 'buy' && !record && (
@@ -845,6 +865,12 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             />
           )}
 
+          {waitsFor && (
+            <p data-testid="record-waits" style={{ margin: 0, background: 'var(--c-navy-tint)', borderRadius: 10, padding: '9px 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--c-ink)' }}>
+              {t('recordWaits', { name: waitsFor.notes || (banks.find((b) => b.code === waitsFor.bank_code)?.name ?? t('topUpBookUnnamed')), date: displayIsoDate(waitsFor.expiry_date!) })}
+            </p>
+          )}
+
           {dir === 'buy' && assetType === 'bank' && (!asksTarget || bankFormReady) && (
             <BuyBankFields
               banks={banks} bankCode={bankCode} setBankCode={setBankCode}
@@ -855,7 +881,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               topUpLockDays={topUpLockDays} setTopUpLockDays={setTopUpLockDays}
               funds={funds} targetFundId={targetFundId}
               setTargetFundId={(v) => { setTargetFundId(v); setTargetTouched(true) }}
-              joining={asksTarget && !!chosenBook}
+              joining={asksTarget && !!chosenBook} bookRate={chosenBook?.rate ?? null}
               lockType={Boolean(existing?.deposit_group_id)}
               inputStyle={inputStyle} labelStyle={labelStyle}
             />
@@ -875,10 +901,6 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
                 {t('recordWhole')}
               </label>
             </div>
-          )}
-
-          {planLine && dir === 'buy' && (!record || bankFormReady) && (
-            <PlanLinePreview countedYm={countedYm} line={planLine} amount={countedNow} fundId={assetType === 'fund' ? fundId : ''} goalId={goalId} isVI={isVI} />
           )}
 
           {recurringMatch && (
@@ -927,6 +949,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
           {dir === 'sell' && (
             <MoneyDestination sale={sale} goalId={selectedHolding?.goalId ?? null} idPrefix={idPrefix} error={shownError?.dest && shownError.field ? { field: shownError.field, message: shownError.message } : null} />
+          )}
+
+          {planLine && dir === 'buy' && (!record || bankFormReady) && (
+            <PlanLinePreview countedYm={countedYm} line={planLine} amount={countedNow} fundId={assetType === 'fund' ? fundId : ''} goalId={goalId} isVI={isVI} />
           )}
 
           <SuccessorBookSheet

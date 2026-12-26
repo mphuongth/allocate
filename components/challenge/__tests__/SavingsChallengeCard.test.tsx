@@ -408,3 +408,37 @@ describe('pressing a step answers immediately', () => {
     expect(screen.queryByRole('button', { name: 'Huỷ thử thách' })).not.toBeInTheDocument()
   })
 })
+
+// On the plan page the challenge ends the screen: the figures, and the calendar behind a button.
+describe('folded', () => {
+  const folded = (state: SavingsChallengeState) => render(
+    <NextIntlClientProvider locale="vi" messages={messages}>
+      <SavingsChallengeCard year={2026} month={9} state={state} folded />
+    </NextIntlClientProvider>,
+  )
+
+  it('shows the step, what is ticked, the progress and that it is only a tracker, then opens the calendar', async () => {
+    folded(stateFor({ unitVnd: 1000, days: [1] }))
+    expect(screen.getByText('Mức 1.000 ₫ · 465.000 ₫/tháng')).toBeInTheDocument()
+    expect(screen.getByText('30.000 ₫')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+    expect(screen.getByText(/không được cộng vào tài sản/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ngày 1 —/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Huỷ thử thách' })).not.toBeInTheDocument()
+
+    const open = screen.getByRole('button', { name: 'Mở lịch đánh dấu' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(open)
+    expect(dayCell(1)).toHaveAttribute('aria-pressed', 'true')
+    expect(dayCell(17)).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Thu gọn lịch' }))
+    expect(screen.queryByRole('button', { name: /^Ngày 1 —/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps the ten steps behind a button until one is wanted', async () => {
+    folded(stateFor({ unitVnd: null }))
+    noStepButtons()
+    await userEvent.click(screen.getByRole('button', { name: 'Chọn mức' }))
+    expect(stepButton(3000)).toBeInTheDocument()
+  })
+})

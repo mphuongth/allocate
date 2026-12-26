@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Plus, ArrowDownToLine } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { toast } from 'sonner'
 import { useNavigation } from '@/components/navigation/NavigationContext'
@@ -180,9 +180,15 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // right-side panel, mobile a sheet. Crossing the 768px boundary (resize/rotate)
   // would otherwise unexpectedly auto-open the mobile sheet. Clear it on flip. A
   // goal stays: it is in the address, and opens in the other layout.
+  // A member linked from the plan (/dashboard?insurance=<id>) stays for the same reason.
+  const linkedInsuranceId = useSearchParams().get('insurance')
   useEffect(() => {
+    setSelectedInsuranceId(linkedInsuranceId)
+  }, [isDesktop, linkedInsuranceId])
+  const closeInsurance = () => {
     setSelectedInsuranceId(null)
-  }, [isDesktop])
+    if (linkedInsuranceId) window.history.replaceState(null, '', '/dashboard')
+  }
 
   // Net-worth history + selected range live here (not inside the two net-worth
   // cards) so the range the user picks survives a desktop↔mobile breakpoint
@@ -606,7 +612,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     key={selectedInsurance.insuranceId}
                     ins={selectedInsurance}
                     locale={locale}
-                    onClose={() => setSelectedInsuranceId(null)}
+                    onClose={closeInsurance}
                     onChanged={refreshAfterSave}
                   />
                 ) : (
@@ -1006,7 +1012,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         open={!isDesktop && !!selectedInsurance}
         ins={selectedInsurance}
         locale={locale}
-        onClose={() => setSelectedInsuranceId(null)}
+        onClose={closeInsurance}
         onChanged={refreshAfterSave}
       />
     </div>

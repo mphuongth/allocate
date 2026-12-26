@@ -634,7 +634,7 @@ describe('PlanningClient — deleting the plan (#866)', () => {
         await userEvent.click(menu)
         await userEvent.click(screen.getByRole('menuitem', { name: 'Xóa kế hoạch' }))
         // Still asks first.
-        const dialog = screen.getByRole('dialog', { name: 'Xóa kế hoạch tháng?' })
+        const dialog = screen.getByRole('dialog', { name: /^Xóa kế hoạch .+\?$/ })
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
         await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }))
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -660,7 +660,7 @@ describe('PlanningClient — a delete that fails (#929)', () => {
         .find((b) => !screen.getByTestId('desktop-planning').contains(b))!
       await userEvent.click(phoneMenu)
       await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
-      const dialog = screen.getByRole('dialog', { name: 'Delete monthly plan?' })
+      const dialog = screen.getByRole('dialog', { name: /^Delete the .+ plan\?$/ })
       const confirm = within(dialog).getByRole('button', { name: 'Delete plan' })
       await userEvent.click(confirm)
       await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Something went wrong — please try again'))
@@ -696,7 +696,7 @@ describe('PlanningClient — what "% saved" counts (#844)', () => {
       render(<PlanningClient />)
       expect(await screen.findAllByText('30%')).toHaveLength(2)
       // Desktop and phone: the parts of the figure, so the insurance is no surprise.
-      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm = \(mục tiêu 5 triệu ₫ \+ bảo hiểm 1 triệu ₫\) ÷ thu nhập$/)).toHaveLength(2)
+      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm: \(mục tiêu 5 triệu ₫ \+ bảo hiểm 1 triệu ₫\) ÷ thu nhập\. Có tính cả/)).toHaveLength(2)
     } finally {
       i18n.locale = 'en'
       vi.unstubAllGlobals()
