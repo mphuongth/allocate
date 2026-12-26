@@ -6,6 +6,7 @@
 import { useState, type CSSProperties } from 'react'
 import { TrendingUp, Building, Coins, BarChart2, Target, RefreshCw, Plus } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { todayIso } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import DialogShell from '@/components/ui/DialogShell'
@@ -146,10 +147,10 @@ export function AffectsProgressControl({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>{t.title}</span>
             <span style={{ fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ color: 'var(--c-ink)' }}>{Math.round(curPct)}%</span>
+              <span style={{ color: 'var(--c-ink)' }}>{fmtProgressPct(curPct, isVi)}</span>
               {willDrop && (<>
                 <span style={{ color: 'var(--c-muted)' }}>→</span>
-                <span style={{ color: afterPct >= 100 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{Math.round(afterPct)}%</span>
+                <span style={{ color: afterPct >= 100 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{fmtProgressPct(afterPct, isVi)}</span>
               </>)}
               {!checked && <span style={{ color: 'var(--c-muted)', fontWeight: 500 }}>· {t.unchanged}</span>}
             </span>
@@ -201,6 +202,17 @@ export function ProgressCreditNote({ amount, isVi, style }: { amount: number; is
   return (
     <p data-testid="progress-credit-note" style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4, margin: 0, ...style }}>
       {text}
+    </p>
+  )
+}
+
+/** A goal past its target: the bar stops at 100%, this says by how much it went over. */
+export function GoalExcessNote({ amount, isVi, style }: { amount: number; isVi: boolean; style?: CSSProperties }) {
+  if (!(amount > 0)) return null
+  const money = fmtCompact(amount, isVi ? 'vi' : 'en')
+  return (
+    <p data-testid="goal-excess" style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', lineHeight: 1.4, margin: 0, ...style }}>
+      {isVi ? `Vượt mục tiêu ${money}` : `${money} over target`}
     </p>
   )
 }

@@ -419,7 +419,7 @@ describe('PortfolioReport — what each goal holds', () => {
     expect(screen.getByText('31.200.000 ₫')).toBeInTheDocument()
     expect(screen.getByText('Giá trị tính tiến độ')).toBeInTheDocument()
     expect(screen.getByText('122.100.000 ₫')).toBeInTheDocument()
-    expect(screen.getByText('200.000.000 ₫ — 61,0% hoàn thành')).toBeInTheDocument()
+    expect(screen.getByText('200.000.000 ₫ — 61,1% hoàn thành')).toBeInTheDocument()
   })
 
   it('prints no spent line when nothing was spent for the goal', () => {

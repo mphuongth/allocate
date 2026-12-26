@@ -4,6 +4,7 @@
 // so each asset's inputs live in a focused component; the sheet keeps the
 // orchestration (state, effects, dir/assetType gating, submit) and passes the
 // relevant state down. Business math stays in addTransactionModel.ts.
+import { useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { X, Wallet, TrendingUp, Building2, Coins, ArrowDownToLine, Shield } from 'lucide-react'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -17,7 +18,7 @@ import LoadError from './LoadError'
 import { useFormField } from './formFieldError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
-import { bankReceivedPrefill, displayIsoDate } from './addTransactionModel'
+import { bankReceivedPrefill, convertGold, displayIsoDate, type GoldEntry } from './addTransactionModel'
 
 /** The fund select's value for "a fund I have not added yet". */
 export const NEW_FUND_ID = 'new'
@@ -399,6 +400,7 @@ export function BuyGoldFields({
   const t = useTranslations('addTx')
   const qtyField = useFormField('goldQty')
   const priceField = useFormField('goldPrice')
+  const switched = useRef<{ from: GoldEntry; to: GoldEntry } | null>(null)
   return (
     <>
       <div>
@@ -436,12 +438,16 @@ export function BuyGoldFields({
                   key={u}
                   type="button"
                   onClick={() => {
-                    // Keep the per-unit price consistent when switching:
-                    // 1 lượng = 10 chỉ.
-                    if (goldUnit !== u && goldPrice) {
-                      const p = Number(goldPrice.replace(/[^0-9]/g, ''))
-                      setGoldPrice(String(Math.round(p * (u === 'luong' ? 10 : 0.1))))
-                    }
+                    if (goldUnit === u) return
+                    // Back to the unit the figures were typed in, untouched since:
+                    // put those very figures back, so a price per lượng that does
+                    // not divide by ten loses nothing on the way.
+                    const now = { qty: goldQty, price: goldPrice }
+                    const back = switched.current
+                    const next = back && back.to.qty === now.qty && back.to.price === now.price ? back.from : convertGold(now, u)
+                    switched.current = { from: now, to: next }
+                    setGoldQty(next.qty)
+                    setGoldPrice(next.price)
                     setGoldUnit(u)
                   }}
                   style={{

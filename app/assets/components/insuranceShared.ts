@@ -5,6 +5,7 @@
 // stay in sync.
 
 import { insurancePaidYear } from '@/lib/finance'
+import { daysUntilIso } from '@/lib/dates'
 
 // Relationship / coverage options for the add & edit member forms — the single
 // source of truth so both stay in sync. "Spouse" covers husband/wife (the old
@@ -55,6 +56,16 @@ export function insurancePaidState(status: string, lastPaymentDate?: string | nu
   const paidYear = insurancePaidYear(lastPaymentDate ?? null)
   const effectiveStatus = paidYear !== null ? 'completed' : status
   return { paidYear, effectiveStatus }
+}
+
+/** The premium falls due today and is not paid. Its own status: "due soon" hid it. */
+export function insuranceDueToday(status: string, due: string | null | undefined): boolean {
+  return !!due && (status === 'upcoming' || status === 'ready') && daysUntilIso(due.slice(0, 10)) === 0
+}
+
+/** Premium money still to set aside; 0 once it is all there. */
+export function insuranceShort(annualPremium: number, amountSaved: number): number {
+  return Math.max(0, Math.round(annualPremium - amountSaved))
 }
 
 // A YYYY-MM-DD (or timestamptz) due date as dd/mm/yyyy — the card's "Hạn đóng"

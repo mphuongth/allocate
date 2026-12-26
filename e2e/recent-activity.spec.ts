@@ -82,6 +82,7 @@ test.describe('Recent activity — mobile', () => {
 
       const ledger = page.getByTestId('tx-ledger')
       await expect(ledger).toBeVisible({ timeout: 5_000 })
+      await ledger.getByTestId('tx-ledger-filters').click()
       // The filter row (gated on having transactions) renders both date inputs…
       const dateInputs = ledger.locator('input[type="date"]')
       await expect(dateInputs).toHaveCount(2)

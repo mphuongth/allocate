@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import MobileFundLibraryView from './components/MobileFundLibraryView'
 import DesktopFundLibraryView from './components/DesktopFundLibraryView'
-import { useFundsData } from './components/useFundsData'
+import FundAddedNext from './components/FundAddedNext'
+import { useFundsData, type Fund } from './components/useFundsData'
 
 export default function FundLibraryClient() {
   // Own the data layer once and share it with both always-mounted views, so the
@@ -19,10 +20,13 @@ export default function FundLibraryClient() {
   const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set())
   const busy = { togglingIds, setTogglingIds }
 
+  const [added, setAdded] = useState<Fund | null>(null)
+
   return (
     <>
-      <MobileFundLibraryView {...data} {...busy} />
-      <DesktopFundLibraryView {...data} {...busy} />
+      <MobileFundLibraryView {...data} {...busy} onFundAdded={setAdded} />
+      <DesktopFundLibraryView {...data} {...busy} onFundAdded={setAdded} />
+      {added && <FundAddedNext fund={added} onDone={() => setAdded(null)} />}
     </>
   )
 }

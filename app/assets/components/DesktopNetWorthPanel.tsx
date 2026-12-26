@@ -7,6 +7,7 @@ import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
 import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
+import NetWorthScope from './NetWorthScope'
 import Sparkline from './Sparkline'
 
 // Taller than the mobile card's — the desktop panel has the room for it.
@@ -88,7 +89,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
   const liabilities = { l: isVi ? 'Nợ' : 'Liabilities', v: netWorth.totalLiabilities }
   const totalLent = netWorth.totalLent ?? 0
   const kpis = [
-    { l: isVi ? 'Đã đầu tư'       : 'Invested',     v: netWorth.totalInvested },
+    { l: isVi ? 'Vốn đã góp'      : 'Invested',     v: netWorth.totalInvested - totalLent },
     ...(sameValue ? [] : [{ l: isVi ? 'Giá trị hiện tại' : 'Current value', v: netWorth.currentValue }]),
     { l: isVi ? 'Tổng tài sản'     : 'Total Assets',  v: netWorth.totalAssets },
     ...(sameValue ? [] : [liabilities]),
@@ -104,7 +105,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
       <div className="cn-card @container" style={{ padding: '22px 20px 18px' }}>
         {/* Label */}
         <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
-          {isVi ? 'Tài sản ròng' : 'Net worth'}
+          {isVi ? 'Tài sản ròng đang theo dõi' : 'Tracked net worth'}
         </div>
 
         {/* Value — pulses + shows an XS Cairn while re-fetching (value stays visible).
@@ -236,6 +237,10 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             </div>
           </div>
         )}
+        <NetWorthScope
+          totalAssets={netWorth.totalAssets} totalLiabilities={netWorth.totalLiabilities} totalLent={totalLent} isVi={isVi}
+          breakdownTotal={segments.reduce((sum, seg) => sum + seg.value, 0)}
+        />
       </div>
 
       {/* Download report */}

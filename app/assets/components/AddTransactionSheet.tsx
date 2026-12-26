@@ -120,6 +120,7 @@ export interface EditableTransaction {
 // recurring bank deposit. Saving still issues a POST (a brand-new transaction).
 export interface PrefillTransaction {
   asset_type?: string | null
+  fund_id?: string | null
   amount_vnd?: number | null
   goal_id?: string | null
   investment_date?: string | null
@@ -248,6 +249,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
   // gold fields
   const [goldProvider, setGoldProvider] = useState('PNJ')
+  const submitting = useRef(false)
   const [goldUnit, setGoldUnit] = useState<'chi' | 'luong'>('chi')
   const [goldQty, setGoldQty] = useState('')
   const [goldPrice, setGoldPrice] = useState('')
@@ -304,7 +306,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         setFunds(fundList)
         setGoals(goalList)
         setBanks(Array.isArray(banksData) ? banksData : [])
-        if (fundList.length > 0 && !fundId && !existing) setFundId(fundList[0].id)
+        if (fundList.length > 0 && !existing) setFundId((chosen) => chosen || fundList[0].id)
         // An empty library, not one that failed to load.
         if (Array.isArray(fundsData?.funds) && fundList.length === 0 && !existing) setFundId(NEW_FUND_ID)
       }).catch(() => {})
@@ -364,6 +366,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setAssetType(at)
     setDir('buy')
     if (prefill.goal_id != null) setGoalId(prefill.goal_id)
+    if (prefill.fund_id) setFundId(prefill.fund_id)
     if (prefill.investment_date) setDate(prefill.investment_date)
     if (prefill.amount_vnd != null) {
       const amt = String(prefill.amount_vnd)
@@ -576,6 +579,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   }, [dir, assetType, holdingKey, sellNav])
 
   async function submitTransaction(url: string, method: 'POST' | 'PUT', payload: Record<string, unknown>, summary?: DepositSummary) {
+    // The button only turns off on the next render; two taps in one frame both get
+    // here, and the second would record the purchase twice.
+    if (submitting.current) return
+    submitting.current = true
     setSaving(true)
     try {
       const res = await fetch(url, {
@@ -601,6 +608,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     } catch {
       setError(tc('error'))
     } finally {
+      submitting.current = false
       setSaving(false)
     }
   }
@@ -612,8 +620,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       const res = await fetch('/api/funds', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          // The price list has codes only; the name can be changed on the Funds page.
-          name: newFund.code.trim(), code: newFund.code.trim(), fund_type: newFund.type,
+          // The code stands in when the source gives no name; the Funds page can change it.
+          name: newFund.name || newFund.code.trim(), code: newFund.code.trim(), fund_type: newFund.type,
           // The fund's price is today's; what was paid belongs to the purchase.
           nav: newFund.listedNav ?? Number(nav), nav_auto_sync: newFund.listedNav != null,
         }),
@@ -723,7 +731,9 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const recurringMatch = asksTarget && !record ? matchingRecurring(pendingRecurring, bankAmount) : null
   const recordWillCount = record && asksTarget && bankFormReady ? recordCounts(record, bookChoice, bankAmount) : null
   const recordWillFold = record && asksTarget && bankFormReady ? recordFolds(record, bookChoice, bankAmount) : false
-  const title = existing ? t('editTitle') : record ? t('recordTitle') : t('title')
+  // A planned DCA buy that was never recorded: the row exists, the purchase does not.
+  const recordingBuy = existing?.asset_type === 'fund' && existing.units == null
+  const title = recordingBuy ? t('recordBuyTitle') : existing ? t('editTitle') : record ? t('recordTitle') : t('title')
 
   // Nothing to sell: there is no form to point at, so the button stays off.
   const submitBlocked = targetBlocked || (dir === 'sell' && !selectedHolding)
@@ -734,6 +744,11 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         <FormErrorProvider value={{ idPrefix, field: error?.field ?? null, message: error?.message ?? '' }}>
         {/* Any edit answers the complaint; the next save checks again. */}
         <div style={{ display: 'grid', gap: 16 }} onChange={() => { if (error) setError('') }}>
+          {recordingBuy && (
+            <p data-testid="record-buy-hint" style={{ margin: 0, background: 'var(--c-card-2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--c-ink-2)' }}>
+              {t('recordBuyHint')}
+            </p>
+          )}
           {record && (
             <div data-testid="record-context" style={{ background: 'var(--c-card-2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, color: 'var(--c-ink)' }}>
               {t('recordContext', { name: record.name, amount: formatIntVN(String(record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
@@ -1002,6 +1017,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         >
           {dir === 'sell'
             ? (assetType === 'bank' ? t('confirmWithdrawal') : t('confirmSale'))
+            : recordingBuy ? t('recordBuyConfirm')
             : existing ? t('saveChanges')
             : asksTarget && bookChoice === '' && !booksLoading && !booksError ? t('chooseBook')
             : asksTarget && chosenBook ? t('depositIntoBook', { name: chosenBook.name || t('topUpBookUnnamed') })

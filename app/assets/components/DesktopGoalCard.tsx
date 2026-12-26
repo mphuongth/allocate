@@ -2,10 +2,11 @@
 
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
-import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalExcessNote, OverdueBadge, ProgressCreditNote } from './goalDetailShared'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import type { GoalData } from '@/features/dashboard/contracts'
 
 interface Props {
@@ -23,6 +24,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
   const progress = completion ? completion.percentage : (goal.progressPercentage ?? 0)
   const isComplete = progress >= 100
   const isVi = locale === 'vi'
+  const excess = goalExcess(completion ? completion.value : (goal.progressValue ?? goal.currentValue), goal.targetAmount)
   const creditedWithdrawn = progressCredit(goal.currentValue, goal.progressValue)
 
   return (
@@ -59,7 +61,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
             background: isComplete ? 'var(--c-pos-tint)' : 'var(--c-navy-tint)',
             color: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
           }}>
-            {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{Math.min(progress, 100).toFixed(0)}%
+            {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{fmtProgressPct(progress, isVi)}
           </span>
         )}
       </div>
@@ -82,6 +84,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
         </div>
       )}
 
+      <GoalExcessNote amount={excess} isVi={isVi} style={{ marginTop: 6 }} />
       {goal.progressPercentage !== null && creditedWithdrawn > 0 && (
         <ProgressCreditNote amount={creditedWithdrawn} isVi={isVi} style={{ marginTop: 6 }} />
       )}

@@ -291,6 +291,33 @@ function fundUnits(units: string, amount: number, navV: number | null): number |
 
 // Gold qty/price are in the selected unit; normalize to chỉ for storage (gold is
 // valued per chỉ). Says which one when the qty or the price is missing/zero.
+/** The gold form's two raw fields: a decimal quantity and a whole-đồng price per unit. */
+export interface GoldEntry { qty: string; price: string }
+
+/** Moves a decimal point without going through a float, so 0.3 × 10 is "3". */
+function shiftPoint(value: string, places: 1 | -1): string {
+  if (!value || !Number.isFinite(Number(value))) return value
+  const [int, frac = ''] = value.split('.')
+  const digits = places === 1
+    ? `${int}${frac[0] ?? '0'}.${frac.slice(1)}`
+    : `${int.slice(0, -1) || '0'}.${int.slice(-1) || '0'}${frac}`
+  const [a, b = ''] = digits.split('.')
+  const tail = b.replace(/0+$/, '')
+  return (a.replace(/^0+(?=\d)/, '') || '0') + (tail ? `.${tail}` : '')
+}
+
+/**
+ * The same gold in the other unit: 1 lượng = 10 chỉ, so the quantity goes one way
+ * and the price per unit the other, and the total stays. Only the price used to
+ * move, which multiplied the total by ten.
+ */
+export function convertGold(entry: GoldEntry, to: 'chi' | 'luong'): GoldEntry {
+  const price = Number(entry.price.replace(/\D/g, ''))
+  return to === 'luong'
+    ? { qty: shiftPoint(entry.qty, -1), price: price ? String(price * 10) : entry.price }
+    : { qty: shiftPoint(entry.qty, 1), price: price ? String(Math.round(price / 10)) : entry.price }
+}
+
 function normalizeGold(goldQty: string, goldPrice: string, goldUnit: 'chi' | 'luong'):
   { amountVnd: number; unitsInChi: number; pricePerChi: number } | { errorKey: string } {
   const qty = Number(goldQty)

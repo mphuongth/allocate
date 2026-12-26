@@ -118,9 +118,9 @@
     "estInterestForfeited": "Est. interest forfeited",
     "incomeTax": "Personal income tax (0.1%)",
     "earlyWithdrawWarn": "Withdrawing before maturity may forfeit accrued interest.",
-    "settlementFund": "Proceeds arrive in T+3 business days",
-    "settlementBank": "Proceeds arrive within 1 business day",
-    "settlementGold": "Proceeds arrive in 1–2 business days",
+    "settlementFund": "Cairn only records this. The fund company decides when the money arrives.",
+    "settlementBank": "Cairn only records this. Your bank decides when the money arrives.",
+    "settlementGold": "Cairn only records this. It moves no money.",
     "cashNotTracked": "The app doesn't track cash: this money is no longer counted, so your net worth will go down.",
     "noHoldings": "No holdings to sell",
     "noHoldingsBank": "No deposits to withdraw from",
@@ -148,7 +148,10 @@
     "principalAvailable": "Principal available",
     "valueShort": "Value",
     "exceedsPrincipal": "Exceeds remaining principal",
-    "remainingPrincipal": "Remaining principal"
+    "remainingPrincipal": "Remaining principal",
+    "recordBuyTitle": "Record purchase",
+    "recordBuyConfirm": "Confirm purchase",
+    "recordBuyHint": "This is a buy in your plan. It counts as an asset only after you confirm it."
   },
   "common": {
     "save": "Save",
@@ -522,7 +525,9 @@
     "deleteMessage": "Are you sure you want to delete this investment transaction?",
     "deleteUnlinksSavings": "Recurring savings linked to this deposit will be unlinked: {names}. The plan will say so on their monthly lines.",
     "amountRequired": "Amount must be greater than 0.",
-    "dateRequired": "Investment date is required."
+    "dateRequired": "Investment date is required.",
+    "filters": "Filters",
+    "filtersOn": "Filters ({count})"
   },
   "expenses": {
     "title": "Fixed Expenses",
@@ -602,10 +607,10 @@
     "firstInvestmentTitle": "Your goal is ready",
     "firstInvestmentDesc": "Add the first investment or deposit to start tracking progress.",
     "firstInvestmentBtn": "Add the first one",
-    "emptyDesc": "Start by adding financial goals, investment funds, or insurance to track your assets.",
-    "addGoal": "Add Financial Goal",
+    "emptyDesc": "Where do you want to start? Pick one; the others can wait.",
+    "addGoal": "Create a goal",
     "addGoalBtn": "Add Goal",
-    "addGoalDesc": "Create savings or investment goals",
+    "addGoalDesc": "A home, an emergency fund, retirement",
     "addFund": "Add Investment Fund",
     "addFundDesc": "Record your funds and certificates",
     "add": "Add",
@@ -685,7 +690,7 @@
     "savingsAddFailed": "Cannot add savings",
     "savingsDeleted": "Record deleted",
     "savingsDeleteFailed": "Cannot delete",
-    "netWorth": "Net Worth",
+    "netWorth": "Tracked net worth",
     "overall": "overall",
     "transactions": "{count, plural, one {# transaction} other {# transactions}}",
     "tracked": "goals tracked",
@@ -736,7 +741,19 @@
     "timeJustNow": "just now",
     "timeMinsAgo": "{mins}m ago",
     "timeHrsAgo": "{hrs}h ago",
-    "timeDaysAgo": "{days}d ago"
+    "timeDaysAgo": "{days}d ago",
+    "netWorthMore": "Show details",
+    "netWorthLess": "Show less",
+    "monthPlanTitle": "Plan for {month}",
+    "monthPlanNone": "Not planned yet. Start with this month's income.",
+    "monthPlanIncome": "Income {amount} · See what is planned and done",
+    "statusDueToday": "Due today",
+    "insuranceSetAside": "Set aside {saved} / {premium}",
+    "insuranceShort": "{amount} short of the annual premium",
+    "emptyRecordAsset": "Record what you already have",
+    "emptyRecordAssetDesc": "Savings deposits, funds or gold",
+    "emptyPlanMonth": "Plan this month",
+    "emptyPlanMonthDesc": "Split your income between spending and saving"
   },
   "funds": {
     "title": "Fund library",
@@ -822,7 +839,14 @@
     "disableDca": "Disable DCA",
     "refreshDisabledHint": "Turn on automatic price updates for a fund to use refresh.",
     "toastDeleteInUse": "Can't delete this fund — it's used in a monthly plan. Remove it from the plan first.",
-    "toastDeleteHasTransactions": "Can't delete this fund — it still has transactions. Turn off its DCA and delete its transactions first."
+    "toastDeleteHasTransactions": "Can't delete this fund — it still has transactions. Turn off its DCA and delete its transactions first.",
+    "searchSupported": "Search by code or name",
+    "searchSupportedNone": "No match. You can still type the fund in yourself.",
+    "addedTitle": "{code} added to your library",
+    "addedBody": "A fund in the library is not an investment yet. You can record what you invested in it.",
+    "addedRecord": "Record investment",
+    "addedLater": "Later",
+    "addedRecorded": "Purchase recorded"
   },
   "planning": {
     "title": "Monthly Plan",

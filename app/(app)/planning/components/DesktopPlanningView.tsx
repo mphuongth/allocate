@@ -826,7 +826,7 @@ export default function DesktopPlanningView({
         onSaved={(summary) => {
           const wasBuy = !!buyEdit
           setBuyEdit(null); setPrefillTx(null); onRefresh()
-          onToast(wasBuy ? (isVI ? 'Đã ghi nhận mua' : 'Buy recorded') : depositToast(summary, isVI))
+          onToast(wasBuy ? (isVI ? 'Đã ghi nhận giao dịch mua' : 'Purchase recorded') : depositToast(summary, isVI))
         }}
       />
 

@@ -1,11 +1,13 @@
 'use client'
 
+import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { TrendingUp, TrendingDown } from 'lucide-react'
+import { ChevronDown, TrendingUp, TrendingDown } from 'lucide-react'
 import { fmt, fmtCompact, fmtGoldUnits, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
+import NetWorthScope from './NetWorthScope'
 import Sparkline from './Sparkline'
 
 // Shorter than the desktop panel's — this card sits in a denser mobile stack.
@@ -126,11 +128,14 @@ export default function NetWorthCard({
   const locale = useLocale()
   const t = useTranslations('dashboard')
   const plPositive = overallProfitLoss >= 0
+  // The figure, the trend and one tap for the rest: on a phone the full breakdown
+  // pushed what needs doing below the fold.
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   // The API reports one figure under both names, so the grid says it once (#852).
   const sameValue = Math.round(currentValue) === Math.round(totalAssets)
   const kpis = [
-    { label: t('invested'),     value: totalInvested },
+    { label: t('invested'),     value: totalInvested - totalLent },
     ...(sameValue ? [] : [{ label: t('currentValue'), value: currentValue }]),
     { label: t('totalAssets'),  value: totalAssets },
     ...(sameValue ? [] : [{ label: t('liabilities'), value: totalLiabilities }]),
@@ -230,10 +235,25 @@ export default function NetWorthCard({
         ))}
       </div>
 
+      <button
+        type="button"
+        data-testid="net-worth-details-toggle"
+        aria-expanded={detailsOpen}
+        onClick={() => setDetailsOpen((o) => !o)}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', minHeight: 44, marginTop: 8, marginBottom: detailsOpen ? 0 : -10,
+          border: 'none', background: 'transparent', color: 'var(--c-navy)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+        }}
+      >
+        {t(detailsOpen ? 'netWorthLess' : 'netWorthMore')}
+        <ChevronDown size={16} style={{ transform: detailsOpen ? 'rotate(180deg)' : undefined, transition: 'transform 150ms' }} />
+      </button>
+
+      {detailsOpen && <>
       {/* KPI grid */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
-        gap: 1, marginTop: 16,
+        gap: 1, marginTop: 4,
         background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden',
       }}>
         {kpis.map((k) => (
@@ -257,6 +277,11 @@ export default function NetWorthCard({
 
       {/* Allocation bar */}
       {allocationBar && <AllocationBar {...allocationBar} locale={locale} />}
+      <NetWorthScope
+        totalAssets={totalAssets} totalLiabilities={totalLiabilities} totalLent={totalLent} isVi={locale === 'vi'}
+        breakdownTotal={allocationBar ? allocationBar.fund + allocationBar.bank + allocationBar.gold + allocationBar.stock + (allocationBar.etf ?? 0) : 0}
+      />
+      </>}
     </div>
   )
 }

@@ -56,7 +56,7 @@ test.describe('Desktop goal detail panel', () => {
 
   test('goal detail panel has Investments tab', async ({ page }) => {
     await page.getByText('E2E Desktop Goal').first().click()
-    await expect(page.getByTestId('desktop-goal-detail')).toContainText(/Investments|Khoản đầu tư/i, { timeout: 5_000 })
+    await expect(page.getByTestId('desktop-goal-detail')).toContainText(/Assets|Tài sản/i, { timeout: 5_000 })
   })
 
   test('back button closes goal detail and restores net worth panel', async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe('Desktop goal detail panel', () => {
       // registered — then assert the row is gone. Asserting count(0) directly
       // races both the success modal's own name text and a not-yet-settled
       // refetch, which flakes whenever the backend is slow.
-      await expect(page.getByText(/Đã rút thành công|Withdrawal successful/)).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByText(/Đã ghi nhận khoản rút|Withdrawal recorded/)).toBeVisible({ timeout: 20_000 })
 
       // The fully-withdrawn deposit must no longer be listed. Generous timeout
       // so a slow post-withdrawal refetch can land instead of being raced.
@@ -182,7 +182,7 @@ test.describe('Desktop goal detail panel', () => {
 
       // Same as the sibling test: wait for the success confirmation before
       // asserting the row is gone, with a generous timeout for a slow refetch.
-      await expect(page.getByText(/Đã rút thành công|Withdrawal successful/)).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByText(/Đã ghi nhận khoản rút|Withdrawal recorded/)).toBeVisible({ timeout: 20_000 })
       await expect(panel.getByText('E2E Progress Toggle Deposit')).toHaveCount(0, { timeout: 30_000 })
 
       // The withdrawal must have been stored with affects_progress=false.

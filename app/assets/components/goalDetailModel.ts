@@ -94,8 +94,12 @@ export function mergedFromLabel(
   return isVi ? `Gộp từ ${name}` : `Merged from ${name}`
 }
 
-export function calcDeadlineMonths(targetDate: string | null): number {
-  if (!targetDate) return 12
+/** What the calculator assumes for a goal with no deadline. Shown as an
+ *  assumption the user can change on the spot; it is never saved to the goal. */
+export const ASSUMED_MONTHS = 12
+
+export function calcDeadlineMonths(targetDate: string | null, assumedMonths = ASSUMED_MONTHS): number {
+  if (!targetDate) return assumedMonths
   return monthsUntilYm(targetDate)
 }
 
@@ -137,9 +141,10 @@ export interface GoalCalculator {
 export function computeGoalCalculator(
   goal: { targetAmount?: number | null; targetDate?: string | null; currentValue: number },
   monthlyInput: number,
+  assumedMonths = ASSUMED_MONTHS,
 ): GoalCalculator {
   const remaining = Math.max(0, (goal.targetAmount ?? 0) - goal.currentValue)
-  const monthsLeft = calcDeadlineMonths(goal.targetDate ?? null)
+  const monthsLeft = calcDeadlineMonths(goal.targetDate ?? null, assumedMonths)
   const neededPerMonth = remaining > 0 ? remaining / monthsLeft : 0
   // The amount offered as "minimum", rounded UP to 1,000₫. Rounding to the nearest
   // đồng could land just short of the target after the last month, so paying

@@ -71,7 +71,7 @@ describe('DashboardClient', () => {
     expect(reservedText()).toContain('Để dành')
     expect(screen.queryByRole('button', { name: 'Để dành' })).not.toBeInTheDocument()
     await answerChallenge({ challenge: CHALLENGE, days: [1] })
-    const button = await screen.findByRole('button', { name: /[Đđ]ể dành/ })
+    const button = await screen.findByRole('button', { name: /^[Đđ]ể dành/ })
     const card = button.closest('section')!
     expect(reservedText()).toBeUndefined()
     const cardText = card.textContent

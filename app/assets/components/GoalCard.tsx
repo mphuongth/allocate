@@ -3,10 +3,11 @@
 import { useTranslations } from 'next-intl'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
-import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalExcessNote, OverdueBadge, ProgressCreditNote } from './goalDetailShared'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 
 interface Props {
   goalName: string
@@ -38,6 +39,7 @@ export default function GoalCard({
   // deriving the bar from them would show a completed goal at 0%.
   const completion = goalCompletion({ completedAt, completionValue, completionPercentage })
   const progress = Math.min(completion ? completion.percentage : (progressPercentage ?? 0), 100)
+  const excess = goalExcess(completion ? completion.value : (progressValue ?? currentValue), targetAmount)
   const isComplete = completion !== null || (progressPercentage !== null && progressPercentage >= 100)
 
   return (
@@ -83,7 +85,7 @@ export default function GoalCard({
             flexShrink: 0,
             fontVariantNumeric: 'tabular-nums',
           }}>
-            {completion ? `${locale === 'vi' ? 'Hoàn thành' : 'Completed'} · ` : ''}{Math.round(progress)}%
+            {completion ? `${locale === 'vi' ? 'Hoàn thành' : 'Completed'} · ` : ''}{fmtProgressPct(progress, locale === 'vi')}
           </span>
         )}
       </div>
@@ -111,6 +113,7 @@ export default function GoalCard({
               transition: 'width 400ms ease',
             }} />
           </div>
+          <GoalExcessNote amount={excess} isVi={locale === 'vi'} style={{ marginTop: 6 }} />
           {targetAmount != null && creditedWithdrawn > 0 && (
             <ProgressCreditNote amount={creditedWithdrawn} isVi={locale === 'vi'} style={{ marginTop: 6 }} />
           )}

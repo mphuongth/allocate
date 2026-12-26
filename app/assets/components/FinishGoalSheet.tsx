@@ -14,6 +14,7 @@ import { useLocale } from 'next-intl'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { fmt, fmtGoldUnits } from '@/lib/formatters'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import PendingButton from '@/components/ui/PendingButton'
@@ -178,9 +179,8 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
   const blocked = (blockers?.length ?? 0) > 0
   // The archive says 100% whatever the goal really reached (#650), so a goal
   // short of its target states the real figure and asks once more (#826).
-  // Capped at 99: 99.7% must not read "only 100%".
   const belowTarget = progressPercentage !== null && progressPercentage < 100
-  const reachedPct = Math.min(99, Math.round(progressPercentage ?? 0))
+  const reachedPct = fmtProgressPct(progressPercentage, isVI)
 
   async function handleConfirm() {
     if (!complete || blocked || saving) return
@@ -240,8 +240,8 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
       ? 'Mục tiêu này không còn khoản nào — tất toán chỉ lưu trữ mục tiêu.'
       : 'This goal holds nothing left — finishing only archives it.',
     below: isVI
-      ? `Mục tiêu mới đạt ${reachedPct}% số tiền đặt ra.`
-      : `This goal has reached only ${reachedPct}% of its target.`,
+      ? `Mục tiêu mới đạt ${reachedPct} số tiền đặt ra.`
+      : `This goal has reached only ${reachedPct} of its target.`,
     belowAsk: isVI ? 'Vẫn tất toán và lưu trữ mục tiêu?' : 'Finish and archive it anyway?',
     belowSubmit: isVI ? 'Vẫn tất toán' : 'Finish anyway',
     back: isVI ? 'Quay lại' : 'Back',

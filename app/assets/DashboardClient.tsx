@@ -24,6 +24,7 @@ import EditHoldingSheet, { type EditHoldingTarget } from './components/EditHoldi
 import AddTransactionSheet, { type PrefillTransaction, type EditableTransaction } from './components/AddTransactionSheet'
 import RecentActivityCard from './components/RecentActivityCard'
 import MaturityActionCard from './components/MaturityActionCard'
+import MonthPlanCard from './components/MonthPlanCard'
 import ChallengeSlot from '@/components/challenge/ChallengeSlot'
 import ChallengeTodayCard from '@/components/challenge/ChallengeTodayCard'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
@@ -355,6 +356,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           <>
             <OverviewEmptyState
               onAddGoal={() => setShowGoalForm(true)}
+              onAddAsset={() => { setAddTxPrefill(null); setDesktopAddTxOpen(true) }}
               onAddInsurance={() => setShowAddInsurance(true)}
             />
             {/* A debt can be the first thing a user records; once it exists
@@ -527,10 +529,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   <DesktopInsuranceList
                     insurance={data.insurance}
                     locale={locale}
-                    // Active goals only: an archived goal is not a goal left
-                    // unprotected, and with every goal finished this counted them
-                    // all as needing cover (#650).
-                    goalCount={sortedGoals.length}
                     onOpen={(ins) => { closeGoal(); setSelectedInsuranceId(selectedInsuranceId === ins.insuranceId ? null : ins.insuranceId) }}
                     onAdd={() => setShowAddInsurance(true)}
                   />
@@ -633,6 +631,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 clusters={mergeClusters}
                 onMergeCluster={resolveById}
               />
+
+              <MonthPlanCard refreshKey={historyKey} />
 
               {/* Today's savings-challenge step */}
               <ChallengeSlot
@@ -772,10 +772,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   </div>
                 ) : (
                   <InsuranceEmpty
-                    // Active goals only: an archived goal is not a goal left
-                    // unprotected, and with every goal finished this counted them
-                    // all as needing cover (#650).
-                    goalCount={sortedGoals.length}
                     locale={locale}
                     onAdd={() => setShowAddInsurance(true)}
                   />
@@ -829,6 +825,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onClose={() => { setGoalPickerFundId(null); setGoalPickerFundItem(null); refreshAfterAssign() }}
         item={goalPickerFundItem ?? undefined}
         desktop={isDesktop}
+        onGoalCreated={refreshAfterSave}
         onConfirm={async (goalId) => {
           if (!goalPickerFundId) return
           await assignInvestmentToGoal('fund', goalPickerFundId, goalId)
@@ -842,6 +839,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onClose={() => { setNonFundPickerTxId(null); setNonFundPickerItem(null); refreshAfterAssign() }}
         item={nonFundPickerItem ?? undefined}
         desktop={isDesktop}
+        onGoalCreated={refreshAfterSave}
         onConfirm={async (goalId) => {
           if (!nonFundPickerTxId) return
           await assignInvestmentToGoal('nonFund', nonFundPickerTxId, goalId)

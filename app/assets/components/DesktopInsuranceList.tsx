@@ -3,20 +3,19 @@
 import { useState } from 'react'
 import { Shield, Plus, AlertTriangle } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insuranceDueToday, insurancePaidState, insuranceShort, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 
 interface Props {
   insurance: InsuranceData[]
   locale: string
-  goalCount: number
   onOpen: (ins: InsuranceData) => void
   onAdd: () => void
 }
 
 const DISMISS_KEY = 'cairn.insuranceCoachDismissed'
 
-export default function DesktopInsuranceList({ insurance, locale, goalCount, onOpen, onAdd }: Props) {
+export default function DesktopInsuranceList({ insurance, locale, onOpen, onAdd }: Props) {
   const isVi = locale === 'vi'
   const isEmpty = insurance.length === 0
 
@@ -72,7 +71,7 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
             fontSize: 11, fontWeight: 600, letterSpacing: '0.03em',
           }}>
             <AlertTriangle size={13} strokeWidth={2.2} />
-            <span>{isVi ? `${goalCount} mục tiêu chưa được bảo vệ` : `${goalCount} goals are unprotected`}</span>
+            <span>{isVi ? 'Chưa theo dõi hợp đồng bảo hiểm nào' : 'No insurance tracked yet'}</span>
           </div>
           <div style={{ padding: '18px 20px 20px', display: 'flex', alignItems: 'center', gap: 24 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -131,6 +130,7 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
         const progress = Math.min(ins.savingsProgressPercentage, 100)
         const rowLabel = paidYear !== null
           ? (isVi ? `Đã thanh toán ${paidYear}` : `Paid for ${paidYear}`)
+          : insuranceDueToday(ins.status, ins.dueDate ?? ins.nextPaymentDate) ? (isVi ? 'Đến hạn hôm nay' : 'Due today')
           : insuranceStatusLabel(ins.status, isVi)
         const isLast = i === insurance.length - 1
         const due = ins.dueDate ?? ins.nextPaymentDate ?? null
@@ -173,8 +173,13 @@ export default function DesktopInsuranceList({ insurance, locale, goalCount, onO
                 <span style={{ fontSize: 11, fontWeight: 600, color: dotColor }}>{rowLabel}</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtCompact(ins.amountSaved, locale)} / {fmtCompact(ins.annualPremium, locale)}
+                {isVi ? 'Đã để dành' : 'Set aside'} {fmtCompact(ins.amountSaved, locale)} / {fmtCompact(ins.annualPremium, locale)}
               </div>
+              {insuranceShort(ins.annualPremium, ins.amountSaved) > 0 && (
+                <div data-testid="insurance-short" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                  {isVi ? 'Còn thiếu' : 'Short by'} {fmtCompact(insuranceShort(ins.annualPremium, ins.amountSaved), locale)}
+                </div>
+              )}
             </div>
           </button>
         )

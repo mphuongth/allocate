@@ -3,7 +3,7 @@
 import { Shield, ChevronRight } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insurancePaidState, formatInsuranceDueDate, insuranceDueColor, insuranceDueToday, insuranceShort, relationshipLabel } from './insuranceShared'
 
 interface Props {
   insuranceName: string
@@ -42,7 +42,9 @@ export default function InsuranceCard({
     completed: t('statusCompleted'),
     ready:     t('statusReady'),
   }
-  const label = paidYear !== null ? t('statusPaidForYear', { year: paidYear }) : (statusLabel[status] ?? status)
+  const label = paidYear !== null ? t('statusPaidForYear', { year: paidYear })
+    : insuranceDueToday(status, due) ? t('statusDueToday') : (statusLabel[status] ?? status)
+  const short = insuranceShort(annualPremium, amountSaved)
 
   return (
     <div
@@ -93,8 +95,9 @@ export default function InsuranceCard({
             </span>
           )}
           <span style={{ color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>
-            {fmtCompact(amountSaved, locale)} / {fmtCompact(annualPremium, locale)}
+            {t('insuranceSetAside', { saved: fmtCompact(amountSaved, locale), premium: fmtCompact(annualPremium, locale) })}
           </span>
+          {short > 0 && <span data-testid="insurance-short" style={{ flexBasis: '100%', color: 'var(--c-muted)' }}>{t('insuranceShort', { amount: fmtCompact(short, locale) })}</span>}
         </div>
       </div>
 

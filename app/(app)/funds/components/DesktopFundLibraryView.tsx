@@ -314,7 +314,7 @@ function FormField({ label, children }: { label: string; children: ReactNode }) 
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function DesktopFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds }: FundsData & FundsBusy) {
+export default function DesktopFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void }) {
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const locale = useLocale()
@@ -442,7 +442,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       if (!res.ok) { setFormError(t(fundSaveErrorKey(res.status, data.code), { code: formCode.trim() })); return }
       closeModal()
       await reload()
-      addToast(modalMode === 'edit' ? t('toastUpdated') : t('toastAdded'))
+      // A new fund is only a name in the library; the page asks what comes next.
+      if (modalMode !== 'edit' && onFundAdded && data?.id) onFundAdded(data)
+      else addToast(modalMode === 'edit' ? t('toastUpdated') : t('toastAdded'))
     } catch {
       setFormError(t('error'))
     } finally {
@@ -778,7 +780,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                 className="cn-input"
                 labelStyle={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
                 onPick={f => {
-                  if (!formName.trim() || formName === formCode) setFormName(f.code)
+                  if (!formName.trim() || formName === formCode) setFormName(f.name ?? f.code)
                   setFormCode(f.code); setFormNav(String(f.nav)); setFormAutoSync(true)
                 }}
               />

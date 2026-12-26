@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
-import { Plus, ClipboardPaste, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Plus, ClipboardPaste, SlidersHorizontal, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -56,6 +56,17 @@ const dateFilterStyle: React.CSSProperties = {
 const datePlaceholderStyle: React.CSSProperties = {
   position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
   fontSize: 16, color: 'var(--c-muted)', pointerEvents: 'none',
+}
+
+/** Neighbouring rows of the same day; the list already arrives newest first. */
+function groupByDate(rows: LedgerTransaction[]): [string, LedgerTransaction[]][] {
+  const days: [string, LedgerTransaction[]][] = []
+  for (const tx of rows) {
+    const last = days.at(-1)
+    if (last?.[0] === tx.investment_date) last[1].push(tx)
+    else days.push([tx.investment_date, [tx]])
+  }
+  return days
 }
 
 interface AppliedFilters { asset_type: string; goal_id: string; from_date: string; to_date: string }
@@ -145,7 +156,12 @@ interface Props {
   onDetailClose?: () => void
 }
 
-export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], detail = null, onDetailClose }: Props) {
+export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], detail: shownDetail = null, onDetailClose: closeShownDetail }: Props) {
+  // On a phone a row opens its detail, which is where edit and delete live.
+  const [picked, setPicked] = useState<LedgerTransaction | null>(null)
+  const detail = shownDetail ?? picked
+  const onDetailClose = () => { setPicked(null); closeShownDetail?.() }
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const t = useTranslations('transactions')
   const tc = useTranslations('common')
   const td = useTranslations('deleteTransaction')
@@ -307,7 +323,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // the trigger for the request, and the result can't be derived from anything
   // already rendered, so an effect is the right home even though the rule can't
   // tell this from a state sync.
-  const active = open || detail != null
+  const active = open || shownDetail != null
   useEffect(() => { if (active) { fetchGoals(); fetchFunds() } }, [active, fetchGoals, fetchFunds])
   useEffect(() => { fetchTransactions() }, [fetchTransactions])
 
@@ -405,7 +421,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   function notifyChanged() {
     clearOverviewCache()
     // What the detail shows is the row as it was.
-    onDetailClose?.()
+    onDetailClose()
     onChanged?.()
   }
 
@@ -547,6 +563,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     </span>
   )
 
+  // A fund's full legal name does not fit a phone row; its code does. The detail
+  // still shows the name.
+  const shortName = (tx: LedgerTransaction) => (
+    funds.find((f) => f.id === tx.fund_id)?.code || txPrimaryName(tx, assetLabelOf(tx.asset_type))
+  )
+  const filterCount = Object.values(filters).filter(Boolean).length
+
   // Only what this row has: a deposit has no units, a fund has no maturity.
   const detailRows = (tx: LedgerTransaction): [string, string][] => {
     const units = isWithdrawal(tx) ? tx.units_withdrawn : tx.units
@@ -614,6 +637,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               </div>
               {(total > 0 || hasFilters) && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
+                  <button
+                    type="button" data-testid="tx-ledger-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}
+                    className="cn-btn" style={{ minHeight: 44, justifyContent: 'center', fontSize: 13, color: filterCount > 0 ? 'var(--c-navy)' : undefined }}
+                  >
+                    <SlidersHorizontal size={15} />{filterCount > 0 ? t('filtersOn', { count: filterCount }) : t('filters')}
+                  </button>
+                  {filtersOpen && <>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <select value={filters.asset_type} onChange={(e) => setSelectFilter('asset_type', e.target.value)} className="cn-input" style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
                       <option value="">{t('filterAllAssets')}</option>
@@ -645,6 +675,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       </div>
                     </Field>
                   </div>
+                  </>}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalCount', { count: total })}</span>
                     {hasFilters && (
@@ -707,24 +738,34 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                   </table>
                 </div>
               ) : (
-                /* Mobile list */
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
-                  {shown.map((tx) => {
-                    const m = dirMeta(tx)
-                    return (
-                      <div key={tx.transaction_id} data-testid="tx-ledger-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}>
-                        <div style={{ width: 32, height: 32, borderRadius: 8, background: `color-mix(in srgb, ${m.color} 12%, transparent)`, color: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <m.Icon size={14} strokeWidth={2.2} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</div>
-                          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>{m.label} · {tx.savings_goals?.goal_name ?? t('noGoal')} · {fmtTxDate(tx.investment_date, locale)}</div>
-                        </div>
-                        {amountCell(tx)}
-                        {rowActions(tx)}
+                /* Mobile list: one card per day, each row opening its detail */
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
+                  {groupByDate(shown).map(([date, rows]) => (
+                    <section key={date} data-testid="tx-ledger-day">
+                      <h3 className="tabular" style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 600, color: 'var(--c-muted)' }}>{fmtTxDate(date, locale)}</h3>
+                      <div className="cn-card" style={{ overflow: 'hidden' }}>
+                        {rows.map((tx, i) => {
+                          const m = dirMeta(tx)
+                          return (
+                            <button
+                              key={tx.transaction_id} type="button" data-testid="tx-ledger-row" onClick={() => setPicked(tx)}
+                              style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: 'none', borderTop: i ? '1px solid var(--c-line)' : 'none', background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+                            >
+                              <span style={{ width: 32, height: 32, borderRadius: 8, background: `color-mix(in srgb, ${m.color} 12%, transparent)`, color: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <m.Icon size={14} strokeWidth={2.2} />
+                              </span>
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(tx)}</span>
+                                <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label} · {tx.savings_goals?.goal_name ?? t('noGoal')}</span>
+                              </span>
+                              {amountCell(tx)}
+                              <ChevronRight size={16} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />
+                            </button>
+                          )
+                        })}
                       </div>
-                    )
-                  })}
+                    </section>
+                  ))}
                   {shown.length === 0 && (
                     <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{t('noMatch')}</div>
                   )}
@@ -747,7 +788,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       </Shell>
 
       {/* One transaction on its own, opened from Recent activity. */}
-      <Shell open={!!detail} onClose={() => onDetailClose?.()} title={t('detailTitle')} desktop={desktop} width={420} testId="tx-detail">
+      <Shell open={!!detail} onClose={() => onDetailClose()} title={t('detailTitle')} desktop={desktop} width={420} testId="tx-detail">
         {detail && (
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>

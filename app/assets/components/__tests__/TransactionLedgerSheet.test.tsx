@@ -685,3 +685,45 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     await vi.waitFor(() => expect(screen.queryByLabelText('importGoal')).toBeNull())
   })
 })
+
+describe('TransactionLedgerSheet — on a phone', () => {
+  const buy = (id: string, date: string) => ({
+    transaction_id: id, asset_type: 'fund', transaction_type: 'investment', investment_date: date, amount_vnd: 1_000_000, fund_id: 'f1',
+    units: 50, unit_price: 20_000, funds: { id: 'f1', name: 'Quỹ đầu tư trái phiếu có tên rất dài', nav: 20_000 }, savings_goals: { goal_name: 'House' },
+  })
+  beforeEach(() => {
+    global.fetch = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => url.includes('/api/funds') ? { funds: [{ id: 'f1', code: 'ABC', name: 'x', nav: 1 }] }
+        : url.includes('savings-goals') ? { goals: [] }
+        : { transactions: [buy('a', '2026-06-02'), buy('b', '2026-06-02'), buy('c', '2026-06-01')], total: 3 },
+    }))
+  })
+  const props = { open: true, locale: 'en', onClose: vi.fn() }
+
+  it('groups by day and titles a fund by its code', async () => {
+    render(<TransactionLedgerSheet {...props} />)
+    await screen.findAllByText('ABC')
+    const days = screen.getAllByTestId('tx-ledger-day')
+    expect(days.map((d) => within(d).getAllByTestId('tx-ledger-row').length)).toEqual([2, 1])
+  })
+
+  it('keeps edit and delete out of the row and in its detail', async () => {
+    render(<TransactionLedgerSheet {...props} />)
+    await screen.findAllByText('ABC')
+    expect(screen.queryByTestId('tx-ledger-delete')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByTestId('tx-ledger-row')[0])
+    const detail = await screen.findByTestId('tx-detail')
+    expect(within(detail).getByText(/tên rất dài/)).toBeInTheDocument()
+    expect(within(detail).getByText('edit')).toBeInTheDocument()
+    expect(within(detail).getByText('delete')).toBeInTheDocument()
+  })
+
+  it('folds the filters away until asked for', async () => {
+    render(<TransactionLedgerSheet {...props} />)
+    await screen.findAllByText('ABC')
+    expect(document.querySelector('input[type=date]')).toBeNull()
+    fireEvent.click(screen.getByTestId('tx-ledger-filters'))
+    expect(document.querySelectorAll('input[type=date]')).toHaveLength(2)
+  })
+})

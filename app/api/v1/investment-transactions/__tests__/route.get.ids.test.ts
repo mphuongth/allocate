@@ -12,6 +12,7 @@ const ID_B = '22222222-2222-4222-8222-222222222222'
 const h = vi.hoisted(() => ({
   user: { id: 'user-1' } as { id: string } | null,
   inCalls: [] as { column: string; values: unknown }[],
+  orCalls: [] as string[],
 }))
 
 vi.mock('@/lib/supabase-server', () => {
@@ -19,7 +20,7 @@ vi.mock('@/lib/supabase-server', () => {
   const chain = () => {
     Object.assign(q, {
       select: () => q, eq: () => q, is: () => q, gte: () => q, lte: () => q,
-      order: () => q, range: () => q,
+      order: () => q, range: () => q, or: (f: string) => { h.orCalls.push(f); return q },
       in: (column: string, values: unknown) => { h.inCalls.push({ column, values }); return q },
       then: (resolve: (v: unknown) => unknown) => resolve({ data: [], error: null, count: 0 }),
     })
@@ -41,6 +42,7 @@ const get = (query: string) =>
 beforeEach(() => {
   h.user = { id: 'user-1' }
   h.inCalls = []
+  h.orCalls = []
 })
 
 describe('GET /api/v1/investment-transactions — ids (#638)', () => {
@@ -69,5 +71,17 @@ describe('GET /api/v1/investment-transactions — ids (#638)', () => {
 
     expect(res.status).toBe(400)
     expect(h.inCalls).toHaveLength(0)
+  })
+})
+
+describe('GET /api/v1/investment-transactions — planned DCA buys', () => {
+  it('lists only what has been recorded: a planned buy has no units yet', async () => {
+    await get('limit=20')
+    expect(h.orCalls).toEqual(['is_dca_seeded.eq.false,units.not.is.null'])
+  })
+
+  it('still returns the planned rows of one plan, which is what the plan asks for', async () => {
+    await get(`plan_id=${ID_A}`)
+    expect(h.orCalls).toEqual([])
   })
 })

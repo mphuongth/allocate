@@ -1,11 +1,13 @@
 'use client'
 
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Check, X, TrendingUp, Building2, Coins, ArrowRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale } from 'next-intl'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import LoadError from './LoadError'
+import NoGoalsYet from './NoGoalsYet'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
@@ -33,6 +35,8 @@ interface Props {
   onConfirm: (goalId: string) => Promise<void>
   item?: AssignItem
   desktop?: boolean
+  /** A goal was created from here; whoever lists goals behind this has to reload. */
+  onGoalCreated?: () => void
 }
 
 const TYPE_ICON: Record<string, React.ElementType> = {
@@ -47,7 +51,7 @@ const TYPE_COLOR: Record<string, string> = {
   stock: '#7c3aed',
 }
 
-export default function AssignGoalSheet({ open, onClose, onConfirm, item, desktop }: Props) {
+export default function AssignGoalSheet({ open, onClose, onConfirm, item, desktop, onGoalCreated }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
   const [goals, setGoals] = useState<GoalOption[]>([])
@@ -187,9 +191,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
             <LoadError isVI={isVI} onRetry={loadGoals} retrying={goalsLoading} />
           )}
           {!goalsLoading && !goalsError && goals.length === 0 && (
-            <p style={{ color: 'var(--c-muted)', fontSize: 14, textAlign: 'center', padding: '24px 0', margin: 0 }}>
-              {isVI ? 'Chưa có mục tiêu nào' : 'No goals yet'}
-            </p>
+            <NoGoalsYet isVI={isVI} desktop={desktop} onCreated={(id) => { loadGoals(); setSelected(id); onGoalCreated?.() }} />
           )}
           {!goalsLoading && !goalsError && goals.map((g) => {
             const isSel = selected === g.id
@@ -222,7 +224,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
                   </div>
                   {g.progressPercent != null && (
                     <div style={{ fontSize: 12, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', flexShrink: 0 }}>
-                      {Math.round(g.progressPercent)}%
+                      {fmtProgressPct(g.progressPercent, isVI)}
                     </div>
                   )}
                   {isSel && (

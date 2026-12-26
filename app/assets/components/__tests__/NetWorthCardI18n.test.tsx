@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import NetWorthCard from '../NetWorthCard'
 import viMessages from '../../../../messages/vi.json'
@@ -32,6 +32,7 @@ function renderVi(props: Partial<React.ComponentProps<typeof NetWorthCard>> = {}
 describe('NetWorthCard — Vietnamese copy', () => {
   it('renders the total-assets label with correct casing', () => {
     renderVi()
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }))
     expect(screen.getByText('Tổng tài sản')).toBeInTheDocument()
     // The old mis-cased value must be gone.
     expect(screen.queryByText('Tổng Tài sản')).not.toBeInTheDocument()
@@ -40,6 +41,13 @@ describe('NetWorthCard — Vietnamese copy', () => {
   it('renders the overall-P&L suffix as "tổng thể"', () => {
     renderVi()
     expect(screen.getByText('tổng thể')).toBeInTheDocument()
+  })
+})
+
+describe('NetWorthCard — name', () => {
+  it('says the figure is what is tracked here', () => {
+    renderVi()
+    expect(screen.getByText('Tài sản ròng đang theo dõi')).toBeInTheDocument()
   })
 })
 

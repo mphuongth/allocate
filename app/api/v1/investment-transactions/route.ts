@@ -68,6 +68,10 @@ export async function GET(request: NextRequest) {
     .order('transaction_id', { ascending: true })
     .range(offset, offset + limit - 1)
 
+  // A planned DCA buy is a row too, seeded without units when the plan page opens.
+  // It is not a transaction until the user records it, so it is in no list, no
+  // count and no import duplicate check. Only a plan's own list may ask for it.
+  if (!plan_id) query = query.or('is_dca_seeded.eq.false,units.not.is.null')
   if (!includeHistory) query = query.is('renewed_from_transaction_id', null)
   if (asset_type && ASSET_TYPES.includes(asset_type as typeof ASSET_TYPES[number])) {
     query = query.eq('asset_type', asset_type)

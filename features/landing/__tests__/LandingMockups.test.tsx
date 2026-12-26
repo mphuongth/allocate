@@ -34,9 +34,9 @@ describe('LandingAppMockup — mirrors the real dashboard shell', () => {
   it('uses the real Overview copy, in the page locale', () => {
     renderVi(<LandingAppMockup />)
     expect(screen.getByText('Xin chào, Minh')).toBeInTheDocument()
-    expect(screen.getByText('Tài sản Ròng')).toBeInTheDocument()
+    expect(screen.getByText('Tài sản ròng đang theo dõi')).toBeInTheDocument()
     // The 2×2 KPI grid the real DesktopNetWorthPanel renders.
-    for (const kpi of ['Đã đầu tư', 'Giá trị hiện tại', 'Tổng tài sản', 'Nợ']) {
+    for (const kpi of ['Vốn đã góp', 'Giá trị hiện tại', 'Tổng tài sản', 'Nợ']) {
       expect(screen.getByText(kpi)).toBeInTheDocument()
     }
   })
@@ -94,7 +94,7 @@ describe('the mockups on a phone (#910)', () => {
 
     // The phone's own layout: the same Overview, without the desktop sidebar and frame.
     renderVi(<LandingPhoneMockup />)
-    expect(screen.getByText('Tài sản Ròng')).toBeInTheDocument()
+    expect(screen.getByText('Tài sản ròng đang theo dõi')).toBeInTheDocument()
     expect(screen.getByText('Hưu trí')).toBeInTheDocument()
     expect(screen.queryByText('Cài đặt')).not.toBeInTheDocument()
     expect(screen.queryByText('cairn-money.vercel.app/dashboard')).not.toBeInTheDocument()

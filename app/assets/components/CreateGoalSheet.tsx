@@ -20,6 +20,8 @@ interface Props {
   open: boolean
   onClose: () => void
   onSuccess: () => void
+  /** The new goal's id, for a caller that wants to use it right away. */
+  onCreated?: (goalId: string) => void
   desktop?: boolean
 }
 
@@ -31,7 +33,7 @@ const GOAL_ICONS = [
   { v: 'target',    Icon: Target,   label: 'Other' },
 ] as const
 
-export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
+export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }: Props) {
   const tg = useTranslations('goals')
   const tc = useTranslations('common')
 
@@ -126,8 +128,10 @@ export function CreateGoalSheet({ open, onClose, onSuccess, desktop }: Props) {
         setError(apiError ?? tc('error'))
       } else {
         bustPlanCaches() // the plan lists goals too
+        const goal = await res.json()
+        if (goal?.goal_id) onCreated?.(goal.goal_id)
         if (addToPlan && perMonth) {
-          await finishWithPlan(await res.json())
+          await finishWithPlan(goal)
         } else {
           onClose()
           onSuccess()

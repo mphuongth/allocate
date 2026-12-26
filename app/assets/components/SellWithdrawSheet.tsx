@@ -387,9 +387,10 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   }
 
   const isVI = locale === 'vi'
+  // What was sold is named: "Bán vàng", never "Rút tiền" for a gold holding.
   const titleText = isBank
     ? (isVI ? 'Rút tiền' : 'Withdraw')
-    : (isVI ? 'Bán' : 'Sell')
+    : item?.type === 'gold' ? (isVI ? 'Bán vàng' : 'Sell gold') : (isVI ? 'Bán' : 'Sell')
   // "Principal", explicitly: the field is the principal leaving the book, not a
   // share of the deposit's current value (#578).
   const amountLabel = isBank
@@ -398,9 +399,11 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
   const confirmLabel = isBank
     ? (isVI ? 'Xác nhận rút' : 'Confirm withdrawal')
     : (isVI ? 'Xác nhận bán' : 'Confirm sale')
-  const settlementCopy = isFund
-    ? (isVI ? 'Tiền về tài khoản sau T+3 ngày làm việc' : 'Proceeds arrive in T+3 business days')
-    : (isVI ? 'Tiền về tài khoản trong 1 ngày làm việc' : 'Proceeds arrive within 1 business day')
+  // Cairn records what happened elsewhere; it moves no money and cannot say when
+  // the bank or the fund company will pay.
+  const settlementCopy = isVI
+    ? 'Cairn chỉ ghi nhận giao dịch. Thời điểm tiền về tài khoản do ngân hàng hoặc nơi mua bán quyết định.'
+    : 'Cairn only records this. When the money arrives is up to your bank or the seller.'
 
   if (!mounted) return null
 
@@ -468,7 +471,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
             }}>
               <Check size={30} strokeWidth={2.5} />
             </div>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>{isBank ? (isVI ? 'Đã rút thành công' : 'Withdrawal successful') : (isVI ? 'Đã bán thành công' : 'Sale successful')}</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{isBank ? (isVI ? 'Đã ghi nhận khoản rút' : 'Withdrawal recorded') : (isVI ? 'Đã ghi nhận giao dịch bán' : 'Sale recorded')}</div>
             <div style={{ fontSize: 13, color: 'var(--c-muted)', marginTop: 4 }}>{item?.name}</div>
             <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--c-pos, #16a34a)', marginTop: 12, letterSpacing: '-0.02em' }}>
               {fmtVND(soldAmount, locale)}

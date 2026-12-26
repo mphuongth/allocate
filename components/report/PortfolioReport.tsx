@@ -7,6 +7,7 @@ import type { DashboardData, DebtData } from '@/features/dashboard/contracts'
 import { fmt, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { assetTypeName } from '@/lib/assetTypeName'
 import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
@@ -60,7 +61,7 @@ const labels = {
     deadline: 'Hạn',
     noAssets: 'Chưa có tài sản nào',
     goalsSection: 'Mục tiêu tiết kiệm',
-    invested: 'Đã đầu tư',
+    invested: 'Vốn đã góp',
     target: 'Mục tiêu',
     complete: 'hoàn thành',
     noTarget: 'Không có mục tiêu',
@@ -397,8 +398,8 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                       <LabelRow
                         label={l.target}
                         value={goal.targetAmount != null
-                          ? `${fmt(goal.targetAmount)} — ${l.completed} · ${completion.percentage.toFixed(0)}%`
-                          : `${l.completed} · ${completion.percentage.toFixed(0)}%`}
+                          ? `${fmt(goal.targetAmount)} — ${l.completed} · ${fmtProgressPct(completion.percentage, isVi)}`
+                          : `${l.completed} · ${fmtProgressPct(completion.percentage, isVi)}`}
                       />
                     </>
                   ) : (
@@ -417,7 +418,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                         </>
                       )}
                       {goal.targetAmount != null && goal.progressPercentage != null ? (
-                        <LabelRow label={l.target} value={`${fmt(goal.targetAmount)} — ${localizePct(`${goal.progressPercentage.toFixed(1)}%`, loc)} ${l.complete}`} />
+                        <LabelRow label={l.target} value={`${fmt(goal.targetAmount)} — ${fmtProgressPct(goal.progressPercentage, isVi)} ${l.complete}`} />
                       ) : (
                         <LabelRow label={l.target} value={l.noTarget} />
                       )}

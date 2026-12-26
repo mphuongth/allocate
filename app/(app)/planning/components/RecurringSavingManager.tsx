@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { fmtIsoDate } from '@/app/assets/components/debtShared'
 import { useTranslations, useLocale } from 'next-intl'
 import { toast } from 'sonner'
 import { Plus, ChevronLeft } from 'lucide-react'
@@ -261,7 +262,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
                   const tag = d.kind === 'book' ? (isVI ? 'Tích luỹ' : 'Auto top-up') : (isVI ? 'Đáo hạn' : 'At maturity')
                   return (
                     <option key={d.transaction_id} value={d.transaction_id}>
-                      {(d.notes || (isVI ? 'Sổ ngân hàng' : 'Bank deposit')) + ` · ${tag}` + (d.expiry_date ? ` · ${d.expiry_date}` : '')}
+                      {(d.notes || (isVI ? 'Sổ ngân hàng' : 'Bank deposit')) + ` · ${tag}` + (d.expiry_date ? ` · ${fmtIsoDate(d.expiry_date)}` : '')}
                     </option>
                   )
                 })}

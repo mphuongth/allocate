@@ -299,3 +299,14 @@ describe('buildSupportedFunds (#843)', () => {
     ])
   })
 })
+
+describe('buildSupportedFunds — the fund name', () => {
+  it('carries a name the feed gives, and leaves out a missing one or a repeat of the code', () => {
+    const list = buildSupportedFunds([
+      { shortName: 'AAA', code: 'AAA', nav: 1000, name: ' Quỹ A ' },
+      { shortName: 'BBB', code: 'BBB', nav: 1000, name: 'BBB' },
+      { shortName: 'CCC', code: 'CCC', nav: 1000, name: 7 },
+    ])
+    expect(list.map((f) => f.name)).toEqual(['Quỹ A', undefined, undefined])
+  })
+})

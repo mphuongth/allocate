@@ -135,7 +135,7 @@ describe('GoalDetailSheet — calculator in future prices (#854)', () => {
   it('works the minimum out from the target after inflation once chosen', async () => {
     const goal = { ...mockGoal, currentValue: 0, targetAmount: 60_000_000, targetDate: addMonths(todayIso(), 12).slice(0, 7) }
     render(<GoalDetailSheet {...baseProps} goal={goal} />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Calculator' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Forecast' }))
     await userEvent.click(screen.getByRole('radio', { name: /Future prices/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Min' }))
     expect(screen.getByPlaceholderText('0')).toHaveValue('5.200.000')
@@ -595,7 +595,7 @@ describe('GoalDetailSheet — singular month wording (issue #262)', () => {
     )
 
     render(<GoalDetailSheet {...baseProps} goal={nearGoal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
 
     // Contributing the full remaining amount finishes in exactly one month.
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
@@ -687,14 +687,14 @@ describe('GoalDetailSheet — progress credit note (decoupled progress vs net wo
 
   it('explains the shortfall in the Calculator tab (net worth based) while the bar reads complete', async () => {
     render(<GoalDetailSheet {...baseProps} goal={creditedGoal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     await waitFor(() => expect(screen.getByTestId('progress-gather-note')).toHaveTextContent('31.0M ₫'))
   })
 
   it('omits the calculator gather note when progress equals net worth', async () => {
     render(<GoalDetailSheet {...baseProps} goal={{ ...creditedGoal, progressValue: 90_900_000, progressPercentage: 76 }} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     await waitFor(() => expect(screen.getByText('Still needed')).toBeInTheDocument())
     expect(screen.queryByTestId('progress-gather-note')).not.toBeInTheDocument()
@@ -1040,7 +1040,7 @@ describe('GoalDetailSheet — purchasing power', () => {
   it('stays silent for a goal with no target amount at all', async () => {
     render(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, targetAmount: null, targetDate: null }} />)
     // Wait for the surface to be past its load before asserting an ABSENCE.
-    await screen.findByRole('button', { name: /calculator/i })
+    await screen.findByRole('button', { name: 'Forecast' })
     expect(screen.queryByTestId('inflation-outlook')).toBeNull()
   })
 
@@ -1067,7 +1067,7 @@ describe('GoalDetailSheet — purchasing power', () => {
 
   it('does not repeat itself inside the calculator tab', async () => {
     render(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, targetDate: futureYm }} />)
-    await userEvent.click(await screen.findByRole('button', { name: /calculator/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Forecast' }))
     expect(screen.getAllByTestId('inflation-outlook')).toHaveLength(1)
   })
 })
@@ -1085,7 +1085,7 @@ describe('GoalDetailSheet — the Min button (#816)', () => {
       targetDate: `${year + 1}-${String(month).padStart(2, '0')}`, funds: [],
     }
     render(<GoalDetailSheet {...baseProps} goal={goal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.click(screen.getByRole('button', { name: 'Min' }))
 
     expect(screen.getByPlaceholderText('0')).toHaveValue('3.554.000')
@@ -1104,7 +1104,7 @@ describe('GoalDetailSheet — a deadline that has passed (#825)', () => {
     expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
 
     // The calculator's floor of one month is arithmetic, not time remaining.
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.click(screen.getByRole('button', { name: 'Min' }))
     expect(screen.getByText('Months left').nextSibling).toHaveTextContent('0')
     expect(screen.queryByText(/early/)).not.toBeInTheDocument()

@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import { FORM_TYPES, TYPE_META } from '@/features/funds/fundListModel'
+import FundSearch from '@/features/funds/FundSearch'
 import { useSupportedFunds } from '@/features/funds/useSupportedFunds'
 import { useFormField } from './formFieldError'
 
@@ -11,6 +12,8 @@ export interface NewFund {
   type: string
   /** Today's price when the source lists the fund; null for one typed in. */
   listedNav: number | null
+  /** Its full name when the source states one. */
+  name?: string
 }
 export const EMPTY_NEW_FUND: NewFund = { code: '', type: '', listedNav: null }
 
@@ -42,7 +45,7 @@ export default function NewFundFields({ value, onChange, typing, setTyping, inpu
           <input
             {...codeField.input}
             value={value.code}
-            onChange={(e) => onChange({ ...value, code: e.target.value.toUpperCase(), listedNav: null })}
+            onChange={(e) => onChange({ ...value, code: e.target.value.toUpperCase(), listedNav: null, name: undefined })}
             maxLength={50}
             placeholder="DCDS"
             style={inputStyle}
@@ -52,13 +55,14 @@ export default function NewFundFields({ value, onChange, typing, setTyping, inpu
             {...codeField.input}
             value={value.code}
             onChange={(e) => {
-              if (e.target.value === OTHER) { setTyping(true); onChange({ ...value, code: '', listedNav: null }); return }
-              onChange({ ...value, code: e.target.value, listedNav: funds?.find((f) => f.code === e.target.value)?.nav ?? null })
+              if (e.target.value === OTHER) { setTyping(true); onChange({ ...value, code: '', listedNav: null, name: undefined }); return }
+              const fund = funds?.find((f) => f.code === e.target.value)
+              onChange({ ...value, code: e.target.value, listedNav: fund?.nav ?? null, name: fund?.name })
             }}
             style={inputStyle}
           >
             <option value="">{funds ? t('fundNone') : tc('loading')}</option>
-            {funds?.map((f) => <option key={f.code} value={f.code}>{f.code}</option>)}
+            {funds?.map((f) => <option key={f.code} value={f.code}>{f.name ? `${f.code} — ${f.name}` : f.code}</option>)}
             <option value={OTHER}>{t('newFundOther')}</option>
           </select>
         )}
@@ -72,6 +76,11 @@ export default function NewFundFields({ value, onChange, typing, setTyping, inpu
         </select>
         {typeField.error}
       </div>
+      {!byHand && funds && (
+        <div style={{ gridColumn: '1 / -1' }}>
+          <FundSearch funds={funds} inputStyle={inputStyle} onPick={(f) => onChange({ ...value, code: f.code, listedNav: f.nav, name: f.name })} />
+        </div>
+      )}
       <div style={{ gridColumn: '1 / -1', fontSize: 11, lineHeight: 1.5, color: 'var(--c-muted)' }}>
         {byHand && failed && <>{t('newFundListFailed')} </>}
         {t(byHand ? 'newFundByHandHint' : 'newFundHint')}

@@ -431,7 +431,8 @@ function valueAsOf(asOf, monthsAgoIndex) {
   // Recurring savings are synthesized straight into goal progress, once per realized
   // plan month they are active in (they have no investment_transactions row at all).
   for (const r of RECURRING_SAVINGS) {
-    const realizedMonths = Math.max(0, PLAN_MONTHS - monthsAgoIndex)
+    // This month is planned but not recorded, so it adds nothing yet.
+    const realizedMonths = Math.max(0, Math.min(PLAN_MONTHS - 1, PLAN_MONTHS - monthsAgoIndex))
     add(r.goal, r.amount_vnd * realizedMonths)
   }
   return { byGoal, unallocated }
@@ -565,10 +566,12 @@ const recurringRows = await insert(
     amount_vnd: r.amount_vnd,
     effective_from: null,
     effective_to: null,
+    // The months behind us stand as saved without a deposit each; this one is still to record.
+    auto_counted_through: iso(monthsAgo(1)).slice(0, 8) + '01',
   })),
 )
 
-// Monthly plans, oldest first. Every plan month realizes its recurring savings, which is
+// Monthly plans, oldest first. Every past plan month realizes its recurring savings, which is
 // why PLAN_MONTHS is modelled in valueAsOf above.
 const planRows = await insert(
   'monthly_plans',

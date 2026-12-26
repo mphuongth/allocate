@@ -259,7 +259,7 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
           style={inputStyle}
           labelStyle={labelStyle}
           onPick={(f) => {
-            if (!name.trim() || name === code) setName(f.code)
+            if (!name.trim() || name === code) setName(f.name ?? f.code)
             setCode(f.code); setNav(String(f.nav)); setAutoSync(true)
           }}
         />
@@ -545,7 +545,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function MobileFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds }: FundsData & FundsBusy) {
+export default function MobileFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void }) {
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const locale = useLocale()
@@ -678,7 +678,9 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
       setAddOpen(false)
       setEditFund(null)
       await reload()
-      addToast(existingId ? t('toastUpdated') : t('toastAdded'))
+      // A new fund is only a name in the library; the page asks what comes next.
+      if (!existingId && onFundAdded && json?.id) onFundAdded(json)
+      else addToast(existingId ? t('toastUpdated') : t('toastAdded'))
     } catch {
       setFormError(t('error'))
     } finally {

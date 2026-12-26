@@ -95,7 +95,7 @@ describe('insurance views — Vietnamese', () => {
     const noop = () => {}
     for (const view of [
       <InsuranceCard key="card" {...baseProps} />,
-      <DesktopInsuranceList key="list" insurance={[ins]} locale="vi" goalCount={1} onOpen={noop} onAdd={noop} />,
+      <DesktopInsuranceList key="list" insurance={[ins]} locale="vi" onOpen={noop} onAdd={noop} />,
       <DesktopInsuranceDetail key="detail" ins={ins} locale="vi" onClose={noop} />,
       <LogInsurancePaymentModal key="form" open ins={ins} locale="vi" onClose={noop} />,
     ]) {
@@ -104,5 +104,30 @@ describe('insurance views — Vietnamese', () => {
       expect(container).not.toHaveTextContent(/Self|\/yr/)
       unmount()
     }
+  })
+})
+
+describe('Insurance rows — due today, and what is still missing', () => {
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-05-28T03:00:00Z'))
+  })
+
+  it('names the day itself instead of "due soon"', () => {
+    render(<InsuranceCard {...baseProps} status="upcoming" dueDate="2026-05-28" />)
+    expect(screen.getByText('statusDueToday')).toBeInTheDocument()
+  })
+
+  it('stays "due soon" the day before', () => {
+    render(<InsuranceCard {...baseProps} status="upcoming" dueDate="2026-05-29" />)
+    expect(screen.queryByText('statusDueToday')).not.toBeInTheDocument()
+  })
+
+  it('shows a shortfall until the premium is all set aside', () => {
+    const { rerender } = render(<InsuranceCard {...baseProps} />)
+    expect(screen.getByTestId('insurance-short')).toBeInTheDocument()
+    rerender(<InsuranceCard {...baseProps} amountSaved={12_000_000} />)
+    expect(screen.queryByTestId('insurance-short')).not.toBeInTheDocument()
   })
 })

@@ -50,7 +50,7 @@ export function normalizeFundCode(raw: unknown): string {
 
 export type NavIndex = Map<string, number>
 
-type FmarketRow = { shortName?: unknown; code?: unknown; nav?: unknown }
+type FmarketRow = { shortName?: unknown; code?: unknown; name?: unknown; nav?: unknown }
 
 // Builds the lookup from BOTH identifiers each row carries — `shortName` is the
 // hyphenated form ("VCBF-BCF") and `code` the compact one ("VCBFBCF") — because
@@ -74,11 +74,12 @@ export function buildNavIndex(rows: unknown): NavIndex {
   return index
 }
 
-/** A fund a user can pick, by the code it is written with and its price today. */
-export interface SupportedFund { code: string; nav: number }
+/** A fund a user can pick: its code, its price today, and its full name when the feed states one. */
+export interface SupportedFund { code: string; nav: number; name?: string }
 
 // The same rows as a list to choose from. Only the fields the index reads are
-// relied on: nothing here has checked what else the feed calls a name or a type.
+// relied on; `name` is shown when it is there and is not a repeat of the code. The
+// type is not read: nothing here has checked what the feed calls one.
 export function buildSupportedFunds(rows: unknown): SupportedFund[] {
   if (!Array.isArray(rows)) return []
   const byCode = new Map<string, SupportedFund>()
@@ -86,7 +87,11 @@ export function buildSupportedFunds(rows: unknown): SupportedFund[] {
     const code = [row?.shortName, row?.code].find((id): id is string => typeof id === 'string' && id.trim() !== '')?.trim()
     const nav = row?.nav
     if (!code || typeof nav !== 'number' || !isFinite(nav) || nav <= 0) continue
-    byCode.set(normalizeFundCode(code), { code: code.toUpperCase(), nav })
+    const name = typeof row?.name === 'string' ? row.name.trim() : ''
+    byCode.set(normalizeFundCode(code), {
+      code: code.toUpperCase(), nav,
+      ...(name && normalizeFundCode(name) !== normalizeFundCode(code) ? { name } : {}),
+    })
   }
   return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code))
 }

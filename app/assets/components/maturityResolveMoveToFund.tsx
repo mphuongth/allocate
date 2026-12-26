@@ -66,8 +66,8 @@ export function RenewOrMoveAdvisor({
       {suggestion && (
         <p data-testid="maturity-suggestion" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--c-navy)', fontWeight: 600 }}>
           {suggestion === 'renew'
-            ? (isVi ? `Gợi ý: tái tục gốc + lãi (lãi ≥ ${threshold}%).` : `Suggested: renew principal + interest (rate ≥ ${threshold}%).`)
-            : (isVi ? `Gợi ý: chuyển gốc + lãi sang ${fundName} (lãi < ${threshold}%).` : `Suggested: move principal + interest to ${fundName} (rate < ${threshold}%).`)}
+            ? (isVi ? `Theo ngưỡng ${threshold}% bạn đặt: tái tục gốc + lãi.` : `By your own ${threshold}% rule: renew principal + interest.`)
+            : (isVi ? `Theo ngưỡng ${threshold}% bạn đặt: chuyển gốc + lãi sang ${fundName}.` : `By your own ${threshold}% rule: move principal + interest to ${fundName}.`)}
         </p>
       )}
     </div>

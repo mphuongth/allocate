@@ -13,7 +13,7 @@ import { buildByGoal, DEPOSIT_BACKED_FULFILLMENT_SOURCES } from '../planning'
 
 const GOAL = 'goal-tax'
 const saving = (over: Partial<FoldSaving> = {}): FoldSaving => ({
-  goal_id: GOAL, amount_vnd: 3_500_000, effective_from: null, effective_to: null, auto_counted_through: '2999-12-01', ...over,
+  goal_id: GOAL, amount_vnd: 3_500_000, effective_from: null, effective_to: null, ...over,
 })
 const fold = (over: Partial<Parameters<typeof recurringFoldAmount>[0]> = {}) => recurringFoldAmount({
   saving: saving(), depositGoalId: GOAL, ym: '2026-12', overrideAmount: null, depositAmount: 103_500_000, ...over,
@@ -53,12 +53,12 @@ describe('recurringFoldAmount', () => {
   })
 
   it('refuses a month after the saving ends', () => {
-    expect(fold({ saving: saving({ effective_to: '2026-11-30', auto_counted_through: '2999-12-01' }) })).toEqual({ ok: false, reason: 'not_active' })
+    expect(fold({ saving: saving({ effective_to: '2026-11-30' }) })).toEqual({ ok: false, reason: 'not_active' })
   })
 
   it('compares the effective window by month, inclusive at both ends', () => {
     expect(fold({ saving: saving({ effective_from: '2026-12-31' }) }).ok).toBe(true)
-    expect(fold({ saving: saving({ effective_to: '2026-12-01', auto_counted_through: '2999-12-01' }) }).ok).toBe(true)
+    expect(fold({ saving: saving({ effective_to: '2026-12-01' }) }).ok).toBe(true)
   })
 })
 
@@ -66,15 +66,15 @@ describe('recurringFoldAmount', () => {
 // takes the synthesized month off the goal, and the Plan counts the folded
 // amount once — not the whole deposit (the deposit carries no plan_id).
 describe('a folded month is counted once', () => {
-  const savingDef = { saving_id: 's1', name: 'Thuế thầu', goal_id: GOAL, amount_vnd: 3_500_000, effective_from: null, effective_to: null, auto_counted_through: '2999-12-01' }
+  const savingDef = { saving_id: 's1', name: 'Thuế thầu', goal_id: GOAL, amount_vnd: 3_500_000, effective_from: null, effective_to: null, auto_counted_through: null }
   const plans = [{ id: 'plan-dec', year: 2026, month: 12 }]
 
   it('drops the synthesized contribution for the folded month', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-12T03:00:00Z'))
     try {
-      expect(realizedRecurringContributions([savingDef], plans, [])).toHaveLength(1)
-      expect(realizedRecurringContributions([savingDef], plans, [], [], [{ recurring_saving_id: 's1', ym: '2026-12' }])).toHaveLength(0)
+      expect(realizedRecurringContributions([{ ...savingDef, auto_counted_through: '2999-12-01' }], plans, [])).toHaveLength(1)
+      expect(realizedRecurringContributions([{ ...savingDef, auto_counted_through: '2999-12-01' }], plans, [], [], [{ recurring_saving_id: 's1', ym: '2026-12' }])).toHaveLength(0)
     } finally {
       vi.useRealTimers()
     }

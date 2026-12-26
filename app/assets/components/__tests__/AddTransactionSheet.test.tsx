@@ -1532,3 +1532,70 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(postTo(m)!.body).toMatchObject({ saving_id: 's1', ym: '2026-11', plan_id: 'plan-1', amount_vnd: 3_000_000 })
   })
 })
+
+describe('AddTransactionSheet — gold unit switched after typing', () => {
+  it('converts the quantity and the price together, and back to what was typed', () => {
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Gold'))
+    const qty = screen.getByPlaceholderText<HTMLInputElement>('1')
+    const price = screen.getByPlaceholderText<HTMLInputElement>('9.200.000')
+    fireEvent.change(qty, { target: { value: '1' } })
+    fireEvent.change(price, { target: { value: '9200003' } })
+
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByText('unitLuong'))
+      expect(qty.value).toBe('0,1')
+      expect(price.value).toBe('92.000.030')
+      fireEvent.click(screen.getByText('unitChi'))
+      expect(qty.value).toBe('1')
+      expect(price.value).toBe('9.200.003')
+    }
+  })
+})
+
+describe('AddTransactionSheet — recording a planned DCA buy', () => {
+  // The plan's row exists before the buy does, and carries no units.
+  const planned = {
+    transaction_id: 't1', asset_type: 'fund', investment_date: '2026-12-01', amount_vnd: 2_000_000,
+    unit_price: null, units: null, interest_rate: null, expiry_date: null, notes: null, fund_id: 'f1', goal_id: null,
+  }
+  let puts = 0
+  let answer: () => void = () => {}
+  beforeEach(() => {
+    puts = 0
+    vi.stubGlobal('fetch', vi.fn((url?: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') { puts += 1; return new Promise((r) => { answer = () => r({ ok: true, json: async () => ({}) }) }) }
+      if (String(url).includes('/api/funds')) return Promise.resolve({ ok: true, json: async () => ({ funds: [{ id: 'f1', name: 'Fund One', code: 'F1', nav: 20_000 }] }) })
+      return Promise.resolve({ ok: true, json: async () => [] })
+    }))
+  })
+
+  it('says it records a purchase, and saves nothing when closed', async () => {
+    const onSaved = vi.fn()
+    render(<AddTransactionSheet open existing={planned} onClose={vi.fn()} onSaved={onSaved} />)
+    expect(await screen.findByText('recordBuyTitle')).toBeInTheDocument()
+    expect(screen.getByTestId('record-buy-hint')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('cancel'))
+    expect(puts).toBe(0)
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('a second tap while saving records nothing more', async () => {
+    const onSaved = vi.fn()
+    render(<AddTransactionSheet open existing={planned} onClose={vi.fn()} onSaved={onSaved} />)
+    await screen.findAllByText(/F1/)
+    const confirm = screen.getByText('recordBuyConfirm')
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+    await waitFor(() => expect(puts).toBe(1))
+    answer()
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(puts).toBe(1)
+  })
+
+  it('a purchase already recorded is still an edit', async () => {
+    render(<AddTransactionSheet open existing={{ ...planned, units: 100, unit_price: 20_000 }} onClose={vi.fn()} />)
+    await screen.findAllByText(/F1/)
+    expect(screen.queryByText('recordBuyTitle')).not.toBeInTheDocument()
+  })
+})

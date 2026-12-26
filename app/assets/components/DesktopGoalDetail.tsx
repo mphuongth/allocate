@@ -9,11 +9,11 @@ import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
-import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, OverdueBadge, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
+import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, OverdueBadge, GoalExcessNote, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
-import { computeGoalCalculator, deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
+import { ASSUMED_MONTHS, computeGoalCalculator, deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
 import { MaturityResolveModal } from './MaturityResolveSheet'
@@ -24,8 +24,11 @@ import { useGoalDetailData } from './useGoalDetailData'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment, updateGoal } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
 import GoalRecurringSaving from './GoalRecurringSaving'
+import GoalAssumedDeadline from './GoalAssumedDeadline'
 import GoalPriceBasis, { calculatorGoal, type PriceBasis } from './GoalPriceBasis'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtIsoDate } from './debtShared'
+import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { invToSellItem } from './invToSellItem'
 import { useTranslations } from 'next-intl'
@@ -167,7 +170,8 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // whenever there is no target, no deadline, or the deadline has arrived.
   const inflationRate = resolveInflationRate(goal.inflationRatePct, userInflationRatePct)
   const inflation = goalInflationOutlook(goal, inflationRate)
-  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(calculatorGoal(goal, inflation, priceBasis), calcInput)
+  const [assumedMonths, setAssumedMonths] = useState(ASSUMED_MONTHS)
+  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(calculatorGoal(goal, inflation, priceBasis), calcInput, assumedMonths)
   // Without a deadline the card drops to a ladder of horizons rather than
   // assuming a date — see InflationOutlookCard. Computed unconditionally; the
   // card prefers `inflation` whenever it exists.
@@ -233,7 +237,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   background: isComplete ? 'var(--c-pos-tint)' : 'var(--c-navy-tint)',
                   color: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
                 }}>
-                  {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{Math.round(progress)}%
+                  {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{fmtProgressPct(completion ? completion.percentage : goal.progressPercentage, isVi)}
                 </span>
               )}
               <button
@@ -254,7 +258,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {goal.targetAmount && (
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
               {isVi ? 'Mục tiêu' : 'Target'} {fmtCompact(goal.targetAmount, locale)}
-              {goal.targetDate && ` · ${isVi ? 'Hạn' : 'Due'} ${goal.targetDate}`}
+              {goal.targetDate && ` · ${isVi ? 'Hạn' : 'Due'} ${fmtIsoDate(goal.targetDate)}`}
             </div>
           )}
 
@@ -268,6 +272,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             </div>
           )}
 
+          <GoalExcessNote amount={goalExcess(completion ? completion.value : (goal.progressValue ?? goal.currentValue), goal.targetAmount)} isVi={isVi} style={{ marginTop: 8 }} />
           {goal.progressPercentage !== null && creditedWithdrawn > 0 && (
             <ProgressCreditNote amount={creditedWithdrawn} isVi={isVi} style={{ marginTop: 8 }} />
           )}
@@ -277,7 +282,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {!completion && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
             {[
-              { l: isVi ? 'Đã đầu tư' : 'Invested', v: fmtCompact(goal.totalInvested, locale), c: 'var(--c-ink)' },
+              { l: isVi ? 'Vốn đã góp' : 'Invested', v: fmtCompact(goal.totalInvested, locale), c: 'var(--c-ink)' },
               { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
               { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
@@ -310,51 +315,12 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
         )}
         {!completion && <GoalRecurringSaving goalId={goal.goalId} goalName={goal.goalName} isVi={isVi} onSaved={onRenewed ?? onDataChanged} />}
 
-        {/* Composition */}
-        {segs.length > 0 && (
-          <div data-testid="goal-composition" className="cn-card" style={{ padding: '14px 16px' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 10 }}>
-              {isVi ? 'Cơ cấu' : 'Composition'}
-            </div>
-            <div style={{ display: 'flex', height: 6, borderRadius: 999, overflow: 'hidden', gap: 1 }}>
-              {segs.map((s) => (
-                <div key={s.label} style={{ width: `${segsTotal > 0 ? (s.value / segsTotal) * 100 : 0}%`, background: s.color }} />
-              ))}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: '5px 10px', marginTop: 10 }}>
-              {segs.map((s) => (
-                <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: 2, background: s.color, flexShrink: 0 }} />
-                  <span style={{ fontSize: 11, color: 'var(--c-muted)', textTransform: 'capitalize', flex: 1 }}>{s.label}</span>
-                  <span style={{ fontSize: 11, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-                    {segsTotal > 0 ? ((s.value / segsTotal) * 100).toFixed(0) : 0}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Purchasing power. Out here with the progress bar rather than
-          behind the Calculator tab: the tab is somewhere a user goes on
-          purpose to try a monthly amount, and what the target will actually
-          cost is something they have to see without going looking. It also
-          does not depend on the calculator's input — only on the deadline. */}
-        <InflationOutlookCard
-          outlook={inflation}
-          ladder={inflationLadder}
-          realReturn={inflationReal}
-          targetAmount={goal.targetAmount ?? 0}
-          currentValue={goal.currentValue}
-          targetDate={goal.targetDate}
-          isVi={isVi}
-        />
         {/* Tabs card */}
         <div className="cn-card" style={{ overflow: 'hidden' }}>
           <div style={{ display: 'flex', borderBottom: '1px solid var(--c-line)', padding: '0 16px' }}>
             {([
-              { id: 'investments', label: isVi ? 'Khoản đầu tư' : 'Investments' },
-              { id: 'calculator',  label: isVi ? 'Tính toán' : 'Calculator' },
+              { id: 'investments', label: isVi ? 'Tài sản' : 'Assets' },
+              { id: 'calculator',  label: isVi ? 'Dự báo' : 'Forecast' },
               { id: 'history',     label: isVi ? 'Lịch sử' : 'History' },
             ] as const).map((t) => (
               <button key={t.id} onClick={() => setTab(t.id)} style={{
@@ -462,6 +428,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {tab === 'calculator' && (
             <div style={{ padding: '14px 16px', display: 'grid', gap: 12 }}>
               <GoalPriceBasis targetAmount={goal.targetAmount} outlook={inflation} value={priceBasis} onChange={setPriceBasis} isVi={isVi} />
+              {!goal.targetDate && goal.targetAmount && <GoalAssumedDeadline value={assumedMonths} onChange={setAssumedMonths} isVi={isVi} />}
               <div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
                   {isVi ? 'Nếu tôi đóng góp mỗi tháng' : 'If I contribute per month'}
@@ -622,6 +589,46 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             </>
           )}
         </div>
+
+        {/* Composition */}
+        {segs.length > 0 && (
+          <div data-testid="goal-composition" className="cn-card" style={{ padding: '14px 16px' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 10 }}>
+              {isVi ? 'Cơ cấu' : 'Composition'}
+            </div>
+            <div style={{ display: 'flex', height: 6, borderRadius: 999, overflow: 'hidden', gap: 1 }}>
+              {segs.map((s) => (
+                <div key={s.label} style={{ width: `${segsTotal > 0 ? (s.value / segsTotal) * 100 : 0}%`, background: s.color }} />
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: '5px 10px', marginTop: 10 }}>
+              {segs.map((s) => (
+                <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: s.color, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--c-muted)', textTransform: 'capitalize', flex: 1 }}>{s.label}</span>
+                  <span style={{ fontSize: 11, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
+                    {segsTotal > 0 ? ((s.value / segsTotal) * 100).toFixed(0) : 0}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Purchasing power. Out here with the progress bar rather than
+          behind the Calculator tab: the tab is somewhere a user goes on
+          purpose to try a monthly amount, and what the target will actually
+          cost is something they have to see without going looking. It also
+          does not depend on the calculator's input — only on the deadline. */}
+        <InflationOutlookCard
+          outlook={inflation}
+          ladder={inflationLadder}
+          realReturn={inflationReal}
+          targetAmount={goal.targetAmount ?? 0}
+          currentValue={goal.currentValue}
+          targetDate={goal.targetDate}
+          isVi={isVi}
+        />
       </div>
 
       {/* Goal options modal */}

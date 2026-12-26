@@ -18,7 +18,7 @@
 // off to the existing Sell/Withdraw flow rather than re-implementing the payout
 // (the parent wires `onWithdraw`).
 
-import { useState, useEffect, useRef } from 'react'
+import { Fragment, useState, useEffect, useRef } from 'react'
 import { RefreshCw, Pencil, ArrowDownToLine, AlertTriangle, Check, Building2, X, Plus, PiggyBank, TrendingUp } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import PendingButton from '@/components/ui/PendingButton'
@@ -477,6 +477,13 @@ export function MaturityResolveBody({
     { id: 'withdraw' as Mode, icon: <ArrowDownToLine size={16} />, label: isVi ? 'Không tái tục — rút' : 'Don’t renew — withdraw', sub: isVi ? 'Rút toàn bộ số dư' : 'Withdraw the full balance', danger: true },
   ]
 
+  // Six options read as a wall; they are three decisions.
+  const POLICY_GROUPS: [string, Mode[]][] = [
+    [isVi ? 'Tiếp tục gửi' : 'Keep it deposited', ['combine', 'principal_interest', 'principal_only', 'change']],
+    [isVi ? 'Chuyển sang đầu tư' : 'Move it to investments', ['move']],
+    [isVi ? 'Rút tiền' : 'Take it out', ['withdraw']],
+  ]
+
   // Settle this deposit with "Để dành gộp": post a held withdrawal that closes it
   // (removing its principal from net worth + the bar) but flags the cash for a
   // future merge into the chosen anchor — the overview synthesizes it straight
@@ -880,7 +887,12 @@ export function MaturityResolveBody({
       <div>
         <div style={fieldLabel}>{t.prompt}</div>
         <div style={{ display: 'grid', gap: 8 }}>
-          {POLICIES.map((p) => {
+          {POLICY_GROUPS.map(([heading, ids]) => {
+            const policies = POLICIES.filter((p) => ids.includes(p.id))
+            return policies.length > 0 && (
+            <div key={heading} role="group" aria-label={heading} style={{ display: 'grid', gap: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', marginTop: 4 }}>{heading}</div>
+            {policies.map((p) => {
             const active = mode === p.id
             const accent = p.danger ? 'var(--c-neg)' : 'var(--c-navy)'
             const tint = p.danger ? 'var(--c-neg-tint)' : 'var(--c-navy-tint)'
@@ -903,6 +915,9 @@ export function MaturityResolveBody({
                   {active && <Check size={11} strokeWidth={3} color="var(--c-card)" />}
                 </div>
               </button>
+            )
+          })}
+            </div>
             )
           })}
         </div>
@@ -1065,6 +1080,10 @@ export function MaturityResolveBody({
         </div>
       )}
 
+      {!hasSuccessor && mode !== 'withdraw' && mode !== 'move' && (
+        <PrincipalChange isVi={isVi} from={principal} interest={mode === 'change' ? 0 : iNum} rolled={mode === 'principal_interest' || mode === 'combine'} to={newPrincipal} />
+      )}
+
       {!hasSuccessor && mode === 'withdraw' && (
         <WithdrawSection
           t={{
@@ -1138,7 +1157,8 @@ export function MaturityResolveBody({
               : `Not matured yet (${daysLeft} days left) — record the renewal at maturity. You can still withdraw early.`}
         </p>
       )}
-      <div style={{ display: 'flex', gap: 8 }}>
+      {/* Stays in reach: the form is several screens long on a phone. */}
+      <div data-testid="maturity-actions" style={{ display: 'flex', gap: 8, position: 'sticky', bottom: 0, zIndex: 1, background: 'var(--c-card)', padding: '12px 0', borderTop: '1px solid var(--c-line)' }}>
         <button type="button" onClick={onClose} className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }}>{t.cancel}</button>
         {/* A promised book confirms from the merge panel; this button drives the
             flow that was hidden above, so leaving it would be a button whose
@@ -1184,6 +1204,29 @@ export function MaturityResolveBody({
         })()}
       </div>
     </div>
+  )
+}
+
+/** What happens to the principal, spelled out before it is confirmed. */
+function PrincipalChange({ isVi, from, interest, rolled, to }: {
+  isVi: boolean; from: number; interest: number; rolled: boolean; to: number
+}) {
+  const added = Math.round(to - from - (rolled ? interest : 0))
+  const rows: [string, string][] = [
+    [isVi ? 'Gốc kỳ cũ' : 'Old principal', fmt(from)],
+    ...(rolled && interest > 0 ? [[isVi ? 'Lãi nhập gốc' : 'Interest rolled in', `+${fmt(interest)}`] as [string, string]] : []),
+    ...(added !== 0 ? [[added > 0 ? (isVi ? 'Thêm vào' : 'Added') : (isVi ? 'Rút bớt' : 'Taken out'), `${added > 0 ? '+' : '−'}${fmt(Math.abs(added))}`] as [string, string]] : []),
+    [isVi ? 'Gốc kỳ mới' : 'New principal', fmt(to)],
+  ]
+  return (
+    <dl data-testid="maturity-principal-change" style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 16px', fontSize: 13, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 10 }}>
+      {rows.map(([label, value], i) => (
+        <Fragment key={label}>
+          <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+          <dd style={{ margin: 0, textAlign: 'right', fontWeight: i === rows.length - 1 ? 700 : 500, fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
   )
 }
 

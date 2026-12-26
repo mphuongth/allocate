@@ -333,7 +333,7 @@ describe('FinishGoalSheet — finishing short of the target (#826)', () => {
 
     // Nearly there must not read as 100% and still ask.
     const nearly = mountSheet({ progressPercentage: 99.7 })
-    await waitFor(() => expect(screen.getByText(/only 99% of its target/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/only 99\.\d+% of its target/)).toBeInTheDocument())
     nearly.unmount()
 
     // Reached, or never had a target amount: one press, as before.

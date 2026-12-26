@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { BarChart3, Target, Wallet, Shield, ChevronRight } from 'lucide-react'
+import { BarChart3, CalendarDays, Target, Wallet, Shield, ChevronRight } from 'lucide-react'
 
 // First-run onboarding shown when the account has no goals / funds / insurance.
 // Migrated off the legacy raw-Tailwind-indigo + emoji markup to Cairn design
@@ -64,7 +64,7 @@ function ActionRow({ Icon, title, desc }: { Icon: typeof Target; title: string; 
   )
 }
 
-export function OverviewEmptyState({ onAddGoal, onAddInsurance }: { onAddGoal: () => void; onAddInsurance: () => void }) {
+export function OverviewEmptyState({ onAddGoal, onAddAsset, onAddInsurance }: { onAddGoal: () => void; onAddAsset: () => void; onAddInsurance: () => void }) {
   const t = useTranslations('dashboard')
 
   return (
@@ -78,17 +78,21 @@ export function OverviewEmptyState({ onAddGoal, onAddInsurance }: { onAddGoal: (
       <h2 style={{ fontSize: 24, fontWeight: 700, color: 'var(--c-ink)', margin: '0 0 8px', textAlign: 'center' }}>{t('empty')}</h2>
       <p style={{ color: 'var(--c-muted)', textAlign: 'center', maxWidth: 360, margin: '0 0 40px', lineHeight: 1.5 }}>{t('emptyDesc')}</p>
 
-      {/* Action cards */}
-      <div style={{ width: '100%', maxWidth: 420, display: 'grid', gap: 12, marginBottom: 32 }}>
+      {/* The three things people come for, in the user's words. */}
+      <div style={{ width: '100%', maxWidth: 420, display: 'grid', gap: 12, marginBottom: 20 }}>
         <button type="button" onClick={onAddGoal} style={cardStyle} onMouseEnter={cardHoverIn} onMouseLeave={cardHoverOut}>
           <ActionRow Icon={Target} title={t('addGoal')} desc={t('addGoalDesc')} />
         </button>
-        <a href="/funds" style={cardStyle} onMouseEnter={cardHoverIn} onMouseLeave={cardHoverOut}>
-          <ActionRow Icon={Wallet} title={t('addFund')} desc={t('addFundDesc')} />
-        </a>
-        <button type="button" onClick={onAddInsurance} style={cardStyle} onMouseEnter={cardHoverIn} onMouseLeave={cardHoverOut}>
-          <ActionRow Icon={Shield} title={t('addInsurance')} desc={t('addInsuranceDesc')} />
+        <button type="button" data-testid="empty-record-asset" onClick={onAddAsset} style={cardStyle} onMouseEnter={cardHoverIn} onMouseLeave={cardHoverOut}>
+          <ActionRow Icon={Wallet} title={t('emptyRecordAsset')} desc={t('emptyRecordAssetDesc')} />
         </button>
+        <a href="/planning" data-testid="empty-plan-month" style={cardStyle} onMouseEnter={cardHoverIn} onMouseLeave={cardHoverOut}>
+          <ActionRow Icon={CalendarDays} title={t('emptyPlanMonth')} desc={t('emptyPlanMonthDesc')} />
+        </a>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: 28 }}>
+        <a href="/funds" className="cn-btn ghost" style={{ textDecoration: 'none', minHeight: 44 }}><Wallet size={15} /> {t('addFund')}</a>
+        <button type="button" onClick={onAddInsurance} className="cn-btn ghost" style={{ minHeight: 44 }}><Shield size={15} /> {t('addInsurance')}</button>
       </div>
 
       {/* Divider + Settings link */}
