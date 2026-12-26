@@ -34,10 +34,10 @@ describe('parseExcelPaste', () => {
     expect(row.units).toBe(198.2)
   })
 
-  it('keeps rows with fewer than 5 columns, marked as such', () => {
-    const [row] = parseExcelPaste('2023-07-15\t5000000\t4900000')
+  it('keeps rows without enough columns, marked as such', () => {
+    const [row] = parseExcelPaste('2023-07-15\t5000000')
     expect(row.error).toBe('tooFewColumns')
-    expect(row.cells).toEqual(['2023-07-15', '5000000', '4900000'])
+    expect(row.cells).toEqual(['2023-07-15', '5000000'])
   })
 
   it('sets error on rows with unparseable date', () => {
@@ -148,8 +148,6 @@ describe('parseExcelPaste — number formats (#821)', () => {
   })
 
   it.each([
-    ['empty', ''],
-    ['only spaces', '   '],
     ['a dash', '-'],
     ['text', 'abc'],
     ['digits followed by text', '5tr'],
@@ -165,9 +163,19 @@ describe('parseExcelPaste — number formats (#821)', () => {
     expect(numbers(amount, '86.000,00', '11,63').error).toBe('badNumber')
   })
 
-  it.each(['amount', 'nav', 'units'] as const)('refuses an empty %s cell', (field) => {
+  it.each([
+    ['amount', { amount: 1_000_180 }],
+    ['nav', { nav: 85_984.52 }],
+    ['units', { units: 11.63 }],
+  ] as const)('works out an empty %s cell from the other two', (field, expected) => {
     const cells = { amount: '1.000.000', nav: '86.000,00', units: '11,63', [field]: '' }
-    expect(numbers(cells.amount, cells.nav, cells.units).error).toBe('badNumber')
+    const row = numbers(cells.amount, cells.nav, cells.units)
+    expect(row).toMatchObject(expected)
+    expect(row.error).toBeUndefined()
+  })
+
+  it('refuses a row with two of the three empty', () => {
+    expect(numbers('1.000.000', '', '').error).toBe('badNumber')
   })
 
   // The import only records purchases; the server drops these rows silently.
@@ -265,8 +273,35 @@ describe('parseExcelPaste — which column is which (#864)', () => {
     expect(row).toMatchObject({ investment_date: '2026-01-15', amount_vnd: 10_000_000, unit_price: 25_000, units: 400, error: undefined })
   })
 
-  it('refuses the rows while a needed column is not mapped', () => {
-    expect(parseExcelPaste('15/1/2026\t10000000\t25000\t400', 'fund', ['date', 'amount', 'price', null])[0].error).toBe('tooFewColumns')
+  it('refuses the rows while two needed columns are not mapped', () => {
+    expect(parseExcelPaste('15/1/2026\t10000000\t25000\t400', 'fund', ['date', 'amount', null, null])[0].error).toBe('tooFewColumns')
+  })
+
+  // Reported: a table with a date, an amount and a NAV but no units was refused whole.
+  it.each([
+    ['by position', '15/1/2026\t10.000.000\t25.000'],
+    ['by header', 'Ngày\tNAV\tSố tiền\n15/1/2026\t25.000\t10.000.000'],
+    ['with the units cell left blank', '15/1/2026\t10.000.000\t25.000\t'],
+  ])('works out the units of a table without them, %s', (_how, raw) => {
+    const row = parseExcelPaste(raw).at(-1)
+    expect(row).toMatchObject({ amount_vnd: 10_000_000, unit_price: 25_000, units: 400, computed: 'units' })
+    expect(row?.error).toBeUndefined()
+  })
+
+  it('reads a grouped amount as thousands, and the NAV in the same style', () => {
+    expect(parseExcelPaste('15/1/2026\t500.000\t24.100')[0]).toMatchObject({ amount_vnd: 500_000, unit_price: 24_100, units: 20.75 })
+  })
+
+  it('does not guess a NAV that reads two ways', () => {
+    expect(parseExcelPaste('15/1/2026\t500000\t24.100')[0].error).toBe('ambiguousNumber')
+  })
+
+  it.each([['a NAV of zero', '10000000\t0'], ['units that round to none', '1\t25000']])('refuses %s', (_what, cells) => {
+    expect(parseExcelPaste(`15/1/2026\t${cells}`)[0].error).toBe('notPositive')
+  })
+
+  it('works out the units of gold', () => {
+    expect(parseExcelPaste('15/1/2026\t16.000.000\t8.000.000\t\tSJC', 'gold')[0]).toMatchObject({ units: 2, computed: 'units', notes: 'SJC' })
   })
 })
 

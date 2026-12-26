@@ -478,6 +478,8 @@
     "pasteFromExcel": "Dán dữ liệu từ Excel",
     "importKind": "Loại tài sản",
     "importHint": "Mỗi dòng là một giao dịch, gồm các cột: {columns}. Thứ tự cột có thể khác.",
+    "importTwoOfThree": "Có thể thiếu một trong ba số (tiền, giá, số lượng): hệ thống tự tính.",
+    "importComputed": "tự tính",
     "importTemplate": "Tải file mẫu",
     "importColumns": "Mỗi cột là gì?",
     "importColumn": "Cột {column}: {sample}",

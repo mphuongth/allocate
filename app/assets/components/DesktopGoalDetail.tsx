@@ -226,7 +226,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 3 }}>
                 {isVi ? 'Mục tiêu' : 'Goal'}
               </div>
-              <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>
                 {goal.goalName}
               </div>
             </div>
@@ -380,7 +380,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, color: 'var(--c-ink)' }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{inv.name}</span>
                       {inv.isRecurring && (
                         <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
                           {isVi ? 'Định kỳ' : 'Recurring'}
@@ -558,7 +558,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{name}</span>
                         {isRenewed && (
                           <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {isVi ? 'Đã tái tục' : 'Renewed'}

@@ -136,7 +136,7 @@ export async function buildDashboardOverview(
       .from('active_investment_transactions')
       // funds(*): a release is live a few minutes before its migration, and naming
       // nav_updated_at then would fail the whole dashboard (#829).
-      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, funds!fund_id(*)')
+      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, is_dca_seeded, funds!fund_id(*)')
       .eq('user_id', userId),
     supabase
       .from('insurance_members')
@@ -177,7 +177,7 @@ export async function buildDashboardOverview(
     // the interest rolled into a deposit from the money put into it.
     supabase
       .from('investment_transactions')
-      .select('transaction_id, renewed_from_transaction_id, amount_vnd, interest_earned_vnd, created_at')
+      .select('transaction_id, renewed_from_transaction_id, goal_id, amount_vnd, interest_earned_vnd, created_at')
       .eq('user_id', userId)
       .not('renewed_from_transaction_id', 'is', null),
   ]))
@@ -335,6 +335,15 @@ export async function buildDashboardOverview(
     })
   }
 
+  // A goal's count is the rows of its history (GET investment-transactions?goal_id):
+  // purchases, sales and closed deposit cycles, held or not. Only a planned
+  // purchase still waiting to be made is no transaction yet. The recurring months
+  // its history adds are counted with their contributions below.
+  for (const tx of [...allTxsRaw.filter((t) => !(t.is_dca_seeded && t.units == null)), ...(closedCyclesRes.data ?? [])]) {
+    const goal = tx.goal_id && goalMap.get(tx.goal_id)
+    if (goal) goal.transactionCount += 1
+  }
+
   // Aggregate fund transactions by goal+fund for P&L grouping
   type FundAccum = {
     fundId: string
@@ -380,10 +389,6 @@ export async function buildDashboardOverview(
       const pricedAt = fund.nav_updated_at ?? fund.updated_at
       if (isNavStale(pricedAt)) navStale = true
       if (!latestNavUpdatedAt || pricedAt > latestNavUpdatedAt) latestNavUpdatedAt = pricedAt
-
-      if (tx.goal_id && goalMap.has(tx.goal_id)) {
-        goalMap.get(tx.goal_id)!.transactionCount += 1
-      }
 
       const key = `${tx.goal_id ?? 'unallocated'}::${fund.id}`
       const existing = fundAccumMap.get(key)
@@ -438,7 +443,6 @@ export async function buildDashboardOverview(
         const goalEntry = goalMap.get(tx.goal_id)!
         goalEntry.totalInvested += invested
         goalEntry.currentValue += currentValue
-        goalEntry.transactionCount += 1
         goalEntry.nonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled))
       } else {
         unallocatedNonFundValue += currentValue

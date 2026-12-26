@@ -25,7 +25,7 @@ describe('DashboardColumns', () => {
     render(<DashboardColumns main={<p>goals</p>} rail={<p>net worth</p>} revealKey={null} />)
     expect(screen.getByTestId('dashboard-body')).toHaveClass('flex-col', 'xl:flex-row')
     const rail = screen.getByTestId('dashboard-rail')
-    expect(rail).toHaveClass('order-first', 'xl:order-none', 'w-full', 'xl:w-[300px]')
+    expect(rail).toHaveClass('order-first', 'xl:order-none', 'w-full', 'xl:w-[clamp(360px,30vw,440px)]')
     expect(rail.style.width).toBe('')
     expect(screen.getByText('goals')).toBeInTheDocument()
     expect(screen.getByText('net worth')).toBeInTheDocument()

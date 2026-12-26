@@ -811,3 +811,30 @@ describe('GET /api/v1/dashboard/overview — money lent out (cho vay)', () => {
     expect(h.upsertCalls[0]).toMatchObject({ total_assets: 40_000_000 + 90_000_000 })
   })
 })
+
+// Selling 1 chỉ of gold took the app's total from 63 to 64 transactions while its
+// goal stayed at 7: the card counted holdings, the history below it counts rows.
+describe('GET /api/v1/dashboard/overview — a goal counts the rows of its history', () => {
+  const gold = { transaction_id: 'g1', goal_id: 'goal-1', asset_type: 'gold', transaction_type: 'investment', amount_vnd: 16_000_000, units: 2, unit_price: 8_000_000, investment_date: '2026-01-05' }
+  const sale = (units: number) => ({ transaction_id: `s${units}`, goal_id: 'goal-1', asset_type: 'gold', transaction_type: 'withdrawal', parent_transaction_id: 'g1', amount_vnd: units * 8_500_000, principal_withdrawn: units * 8_000_000, units_withdrawn: units, investment_date: '2026-02-05' })
+  const count = async (rows: unknown[]) => {
+    h.tables.savings_goals = { data: [{ goal_id: 'goal-1', goal_name: 'Quỹ dự phòng', target_amount: null }], error: null }
+    h.tables.gold_price_settings = { data: { price_per_chi: 8_500_000 }, error: null }
+    h.tables.active_investment_transactions = { data: rows, error: null }
+    return ((await (await GET()).json()) as DashboardData).goals[0].transactionCount
+  }
+
+  it('counts a sale, whether or not anything is left of the holding', async () => {
+    expect(await count([gold])).toBe(1)
+    expect(await count([gold, sale(1)])).toBe(2)
+    expect(await count([gold, sale(2)])).toBe(2)
+  })
+
+  it('counts a closed deposit cycle, and not a planned purchase still to be made', async () => {
+    h.tables.investment_transactions = { data: [{ transaction_id: 'old', renewed_from_transaction_id: 'd1', goal_id: 'goal-1', amount_vnd: 1, interest_earned_vnd: 0 }], error: null }
+    const planned = { transaction_id: 'p1', goal_id: 'goal-1', asset_type: 'fund', transaction_type: 'investment', amount_vnd: 1_000_000, units: null, is_dca_seeded: true, investment_date: '2026-02-05' }
+    expect(await count([gold, planned])).toBe(2)
+    expect(h.selects.active_investment_transactions).toContain('is_dca_seeded')
+    expect(h.selects.investment_transactions).toContain('goal_id')
+  })
+})

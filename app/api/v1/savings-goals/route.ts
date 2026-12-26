@@ -62,12 +62,12 @@ export async function GET(request: NextRequest) {
     funds?: { id: string; name: string; nav: number } | { id: string; name: string; nav: number }[] | null
   }
 
-  const statsMap = new Map<string, { count: number; invested: number; interest: number }>()
+  const statsMap = new Map<string, { invested: number; interest: number }>()
   ;(transactions as TxRow[]).forEach((tx) => {
     if (!tx.goal_id) return
-    const existing = statsMap.get(tx.goal_id) ?? { count: 0, invested: 0, interest: 0 }
+    const existing = statsMap.get(tx.goal_id) ?? { invested: 0, interest: 0 }
     if (tx.transaction_type === 'withdrawal') {
-      statsMap.set(tx.goal_id, { count: existing.count, invested: existing.invested - tx.amount_vnd, interest: existing.interest })
+      statsMap.set(tx.goal_id, { invested: existing.invested - tx.amount_vnd, interest: existing.interest })
       return
     }
     let gain: number
@@ -78,16 +78,16 @@ export async function GET(request: NextRequest) {
     } else {
       gain = calcProjectedInterest(tx.amount_vnd, tx.interest_rate, tx.investment_date, tx.expiry_date)
     }
-    statsMap.set(tx.goal_id, { count: existing.count + 1, invested: existing.invested + tx.amount_vnd, interest: existing.interest + gain })
+    statsMap.set(tx.goal_id, { invested: existing.invested + tx.amount_vnd, interest: existing.interest + gain })
   })
 
   const goalsWithStats = (goals ?? []).map((g) => {
-    const stats = statsMap.get(g.goal_id) ?? { count: 0, invested: 0, interest: 0 }
+    const stats = statsMap.get(g.goal_id) ?? { invested: 0, interest: 0 }
     const current_value = stats.invested + stats.interest
     const progress_percentage = g.target_amount && g.target_amount > 0
       ? Math.min(100, (current_value / g.target_amount) * 100)
       : null
-    return { ...g, transactionCount: stats.count, totalInvested: stats.invested, projectedInterest: stats.interest, current_value, progress_percentage }
+    return { ...g, totalInvested: stats.invested, projectedInterest: stats.interest, current_value, progress_percentage }
   })
 
   return NextResponse.json({ goals: goalsWithStats })

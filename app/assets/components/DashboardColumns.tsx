@@ -7,7 +7,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 //
 // From xl (1280px) up they sit side by side, each scrolling on its own. Below
 // that — an iPad in portrait with the sidebar open left the goals ~250px beside a
-// fixed 300px column, less than one goal card — the right column stacks ON TOP
+// fixed right column, less than one goal card — the right column stacks ON TOP
 // and the body scrolls as one. Layout lives in classes: an inline style would
 // beat the breakpoint.
 //
@@ -40,7 +40,7 @@ export default function DashboardColumns({ main, rail, revealKey }: {
       <div
         ref={railRef}
         data-testid="dashboard-rail"
-        className="order-first w-full pt-5 pr-5 pl-7 xl:order-none xl:w-[300px] xl:shrink-0 xl:overflow-y-auto xl:border-l xl:pr-5 xl:pb-10 xl:pl-1"
+        className="order-first w-full pt-5 pr-5 pl-7 xl:order-none xl:w-[clamp(360px,30vw,440px)] xl:shrink-0 xl:overflow-y-auto xl:border-l xl:pr-5 xl:pb-10 xl:pl-1"
         style={{ borderColor: 'var(--c-line)' }}
       >
         {rail}

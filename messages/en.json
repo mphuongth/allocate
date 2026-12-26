@@ -478,6 +478,8 @@
     "pasteFromExcel": "Paste data from Excel",
     "importKind": "Asset type",
     "importHint": "One transaction per row, with these columns: {columns}. They can be in any order.",
+    "importTwoOfThree": "One of the three numbers (amount, price, quantity) may be left out: it is worked out.",
+    "importComputed": "worked out",
     "importTemplate": "Download template",
     "importColumns": "What is in each column?",
     "importColumn": "Column {column}: {sample}",

@@ -194,7 +194,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
         </select>
       </Field>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }}>
-        <div style={{ flex: '1 1 220px', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>{t('importHint', { columns: header.join(', ') })}</div>
+        <div style={{ flex: '1 1 220px', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>{t('importHint', { columns: header.join(', ') })}{kind !== 'bank' && ` ${t('importTwoOfThree')}`}</div>
         <button type="button" onClick={() => downloadTemplate(kind, header)} className="cn-btn" style={{ fontSize: 12 }}>
           <Download size={14} />{t('importTemplate')}
         </button>
@@ -262,7 +262,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
                       <td colSpan={header.length} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}{verdict(i)}</td>
                     ) : (
                       IMPORT_FIELDS[kind].map((f) => (
-                        <td key={f} className="tabular" style={{ ...cell, textAlign: f === 'date' ? 'left' : 'right', whiteSpace: 'nowrap' }}>{shown(r, f)}{f === 'date' && verdict(i)}</td>
+                        <td key={f} className="tabular" style={{ ...cell, textAlign: f === 'date' ? 'left' : 'right', whiteSpace: 'nowrap' }}>{shown(r, f)}{r.computed === f && <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('importComputed')}</div>}{f === 'date' && verdict(i)}</td>
                       ))
                     )}
                   </tr>
