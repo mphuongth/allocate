@@ -193,7 +193,7 @@ test.describe('Desktop overview layout', () => {
       await expect(page.getByTestId('desktop-sidebar').getByTestId('nav-maturity-badge')).toBeVisible({ timeout: 10_000 })
 
       // Renew via the card → desktop resolve modal → confirm the default renewal.
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
+      await card.getByRole('listitem').filter({ hasText: 'E2E Maturing Deposit' }).getByRole('button').click()
       await chooseMaturity(page)
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
       await expectRenewalCommitted(page)

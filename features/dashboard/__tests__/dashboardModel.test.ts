@@ -7,7 +7,6 @@ import {
   needsFirstInvestment,
   sortGoals,
   tagNonFunds,
-  maturingCount,
   maturingDeposits,
   mergeClusterSummaries,
   goalSiblingInvRows,
@@ -159,7 +158,7 @@ describe('tagNonFunds', () => {
   })
 })
 
-describe('maturingCount', () => {
+describe('maturingDeposits — what counts', () => {
   const matured = { expiryDate: '2020-01-01' }
 
   it('counts a term deposit once each', () => {
@@ -167,7 +166,7 @@ describe('maturingCount', () => {
       nonFund({ transactionId: 'a', ...matured }),
       nonFund({ transactionId: 'b', ...matured }),
     ] } })
-    expect(maturingCount(tagNonFunds(d))).toBe(2)
+    expect(maturingDeposits(tagNonFunds(d), false)).toHaveLength(2)
   })
 
   it('counts an accumulating book ONCE even when its tranches sit in different goals', () => {
@@ -180,29 +179,18 @@ describe('maturingCount', () => {
         goal({ goalId: 'g2', nonFunds: [nonFund({ transactionId: 'tranche2', depositGroupId: 'book', ...matured })] }),
       ],
     })
-    expect(maturingCount(tagNonFunds(d))).toBe(1)
+    expect(maturingDeposits(tagNonFunds(d), false)).toHaveLength(1)
   })
 
   it('ignores deposits that are not yet due', () => {
     const d = dash({ unallocated: { totalValue: 0, funds: [], nonFunds: [
       nonFund({ expiryDate: '2099-01-01' }),
     ] } })
-    expect(maturingCount(tagNonFunds(d))).toBe(0)
+    expect(maturingDeposits(tagNonFunds(d), false)).toHaveLength(0)
   })
 })
 
 describe('maturingDeposits', () => {
-  it('agrees with maturingCount — the card and the badge cannot disagree', () => {
-    const d = dash({
-      goals: [goal({ goalId: 'g1', nonFunds: [
-        nonFund({ transactionId: 'book', depositGroupId: 'book', expiryDate: '2020-01-01' }),
-        nonFund({ transactionId: 'term', expiryDate: '2020-01-01' }),
-      ] })],
-    })
-    const tagged = tagNonFunds(d)
-    expect(maturingDeposits(tagged, false)).toHaveLength(maturingCount(tagged))
-  })
-
   it('carries the goal context and the raw item for each row', () => {
     const d = dash({ goals: [goal({ goalId: 'g1', nonFunds: [nonFund({ transactionId: 'term', expiryDate: '2020-01-01' })] })] })
     const [dep] = maturingDeposits(tagNonFunds(d), false)

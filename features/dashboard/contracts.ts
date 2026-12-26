@@ -17,6 +17,8 @@ export interface FundBreakdownItem {
   fundType: string
   quantity: number
   currentNAV: number
+  /** When that price was set or last confirmed — not the day the fund published it. Optional for cached payloads. */
+  navUpdatedAt?: string
   currentValue: number
   purchasePrice: number
   /** Remaining cost basis (Σ amount_vnd, net of prior sells) — what a sale takes out (#587). */

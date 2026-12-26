@@ -15,6 +15,9 @@ interface Props {
   desktop: boolean
   /** Refetch the overview after a write — balances are derived server-side. */
   onChanged: () => void
+  /** One to open from elsewhere on the page (an alert); reported back as null when closed. */
+  openId?: string | null
+  onOpenChange?: (id: string | null) => void
 }
 
 /**
@@ -23,9 +26,11 @@ interface Props {
  * edit. The list is the same everywhere; the dialogs wear the viewport's chrome. What is still owed here is the Net Worth
  * card's "Liabilities" line.
  */
-export default function DebtsSection({ debts, desktop, onChanged }: Props) {
+export default function DebtsSection({ debts, desktop, onChanged, openId = null, onOpenChange }: Props) {
   const t = useTranslations('debts')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [ownId, setOwnId] = useState<string | null>(null)
+  const selectedId = openId ?? ownId
+  const setSelectedId = (id: string | null) => { setOwnId(id); onOpenChange?.(id) }
   const [form, setForm] = useState<{ debt?: DebtData } | null>(null)
   // Derived from props so the open detail shows the refreshed balance.
   const selected = debts.find((d) => d.debtId === selectedId) ?? null

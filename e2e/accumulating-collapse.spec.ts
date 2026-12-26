@@ -148,7 +148,7 @@ test.describe('Accumulating book collapse (Loại 2 book-level renewal)', () => 
       const card = page.getByTestId('maturity-action-card')
       await expect(card).toBeVisible({ timeout: 10_000 })
       await expect(card).toContainText('E2E Card Collapse Book')
-      await card.locator('div').filter({ hasText: 'E2E Card Collapse Book' })
+      await card.getByRole('listitem').filter({ hasText: 'E2E Card Collapse Book' })
         .getByRole('button', { name: /Handle|Xử lý/i }).first().click()
 
       await chooseMaturity(page)

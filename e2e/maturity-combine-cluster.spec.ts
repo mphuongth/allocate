@@ -114,8 +114,8 @@ test.describe('Maturity card — merge-cluster auto-detection', () => {
       await gotoFreshDashboard(page)
       const card = page.getByTestId('maturity-action-card')
       await expect(card).toBeVisible({ timeout: 10_000 })
-      // Only D is actionable → the card lists a single Handle row…
-      await expect(page.getByTestId('maturity-action-count')).toHaveText('1')
+      // Only D is actionable → the card lists a single deposit…
+      await expect(card.locator('[data-testid^="attention-deposit:"]')).toHaveCount(1)
       // …and with nothing else on the card, no banner may claim a 2-deposit cluster.
       await expect(page.getByTestId(`merge-cluster-banner-${D.transaction_id}`)).toHaveCount(0)
 

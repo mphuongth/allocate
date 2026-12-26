@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Plus, ArrowDownToLine } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { toast } from 'sonner'
 import { useNavigation } from '@/components/navigation/NavigationContext'
@@ -24,7 +25,9 @@ import DownloadReportSheet from './components/DownloadReportSheet'
 import EditHoldingSheet, { type EditHoldingTarget } from './components/EditHoldingSheet'
 import AddTransactionSheet, { type PrefillTransaction, type EditableTransaction } from './components/AddTransactionSheet'
 import RecentActivityCard from './components/RecentActivityCard'
-import MaturityActionCard from './components/MaturityActionCard'
+import AttentionCard from './components/AttentionCard'
+import { attentionItems, type AttentionItem } from '@/features/dashboard/attention'
+import { useMonthStanding } from '@/features/planning/useMonthStanding'
 import MonthPlanCard from './components/MonthPlanCard'
 import ChallengeSlot from '@/components/challenge/ChallengeSlot'
 import ChallengeTodayCard from '@/components/challenge/ChallengeTodayCard'
@@ -42,7 +45,6 @@ import {
   reportPreviewStats,
   sortGoals,
   tagNonFunds,
-  maturingCount,
   maturingDeposits as deriveMaturingDeposits,
   mergeClusterSummaries,
   goalSiblingInvRows,
@@ -96,6 +98,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const locale = useLocale()
   const { userName, setMobileTopBar } = useNavigation()
   const isDesktop = useIsDesktop()
+  const router = useRouter()
+  // A debt or loan opened from an alert; its section shows the dialog.
+  const [openDebtId, setOpenDebtId] = useState<string | null>(null)
+  const [openLoanId, setOpenLoanId] = useState<string | null>(null)
   const fundHistory = useFundPurchaseHistory()
   const [goalPickerFundId, setGoalPickerFundId] = useState<string | null>(null)
   const [goalPickerFundItem, setGoalPickerFundItem] = useState<{ name: string; value: number; type: string } | null>(null)
@@ -236,14 +242,16 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userName, data, isDesktop])
 
-  // Publish the live count of maturing deposits so the nav badge stays in sync
-  // with this view — e.g. after renewing on the dashboard, the card drops the
-  // item and the badge must drop with it (not wait for its own cache TTL).
-  // Same filter as the card and the badge hook, so they can't disagree.
+  const isVi = locale === 'vi'
+  const month = useMonthStanding(historyKey, isVi, challenge.view.savedVnd)
+  const attention = useMemo(() => attentionItems(data, month ?? null, isVi), [data, month, isVi])
+
+  // Publish the live count so the nav badge stays in sync with the card — e.g.
+  // after renewing here, the card drops the item and the badge drops with it.
   useEffect(() => {
     if (!data) return
-    window.dispatchEvent(new CustomEvent(MATURING_COUNT_EVENT, { detail: maturingCount(tagNonFunds(data)) }))
-  }, [data])
+    window.dispatchEvent(new CustomEvent(MATURING_COUNT_EVENT, { detail: attention.length }))
+  }, [data, attention])
 
   function openSellFund(fund: FundBreakdownItem) {
     setSellItem(sellItemForFund(fund))
@@ -255,7 +263,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
     setSellSheetOpen(true)
   }
 
-  const isVi = locale === 'vi'
   const isEmpty = isDashboardEmpty(data)
   // Completed goals leave the tracked list (#650): they are archives, not
   // something to fund, and leaving them in the grid makes "3 goals tracked" a
@@ -297,6 +304,22 @@ export default function DashboardClient({ userId }: { userId: string }) {
   function resolveById(id: string) {
     const dep = maturingDeposits.find((d) => d.inv.id === id)
     if (dep) openResolve(dep)
+  }
+
+  // Each alert opens the flow that settles it.
+  function actOn(item: AttentionItem) {
+    switch (item.kind) {
+      case 'plan_deficit': return router.push('/planning?adjust=1')
+      case 'contribution': return router.push('/planning')
+      case 'deposit': return openResolve(item.dep)
+      case 'debt': return setOpenDebtId(item.targetId)
+      case 'loan': return setOpenLoanId(item.targetId)
+      case 'insurance': closeGoal(); return setSelectedInsuranceId(item.targetId)
+      case 'goal': setSelectedInsuranceId(null); return openGoal(item.targetId)
+      case 'fund_price': return router.push('/funds')
+      case 'gold_price': return router.push('/settings')
+      case 'estimate': return setEstimateEdit(estimateToEditable(item.purchase))
+    }
   }
 
   // Withdraw from the maturity card: open the withdraw sheet pre-targeted at the
@@ -422,13 +445,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <DashboardColumns
                 revealKey={selectedGoal?.goalId ?? (selectedInsurance ? `ins:${selectedInsurance.insuranceId}` : null)}
                 main={<>
-                {/* Term deposits needing a maturity decision */}
-                <MaturityActionCard
-                  items={maturingDeposits.map((d) => d.inv)}
-                  estimates={data?.estimatedPurchases ?? []}
-                  onFixEstimate={(p) => setEstimateEdit(estimateToEditable(p))}
+                {/* Everything that needs doing, most pressing first */}
+                <AttentionCard
+                  items={attention}
                   isVi={isVi}
-                  onResolve={(inv) => resolveById(inv.id)}
+                  clear={month !== undefined && !stale}
+                  onAct={actOn}
                   clusters={mergeClusters}
                   onMergeCluster={resolveById}
                   style={{ marginBottom: 24 }}
@@ -539,13 +561,13 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 {/* Debts — loans and installments; their balance is the
                     Net Worth panel's liabilities line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} />
+                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} openId={openDebtId} onOpenChange={setOpenDebtId} />
                 </section>
 
                 {/* Money lent out — the principal not yet back is the Net
                     Worth panel's "Lent out" line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} />
+                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -623,13 +645,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 />
               </div>
 
-              {/* Term deposits needing a maturity decision */}
-              <MaturityActionCard
-                items={maturingDeposits.map((d) => d.inv)}
-                estimates={data?.estimatedPurchases ?? []}
-                onFixEstimate={(p) => setEstimateEdit(estimateToEditable(p))}
+              {/* Everything that needs doing, most pressing first */}
+              <AttentionCard
+                items={attention}
                 isVi={isVi}
-                onResolve={(inv) => resolveById(inv.id)}
+                clear={month !== undefined && !stale}
+                onAct={actOn}
                 clusters={mergeClusters}
                 onMergeCluster={resolveById}
               />
@@ -782,10 +803,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
               </section>
 
               {/* Debts */}
-              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} />
+              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} openId={openDebtId} onOpenChange={setOpenDebtId} />
 
               {/* Money lent out */}
-              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} />
+              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard

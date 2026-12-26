@@ -35,8 +35,9 @@ describe('useMaturingDepositsCount', () => {
 
   it('falls back to the overview fetch on pages where the dashboard is not mounted', async () => {
     const data = {
-      goals: [{ nonFunds: [{ type: 'bank', interestRate: 6, expiryDate: daysFromNow(-1) }] }],
-      unallocated: { nonFunds: [{ type: 'bank', interestRate: 6, expiryDate: daysFromNow(0) }] },
+      byType: { gold: 0 }, insurance: [],
+      goals: [{ funds: [], nonFunds: [{ type: 'bank', interestRate: 6, expiryDate: daysFromNow(-1) }] }],
+      unallocated: { funds: [], nonFunds: [{ type: 'bank', interestRate: 6, expiryDate: daysFromNow(0) }] },
     }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => data }))
     render(<Probe />)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { AlertTriangle, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { DebtDialog } from '@/app/assets/components/debtShared'
@@ -30,10 +30,17 @@ interface Props {
   onSaved: () => void
 }
 
+function linkedHere(desktop: boolean): boolean {
+  return new URLSearchParams(window.location.search).has('adjust') && window.matchMedia('(min-width: 48rem)').matches === desktop
+}
+
 /** A month planned past its income: how much is missing, and the way to fix it. */
 export default function AdjustAllocation(props: Props) {
   const { isVI, remaining, income } = props
-  const [open, setOpen] = useState(false)
+  // The dashboard's alert links straight to the dialog. Both layouts are mounted, so
+  // only the visible one answers; then the address forgets it, or Back would reopen it.
+  const [open, setOpen] = useState(() => remaining < 0 && linkedHere(props.desktop))
+  useEffect(() => { if (open && linkedHere(props.desktop)) window.history.replaceState(null, '', '/planning') }, [open, props.desktop])
   if (remaining >= 0 && !open) return null
   return (
     <>

@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateInteger } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
 import { insuranceCycleTotals } from '@/lib/finance'
+import { previewPlanDca } from '@/lib/planDcaPreview'
 import { debtInstallmentsForMonth, type DebtRow } from '@/lib/debts'
 
 export async function GET(request: NextRequest) {
@@ -64,7 +65,10 @@ export async function GET(request: NextRequest) {
     // read-then-insert race that let two concurrent loads create duplicate DCA
     // rows, and surfaces a failed write as a 500 instead of silently returning a
     // half-seeded plan. Because it runs first, the reads below see the result. (#466)
-    const { error: seedError } = await supabase.rpc('seed_and_sync_plan_dca', { p_plan_id: plan.id })
+    // The dashboard only looks (`readonly=true`): it must not write, so the same
+    // result is worked out below instead.
+    const readonly = searchParams.get('readonly') === 'true'
+    const { error: seedError } = readonly ? { error: null } : await supabase.rpc('seed_and_sync_plan_dca', { p_plan_id: plan.id })
     if (seedError) return NextResponse.json({ error: 'Failed to seed DCA entries' }, { status: 500 })
 
     const planDateForActive = `${plan.year}-${String(plan.month).padStart(2, '0')}-01`
@@ -181,9 +185,17 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch plan data' }, { status: 500 })
     }
 
+    const dca = readonly
+      ? previewPlanDca({
+          amounts: dcaAmountsRes.data ?? [], funds: fundsRes.data ?? [], purchases: invRes.data ?? [],
+          skippedFundIds: (dcaSkipsRes.data ?? []).map((s) => s.fund_id),
+          goalNames: new Map((goalsRes.data ?? []).map((g) => [g.goal_id, g.goal_name])),
+        })
+      : { amounts: dcaAmountsRes.data ?? [], purchases: invRes.data ?? [] }
+
     return NextResponse.json({
       ...plan,
-      fund_investments:        invRes.data ?? [],
+      fund_investments:        dca.purchases,
       direct_savings:          savRes.data ?? [],
       fixed_expense_overrides: overridesRes.data ?? [],
       fixed_expenses:          expRes.data ?? [],
@@ -198,7 +210,7 @@ export async function GET(request: NextRequest) {
       recurring_savings:           recSavRes.data ?? [],
       recurring_saving_overrides:  recSavOverridesRes.data ?? [],
       dca_skips:                   dcaSkipsRes.data ?? [],
-      dca_amounts:                 dcaAmountsRes.data ?? [],
+      dca_amounts:                 dca.amounts,
       recurring_fulfillments:      recFulfillmentsRes.data ?? [],
       debt_installments:           debtInstallmentsForMonth((debtsRes.data ?? []) as DebtRow[], ym),
     })

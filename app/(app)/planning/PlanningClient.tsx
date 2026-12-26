@@ -12,6 +12,7 @@ import { businessYearMonth } from '@/lib/dates'
 import { MONTH_SETTLE_MS, READ_RETRY_DELAYS_MS, READ_RETRY_WINDOW_MS } from '@/lib/readPacing'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
+import { planDataFrom, type PlanData } from '@/features/planning/planData'
 import { bustPlanCaches, planCacheKey } from '@/features/planning/planCache'
 import { clearOverviewCache, onOverviewChanged } from '@/features/dashboard/overviewData'
 // The plan's data shapes live in a layer-neutral contract module (#603) so the
@@ -23,22 +24,6 @@ import type {
 } from '@/features/planning/contracts'
 
 const PLAN_CACHE_TTL = 2 * 60 * 1000
-type PlanData = {
-  plan: MonthlyPlan | null
-  investments: FundInvestment[]
-  savings: DirectSaving[]
-  fixedExpenses: FixedExpense[]
-  debtInstallments: DebtInstallment[]
-  insuranceMembers: InsuranceMember[]
-  otherExpenses: OtherExpense[]
-  goals: Goal[]
-  funds: Fund[]
-  recurringSavings: RecurringSaving[]
-  recurringSavingOverrides: RecurringSavingOverride[]
-  dcaSkips: DcaSkip[]
-  dcaPlans: DcaPlanLine[]
-  recurringFulfillments: RecurringFulfillment[]
-}
 function getPlanCache(month: number, year: number): Partial<PlanData> | null {
   try {
     const raw = localStorage.getItem(planCacheKey(month, year))
@@ -201,45 +186,7 @@ export default function PlanningClient() {
     if (res.ok) {
       setLoadError(false)
 
-      const overrideMap = new Map(
-        (p.fixed_expense_overrides as Array<{ fixed_expense_id: string; monthly_amount_override_vnd: number }>)
-          .map((o) => [o.fixed_expense_id, o.monthly_amount_override_vnd])
-      )
-      const fixedExpenses = (p.fixed_expenses as Array<{ expense_id: string; expense_name: string; amount_vnd: number }>).map((e) => ({
-        ...e,
-        override: overrideMap.get(e.expense_id),
-      }))
-
-      const excludedSet = new Set(
-        (p.excluded_insurance as Array<{ member_id: string }>).map((e) => e.member_id)
-      )
-      const insOverrideMap = new Map(
-        (p.insurance_overrides as Array<{ member_id: string; monthly_amount_override_vnd: number }>)
-          .map((o) => [o.member_id, o.monthly_amount_override_vnd])
-      )
-      const insuranceMembers = (p.insurance_members as InsuranceMember[]).map((m) => ({
-        ...m,
-        excluded: excludedSet.has(m.member_id),
-        monthlyOverride: insOverrideMap.get(m.member_id),
-      }))
-
-      const plan = { id: p.id, month: p.month, year: p.year, salary_vnd: p.salary_vnd }
-      const fresh = {
-        plan,
-        investments: p.fund_investments ?? [],
-        savings: p.direct_savings ?? [],
-        fixedExpenses,
-        debtInstallments: (p.debt_installments ?? []) as DebtInstallment[],
-        insuranceMembers,
-        otherExpenses: p.other_expenses ?? [],
-        goals: p.goals ?? [],
-        funds: p.funds ?? [],
-        recurringSavings: p.recurring_savings ?? [],
-        recurringSavingOverrides: p.recurring_saving_overrides ?? [],
-        dcaSkips: p.dca_skips ?? [],
-        dcaPlans: p.dca_amounts ?? [],
-        recurringFulfillments: p.recurring_fulfillments ?? [],
-      }
+      const fresh = planDataFrom(p)
       setPlanCache(month, year, fresh)
       showPlanData(fresh)
     } else if (res.status === 404) {

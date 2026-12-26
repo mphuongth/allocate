@@ -123,21 +123,9 @@ export function tagNonFunds(data: DashboardData | null): TaggedTranche<NonFundUn
 }
 
 /**
- * How many deposits need a renew/withdraw decision. Term deposits count one
- * each; an accumulating book counts ONCE, grouped globally across goal buckets.
- *
- * The nav badge and the "needs attention" card both derive from this, so they
- * cannot disagree — the failure mode when they each tallied per-bucket was a
- * book mid-cascade being double-counted by one and missed by the other.
- */
-export function maturingCount(tagged: TaggedTranche<NonFundUnallocatedItem>[]): number {
-  return tagged.filter(({ it }) => isActionableTermDeposit(it)).length
-    + actionableBooks(tagged, false).length
-}
-
-/**
- * The rows the "needs attention" card shows — same tally as `maturingCount`,
- * with the context each row needs to act. A book's `raw` is its anchor tranche:
+ * The deposits that need a renew/withdraw decision, with the context each needs to
+ * act. Term deposits count one each; an accumulating book counts ONCE, grouped
+ * globally across goal buckets, so one mid-cascade is not counted twice. A book's `raw` is its anchor tranche:
  * context only, since withdraw isn't offered per-tranche for a book.
  */
 export function maturingDeposits(

@@ -305,6 +305,7 @@ export async function buildDashboardOverview(
       fundType: string
       quantity: number
       currentNAV: number
+      navUpdatedAt: string
       currentValue: number
       purchasePrice: number
       // Remaining cost basis of this bucket (Σ amount_vnd, net of prior sells) — the
@@ -481,7 +482,7 @@ export async function buildDashboardOverview(
 
   // Convert fund accumulators to breakdown items
   const unallocatedFunds: Array<{
-    fundId: string; fundName: string; fundType: string; quantity: number; currentNAV: number
+    fundId: string; fundName: string; fundType: string; quantity: number; currentNAV: number; navUpdatedAt: string
     currentValue: number; purchasePrice: number; costBasis: number; profitLoss: number; profitLossPercentage: number; goalId: null
   }> = []
   let unallocatedFundValue = 0
@@ -502,6 +503,7 @@ export async function buildDashboardOverview(
       fundType: acc.fundType,
       quantity: acc.totalUnits,
       currentNAV: acc.currentNAV,
+      navUpdatedAt: acc.navUpdatedAt,
       currentValue,
       purchasePrice,
       costBasis: Math.round(acc.totalInvested),
