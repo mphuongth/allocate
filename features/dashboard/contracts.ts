@@ -147,7 +147,10 @@ export interface InsuranceData {
   // The next due date the status is judged against (lib/finance
   // insuranceNextDueDate). Optional for cached payloads predating the field.
   dueDate?: string | null
+  /** The day the last premium was paid. */
   lastPaymentDate: string | null
+  /** The period that payment settled, by its due date (lib/finance insurancePaidPeriod). */
+  paidPeriod?: string | null
 }
 
 export interface NonFundUnallocatedItem {

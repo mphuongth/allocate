@@ -10,8 +10,7 @@ let mockLocale = 'en'
 vi.mock('next-intl', () => ({
   useLocale: () => mockLocale,
   useTranslations: () => (key: string, vars?: Record<string, unknown>) =>
-    vars && 'year' in vars ? `${key}:${vars.year}`
-      : vars && 'date' in vars ? `${key}:${vars.date}` : key,
+    vars && 'date' in vars ? `${key}:${vars.date}` : key,
 }))
 
 const baseProps = {
@@ -44,9 +43,9 @@ describe('InsuranceCard — paid-for-the-year badge (issue #227)', () => {
     vi.setSystemTime(new Date(2026, 4, 28))
   })
 
-  it('shows the "Paid for <year>" badge when the last payment is in the current year', () => {
-    render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2026-05-28" />)
-    expect(screen.getByText('statusPaidForYear:2026')).toBeInTheDocument()
+  it('shows the "Paid for <period>" badge when the last payment is in the current year', () => {
+    render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2026-05-28" paidPeriod="2026-06-15" />)
+    expect(screen.getByText('Paid for 15/06/2026')).toBeInTheDocument()
     // on_track maps to statusNotDue; the paid badge replaces it.
     expect(screen.queryByText('statusNotDue')).not.toBeInTheDocument()
   })
@@ -54,7 +53,7 @@ describe('InsuranceCard — paid-for-the-year badge (issue #227)', () => {
   it('falls back to the computed status when not paid this year', () => {
     render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2025-05-28" />)
     expect(screen.getByText('statusNotDue')).toBeInTheDocument()
-    expect(screen.queryByText(/statusPaidForYear/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Paid for/)).not.toBeInTheDocument()
   })
 })
 

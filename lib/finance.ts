@@ -1,4 +1,4 @@
-import { businessTodayDate, businessYearMonth, todayIso } from './dates'
+import { addMonths, businessTodayDate, businessYearMonth, todayIso } from './dates'
 
 // The single source of truth for a bank term deposit's accrued interest, used by
 // the dashboard/net-worth, the goals list and the goal-detail holding rows so
@@ -49,10 +49,13 @@ function toIsoDate(d: Date): string {
 // the next due is the first anniversary after it. A due date that has passed
 // with no payment is a missed premium, never "covered at signup" (it used to be
 // pushed a year out, so a missed premium read as "Chưa đến hạn").
-function nextDueDate(paymentDate: string | null, lastPaymentDate: string | null): Date | null {
+// Where the settled period is known (`settledDue`), `paymentDate` was rolled
+// forward from it and is the next due date, however late the payment came.
+function nextDueDate(paymentDate: string | null, lastPaymentDate: string | null, settledDue?: string | null): Date | null {
   if (!paymentDate) return null
   const due = parseLocalDate(paymentDate)
   if (!due) return null
+  if (settledDue && settledDue.slice(0, 10) < paymentDate.slice(0, 10)) return due
   const last = lastPaymentDate ? parseLocalDate(lastPaymentDate) : null
   if (!last || last < due) return due
   const next = new Date(last.getFullYear(), due.getMonth(), due.getDate())
@@ -63,17 +66,19 @@ function nextDueDate(paymentDate: string | null, lastPaymentDate: string | null)
 // The next due date as YYYY-MM-DD, for display ("Hạn đóng 01/12/2026").
 export function insuranceNextDueDate(
   paymentDate: string | null,
-  lastPaymentDate: string | null = null
+  lastPaymentDate: string | null = null,
+  settledDue: string | null = null,
 ): string | null {
-  const due = nextDueDate(paymentDate, lastPaymentDate)
+  const due = nextDueDate(paymentDate, lastPaymentDate, settledDue)
   return due ? toIsoDate(due) : null
 }
 
 export function insuranceStatus(
   paymentDate: string | null,
-  lastPaymentDate: string | null = null
+  lastPaymentDate: string | null = null,
+  settledDue: string | null = null,
 ): 'on_track' | 'upcoming' | 'overdue' | 'completed' {
-  const nextDue = nextDueDate(paymentDate, lastPaymentDate)
+  const nextDue = nextDueDate(paymentDate, lastPaymentDate, settledDue)
   if (!nextDue) return 'on_track'
 
   const today = businessTodayDate()
@@ -86,17 +91,28 @@ export function insuranceStatus(
   return 'on_track'
 }
 
-// Returns the calendar year a member's premium was last settled for, but only
-// when that payment happened in the current business year — i.e. the current
-// cycle is paid. Returns null otherwise. The date is parsed from its parts so a
-// plain YYYY-MM-DD string never shifts across a timezone boundary.
-export function insurancePaidYear(lastPaymentDate: string | null): number | null {
-  if (!lastPaymentDate) return null
-  // last_payment_date is a timestamptz, so trim any time part to the date first.
-  const [y, m, d] = lastPaymentDate.slice(0, 10).split('-').map(Number)
-  const paid = new Date(y, (m ?? 1) - 1, d ?? 1)
-  if (isNaN(paid.getTime())) return null
-  return paid.getFullYear() === businessYearMonth().year ? paid.getFullYear() : null
+// The premium period the last payment settled, named by that period's due date —
+// not by the day it was paid: a premium due 15/04/2027 may be paid in 2026.
+// mark-paid keeps the due date it settled (prev_payment_date); a member saved
+// as already paid has none, and its period is a year before the next due date.
+export function insurancePaidPeriod(member: {
+  payment_date: string | null
+  last_payment_date: string | null
+  prev_payment_date?: string | null
+}): string | null {
+  if (!member.last_payment_date) return null
+  if (member.prev_payment_date) return member.prev_payment_date.slice(0, 10)
+  const due = insuranceNextDueDate(member.payment_date, member.last_payment_date)
+  return due ? addMonths(due, -12) : null
+}
+
+/**
+ * Whether a payment is still the news about a member: made this business year, or
+ * for a period whose due date is yet to come.
+ */
+export function isPremiumPaid(lastPaymentDate: string | null, paidPeriod: string | null): boolean {
+  if (!lastPaymentDate) return false
+  return lastPaymentDate.slice(0, 4) === String(businessYearMonth().year) || (!!paidPeriod && paidPeriod >= todayIso())
 }
 
 // Has the month arrived — the current month or any past one? A monthly plan

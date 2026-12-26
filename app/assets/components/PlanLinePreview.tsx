@@ -1,12 +1,15 @@
 import { fmt } from '@/lib/formatters'
 import { contributionProgress } from '@/lib/planning'
 import { contributionLabel } from '@/features/planning/planModel'
+import { displayYm } from '@/lib/planPeriod'
 import { leavesPlanLine, type PlanLineContext } from './addTransactionModel'
 
 // Where the plan's line stands once this purchase or deposit is saved. The plan
 // itself never moves: too little leaves a part missing, too much goes beyond it.
-export default function PlanLinePreview({ line, amount, fundId, goalId, isVI }: {
+export default function PlanLinePreview({ line, countedYm, amount, fundId, goalId, isVI }: {
   line: PlanLineContext
+  /** 'YYYY-MM' this will count for; another than the line's month leaves the line as it is. */
+  countedYm?: string
   amount: number
   fundId: string
   goalId: string
@@ -21,11 +24,25 @@ export default function PlanLinePreview({ line, amount, fundId, goalId, isVI }: 
       </p>
     )
   }
+  const lineMonth = line.ym ? displayYm(line.ym) : null
+  if (line.ym && countedYm && countedYm !== line.ym) {
+    const other = displayYm(countedYm)
+    return (
+      <div data-testid="plan-line-other-month" aria-live="polite" style={{ background: 'var(--c-warn-tint)', borderRadius: 10, padding: '9px 12px', display: 'grid', gap: 4, fontSize: 12, lineHeight: 1.5, color: 'var(--c-ink)' }}>
+        <strong style={{ fontWeight: 600 }}>{isVI ? `Khoản này tính vào tháng ${other}, theo ngày giao dịch.` : `This counts for ${other}, by its date.`}</strong>
+        <span>
+          {isVI
+            ? `Kế hoạch tháng ${lineMonth} giữ nguyên: đã góp ${fmt(line.contributed)} / ${fmt(line.planned)}.`
+            : `The ${lineMonth} plan stays as it is: ${fmt(line.contributed)} / ${fmt(line.planned)} in.`}
+        </span>
+      </div>
+    )
+  }
   const after = line.contributed + amount
   const { status, remaining, over } = contributionProgress(line.planned, after)
   const done = status === 'full' || status === 'over'
   const rows: [string, string, string?][] = [
-    [isVI ? 'Dự kiến tháng này' : 'Planned this month', fmt(line.planned)],
+    [lineMonth ? (isVI ? `Dự kiến tháng ${lineMonth}` : `Planned for ${lineMonth}`) : isVI ? 'Dự kiến tháng này' : 'Planned this month', fmt(line.planned)],
     ...(line.contributed > 0 ? [[isVI ? 'Đã góp trước đó' : 'Already in', fmt(line.contributed)] as [string, string]] : []),
     ...(amount > 0 ? [[isVI ? 'Sau khi lưu' : 'After saving', fmt(after)] as [string, string]] : []),
     ...(amount > 0 && remaining > 0 ? [[isVI ? 'Còn thiếu' : 'Still to go', fmt(remaining), 'var(--c-warn)'] as [string, string, string]] : []),

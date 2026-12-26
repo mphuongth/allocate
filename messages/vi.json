@@ -154,7 +154,11 @@
     "discard": "Bỏ",
     "keepEditing": "Nhập tiếp",
     "recordMoreTitle": "Ghi nhận khoản góp bổ sung",
-    "recordWhole": "Tính cả số tiền này là khoản góp của tháng (vượt kế hoạch)"
+    "recordWhole": "Tính cả số tiền này là khoản góp của tháng (vượt kế hoạch)",
+    "periodTitle": "Tính vào kế hoạch tháng nào?",
+    "periodMonth": "Tháng {month}",
+    "periodByDate": "theo ngày giao dịch",
+    "periodByPlan": "giữ cho kế hoạch này"
   },
   "common": {
     "save": "Lưu",
@@ -727,7 +731,6 @@
     "statusDue": "Sắp đến hạn",
     "statusOverdue": "Quá hạn",
     "statusCompleted": "Đã thanh toán",
-    "statusPaidForYear": "Đã thanh toán {year}",
     "insuranceDueOn": "Hạn đóng {date}",
     "statusReady": "Đã tích lũy đủ",
     "goldPrice": "Giá vàng Doji",

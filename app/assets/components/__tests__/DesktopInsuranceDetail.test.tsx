@@ -227,8 +227,9 @@ describe('DesktopInsuranceDetail — undo mark-paid', () => {
     status: 'on_track',
     amountSaved: 0,
     savingsProgressPercentage: 0,
-    nextPaymentDate: '2027-05-28',
+    nextPaymentDate: '2027-06-15',
     lastPaymentDate: '2026-05-28',
+    paidPeriod: '2026-06-15',
   } as InsuranceData
 
   // Render in the settled state deterministically, then hand control back to real
@@ -291,8 +292,9 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
     status: 'on_track',
     amountSaved: 0,
     savingsProgressPercentage: 0,
-    nextPaymentDate: '2027-05-28',
+    nextPaymentDate: '2027-06-15',
     lastPaymentDate: '2026-05-28',
+    paidPeriod: '2026-06-15',
   } as InsuranceData
 
   beforeEach(() => {
@@ -300,21 +302,22 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
     vi.setSystemTime(new Date(2026, 4, 28))
   })
 
-  it('shows a "Paid for <year>" status badge instead of the computed status', () => {
+  it('shows a "Paid for <period>" status badge instead of the computed status', () => {
     render(<DesktopInsuranceDetail ins={paidIns} locale="en" onClose={vi.fn()} />)
-    expect(screen.getByText('Paid for 2026')).toBeInTheDocument()
+    expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Paid for 15/06/2026')
     // on_track now renders "Not due"; the paid badge replaces it.
     expect(screen.queryByText('Not due')).not.toBeInTheDocument()
   })
 
-  it('shows the "<year> premium settled" confirmation chip', () => {
+  it('confirms the period settled, apart from the day it was paid', () => {
     render(<DesktopInsuranceDetail ins={paidIns} locale="en" onClose={vi.fn()} />)
-    expect(screen.getByText('2026 premium: Paid')).toBeInTheDocument()
+    expect(screen.getByTestId('insurance-paid-period')).toHaveTextContent('Paid for 15/06/2026')
+    expect(screen.getByText('Paid on 28/05/2026')).toBeInTheDocument()
   })
 
   it('shows the next cycle\'s reserve apart from the premium just paid', () => {
     render(<DesktopInsuranceDetail ins={paidIns} locale="en" onClose={vi.fn()} />)
-    expect(screen.getByTestId('insurance-next-cycle')).toHaveTextContent(/Reserve for the 2027 premium: .*₫ to go/)
+    expect(screen.getByTestId('insurance-next-cycle')).toHaveTextContent(/Reserve for 15\/06\/2027: .*₫ to go/)
   })
 
   it('hides the "Mark as paid" status CTA once paid this year', () => {
@@ -322,11 +325,30 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
     expect(screen.queryByTestId('insurance-cta-status')).not.toBeInTheDocument()
   })
 
+  // Due 15/04/2027 and paid on 26/12/2026: it read "paid 2026, reserve for 2027".
+  it('names the period, not the year of the payment, when paid early', () => {
+    vi.setSystemTime(new Date(2026, 11, 26))
+    render(<DesktopInsuranceDetail ins={{ ...paidIns, lastPaymentDate: '2026-12-26', paidPeriod: '2027-04-15', nextPaymentDate: '2028-04-15', dueDate: '2028-04-15' }} locale="vi" onClose={vi.fn()} />)
+    expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Đã đóng kỳ 15/04/2027')
+    expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Hạn đóng 15/04/2028')
+    expect(screen.getByTestId('insurance-next-cycle')).toHaveTextContent('Dự phòng cho kỳ 15/04/2028')
+    expect(screen.getByTestId('insurance-undo-mark-paid')).toBeInTheDocument()
+    // The next one can still be paid early, and says which it is.
+    fireEvent.click(screen.getByTestId('insurance-cta-early'))
+    expect(screen.getByTestId('settle-period')).toHaveTextContent('15/04/2028')
+    expect(screen.getByTestId('settle-next')).toHaveTextContent('15/04/2029')
+  })
+
+  it('warns again once the next premium is near, though this year already saw one paid', () => {
+    render(<DesktopInsuranceDetail ins={{ ...paidIns, status: 'upcoming', lastPaymentDate: '2026-01-02' }} locale="vi" onClose={vi.fn()} />)
+    expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Sắp đến hạn')
+    expect(screen.getByTestId('insurance-cta-status')).toBeInTheDocument()
+  })
+
   it('does NOT show the paid state when the last payment was a previous year', () => {
-    const stale: InsuranceData = { ...paidIns, lastPaymentDate: '2025-05-28' } as InsuranceData
+    const stale: InsuranceData = { ...paidIns, lastPaymentDate: '2025-05-28', paidPeriod: '2025-05-28' } as InsuranceData
     render(<DesktopInsuranceDetail ins={stale} locale="en" onClose={vi.fn()} />)
-    expect(screen.queryByText('Paid for 2025')).not.toBeInTheDocument()
-    expect(screen.queryByText(/premium: Paid/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Paid for/)).not.toBeInTheDocument()
   })
 })
 
@@ -348,7 +370,7 @@ describe('DesktopInsuranceDetail — settle via the payment modal', () => {
     // Clicking the CTA opens the modal in settle mode (it does NOT settle on its own).
     fireEvent.click(screen.getByTestId('insurance-cta-status'))
     expect(screen.getByTestId('log-payment-modal')).toBeInTheDocument()
-    expect(screen.getByText(/transferred the .* premium to the insurer/i)).toBeInTheDocument()
+    expect(screen.getByText(/transferred the premium to the insurer/i)).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith(
       expect.stringContaining('/mark-paid'),
       expect.anything()
@@ -447,7 +469,7 @@ describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycl
   const answer = {
     entries: [{ id: 's1', amount: 500_000, date: '2026-03-15' }],
     past: [{ id: 'old1', amount: 900_000, date: '2025-11-02' }],
-    payments: ['2026-01-10', '2025-01-08'],
+    payments: [{ date: '2026-01-10', period: '2026-02-01' }, { date: '2025-01-08', period: '2025-02-01' }],
     pending: [
       { month: '2026-03', amount: 500_000, closed: false },
       { month: '2026-02', amount: 1_000_000, closed: false },
@@ -500,8 +522,8 @@ describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycl
     expect(past).toHaveTextContent('Khoản để dành của các kỳ đã đóng')
     // The premiums paid are listed apart from the money set aside for them.
     const paid = screen.getByTestId('insurance-premium-payments')
-    expect(paid).toHaveTextContent('Phí năm 2026Đóng ngày 10/01/2026')
-    expect(paid).toHaveTextContent('Phí năm 2025Đóng ngày 08/01/2025')
+    expect(paid).toHaveTextContent('Kỳ 01/02/2026Đóng ngày 10/01/2026')
+    expect(paid).toHaveTextContent('Kỳ 01/02/2025Đóng ngày 08/01/2025')
     expect(within(screen.getByTestId('insurance-payment-history')).queryByText(/Đóng ngày/)).toBeNull()
     expect(past).toHaveTextContent('Lần đóng gần nhất: 20/12/2025')
     expect(past).toHaveTextContent(/900\.000\s?₫/)

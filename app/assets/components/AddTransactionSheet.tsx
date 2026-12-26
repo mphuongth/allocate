@@ -12,6 +12,8 @@ import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
+import PlanMonthChoice from './PlanMonthChoice'
+import { ymOf } from '@/lib/planPeriod'
 import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
@@ -115,6 +117,8 @@ export interface EditableTransaction {
   // edit form reads the savings type from it.
   deposit_group_id?: string | null
   top_up_lock_days?: number | null
+  /** The month it counts for in planning (first day), when it is a contribution. */
+  plan_month?: string | null
 }
 
 // When set (and `existing` is not), the sheet opens in create mode with these
@@ -161,6 +165,8 @@ interface Props {
   record?: RecordContext | null
   /** The plan line this is recorded for: the form shows where it leaves the line. */
   planLine?: PlanLineContext | null
+  /** 'YYYY-MM' of the plan the form was opened from. */
+  planYm?: string | null
 }
 
 export interface DepositSummary { amount: number; bookName: string | null }
@@ -191,7 +197,7 @@ type AssetType = typeof ASSET_TYPES[number]['v']
 // wrappers: only ever one of them is on screen.
 const TITLE_ID = 'add-transaction-title'
 
-export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine }: Props) {
+export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm }: Props) {
   // A deposit larger than planned: only the planned part is this month's saving,
   // unless the user says all of it is.
   const [wholeCounts, setWholeCounts] = useState(false)
@@ -219,6 +225,13 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     return own ? [own, ...active] : active
   }, [goals, goalId])
   const [date, setDate] = useState(todayIso())
+  // A contribution counts for the month of its day; the user may say it is still
+  // the plan's month it was opened from (or is filed under).
+  const [keepsPlanYm, setKeepsPlanYm] = useState(false)
+  const planYm = openedYm || ymOf(existing?.plan_month)
+  const dateYm = ymOf(date)
+  const otherMonth = dir === 'buy' && !!planYm && !!dateYm && dateYm !== planYm
+  const countedYm = otherMonth && !keepsPlanYm ? dateYm : planYm
   const [note, setNote] = useState('')
   const [noteTouched, setNoteTouched] = useState(false)
 
@@ -343,6 +356,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setDir('buy')
     setGoalId(existing.goal_id || '')
     setDate(existing.investment_date || todayIso())
+    // Filed under another month than its day's: that was the user's choice.
+    setKeepsPlanYm(!!existing.plan_month && ymOf(existing.plan_month) !== ymOf(existing.investment_date))
     if (at === 'fund') {
       setFundId(existing.fund_id || '')
       setAmount(existing.amount_vnd != null ? String(existing.amount_vnd) : '')
@@ -468,7 +483,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       rate: b.rate, lockDays: b.lockDays, sourceExpiry: b.expiryDate,
       // Recording the month of the recurring linked to this book: the successor
       // takes the month along (files the fulfillment, moves the link).
-      ...(record && record.linkedBookId === b.id ? { savingId: record.savingId, ym: record.ym, planId: record.planId } : {}),
+      ...(record && record.linkedBookId === b.id ? { savingId: record.savingId, ym: countedYm || record.ym, planId: otherMonth && !keepsPlanYm ? null : record.planId } : {}),
     })
   }
 
@@ -511,6 +526,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setDir('buy')
     setGoalId('')
     setDate(todayIso())
+    setKeepsPlanYm(false)
     setNote('')
     setNoteTouched(false)
     setFundId('')
@@ -672,6 +688,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       const r = buildEditPayload(form, existing)
       if (!r.ok) { refuse(r.errorKey); return }
       if (!date) { refuse('dateRequired'); return }
+      if (countedYm) r.payload.plan_month = countedYm
       await submitTransaction(`/api/v1/investment-transactions/${existing.transaction_id}`, 'PUT', r.payload)
       return
     }
@@ -689,7 +706,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
     // Recording a recurring into its linked book: the recurring's own top-up.
     if (record && asksTarget) {
-      const rt = buildRecordTopUp(record, bookChoice, { bankAmount, rate: effectiveRate, date })
+      const rt = buildRecordTopUp({ ...record, ym: countedYm || record.ym }, bookChoice, { bankAmount, rate: effectiveRate, date })
       if (rt) {
         if (!rt.ok) { refuse(rt.errorKey); return }
         if (!date) { refuse('dateRequired'); return }
@@ -719,6 +736,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       if (!id) return
       r.payload.fund_id = id
     }
+    if (prefill?.plan_id && countedYm) r.payload.plan_month = countedYm
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     // Any other deposit is tied to the saving it is recorded for, so it counts
     // toward the month at whatever amount.
@@ -927,7 +945,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           )}
 
           {planLine && dir === 'buy' && (!record || bankFormReady) && (
-            <PlanLinePreview line={planLine} amount={countedNow} fundId={assetType === 'fund' ? fundId : ''} goalId={goalId} isVI={isVI} />
+            <PlanLinePreview countedYm={countedYm} line={planLine} amount={countedNow} fundId={assetType === 'fund' ? fundId : ''} goalId={goalId} isVI={isVI} />
           )}
 
           {recurringMatch && (
@@ -977,6 +995,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             />
             {dateError && <div id={`${dateId}-error`} role="alert" data-testid="field-error-date" style={{ fontSize: 12, color: 'var(--c-neg)', marginTop: 5 }}>{dateError}</div>}
           </div>
+
+          {otherMonth && (
+            <PlanMonthChoice dateYm={dateYm} planYm={planYm} keepsPlanYm={keepsPlanYm} onChange={setKeepsPlanYm} labelStyle={labelStyle} />
+          )}
 
           <div>
             <label style={labelStyle}>{t('note')}</label>

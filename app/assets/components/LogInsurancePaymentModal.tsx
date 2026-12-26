@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Shield, X } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
-import { todayIso } from '@/lib/dates'
+import { addMonths, todayIso } from '@/lib/dates'
 import { splitAtPayment } from '@/lib/finance'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
-import { insuranceShort, relationshipLabel } from './insuranceShared'
+import { formatInsuranceDueDate, insuranceShort, relationshipLabel } from './insuranceShared'
 import DateInput from '@/components/ui/DateInput'
 
 interface Props {
@@ -57,7 +57,13 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
   // Settle confirms the premium transfer (no amount to enter); logging requires
   // a positive contribution amount.
   const canSubmit = settle ? !submitting : amountNum > 0 && !submitting
-  const settleYear = Number(date.slice(0, 4))
+  // The period being paid is the one now due, whatever day it is paid on.
+  const paidPeriod = ins.dueDate ?? ins.nextPaymentDate ?? null
+  const periods: [string, string][] = paidPeriod ? [
+    [isVi ? 'Kỳ được thanh toán' : 'Period being paid', formatInsuranceDueDate(paidPeriod)],
+    [isVi ? 'Ngày thanh toán' : 'Payment date', formatInsuranceDueDate(date || todayIso())],
+    [isVi ? 'Kỳ tiếp theo' : 'Next period', formatInsuranceDueDate(addMonths(paidPeriod, 12))],
+  ] : []
 
   const t = isVi
     ? { title: settle ? 'Đã đóng phí năm' : 'Để dành thêm', amount: 'Số tiền (₫)', date: 'Ngày thanh toán',
@@ -196,14 +202,20 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               {settle && (
                 <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
                   {isVi
-                    ? `Xác nhận đã chuyển phí ${settleYear} cho công ty bảo hiểm. Kỳ gia hạn sẽ chuyển sang năm sau.`
-                    : `Confirm you've transferred the ${settleYear} premium to the insurer. The renewal will move to next year.`}
+                    ? 'Xác nhận đã chuyển phí cho công ty bảo hiểm.'
+                    : "Confirm you've transferred the premium to the insurer."}
                 </p>
               )}
 
               {settle && (
                 <div style={{ padding: '10px 14px', border: '1px solid var(--c-line)', borderRadius: 10, display: 'grid', gap: 6 }}>
                   <dl data-testid="insurance-carryover" style={{ margin: 0, display: 'grid', gap: 6, fontSize: 12 }}>
+                    {periods.map(([label, value], i) => (
+                      <div key={label} data-testid={['settle-period', 'settle-date', 'settle-next'][i]} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+                        <dd style={{ margin: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
+                      </div>
+                    ))}
                     {carryover.map(([label, value]) => (
                       <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                         <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>

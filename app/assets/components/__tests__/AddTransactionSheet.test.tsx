@@ -1652,3 +1652,72 @@ describe('AddTransactionSheet — leaving with something typed', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('AddTransactionSheet — the month a contribution counts for', () => {
+  const fetchMock = () => vi.fn((url: string, _init?: RequestInit) => {
+    const u = String(url)
+    if (u.includes('/api/funds')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ funds: [{ id: 'f1', name: 'VESAF', code: 'VESAF', nav: 20_000 }] }) })
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+  })
+  const line = { name: 'VESAF', ym: '2026-12', planned: 3_000_000, contributed: 2_000_000, fundId: 'f1', goalId: null }
+  const waiting = {
+    transaction_id: 'tx1', asset_type: 'fund', investment_date: '2026-12-26', amount_vnd: 100_000, unit_price: null, units: null,
+    interest_rate: null, expiry_date: null, notes: null, fund_id: 'f1', goal_id: null,
+  }
+  const dateField = () => document.querySelector<HTMLInputElement>('input[type=date]')!
+  const saved = (m: ReturnType<typeof fetchMock>, method: string) => {
+    const c = m.mock.calls.find((x) => (x[1] as RequestInit)?.method === method)
+    return c && JSON.parse(String((c[1] as RequestInit).body))
+  }
+
+  it('asks nothing while the day is in the plan\'s month, and names that month', async () => {
+    vi.stubGlobal('fetch', fetchMock())
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={waiting} planLine={line} planYm="2026-12" />)
+    await screen.findAllByText(/VESAF/)
+    expect(screen.queryByTestId('plan-month-choice')).toBeNull()
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('12/2026')
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('2.100.000')
+  })
+
+  it('counts for the month of the day, says so, and leaves the plan\'s line as it was', async () => {
+    const m = fetchMock()
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={waiting} planLine={line} planYm="2026-12" />)
+    await screen.findAllByText(/VESAF/)
+    fireEvent.change(dateField(), { target: { value: '2026-11-26' } })
+
+    const radios = within(screen.getByTestId('plan-month-choice')).getAllByRole('radio')
+    expect(radios[0]).toBeChecked()
+    const preview = screen.getByTestId('plan-line-other-month')
+    expect(preview).toHaveTextContent('11/2026')
+    expect(preview).toHaveTextContent('2.000.000')
+    expect(screen.queryByTestId('plan-line-preview')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(saved(m, 'PUT')).toMatchObject({ investment_date: '2026-11-26', plan_month: '2026-11' }))
+  })
+
+  it('counts for the plan once the user says so', async () => {
+    const m = fetchMock()
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} depositOnly planLine={line} planYm="2026-12"
+      prefill={{ asset_type: 'fund', fund_id: 'f1', amount_vnd: 100_000, plan_id: 'p12', investment_date: '2026-11-26' }} />)
+    await screen.findAllByText(/VESAF/)
+    fireEvent.click(within(screen.getByTestId('plan-month-choice')).getAllByRole('radio')[1])
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('2.100.000')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(saved(m, 'POST')).toMatchObject({ investment_date: '2026-11-26', plan_month: '2026-12', plan_id: 'p12' }))
+  })
+
+  it('opens an edit on the month it is filed under, and asks when the day leaves it', async () => {
+    vi.stubGlobal('fetch', fetchMock())
+    const bought = { ...waiting, units: 5, unit_price: 20_000 }
+    const { unmount } = render(<AddTransactionSheet open onClose={vi.fn()} existing={{ ...bought, investment_date: '2026-11-26', plan_month: '2026-12-01' }} />)
+    expect(within(await screen.findByTestId('plan-month-choice')).getAllByRole('radio')[1]).toBeChecked()
+    unmount()
+    // One no plan counts is asked nothing, whatever its day.
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={{ ...bought, plan_month: null }} />)
+    fireEvent.change(dateField(), { target: { value: '2026-11-02' } })
+    expect(screen.queryByTestId('plan-month-choice')).toBeNull()
+  })
+})

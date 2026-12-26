@@ -11,7 +11,7 @@
 import { isFundSoldOut } from '@/lib/fundWithdrawal'
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
-import { isNavStale, insuranceStatus, insuranceNextDueDate, currentCycleSavings, realizedRecurringContributions } from '@/lib/finance'
+import { isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidPeriod, currentCycleSavings, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
 import { rolledInterestByDeposit, valueNonFundHolding } from '@/lib/depositValuation'
@@ -629,7 +629,7 @@ export async function buildDashboardOverview(
     const amountSaved = currentCycleSavings(insuranceSavingsByMember.get(m.member_id) ?? [], m)
       .reduce((sum, s) => sum + (s.amount_saved_vnd ?? 0), 0)
     const savingsProgressPercentage = annualPremium > 0 ? (amountSaved / annualPremium) * 100 : 0
-    const status = insuranceStatus(m.payment_date, m.last_payment_date)
+    const status = insuranceStatus(m.payment_date, m.last_payment_date, m.prev_payment_date)
 
     return {
       insuranceId: m.member_id,
@@ -643,8 +643,9 @@ export async function buildDashboardOverview(
       status,
       nextPaymentDate: m.payment_date ?? null,
       // The due date the status is judged against — what the card shows.
-      dueDate: insuranceNextDueDate(m.payment_date, m.last_payment_date),
+      dueDate: insuranceNextDueDate(m.payment_date, m.last_payment_date, m.prev_payment_date),
       lastPaymentDate: m.last_payment_date ?? null,
+      paidPeriod: insurancePaidPeriod(m),
     }
   })
 

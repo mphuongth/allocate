@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidYear, isPlanMonthRealized, isInCurrentCycle, currentCycleSavings, splitAtPayment, realizedRecurringContributions, matchRecurringDeposits } from '../finance'
+import { calcProjectedInterest, isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidPeriod, isPremiumPaid, isPlanMonthRealized, isInCurrentCycle, currentCycleSavings, splitAtPayment, realizedRecurringContributions, matchRecurringDeposits } from '../finance'
 
 describe('calcProjectedInterest', () => {
   it('returns 0 when rate is null', () => {
@@ -360,37 +360,41 @@ describe('isPlanMonthRealized', () => {
   })
 })
 
-describe('insurancePaidYear', () => {
+describe('the premium period a payment settled', () => {
   afterEach(() => vi.useRealTimers())
+  const today = (iso: string) => { vi.useFakeTimers(); vi.setSystemTime(new Date(`${iso}T05:00:00Z`)) }
 
-  it('returns null when lastPaymentDate is null', () => {
-    expect(insurancePaidYear(null)).toBeNull()
+  it.each([
+    ['on time', '2027-04-15', '2027-04-15', '2028-04-15'],
+    ['early, in the year before', '2026-12-26', '2027-04-15', '2028-04-15'],
+    ['late', '2027-06-30', '2027-04-15', '2028-04-15'],
+    ['more than a year late', '2028-06-30', '2027-04-15', '2028-04-15'],
+  ])('is the due date that was settled when paid %s', (_when, paidOn, settled, next) => {
+    const member = { payment_date: next, last_payment_date: paidOn, prev_payment_date: settled }
+    expect(insurancePaidPeriod(member)).toBe(settled)
+    expect(insuranceNextDueDate(next, paidOn, settled)).toBe(next)
   })
-  it('returns the calendar year when paid in the current year', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-28'))
-    expect(insurancePaidYear('2026-05-28')).toBe(2026)
+
+  it('still owes the next period when a payment came more than a year late', () => {
+    today('2028-06-30')
+    expect(insuranceStatus('2028-04-15', '2028-06-30', '2027-04-15')).toBe('overdue')
   })
-  it('returns null when the last payment was in a previous year', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-28'))
-    expect(insurancePaidYear('2025-12-31')).toBeNull()
+
+  it('is a year before the next due date for a member saved as already paid', () => {
+    expect(insurancePaidPeriod({ payment_date: '2027-05-28', last_payment_date: '2026-05-28T00:00:00+00:00' })).toBe('2026-05-28')
   })
-  it('treats a Jan 1st plain date as a local date (no shift to the prior year)', () => {
-    vi.useFakeTimers()
-    // Mid-year local time so "current year" is unambiguously 2026 regardless of
-    // the test machine's timezone. A naive new Date('2026-01-01') parses as UTC
-    // midnight and slips to 2025 in negative-offset zones — local parsing must not.
-    vi.setSystemTime(new Date(2026, 5, 15))
-    expect(insurancePaidYear('2026-01-01')).toBe(2026)
+
+  it('is none without a payment or a due date', () => {
+    expect(insurancePaidPeriod({ payment_date: '2027-05-28', last_payment_date: null })).toBeNull()
+    expect(insurancePaidPeriod({ payment_date: null, last_payment_date: '2026-05-28' })).toBeNull()
   })
-  // last_payment_date is a timestamptz column, so the API returns it with a time
-  // part. Parsing must read only the date portion or the year is lost (which hid
-  // the "Paid for {year}" badge after marking paid).
-  it('parses a timestamptz value (date portion only)', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 4, 29))
-    expect(insurancePaidYear('2026-05-29T00:00:00+00:00')).toBe(2026)
+
+  it('counts as paid through the year of the payment, or until the period paid for has come', () => {
+    today('2027-02-01')
+    expect(isPremiumPaid('2026-12-26', '2027-04-15')).toBe(true)
+    expect(isPremiumPaid('2026-04-10', '2026-04-15')).toBe(false)
+    expect(isPremiumPaid('2027-01-01T00:00:00+00:00', '2026-12-15')).toBe(true)
+    expect(isPremiumPaid(null, null)).toBe(false)
   })
 })
 
@@ -426,7 +430,7 @@ describe('business-day boundaries (Asia/Ho_Chi_Minh)', () => {
   it('counts a 1 January payment as the current year at 00:30 Vietnam time', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2025-12-31T17:30:00Z')) // 1 Jan 2026, 00:30 in VN
-    expect(insurancePaidYear('2026-01-01')).toBe(2026)
+    expect(isPremiumPaid('2026-01-01', null)).toBe(true)
   })
 
   it('reads a premium that came due yesterday as overdue at 00:30 Vietnam time', () => {

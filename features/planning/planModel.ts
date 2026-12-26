@@ -159,7 +159,7 @@ export function insuranceShortfall(
   member: InsuranceMember,
   now: { year: number; month: number },
 ): { missing: number; planned: number; due: string } | null {
-  const due = insuranceNextDueDate(member.payment_date, member.last_payment_date ?? null)
+  const due = insuranceNextDueDate(member.payment_date, member.last_payment_date ?? null, member.prev_payment_date ?? null)
   if (!due || member.cycle_saved_vnd === undefined) return null
   const [dueYear, dueMonth] = due.split('-').map(Number)
   const monthsLeft = (dueYear - now.year) * 12 + (dueMonth - now.month)

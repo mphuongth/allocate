@@ -3,7 +3,7 @@
 import { Shield, ChevronRight } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insurancePaidState, formatInsuranceDueDate, insuranceDueColor, insuranceDueToday, insuranceShort, relationshipLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insurancePaidLabel, insurancePaidState, formatInsuranceDueDate, insuranceDueColor, insuranceDueToday, insuranceShort, relationshipLabel } from './insuranceShared'
 
 interface Props {
   insuranceName: string
@@ -13,6 +13,8 @@ interface Props {
   savingsProgressPercentage: number
   status: 'on_track' | 'upcoming' | 'overdue' | 'completed' | 'ready'
   lastPaymentDate?: string | null
+  /** The period the last payment settled, by its due date. */
+  paidPeriod?: string | null
   /** Next due date (YYYY-MM-DD) the status is judged against. */
   dueDate?: string | null
   /** Stored payment date — the fallback for a cached payload without dueDate. */
@@ -23,13 +25,13 @@ interface Props {
 
 export default function InsuranceCard({
   insuranceName, coverageType, annualPremium, amountSaved,
-  savingsProgressPercentage, status, lastPaymentDate, dueDate, nextPaymentDate, isLast, onClick,
+  savingsProgressPercentage, status, lastPaymentDate, paidPeriod, dueDate, nextPaymentDate, isLast, onClick,
 }: Props) {
   const t = useTranslations('dashboard')
   const locale = useLocale()
   const isVi = locale === 'vi'
 
-  const { paidYear, effectiveStatus } = insurancePaidState(status, lastPaymentDate)
+  const { showsPaid, effectiveStatus } = insurancePaidState({ status, lastPaymentDate, paidPeriod })
   const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
   const bar = BAR_COLOR[effectiveStatus] ?? 'var(--c-warn)'
   const progress = Math.min(savingsProgressPercentage, 100)
@@ -42,7 +44,7 @@ export default function InsuranceCard({
     completed: t('statusCompleted'),
     ready:     t('statusReady'),
   }
-  const label = paidYear !== null ? t('statusPaidForYear', { year: paidYear })
+  const label = showsPaid ? insurancePaidLabel(paidPeriod ?? null, isVi)
     : insuranceDueToday(status, due) ? t('statusDueToday') : (statusLabel[status] ?? status)
   const short = insuranceShort(annualPremium, amountSaved)
 

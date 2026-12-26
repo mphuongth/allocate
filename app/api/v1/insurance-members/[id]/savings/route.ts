@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { addMonths } from '@/lib/dates'
 import { ValidationError, validateUUID } from '@/lib/validation'
-import { currentCycleSavings, insurancePendingMonths, insuranceSavingDate } from '@/lib/finance'
+import { currentCycleSavings, insurancePaidPeriod, insurancePendingMonths, insuranceSavingDate } from '@/lib/finance'
 
 type HistoryEntry = {
   id: string
@@ -53,6 +54,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const member = memberRes.data
   const recorded = savingsRes.data ?? []
+  const paidPeriod = insurancePaidPeriod(member)
   const openRows = new Set(currentCycleSavings(recorded, member))
   const list = (rows: typeof recorded): HistoryEntry[] => rows
     .map((s) => ({ id: s.id, amount: Number(s.amount_saved_vnd ?? 0), date: insuranceSavingDate(s) }))
@@ -64,9 +66,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     totalSaved: entries.reduce((sum, e) => sum + e.amount, 0),
     // What funded the premiums already paid.
     past: list(recorded.filter((s) => !openRows.has(s))),
-    // The premiums themselves. A member keeps the last payment and the one before.
-    payments: [member.last_payment_date, member.prev_last_payment_date]
-      .filter((d): d is string => !!d).map((d) => d.slice(0, 10)),
+    // The premiums themselves: the day each was paid and the period it settled. A
+    // member keeps the last payment and the one before, whose period ended a year earlier.
+    payments: [
+      { date: member.last_payment_date, period: paidPeriod },
+      { date: member.prev_last_payment_date, period: paidPeriod && addMonths(paidPeriod, -12) },
+    ].filter((p) => !!p.date).map((p) => ({ ...p, date: p.date.slice(0, 10) })),
     pending: insurancePendingMonths({
       plans: plansRes.data ?? [],
       excludedPlanIds: (excludedRes.data ?? []).map((e) => e.plan_id),

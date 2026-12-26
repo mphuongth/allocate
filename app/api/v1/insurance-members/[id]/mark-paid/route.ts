@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID, validateDate } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { todayIso } from '@/lib/dates'
+import { addMonths, todayIso } from '@/lib/dates'
 
 function err(status: number, code: string, message: string) {
   return NextResponse.json({ error: code, message }, { status })
@@ -61,11 +61,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   // Advance payment_date by exactly 1 year (keep month/day, increment year)
   const nextPaymentDate = member.payment_date
-    ? (() => {
-        const d = new Date(member.payment_date)
-        d.setFullYear(d.getFullYear() + 1)
-        return d.toISOString().split('T')[0]
-      })()
+    ? addMonths(member.payment_date.slice(0, 10), 12)
     : null
 
   // Savings history is preserved. Contributions recorded up to this moment for the
@@ -116,6 +112,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       amount_saved: 0,
       payment_date: nextPaymentDate,
       last_payment_date: paidISO,
+      paid_period: member.payment_date,
       monthly_allocation: member.monthly_premium_vnd ?? Math.round((member.annual_payment_vnd ?? 0) / 12),
       updated_at: updatedAt,
     },

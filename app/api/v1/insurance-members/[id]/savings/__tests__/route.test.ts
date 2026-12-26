@@ -95,7 +95,14 @@ describe('GET /api/v1/insurance-members/[id]/savings', () => {
     expect(body.totalSaved).toBe(0)
     expect(body.past).toEqual([{ id: 'saving-1', amount: 500_000, date: '2026-01-15' }])
     expect(body.pending).toEqual([{ month: '2026-01', amount: 500_000, closed: true }])
-    expect(body.payments).toEqual(['2026-02-01'])
+    expect(body.payments).toEqual([{ date: '2026-02-01', period: null }])
+  })
+
+  it('says which period each payment settled, not only the day it was made', async () => {
+    seedHappyPath()
+    h.results.insurance_members = { data: { ...member, payment_date: '2028-04-15', last_payment_date: '2026-12-26', prev_payment_date: '2027-04-15', prev_last_payment_date: '2026-04-10' }, error: null }
+    const body = await (await call()).json()
+    expect(body.payments).toEqual([{ date: '2026-12-26', period: '2027-04-15' }, { date: '2026-04-10', period: '2026-04-15' }])
   })
 
   it('leaves out a month skipped in the plan and uses its changed amount', async () => {

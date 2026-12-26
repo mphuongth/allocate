@@ -32,6 +32,7 @@ export function useContributionSheet({ plan, investments, month, year, isVI, des
 }) {
   const [target, setTarget] = useState<SheetTarget | null>(null)
   const planId = plan?.id ?? null
+  const ym = `${year}-${String(month).padStart(2, '0')}`
 
   /** The goal header's "+": log any contribution toward the goal. */
   function openContribution(row: GoalRow) {
@@ -49,12 +50,12 @@ export function useContributionSheet({ plan, investments, month, year, isVI, des
         prefill: buildContributionPrefill(row, planId, { asset_type: 'bank', amount_vnd: amount }),
         pending: [],
         record: buildRecordContext(item, month, year, planId),
-        line: { name: item.name, planned: item.amount, contributed },
+        line: { name: item.name, ym, planned: item.amount, contributed },
       })
       return
     }
     const goalId = row.isUnallocated ? null : row.goalId
-    const line = { name: item.name, planned: item.amount, contributed, fundId: item.fundId, goalId }
+    const line = { name: item.name, ym, planned: item.amount, contributed, fundId: item.fundId, goalId }
     // Saving completes the seeded row while it still waits (a PUT, so the plan
     // never holds the purchase twice); after that every purchase is its own.
     const edit = buildBuyEdit(item.transactionId, investments)
@@ -73,6 +74,7 @@ export function useContributionSheet({ plan, investments, month, year, isVI, des
       pendingRecurring={target?.pending ?? []}
       record={target?.record ?? null}
       planLine={target?.line ?? null}
+      planYm={plan ? ym : null}
       desktop={desktop}
       onClose={close}
       // The buy we were editing is gone: reload the plan so the list stops

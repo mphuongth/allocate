@@ -235,7 +235,7 @@ test.describe('Desktop insurance — mark as paid (issue #227)', () => {
   test('clicking "Mark as paid" updates the panel to the paid-for-year state', async ({ page }) => {
     // Regression: the panel rendered a stale snapshot, so after mark-paid the
     // CTA stayed and "nothing happened". The detail must reflect fresh data and
-    // show the "Paid for <year>" state.
+    // show the period as paid.
     const row = page.getByTestId('insurance-row').filter({ hasText: MEMBER })
     await expect(row).toBeVisible({ timeout: 10_000 })
     await row.click()
@@ -252,8 +252,7 @@ test.describe('Desktop insurance — mark as paid (issue #227)', () => {
     await expect(modal).toBeVisible({ timeout: 5_000 })
     await modal.getByRole('button', { name: /confirm|xác nhận/i }).click()
 
-    const year = new Date().getFullYear()
-    await expect(panel.getByText(new RegExp(`Paid for ${year}|Đã thanh toán ${year}`))).toBeVisible({ timeout: 8_000 })
+    await expect(panel.getByTestId('insurance-paid-period')).toHaveText(/(Paid for|Đã đóng kỳ) \d{2}\/\d{2}\/\d{4}/, { timeout: 8_000 })
     await expect(page.getByTestId('insurance-cta-status')).not.toBeVisible()
   })
 })

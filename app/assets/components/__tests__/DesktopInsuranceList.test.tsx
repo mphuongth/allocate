@@ -79,10 +79,10 @@ describe('DesktopInsuranceList — paid-for-the-year badge (issue #227)', () => 
     vi.setSystemTime(new Date(2026, 4, 28))
   })
 
-  it('shows "Paid for <year>" when the last payment is in the current year', () => {
-    const paid = { ...member, lastPaymentDate: '2026-05-28' }
+  it('shows "Paid for <period>" when the last payment is in the current year', () => {
+    const paid = { ...member, lastPaymentDate: '2026-05-28', paidPeriod: '2026-06-15' }
     render(<DesktopInsuranceList insurance={[paid]} locale="en" onOpen={vi.fn()} onAdd={vi.fn()} />)
-    expect(screen.getByText('Paid for 2026')).toBeInTheDocument()
+    expect(screen.getByText('Paid for 15/06/2026')).toBeInTheDocument()
     // member fixture is on_track → "Not due"; the paid badge replaces it.
     expect(screen.queryByText('Not due')).not.toBeInTheDocument()
   })

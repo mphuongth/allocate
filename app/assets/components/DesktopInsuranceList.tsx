@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Shield, Plus, AlertTriangle } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
-import { STATUS_COLOR, BAR_COLOR, insuranceDueToday, insurancePaidState, insuranceShort, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR, insuranceDueToday, insurancePaidLabel, insurancePaidState, insuranceShort, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 
 interface Props {
@@ -124,12 +124,12 @@ export default function DesktopInsuranceList({ insurance, locale, onOpen, onAdd 
 
       {/* Rows */}
       {insurance.map((ins, i) => {
-        const { paidYear, effectiveStatus } = insurancePaidState(ins.status, ins.lastPaymentDate)
+        const { showsPaid, paidPeriod, effectiveStatus } = insurancePaidState(ins)
         const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
         const barColor = BAR_COLOR[effectiveStatus] ?? 'var(--c-warn)'
         const progress = Math.min(ins.savingsProgressPercentage, 100)
-        const rowLabel = paidYear !== null
-          ? (isVi ? `Đã thanh toán ${paidYear}` : `Paid for ${paidYear}`)
+        const rowLabel = showsPaid
+          ? insurancePaidLabel(paidPeriod, isVi)
           : insuranceDueToday(ins.status, ins.dueDate ?? ins.nextPaymentDate) ? (isVi ? 'Đến hạn hôm nay' : 'Due today')
           : insuranceStatusLabel(ins.status, isVi)
         const isLast = i === insurance.length - 1

@@ -680,6 +680,8 @@ export function recordFolds(rec: RecordContext, chosen: string, amount: string, 
 /** The plan line a purchase or deposit is recorded for. */
 export interface PlanLineContext {
   name: string
+  /** The plan's month, 'YYYY-MM'. */
+  ym?: string
   planned: number
   /** Already in this month, before this one. */
   contributed: number

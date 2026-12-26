@@ -154,7 +154,11 @@
     "discard": "Discard",
     "keepEditing": "Keep editing",
     "recordMoreTitle": "Record another contribution",
-    "recordWhole": "Count the whole amount as this month’s saving (beyond the plan)"
+    "recordWhole": "Count the whole amount as this month’s saving (beyond the plan)",
+    "periodTitle": "Which month's plan does this count for?",
+    "periodMonth": "{month}",
+    "periodByDate": "by its date",
+    "periodByPlan": "keep it in this plan"
   },
   "common": {
     "save": "Save",
@@ -727,7 +731,6 @@
     "statusDue": "Due soon",
     "statusOverdue": "Overdue",
     "statusCompleted": "Paid",
-    "statusPaidForYear": "Paid for {year}",
     "insuranceDueOn": "Due {date}",
     "statusReady": "Ready to pay",
     "goldPrice": "Doji Gold Price",

@@ -67,6 +67,8 @@ export interface InsuranceMember {
   annual_payment_vnd: number
   payment_date: string | null
   last_payment_date?: string | null
+  /** The due date the last payment settled. */
+  prev_payment_date?: string | null
   // Recorded toward the premium cycle still open, and the part of it recorded for
   // the current month. Absent in a cached plan predating them.
   cycle_saved_vnd?: number

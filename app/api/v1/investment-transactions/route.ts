@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
-import { ValidationError, validateAmount, validateBankCode, validateDate, validateEnum, validateNotes, validatePositiveIntParam, validateRate, validateUUID } from '@/lib/validation'
+import { ValidationError, validateAmount, validateBankCode, validateDate, validateEnum, validateNotes, validatePositiveIntParam, validateRate, validateUUID, validateYearMonth } from '@/lib/validation'
+import { creditedYm, monthStart, planIdOfMonth } from '@/lib/planPeriod'
 import { isFutureInvestmentDate } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { readJsonBody } from '@/lib/apiBody'
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('investment_transactions')
-    .select('transaction_id, goal_id, asset_type, transaction_type, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, interest_earned_vnd, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, currency, is_pledged, top_up_lock_days, successor_deposit_tx_id, merged_from_book_id, principal_withdrawn, units_withdrawn, affects_progress, held_for_merge, consumed_by_inv_id, merge_anchor_inv_id, target_fund_id, savings_goals(goal_name), funds!fund_id(id, name, nav)', { count: 'exact' })
+    .select('transaction_id, goal_id, asset_type, transaction_type, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, interest_earned_vnd, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, currency, is_pledged, top_up_lock_days, successor_deposit_tx_id, merged_from_book_id, principal_withdrawn, units_withdrawn, affects_progress, held_for_merge, consumed_by_inv_id, merge_anchor_inv_id, target_fund_id, plan_month, savings_goals(goal_name), funds!fund_id(id, name, nav)', { count: 'exact' })
     .eq('user_id', user.id)
     .order('investment_date', { ascending: false })
     // Same-day rows need a fixed order too, or a page can repeat one and miss another.
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id, recurring_saving_id } = body
+  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id, recurring_saving_id, plan_month } = body
 
   const isWithdrawal = transaction_type === 'withdrawal'
 
@@ -157,6 +158,9 @@ export async function POST(request: NextRequest) {
   let cleanGoalId: string | null = null
   let cleanFundId: string | null = null
   let cleanPlanId: string | null = null
+  // The month a contribution counts for when the user named one other than the
+  // month of its day (lib/planPeriod).
+  let namedYm: string | null = null
   let cleanExpiryDate: string | null = null
   let cleanParentTxId: string | null = null
   let cleanPrincipalWithdrawn: number | null = null
@@ -201,6 +205,7 @@ export async function POST(request: NextRequest) {
     if (goal_id) cleanGoalId = validateUUID(goal_id, 'goal_id')
     if (fund_id) cleanFundId = validateUUID(fund_id, 'fund_id')
     if (plan_id) cleanPlanId = validateUUID(plan_id, 'plan_id')
+    if (plan_month) namedYm = validateYearMonth(plan_month, 'plan_month')
     if (expiry_date) cleanExpiryDate = validateDate(expiry_date, 'expiry_date')
     // A top-up takes its book's maturity, checked against the anchor below.
     if (!isWithdrawal && cleanAssetType === 'bank' && !tops_up_deposit_id
@@ -312,9 +317,19 @@ export async function POST(request: NextRequest) {
   }
 
   // Verify plan ownership if provided
+  let planYm: string | null = null
   if (cleanPlanId) {
-    const { data: plan } = await supabase.from('monthly_plans').select('id').eq('id', cleanPlanId).eq('user_id', user.id).single()
+    const { data: plan } = await supabase.from('monthly_plans').select('id, year, month').eq('id', cleanPlanId).eq('user_id', user.id).single()
     if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
+    // The plan it was recorded from says it is a contribution; its day says which
+    // month's, unless the user named one. Never another month unasked.
+    planYm = creditedYm(cleanInvestmentDate, namedYm)
+    if (planYm !== `${plan.year}-${String(plan.month).padStart(2, '0')}`) {
+      cleanPlanId = await planIdOfMonth(supabase, user.id, planYm)
+      if (!cleanPlanId && isFutureInvestmentDate(cleanInvestmentDate)) {
+        return NextResponse.json({ error: 'Investment date cannot be in the future.' }, { status: 400 })
+      }
+    }
   }
 
   // A deposit pays into a recurring saving of its own goal only: turned to another
@@ -454,7 +469,7 @@ export async function POST(request: NextRequest) {
   if (cleanFoldSavingId) return foldRecurringIntoDeposit(supabase, user.id, {
     savingId: cleanFoldSavingId, goalId: cleanGoalId!, date: cleanInvestmentDate, amount: cleanAmount,
     rate: cleanInterestRate, expiry: cleanExpiryDate, notes: cleanNotes, bankCode: cleanBankCode,
-    targetFundId: cleanTargetFundId, accumulating: accumulating === true, lockDays: cleanTopUpLockDays,
+    targetFundId: cleanTargetFundId, accumulating: accumulating === true, lockDays: cleanTopUpLockDays, ym: creditedYm(cleanInvestmentDate, namedYm),
   })
 
   // Both ways in — starting a book (`accumulating`) and joining one
@@ -544,6 +559,7 @@ export async function POST(request: NextRequest) {
       notes: cleanNotes,
       fund_id: effectiveAssetType === 'fund' ? cleanFundId : null,
       plan_id: cleanPlanId,
+      ...(planYm ? { plan_month: monthStart(planYm) } : {}),
       expiry_date: effectiveExpiry,
       parent_transaction_id: cleanParentTxId,
       principal_withdrawn: cleanPrincipalWithdrawn,
@@ -617,7 +633,7 @@ async function foldRecurringIntoDeposit(
   d: {
     savingId: string; goalId: string; date: string; amount: number
     rate: number | null; expiry: string | null; notes: string | null; bankCode: string | null
-    targetFundId: string | null; accumulating: boolean; lockDays: number | null
+    targetFundId: string | null; accumulating: boolean; lockDays: number | null; ym: string
   },
 ): Promise<NextResponse> {
   const { data: saving } = await supabase
@@ -628,7 +644,7 @@ async function foldRecurringIntoDeposit(
     .single()
   if (!saving) return NextResponse.json({ error: 'Recurring saving not found' }, { status: 404 })
 
-  const ym = d.date.slice(0, 7)
+  const { ym } = d
   const { data: plan } = await supabase
     .from('monthly_plans')
     .select('id')

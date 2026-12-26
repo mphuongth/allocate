@@ -21,7 +21,8 @@ export function buildBuyEdit(
   return {
     transaction_id: inv.transaction_id,
     asset_type: 'fund',
-    investment_date: inv.investment_date ?? todayIso(),
+    // A waiting purchase carries the first of its month; it is made today.
+    investment_date: (inv.units != null && inv.investment_date) || todayIso(),
     amount_vnd: inv.amount_vnd,
     unit_price: inv.unit_price,
     units: inv.units,
