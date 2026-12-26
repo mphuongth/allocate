@@ -67,7 +67,7 @@ describe('insurance: only recorded money is saved money (#845)', () => {
     // The planned month waits to be confirmed; it is not money saved.
     expect(await screen.findByText('Chưa xác nhận')).toBeInTheDocument()
     expect(screen.queryByText('Đã ghi nhận')).not.toBeInTheDocument()
-    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy0\s?₫Tiến độ0\.0%/)
+    expect(screen.getByTestId('insurance-kpis')).toHaveTextContent(/Đã tích lũy0\s?₫Tiến độ0,0%/)
   })
 
   it('counts a recorded amount, and nothing on top of it', async () => {
