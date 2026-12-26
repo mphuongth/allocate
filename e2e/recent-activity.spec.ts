@@ -91,9 +91,9 @@ test.describe('Recent activity — mobile', () => {
       await expect(ledger.getByText('To', { exact: true })).toBeVisible()
       // …and an overlaid placeholder fills the otherwise-blank iOS empty state.
       // Both fields start empty → two placeholders; pick one and it disappears.
-      await expect(ledger.getByText('dd/mm/yyyy')).toHaveCount(2)
+      await expect(ledger.locator('[data-date-text="dd/mm/yyyy"]')).toHaveCount(2)
       await dateInputs.first().fill('2026-06-19')
-      await expect(ledger.getByText('dd/mm/yyyy')).toHaveCount(1)
+      await expect(ledger.locator('[data-date-text="dd/mm/yyyy"]')).toHaveCount(1)
       // …and nothing in the sheet overflows to the right.
       //
       // Widened past the two date fields on purpose. The regression this caught clipped
