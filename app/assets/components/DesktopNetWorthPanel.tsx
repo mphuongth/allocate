@@ -39,6 +39,8 @@ interface Props {
   historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
+  /** Why the total moved over the range (AssetChangeSection). */
+  change?: React.ReactNode
 }
 
 // The panel was drawn for the dashboard's 300px column, where a full amount
@@ -58,7 +60,7 @@ function Amount({ value, locale, signed = false }: { value: number; locale: stri
   )
 }
 
-export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], historyLoading = false, timeRange = '1Y', onRangeChange }: Props) {
+export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change }: Props) {
   const { netWorth } = data
   const isPos = netWorth.overallProfitLoss >= 0
   const isVi = locale === 'vi'
@@ -163,6 +165,8 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             </button>
           ))}
         </div>
+
+        {change}
 
         {/* KPI grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 16, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>

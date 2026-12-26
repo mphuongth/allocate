@@ -118,12 +118,14 @@ interface Props {
   historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
+  /** Why the total moved over the range (AssetChangeSection). */
+  change?: React.ReactNode
 }
 
 export default function NetWorthCard({
   totalAssets, totalLiabilities, totalLent = 0, netWorth, totalInvested, currentValue,
   overallProfitLoss, overallProfitLossPercentage, allocationBar, refreshing,
-  history = [], historyLoading = false, timeRange = '1Y', onRangeChange,
+  history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change,
 }: Props) {
   const locale = useLocale()
   const t = useTranslations('dashboard')
@@ -235,6 +237,8 @@ export default function NetWorthCard({
           </button>
         ))}
       </div>
+
+      {change}
 
       <button
         type="button"

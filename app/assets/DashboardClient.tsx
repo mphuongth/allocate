@@ -10,6 +10,7 @@ import { CreateGoalSheet } from './components/CreateGoalSheet'
 import FirstGoalCard from './components/FirstGoalCard'
 import { DashboardSkeleton, DesktopDashboardSkeleton } from './components/Skeletons'
 import { CairnLoader } from '@/components/ui/CairnLoader'
+import AssetChangeSection from './components/AssetChangeSection'
 import NetWorthCard from './components/NetWorthCard'
 import GoalCard from './components/GoalCard'
 import UnallocatedSection from './components/UnallocatedSection'
@@ -188,6 +189,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // switch — each card used to own its own range and reset to 1Y on remount (#5).
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y')
   const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
+
+  const assetChange = data && (
+    <AssetChangeSection range={timeRange} refreshKey={historyKey} totalAssets={data.netWorth.totalAssets} debts={data.debts ?? []} isVi={locale === 'vi'} />
+  )
 
   // The assign sheets close after a success flash, or because the user cancelled.
   const assigned = useRef(false)
@@ -617,6 +622,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     historyLoading={historyLoading}
                     timeRange={timeRange}
                     onRangeChange={setTimeRange}
+                    change={assetChange}
                   />
                 )}
                 </>}
@@ -634,6 +640,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   historyLoading={historyLoading}
                   timeRange={timeRange}
                   onRangeChange={setTimeRange}
+                    change={assetChange}
                   allocationBar={allocationTotals ? {
                     fund: allocationTotals.fundTotal,
                     etf: allocationTotals.etfTotal,
