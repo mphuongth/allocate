@@ -174,7 +174,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // fields to the edited row together. Non-book holdings use the generic path below.
   const { data: existing } = await supabase
     .from('investment_transactions')
-    .select('deposit_group_id, asset_type, transaction_type, investment_date, expiry_date, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id')
+    .select('deposit_group_id, asset_type, transaction_type, investment_date, expiry_date, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id, goal_id, fund_id, is_dca_seeded, recurring_saving_id')
     .eq('transaction_id', txId)
     .eq('user_id', user.id)
     .single()
@@ -342,6 +342,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     updates.target_fund_id = null
     if (cleanLockDays != null) updates.top_up_lock_days = cleanLockDays
   }
+  // The plan line a row stands for goes by its fund and goal. Turned to another
+  // fund, another goal or another kind of asset, it is that one's money: it stops
+  // being the line it was planned as, which then waits for its own purchase. A row
+  // with no goal that is given one is only being filed.
+  const leavesGoal = existing.goal_id != null && cleanGoalId !== undefined && cleanGoalId !== existing.goal_id
+  if (existing.is_dca_seeded && (changesAssetType || leavesGoal
+      || (updates.fund_id !== undefined && updates.fund_id !== existing.fund_id))) {
+    updates.is_dca_seeded = false
+  }
+  if (existing.recurring_saving_id && (changesAssetType || leavesGoal)) updates.recurring_saving_id = null
   // A purchase made by moving a deposit is priced at the NAV the app knew and
   // flagged as estimated (20261001000001). Saving it here is the user's
   // correction, so the flag goes; and a row that stops being a fund cannot

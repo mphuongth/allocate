@@ -19,6 +19,7 @@ import { useFormField } from './formFieldError'
 import type { Fund, Bank, Holding } from './AddTransactionSheet'
 import type { SellPreview, AssetType, TopUpBook } from './addTransactionModel'
 import { bankReceivedPrefill, convertGold, displayIsoDate, type GoldEntry } from './addTransactionModel'
+import DateInput from '@/components/ui/DateInput'
 
 /** The fund select's value for "a fund I have not added yet". */
 export const NEW_FUND_ID = 'new'
@@ -325,7 +326,7 @@ export function BuyBankFields({
       {depositType !== 'flex' && !joining && (
         <div>
           <label htmlFor={maturityField.id} style={labelStyle}>{t('maturity')}</label>
-          <input
+          <DateInput
             {...maturityField.input}
             type="date"
             value={maturity}

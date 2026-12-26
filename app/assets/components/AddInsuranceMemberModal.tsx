@@ -10,6 +10,7 @@ import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   open: boolean
@@ -175,7 +176,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
 
       {/* Annual premium due date */}
       <FormField label={t.start}>
-        <input
+        <DateInput
           type="date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}

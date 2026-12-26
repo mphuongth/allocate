@@ -3,7 +3,7 @@
 // shared UI file stays presentational and this pure logic can be tested/reused on
 // its own.
 import { RefreshCw, PiggyBank, GitMerge, ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react'
-import { txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from '@/features/dashboard/transactionUtils'
+import { txActionLabel, txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from '@/features/dashboard/transactionUtils'
 import { isPastYm, monthsUntilYm, businessYearMonth } from '@/lib/dates'
 
 export interface HistoryRowDescriptor {
@@ -13,6 +13,8 @@ export interface HistoryRowDescriptor {
   Icon: LucideIcon
   sign: string
   name: string
+  /** "Mua quỹ", "Tất toán"… — the same words the ledger uses. */
+  label: string
 }
 
 // Mirrors messages' assetFund/assetBank/assetStock/assetGold, which the ledger
@@ -40,6 +42,8 @@ export function describeHistoryRow(
     // The name of the row `parent_transaction_id` points at — the deposit a
     // withdrawal drew from. See withdrawalSourceName's doc.
     parentNotes?: string | null
+    parentAmount?: number | null
+    principal_withdrawn?: number | null
   },
   isRenewed: boolean,
   isVi: boolean,
@@ -57,7 +61,7 @@ export function describeHistoryRow(
     || (isWithdraw ? withdrawalSourceName(tx.notes, tx.parentNotes) : tx.notes?.trim())
     || (tx.asset_type ? ASSET_LABELS[tx.asset_type]?.[isVi ? 'vi' : 'en'] : null)
     || (isVi ? 'Khoản đầu tư' : 'Investment')
-  return { kind, ink, fill, Icon, sign, name }
+  return { kind, ink, fill, Icon, sign, name, label: txActionLabel(tx, isVi) }
 }
 
 /**

@@ -41,6 +41,8 @@ export interface LedgerTransaction {
   // 20260904000001), so this is the name the source had at withdrawal time, not
   // necessarily the live deposit's name today.
   parentNotes?: string | null
+  /** What that deposit held when it was opened: taking all of it out closes it. */
+  parentAmount?: number | null
 }
 
 export const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
@@ -119,6 +121,45 @@ export function txDir(tx: TxKindFields): TxDir {
   return { kind, tone: 'muted', sign: '' } // held / consumed — neutral, parked cash
 }
 
+
+type LabelPair = { vi: string; en: string }
+const MONEY_IN: Record<AssetType, LabelPair> = {
+  fund: { vi: 'Mua quỹ', en: 'Fund purchase' },
+  bank: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' },
+  stock: { vi: 'Mua cổ phiếu', en: 'Stock purchase' },
+  gold: { vi: 'Mua vàng', en: 'Gold purchase' },
+}
+const MONEY_OUT: Record<AssetType, LabelPair> = {
+  fund: { vi: 'Bán quỹ', en: 'Fund sale' },
+  bank: { vi: 'Rút tiết kiệm', en: 'Savings withdrawal' },
+  stock: { vi: 'Bán cổ phiếu', en: 'Stock sale' },
+  gold: { vi: 'Bán vàng', en: 'Gold sale' },
+}
+
+/** What a row is called on every surface: recent activity, the ledger, a goal's
+ *  history and the PDF report. Presentation only — the stored type stays
+ *  'investment' / 'withdrawal'. */
+export function txActionLabel(
+  tx: TxKindFields & {
+    asset_type?: string | null
+    principal_withdrawn?: number | null
+    parentAmount?: number | null
+    renewed_from_transaction_id?: string | null
+  },
+  isVi: boolean,
+): string {
+  const pick = (l: LabelPair) => (isVi ? l.vi : l.en)
+  const kind = txKind(tx)
+  if (kind === 'held') return pick({ vi: 'Chờ gộp', en: 'For merge' })
+  if (kind === 'consumed') return pick({ vi: 'Đã gộp', en: 'Merged' })
+  if (tx.renewed_from_transaction_id) return pick({ vi: 'Tái tục', en: 'Renewed' })
+  const asset = ASSET_TYPES.find((a) => a === tx.asset_type)
+  if (kind === 'investment') return pick(asset ? MONEY_IN[asset] : { vi: 'Đầu tư', en: 'Investment' })
+  if (asset === 'bank' && tx.parentAmount && (tx.principal_withdrawn ?? 0) >= tx.parentAmount) {
+    return pick({ vi: 'Tất toán', en: 'Deposit closed' })
+  }
+  return pick(asset ? MONEY_OUT[asset] : { vi: 'Rút tiền', en: 'Withdrawal' })
+}
 
 // A withdrawal's name once any asset-specific name (a fund) is ruled out: the
 // source it drew from outranks its own free-text note. SellWithdrawSheet never

@@ -11,12 +11,14 @@ import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
-import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, errorField, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import PlanLinePreview from './PlanLinePreview'
+import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import DateInput from '@/components/ui/DateInput'
 
 export interface Fund { id: string; name: string; nav: number; code: string | null; fund_type?: string; is_dca?: boolean; dca_goal_id?: string | null }
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
@@ -157,6 +159,8 @@ interface Props {
    * will count before saving.
    */
   record?: RecordContext | null
+  /** The plan line this is recorded for: the form shows where it leaves the line. */
+  planLine?: PlanLineContext | null
 }
 
 export interface DepositSummary { amount: number; bookName: string | null }
@@ -187,7 +191,10 @@ type AssetType = typeof ASSET_TYPES[number]['v']
 // wrappers: only ever one of them is on screen.
 const TITLE_ID = 'add-transaction-title'
 
-export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record }: Props) {
+export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine }: Props) {
+  // A deposit larger than planned: only the planned part is this month's saving,
+  // unless the user says all of it is.
+  const [wholeCounts, setWholeCounts] = useState(false)
   const t = useTranslations('addTx')
   const tFunds = useTranslations('funds')
   const tc = useTranslations('common')
@@ -432,7 +439,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // Recording a recurring as a new deposit starts from the last one: same bank,
   // rate and term (#861). Only empty fields are filled. It waits for the banks:
   // without them a recurring named after one could be lent another's deposit.
-  const last = record && asksTarget && bookChoice === 'new' && banks.length > 0 ? lastRecording(record, bookRows, banks) : null
+  const last = record && asksTarget && bookChoice === 'new' && banks.length > 0 ? lastRecording({ name: record.name, amount: record.planned ?? record.amount }, bookRows, banks) : null
   const lastKey = last ? `${last.bankCode}:${last.deposit?.date ?? ''}` : ''
   const suggestedMaturity = last?.deposit?.expiry ? sameTermMaturity({ date: last.deposit.date, expiry: last.deposit.expiry }, date) : ''
   useEffect(() => {
@@ -694,7 +701,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     // Recording a recurring into a new deposit that holds more than the month:
     // the month is folded in, and the deposit is not tied to the plan — only the
     // folded part is this month's saving (lib/recurringFold).
-    const folds = !!record && asksTarget && recordFolds(record, bookChoice, bankAmount)
+    const folds = !!record && asksTarget && recordFolds(record, bookChoice, bankAmount, wholeCounts)
 
     const createsFund = assetType === 'fund' && addingFund
     if (createsFund) {
@@ -713,6 +720,9 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       r.payload.fund_id = id
     }
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
+    // Any other deposit is tied to the saving it is recorded for, so it counts
+    // toward the month at whatever amount.
+    else if (record?.planId && asksTarget) r.payload.recurring_saving_id = record.savingId
     const summary = assetType === 'bank'
       ? { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null }
       : undefined
@@ -734,11 +744,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // Recording says whether THIS line will count; adding more says which line a
   // same-amount deposit would count as.
   const recurringMatch = asksTarget && !record ? matchingRecurring(pendingRecurring, bankAmount) : null
-  const recordWillCount = record && asksTarget && bankFormReady ? recordCounts(record, bookChoice, bankAmount) : null
-  const recordWillFold = record && asksTarget && bankFormReady ? recordFolds(record, bookChoice, bankAmount) : false
+  // Larger than planned, into a deposit of its own: how much of it is the month's?
+  const recordAsksWhole = !!record && asksTarget && bankFormReady && recordFolds(record, bookChoice, bankAmount)
+  const entered = Number((assetType === 'bank' ? bankAmount : amount).replace(/\./g, '')) || 0
+  const countedNow = recordAsksWhole && !wholeCounts && record ? record.amount : entered
   // A planned DCA buy that was never recorded: the row exists, the purchase does not.
   const recordingBuy = existing?.asset_type === 'fund' && existing.units == null
-  const title = recordingBuy ? t('recordBuyTitle') : existing ? t('editTitle') : record ? t('recordTitle') : t('title')
+  const toppingUp = !!planLine && planLine.contributed > 0
+  const title = toppingUp ? t('recordMoreTitle') : recordingBuy || (planLine?.fundId && !existing) ? t('recordBuyTitle') : existing ? t('editTitle') : record ? t('recordTitle') : t('title')
 
   // Nothing to sell: there is no form to point at, so the button stays off.
   const submitBlocked = targetBlocked || (dir === 'sell' && !selectedHolding)
@@ -749,14 +762,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         <FormErrorProvider value={{ idPrefix, field: error?.field ?? null, message: error?.message ?? '' }}>
         {/* Any edit answers the complaint; the next save checks again. */}
         <div style={{ display: 'grid', gap: 16 }} onChange={() => { if (error) setError('') }}>
-          {recordingBuy && (
+          {recordingBuy && !toppingUp && (
             <p data-testid="record-buy-hint" style={{ margin: 0, background: 'var(--c-card-2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--c-ink-2)' }}>
               {t('recordBuyHint')}
             </p>
           )}
           {record && (
             <div data-testid="record-context" style={{ background: 'var(--c-card-2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, color: 'var(--c-ink)' }}>
-              {t('recordContext', { name: record.name, amount: formatIntVN(String(record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
+              {t('recordContext', { name: record.name, amount: formatIntVN(String(record.planned ?? record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
             </div>
           )}
 
@@ -903,17 +916,18 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             </p>
           )}
 
-          {recordWillCount != null && record && (
-            <div
-              data-testid={recordWillFold ? 'record-folds' : recordWillCount ? 'record-counts' : 'record-wont-count'}
-              style={{ background: recordWillCount ? 'var(--c-pos-tint)' : 'var(--c-warn-tint, #fef3c7)', color: recordWillCount ? 'var(--c-pos)' : 'var(--c-warn, #92400e)', borderRadius: 10, padding: '9px 12px', fontSize: 12, lineHeight: 1.45 }}
-            >
-              {recordWillFold
-                ? t('recordFolds', { name: record.name, amount: formatIntVN(String(record.amount)) })
-                : recordWillCount
-                ? t('recordCounts', { name: record.name })
-                : t('recordWontCount', { name: record.name, amount: formatIntVN(String(record.amount)) })}
+          {recordAsksWhole && record && (
+            <div data-testid="record-folds" style={{ background: 'var(--c-pos-tint)', color: 'var(--c-pos)', borderRadius: 10, padding: '9px 12px', fontSize: 12, lineHeight: 1.45, display: 'grid', gap: 8 }}>
+              {!wholeCounts && <span>{t('recordFolds', { name: record.name, amount: formatIntVN(String(record.amount)) })}</span>}
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minHeight: 24, color: 'var(--c-ink)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={wholeCounts} onChange={(e) => setWholeCounts(e.target.checked)} style={{ marginTop: 2 }} />
+                {t('recordWhole')}
+              </label>
             </div>
+          )}
+
+          {planLine && dir === 'buy' && (!record || bankFormReady) && (
+            <PlanLinePreview line={planLine} amount={countedNow} fundId={assetType === 'fund' ? fundId : ''} goalId={goalId} isVI={isVI} />
           )}
 
           {recurringMatch && (
@@ -953,7 +967,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {/* Common: date + note */}
           <div>
             <label htmlFor={dateId} style={labelStyle}>{t('date')}</label>
-            <input
+            <DateInput
               id={dateId}
               {...(dateError ? { 'aria-invalid': true, 'aria-describedby': `${dateId}-error` } : null)}
               type="date"

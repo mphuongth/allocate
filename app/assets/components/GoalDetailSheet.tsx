@@ -705,7 +705,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               )}
               {!txLoading && transactions.map((tx, i) => {
                 const isRenewed = !!tx.renewed_from_transaction_id
-                const { kind, ink, fill, Icon, sign, name } = describeHistoryRow(tx, isRenewed, isVI)
+                const { kind, ink, fill, Icon, sign, name, label } = describeHistoryRow(tx, isRenewed, isVI)
                 return (
                   <div
                     key={tx.transaction_id}
@@ -739,7 +739,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
-                        {fmtTxDate(tx.investment_date, isVI ? 'vi' : 'en')}
+                        {!isRenewed && kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, isVI ? 'vi' : 'en')}
                       </div>
                       {/* Which book paid for this cycle (#656). Its own line rather
                           than a pill: the name line is nowrap + ellipsis, so a third

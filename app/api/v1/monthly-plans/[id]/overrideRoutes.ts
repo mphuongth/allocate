@@ -115,7 +115,7 @@ type OwnedPlan =
   | { ok: false; response: NextResponse }
   | { ok: true; supabase: SupabaseClient; user: { id: string }; planId: string }
 
-async function requireOwnedPlan(rawPlanId: string): Promise<OwnedPlan> {
+export async function requireOwnedPlan(rawPlanId: string): Promise<OwnedPlan> {
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }

@@ -145,8 +145,10 @@ interface ParkedDeposit { transaction_id: string; notes: string | null; amount_v
 export function skippedDcaLines(
   funds: { id: string; name: string; is_dca?: boolean | null; dca_monthly_amount_vnd?: number | null; dca_goal_id?: string | null }[],
   skips: PlanDcaSkip[],
+  dcaPlans: DcaPlanLine[] = [],
 ): GoalInvestment[] {
   const byFund = new Map(skips.map((s) => [s.fund_id, s]))
+  const planned = new Map(dcaPlans.map((p) => [p.fund_id, p.amount_vnd]))
   return funds
     .filter((f) => f.is_dca && f.dca_monthly_amount_vnd && byFund.has(f.id))
     .map((f) => {
@@ -154,7 +156,7 @@ export function skippedDcaLines(
       const dep = Array.isArray(skip.parked) ? skip.parked[0] : skip.parked
       return {
         goal_id: f.dca_goal_id ?? null,
-        amount_vnd: f.dca_monthly_amount_vnd as number,
+        amount_vnd: planned.get(f.id) ?? (f.dca_monthly_amount_vnd as number),
         is_dca_seeded: true,
         skipped: true,
         fund_id: f.id,
@@ -190,19 +192,35 @@ export interface GoalDirectSaving {
   transaction_id?: string
   // Set on a renewal snapshot: the live deposit it was the first cycle of.
   renewed_from_transaction_id?: string | null
+  /** The recurring saving it was recorded for. */
+  recurring_saving_id?: string | null
+  savings_goals?: { goal_name: string } | null
+}
+
+/** What a month plans to put into one DCA fund (plan_dca_amounts). */
+export interface DcaPlanLine {
+  fund_id: string
+  goal_id: string | null
+  amount_vnd: number
+  /** The month's own amount, not the fund's. */
+  is_override?: boolean
+  funds?: { name: string; dca_monthly_amount_vnd?: number | null } | null
   savings_goals?: { goal_name: string } | null
 }
 
 export interface GoalItem {
   name: string
   type: 'fund' | 'bank'
+  /** Planned for the month; recording money never changes it. */
   amount: number
+  /** What went in this month, over every deposit or purchase of this line. */
+  contributed?: number
   baseAmount?: number
   isDCA?: boolean
   isFundDca?: boolean // a fund DCA plan line (gets Buy / skip actions)
   fundId?: string | null
   transactionId?: string
-  recorded?: boolean // the DCA buy has been logged (units set)
+  recorded?: boolean // the month is met: as much went in as was planned, or more
   isRecurring?: boolean
   recurringId?: string
   skipped?: boolean
@@ -236,6 +254,26 @@ export interface GoalRow {
 // CONTRIBUTED = money actually logged this month: recorded fund buys (units set)
 // and bank deposits. `goalsById` resolves a goal id to its display name when the
 // row doesn't carry one. The Unallocated group (null goal) is sorted last.
+/** How far a line's money has come: the plan stays, what went in is measured against it. */
+export type ContributionStatus = 'none' | 'partial' | 'full' | 'over'
+
+export function contributionProgress(planned: number, contributed: number): {
+  status: ContributionStatus
+  /** Still to put in; 0 once the plan is met. */
+  remaining: number
+  /** Put in beyond the plan. */
+  over: number
+  /** Share of the plan met, capped at 100. */
+  pct: number
+} {
+  return {
+    status: contributed <= 0 ? 'none' : contributed < planned ? 'partial' : contributed === planned ? 'full' : 'over',
+    remaining: Math.max(0, planned - contributed),
+    over: contributed > 0 ? Math.max(0, contributed - planned) : 0,
+    pct: planned > 0 ? Math.min(100, (contributed / planned) * 100) : contributed > 0 ? 100 : 0,
+  }
+}
+
 export function buildByGoal(
   investments: GoalInvestment[],
   directSavings: GoalDirectSaving[],
@@ -248,6 +286,9 @@ export function buildByGoal(
   // path didn't also log a plan-scoped deposit (countedAsDeposit=false) — else
   // the deposit already counts it in the directSavings loop and we'd double-count.
   fulfillments?: Map<string, MonthFulfillment>,
+  // What the month plans for each DCA fund (plan_dca_amounts). A fund without one
+  // is read off its seeded row, planned at whatever that row holds.
+  dcaPlans: DcaPlanLine[] = [],
 ): GoalRow[] {
   const unallocatedLabel = labels?.unallocated ?? 'Unallocated'
   const map = new Map<string, GoalRow>()
@@ -266,6 +307,28 @@ export function buildByGoal(
       })
     }
     return map.get(key)!
+  }
+
+  const plannedFunds = new Set(dcaPlans.map((p) => p.fund_id))
+  for (const p of dcaPlans) {
+    const rows = investments.filter((i) => i.fund_id === p.fund_id && !i.skipped)
+    // The holding may have moved to another goal since, plan line and all.
+    const first = rows.find((i) => i.is_dca_seeded && i.units != null)
+    const goalId = first ? first.goal_id : p.goal_id
+    // Only this fund for this goal: a purchase turned to another is not this line's.
+    const contributed = rows
+      .filter((i) => i.units != null && (i.is_dca_seeded || i.goal_id === goalId))
+      .reduce((s, i) => s + i.amount_vnd, 0)
+    const row = ensure(goalId, first?.savings_goals?.goal_name ?? p.savings_goals?.goal_name)
+    row.totalAllocated += p.amount_vnd
+    row.items.push({
+      name: p.funds?.name ?? first?.funds?.name ?? 'Unknown fund',
+      type: 'fund', amount: p.amount_vnd, baseAmount: p.funds?.dca_monthly_amount_vnd ?? p.amount_vnd, contributed,
+      isDCA: true, isFundDca: true, fundId: p.fund_id,
+      transactionId: rows.find((i) => i.is_dca_seeded && i.units == null)?.transaction_id,
+      recorded: contributed > 0 && contributed >= p.amount_vnd,
+      overridden: !!p.is_override,
+    })
   }
 
   for (const inv of investments) {
@@ -295,12 +358,12 @@ export function buildByGoal(
       continue
     }
 
-    if (inv.is_dca_seeded) {
+    if (inv.is_dca_seeded && !plannedFunds.has(inv.fund_id ?? '')) {
       // A planned DCA line. Counts toward planned; toward contributed once logged.
       row.totalAllocated += inv.amount_vnd
       row.items.push({
         name: inv.funds?.name ?? 'Unknown fund',
-        type: 'fund', amount: inv.amount_vnd,
+        type: 'fund', amount: inv.amount_vnd, contributed: recorded ? inv.amount_vnd : 0,
         isDCA: true, isFundDca: true, fundId: inv.fund_id,
         transactionId: inv.transaction_id, recorded,
       })
@@ -321,13 +384,22 @@ export function buildByGoal(
   // Likewise a deposit a fulfillment names: it settled that saving, even if the
   // saving's amount or goal was edited since (#899).
   const settlingIds = new Set([...(fulfillments?.values() ?? [])].flatMap((f) => f.depositTxId ?? []))
-  const settledHere = new Set<string>()
+  const settledHere = new Map<string, number>()
+  // Deposits recorded for a saving, at any amount, and as many as it took.
+  const linked = new Map<string, { ids: Set<string>; total: number }>()
   for (const sav of directSavings) {
     const row = ensure(sav.goal_id, sav.savings_goals?.goal_name)
     row.contributed += sav.amount_vnd
     const ids = [sav.transaction_id, sav.renewed_from_transaction_id].filter((id): id is string => !!id)
     const settling = ids.find((id) => settlingIds.has(id))
-    if (settling) settledHere.add(settling)
+    if (settling) settledHere.set(settling, sav.amount_vnd)
+    if (sav.recurring_saving_id) {
+      const l = linked.get(sav.recurring_saving_id) ?? { ids: new Set<string>(), total: 0 }
+      ids.forEach((id) => l.ids.add(id))
+      l.total += sav.amount_vnd
+      linked.set(sav.recurring_saving_id, l)
+      continue
+    }
     if (settling || ids.some((id) => parkedIds.has(id))) continue
     const key = sav.goal_id ?? UNALLOCATED
     const pool = depositPool.get(key)
@@ -337,7 +409,13 @@ export function buildByGoal(
 
   for (const r of recurring) {
     const row = ensure(r.goalId, r.goalName)
-    row.totalAllocated += r.amount
+    const fulfilled = r.skipped ? undefined : fulfillments?.get(r.id)
+    const own = linked.get(r.id)
+    // A deposit named without being linked was matched at the planned amount of
+    // the time, so that is what the month was planned at, even if the saving has
+    // been edited since (#899). A linked one pins the month's amount itself.
+    const planned = fulfilled?.depositTxId && !own && !r.overridden ? fulfilled.amount : r.amount
+    row.totalAllocated += planned
     // A non-skipped recurring line is "recorded" if it has a fulfillment row for
     // the month (maturity-combine / book top-up), or — failing that — once a
     // deposit of the same amount toward the same goal has been logged. We check
@@ -346,29 +424,30 @@ export function buildByGoal(
     // fulfillment also counts toward contributed (its re-deposit isn't plan-scoped,
     // so this is the only place its money lands → drives the progress bar); a
     // top-up fulfillment does NOT, since its tranche already counts in directSavings.
-    let recorded = false
+    let contributed = own?.total ?? 0
     if (!r.skipped) {
-      const fulfilled = fulfillments?.get(r.id)
-      if (fulfilled) {
-        recorded = true
+      if (fulfilled && !(fulfilled.depositTxId && own?.ids.has(fulfilled.depositTxId))) {
+        // The deposit it names may have been edited since: what it holds now counts.
+        contributed += (fulfilled.depositTxId && settledHere.get(fulfilled.depositTxId)) || fulfilled.amount
         const counted = fulfilled.countedAsDeposit || (!!fulfilled.depositTxId && settledHere.has(fulfilled.depositTxId))
         if (!counted) row.contributed += fulfilled.amount
-      } else {
+      } else if (!own) {
         const pool = depositPool.get(r.goalId ?? UNALLOCATED)
         const i = pool ? pool.indexOf(r.amount) : -1
-        if (pool && i !== -1) { pool.splice(i, 1); recorded = true }
+        if (pool && i !== -1) { pool.splice(i, 1); contributed = r.amount }
       }
     }
     row.items.push({
       name: r.name,
       type: 'bank',
-      amount: r.amount,
+      amount: planned,
+      contributed,
       baseAmount: r.baseAmount,
       isRecurring: true,
       recurringId: r.id,
       skipped: r.skipped,
       overridden: r.overridden,
-      recorded,
+      recorded: !r.skipped && contributed > 0 && contributed >= planned,
       linkedDepositTxId: r.linkedDepositTxId,
       linkLost: r.linkLost,
       linkLostFromBook: r.linkLostFromBook,

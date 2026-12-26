@@ -64,6 +64,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     totalSaved: entries.reduce((sum, e) => sum + e.amount, 0),
     // What funded the premiums already paid.
     past: list(recorded.filter((s) => !openRows.has(s))),
+    // The premiums themselves. A member keeps the last payment and the one before.
+    payments: [member.last_payment_date, member.prev_last_payment_date]
+      .filter((d): d is string => !!d).map((d) => d.slice(0, 10)),
     pending: insurancePendingMonths({
       plans: plansRes.data ?? [],
       excludedPlanIds: (excludedRes.data ?? []).map((e) => e.plan_id),

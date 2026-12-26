@@ -377,10 +377,21 @@ html:has(.lp-root) { color-scheme: light; }
   }
 }
 
-/* Empty <input type=date>: iOS shows nothing, Chrome shows a native "mm/dd/yyyy".
-   We overlay our own placeholder (#362), so blank Chrome's native text on the
-   empty state to avoid stacking two placeholders. Cleared once a value is set. */
-.cn-date-empty::-webkit-datetime-edit { color: transparent; }
+/* components/ui/DateInput: the native field prints a date in the browser's own
+   language, so its text is hidden and ours is laid over it, in the same box. */
+input.cn-date-covered { color: transparent !important; }
+.cn-date-covered::-webkit-datetime-edit { opacity: 0; }
+.cn-date-text {
+  display: flex !important;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  background: none !important;
+  border-color: transparent !important;
+}
+.cn-date-text::before { content: attr(data-date-text); }
 
 /* ── Loading vocabulary (issue #235) ───────────────────────────────────────
    One indicator language across the app: the brand cairn-stone loader for

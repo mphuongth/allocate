@@ -1,5 +1,6 @@
 'use client'
 
+import { overrideTitle, OverrideScope } from './overrideScope'
 import React, { useState } from 'react'
 import {
   ChevronLeft, ChevronRight,
@@ -16,9 +17,7 @@ import FixedExpenseManager from './FixedExpenseManager'
 import ChallengeSlot from '@/components/challenge/ChallengeSlot'
 import SavingsChallengeCard from '@/components/challenge/SavingsChallengeCard'
 import RecurringSavingManager from './RecurringSavingManager'
-import AddTransactionSheet, { type EditableTransaction, type PrefillTransaction } from '@/app/assets/components/AddTransactionSheet'
 import { useParkDca } from './useParkDca'
-import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
 import PlanMenu from './PlanMenu'
@@ -27,7 +26,8 @@ import { DPlanRow, DGoalItemRow } from './desktopPlanningRows'
 import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards'
 import { type GoalItem, type GoalRow } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
-import { usePlanningActions, buildBuyEdit, buildContributionPrefill, pendingRecurringOf, depositToast, buildRecordContext } from '../usePlanningActions'
+import { usePlanningActions, type OverrideType } from '../usePlanningActions'
+import { useContributionSheet } from './useContributionSheet'
 import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { useDeleteOtherExpense } from './useDeleteOtherExpense'
@@ -36,7 +36,7 @@ import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { businessYearMonth } from '@/lib/dates'
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense,
-  InsuranceMember, OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
+  InsuranceMember, OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, DcaPlanLine, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 import type { SavingsChallengeState } from '@/features/challenge/useSavingsChallenge'
 
@@ -73,6 +73,7 @@ interface Props {
   recurringSavingOverrides: RecurringSavingOverride[]
   recurringFulfillments: RecurringFulfillment[]
   dcaSkips: DcaSkip[]
+  dcaPlans: DcaPlanLine[]
   funds: Fund[]
   goals: Goal[]
   loading: boolean
@@ -96,7 +97,7 @@ interface Props {
 
 export default function DesktopPlanningView({
   month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
-  otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, loading, error,
+  otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, loading, error,
   onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
   const locale = useLocale()
@@ -106,7 +107,7 @@ export default function DesktopPlanningView({
   // ── Modal state ──
   const [showIncome, setShowIncome] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
-  const [overrideModal, setOverrideModal] = useState<{ id: string; name: string; defaultAmount: number; type: 'fe' | 'ins' | 'rec' } | null>(null)
+  const [overrideModal, setOverrideModal] = useState<{ id: string; name: string; defaultAmount: number; type: OverrideType } | null>(null)
   const [overrideVal, setOverrideVal] = useState('')
   // null = not touched yet: the field shows the suggestion, including one that
   // arrives while the form is already open.
@@ -123,17 +124,6 @@ export default function DesktopPlanningView({
   const [showRSManage, setShowRSManage] = useState(false)
   // When set, the recurring manager opens straight on this saving's edit form.
   const [rsEditId, setRsEditId] = useState<string | null>(null)
-  // Recording a DCA buy opens the canonical Add-Transaction sheet in edit mode,
-  // pre-filled from the planned investment. Saving completes the same planned
-  // row (PUT), so it never double-counts against the goal.
-  const [buyEdit, setBuyEdit] = useState<EditableTransaction | null>(null)
-  // Logging a contribution from a goal header, or recording a recurring bank
-  // deposit, opens the same sheet in create mode (POST) pre-filled with the goal.
-  const [prefillTx, setPrefillTx] = useState<PrefillTransaction | null>(null)
-  const [prefillPending, setPrefillPending] = useState<Array<{ name: string; amount: number }>>([])
-  // Set when the sheet was opened by a recurring line's "Record".
-  const [recordCtx, setRecordCtx] = useState<RecordContext | null>(null)
-
   // ── Derived values ── (shared with the mobile view via usePlanningDerivations)
   const {
     byGoal,
@@ -142,7 +132,7 @@ export default function DesktopPlanningView({
     totalOutflow, remaining,
   } = usePlanningDerivations({
     plan, investments, savings, fixedExpenses, debtInstallments, insuranceMembers, otherExpenses,
-    recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, isVI,
+    recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, isVI,
     ym: `${year}-${String(month).padStart(2, '0')}`,
     challengeSavedVnd: challenge.view.savedVnd,
   })
@@ -163,6 +153,7 @@ export default function DesktopPlanningView({
   const onRefresh = actions.refreshAfterWrite
   const otherDelete = useDeleteOtherExpense({ planId: plan?.id, isVI, variant: 'modal', onDeleted: onOtherExpenseDeleted, onToast })
   const park = useParkDca({ planId: plan?.id, isVI, variant: 'modal', onRefresh, onToast, unparkDca: actions.unparkDca })
+  const contribution = useContributionSheet({ plan, investments, month, year, isVI, desktop: true, onRefresh, onToast })
 
   async function handleSetIncome() {
     const num = Number(incomeVal)
@@ -201,27 +192,6 @@ export default function DesktopPlanningView({
   const handleRecRestore = actions.restoreRecurring
   const handleDcaSkip = actions.skipDca
   const handleDcaRestore = actions.restoreDca
-
-  function openBuy(transactionId?: string) {
-    const edit = buildBuyEdit(transactionId, investments)
-    if (edit) setBuyEdit(edit)
-  }
-
-  // Open the Add-Transaction sheet in create mode, pre-filled toward a goal.
-  // Used by the goal-header "+" (log any contribution) and the recurring-bank
-  // "Saved" pill (record this month's deposit at the planned amount).
-  function openContribution(g: GoalRow, prefill?: Partial<PrefillTransaction>, record: RecordContext | null = null) {
-    setPrefillTx(buildContributionPrefill(g, plan?.id ?? null, prefill))
-    setPrefillPending(pendingRecurringOf(g))
-    setRecordCtx(record)
-  }
-
-  // A recurring line's "Record": the same deposit sheet, told which saving and
-  // month it records — it starts on the linked book and says whether the line
-  // will count (#782).
-  function recordRecurring(g: GoalRow, item: GoalItem) {
-    openContribution(g, { asset_type: 'bank', amount_vnd: item.amount }, buildRecordContext(item, month, year, plan?.id ?? null))
-  }
 
   async function handleSaveOverride() {
     if (!overrideModal || !plan) return
@@ -480,7 +450,7 @@ export default function DesktopPlanningView({
                           {/* Words, not a bare "+": next to each line's "Record" it has to
                               say it is a different thing — money beyond the plan (#782). */}
                           <button
-                            onClick={() => openContribution(g)}
+                            onClick={() => contribution.openContribution(g)}
                             title={isVI ? 'Gửi thêm một khoản vào mục tiêu này' : 'Add money to this goal beyond the plan'}
                             style={{ padding: '4px 10px', border: '1px solid transparent', background: 'var(--c-pos-tint)', cursor: 'pointer', borderRadius: 7, color: 'var(--c-pos)', display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 'auto', fontSize: 11, fontWeight: 600, fontFamily: 'inherit', whiteSpace: 'nowrap' }}
                           >
@@ -494,14 +464,16 @@ export default function DesktopPlanningView({
                           item={inv}
                           isVI={isVI}
                           onSkip={() => handleRecSkip(inv)}
-                          onRestore={() => handleRecRestore(inv)}
+                          onRestore={() => inv.isFundDca ? actions.restoreDcaAmount(inv) : handleRecRestore(inv)}
                           onEdit={() => { setRsEditId(inv.recurringId ?? null); setShowRSManage(true) }}
                           onOverride={() => {
-                            setOverrideModal({ id: inv.recurringId!, name: inv.name, defaultAmount: inv.baseAmount ?? inv.amount, type: 'rec' })
-                            setOverrideVal(String(inv.baseAmount ?? inv.amount))
+                            const base = inv.baseAmount ?? inv.amount
+                            setOverrideModal({ id: (inv.recurringId ?? inv.fundId)!, name: inv.name, defaultAmount: base, type: inv.isFundDca ? 'dca' : 'rec' })
+                            setOverrideVal(String(inv.amount || base))
                           }}
-                          onRecordBuy={() => openBuy(inv.transactionId)}
-                          onRecordDeposit={() => recordRecurring(g, inv)}
+                          onRecordBuy={() => contribution.openLine(g, inv)}
+                          onRecordDeposit={() => contribution.openLine(g, inv)}
+                          onTopUp={() => contribution.openLine(g, inv)}
                           onDcaSkip={() => handleDcaSkip(inv)}
                           onDcaRestore={() => handleDcaRestore(inv)}
                           onDcaPark={() => park.openPark(inv, g.items)}
@@ -732,9 +704,10 @@ export default function DesktopPlanningView({
       )}
 
       {overrideModal && (
-        <DModal onClose={() => setOverrideModal(null)} title={isVI ? 'Ghi đè số tiền' : 'Override amount'} width={340}>
+        <DModal onClose={() => setOverrideModal(null)} title={overrideTitle(overrideModal.type, isVI)} width={340}>
           <div style={{ display: 'grid', gap: 14 }}>
             <div style={{ fontSize: 13, color: 'var(--c-muted)', fontWeight: 500 }}>{overrideModal.name}</div>
+            <OverrideScope type={overrideModal.type} isVI={isVI} />
             <label style={{ display: 'grid', gap: 6 }}>
               <span style={labelStyle}>{isVI ? 'Số tiền tháng này (VND)' : 'Amount this month (VND)'}</span>
               <input type="text" inputMode="numeric" value={formatIntVN(overrideVal)} onChange={e => setOverrideVal(parseIntVN(e.target.value))} autoFocus className="cn-input tabular" />
@@ -809,26 +782,7 @@ export default function DesktopPlanningView({
         </DModal>
       )}
 
-      {/* Record buy → the canonical Add-Transaction sheet, opened in edit mode on
-          the planned DCA row so saving completes that same transaction. */}
-      <AddTransactionSheet
-        open={!!buyEdit || !!prefillTx}
-        existing={buyEdit}
-        prefill={prefillTx}
-        depositOnly={!!prefillTx}
-        pendingRecurring={prefillPending}
-        record={recordCtx}
-        desktop
-        onClose={() => { setBuyEdit(null); setPrefillTx(null) }}
-        // The buy we were editing is gone: reload the plan so the list stops
-        // offering a row the server no longer has (#721).
-        onStale={() => { setBuyEdit(null); setPrefillTx(null); onRefresh() }}
-        onSaved={(summary) => {
-          const wasBuy = !!buyEdit
-          setBuyEdit(null); setPrefillTx(null); onRefresh()
-          onToast(wasBuy ? (isVI ? 'Đã ghi nhận giao dịch mua' : 'Purchase recorded') : depositToast(summary, isVI))
-        }}
-      />
+      {contribution.sheet}
 
       {park.dialogs}
     </div>

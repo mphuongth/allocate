@@ -19,7 +19,7 @@ import { clearOverviewCache, onOverviewChanged } from '@/features/dashboard/over
 // this `'use client'` component.
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense, InsuranceMember,
-  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
+  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, DcaPlanLine, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 
 const PLAN_CACHE_TTL = 2 * 60 * 1000
@@ -36,6 +36,7 @@ type PlanData = {
   recurringSavings: RecurringSaving[]
   recurringSavingOverrides: RecurringSavingOverride[]
   dcaSkips: DcaSkip[]
+  dcaPlans: DcaPlanLine[]
   recurringFulfillments: RecurringFulfillment[]
 }
 function getPlanCache(month: number, year: number): Partial<PlanData> | null {
@@ -80,6 +81,7 @@ export default function PlanningClient() {
   const [recurringSavings, setRecurringSavings] = useState<RecurringSaving[]>([])
   const [recurringSavingOverrides, setRecurringSavingOverrides] = useState<RecurringSavingOverride[]>([])
   const [dcaSkips, setDcaSkips] = useState<DcaSkip[]>([])
+  const [dcaPlans, setDcaPlans] = useState<DcaPlanLine[]>([])
   const [recurringFulfillments, setRecurringFulfillments] = useState<RecurringFulfillment[]>([])
   const [funds, setFunds] = useState<Fund[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
@@ -103,6 +105,7 @@ export default function PlanningClient() {
     setRecurringSavings(data.recurringSavings ?? [])
     setRecurringSavingOverrides(data.recurringSavingOverrides ?? [])
     setDcaSkips(data.dcaSkips ?? [])
+    setDcaPlans(data.dcaPlans ?? [])
     setRecurringFulfillments(data.recurringFulfillments ?? [])
     setFunds(data.funds ?? [])
     setGoals(data.goals ?? [])
@@ -233,6 +236,7 @@ export default function PlanningClient() {
         recurringSavings: p.recurring_savings ?? [],
         recurringSavingOverrides: p.recurring_saving_overrides ?? [],
         dcaSkips: p.dca_skips ?? [],
+        dcaPlans: p.dca_amounts ?? [],
         recurringFulfillments: p.recurring_fulfillments ?? [],
       }
       setPlanCache(month, year, fresh)
@@ -430,6 +434,7 @@ export default function PlanningClient() {
         recurringSavingOverrides={recurringSavingOverrides}
         recurringFulfillments={recurringFulfillments}
         dcaSkips={dcaSkips}
+        dcaPlans={dcaPlans}
         funds={funds}
         goals={goals}
         loading={loading}
@@ -461,6 +466,7 @@ export default function PlanningClient() {
         recurringSavingOverrides={recurringSavingOverrides}
         recurringFulfillments={recurringFulfillments}
         dcaSkips={dcaSkips}
+        dcaPlans={dcaPlans}
         funds={funds}
         goals={goals}
         loading={loading}

@@ -51,6 +51,7 @@ import { todayIso } from '@/lib/dates'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import DateInput from '@/components/ui/DateInput'
 
 type Mode = RenewMode | 'withdraw' | 'combine' | 'move'
 
@@ -821,7 +822,7 @@ export function MaturityResolveBody({
             </div>
             <div>
               <label style={fieldLabel}>{isVi ? 'Ngày gộp' : 'Merge date'}</label>
-              <input data-testid="merge-date" type="date" value={mergeDate}
+              <DateInput data-testid="merge-date" type="date" value={mergeDate}
                 onChange={(e) => setMergeDate(e.target.value)} style={dateInput} />
             </div>
           </div>
@@ -1042,7 +1043,7 @@ export function MaturityResolveBody({
                 </button>
               )}
             </div>
-            <input
+            <DateInput
               data-testid="maturity-date-input"
               type="date"
               value={newMaturity}

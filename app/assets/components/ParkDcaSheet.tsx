@@ -18,6 +18,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso, addMonths } from '@/lib/dates'
+import DateInput from '@/components/ui/DateInput'
 
 interface ParkDcaLine {
   fundId: string
@@ -198,7 +199,7 @@ export default function ParkDcaSheet({
       </div>
       <div>
         <label htmlFor="park-dca-date" style={lbl}>{isVi ? 'Ngày gửi' : 'Opened on'}</label>
-        <input id="park-dca-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+        <DateInput id="park-dca-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
         {maturity && (
           <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
             {isVi ? `Đáo hạn ${maturity}` : `Matures ${maturity}`}

@@ -12,6 +12,7 @@ import PendingButton from '@/components/ui/PendingButton'
 import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DebtDialog, Field, fmtIsoDate } from './debtShared'
 import { loanBody, loanErrorMessage } from './loanGivenShared'
 import { iconHit } from './iconHit'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   loan: LoanGivenData
@@ -152,7 +153,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
               <AmountInput id={`${uid}-amount`} className="cn-input" value={amount} onChange={setAmount} />
             </Field>
             <Field id={`${uid}-date`} label={t('receiptDate')}>
-              <input id={`${uid}-date`} type="date" className="cn-input" value={date} min={loan.lentDate} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+              <DateInput id={`${uid}-date`} type="date" className="cn-input" value={date} min={loan.lentDate} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
             </Field>
             {preview && (
               <div data-testid="receipt-split-preview" style={{ display: 'grid', gap: 2, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>

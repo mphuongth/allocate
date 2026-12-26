@@ -17,6 +17,7 @@ import { fmtCompact } from '@/lib/formatters'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
+import DateInput from '@/components/ui/DateInput'
 
 export interface SuccessorTarget {
   bookId: string
@@ -158,11 +159,11 @@ export default function SuccessorBookSheet({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div>
             <label style={lbl}>{isVi ? 'Ngày nạp' : 'Contribution date'}</label>
-            <input data-testid="successor-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+            <DateInput data-testid="successor-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
           </div>
           <div>
             <label style={lbl}>{isVi ? 'Đáo hạn sổ mới' : 'New maturity'}</label>
-            <input data-testid="successor-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} style={field} />
+            <DateInput data-testid="successor-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} style={field} />
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

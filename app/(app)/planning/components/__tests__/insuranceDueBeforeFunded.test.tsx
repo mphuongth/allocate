@@ -23,7 +23,7 @@ const props = (insuranceMembers: InsuranceMember[], over: { month?: number } = {
   return {
     month, year: 2026, plan: { id: 'p1', month, year: 2026, salary_vnd: 45_000_000 }, insuranceMembers,
     investments: [], savings: [], fixedExpenses: [], otherExpenses: [], recurringSavings: [],
-    recurringSavingOverrides: [], recurringFulfillments: [], dcaSkips: [], funds: [], goals: [],
+    recurringSavingOverrides: [], recurringFulfillments: [], dcaSkips: [], dcaPlans: [], funds: [], goals: [],
     loading: false, error: false,
     challenge: {
       challenge: null, unitVnd: null, days: [], loading: false, error: false, busy: false,

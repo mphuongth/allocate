@@ -17,6 +17,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { fmtMaturity, type Maturity } from './goalDetailMaturity'
 import type { InvRow } from '@/features/dashboard/contracts'
+import DateInput from '@/components/ui/DateInput'
 export type { InvRow, InvTranche } from '@/features/dashboard/contracts'
 
 export const GD_COLORS: Record<string, string> = {
@@ -466,7 +467,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
               </div>
               <div>
                 <label style={lbl}>{isVi ? 'Ngày nạp' : 'Date'}</label>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+                <DateInput type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
               </div>
             </div>
             {lockMessage && <p data-testid="top-up-locked" style={{ margin: 0, padding: '9px 10px', borderRadius: 10, background: 'var(--c-warn-tint)', color: 'var(--c-warn)', fontSize: 12, lineHeight: 1.45 }}>{lockMessage}</p>}

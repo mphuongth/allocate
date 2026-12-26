@@ -8,6 +8,7 @@ import { fmt, fmtCompact, fmtRate } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fieldLabel, moneyInput, dateInput } from './maturityResolveFields'
+import DateInput from '@/components/ui/DateInput'
 
 export function CombineNewCycleSection({
   term, setTerm, rate, setRate, newMaturity, newMaturityFmt, baseDate, setMaturityOverride,
@@ -67,7 +68,7 @@ export function CombineNewCycleSection({
                 </button>
               )}
             </div>
-            <input data-testid="maturity-combine-date" type="date" value={newMaturity} min={baseDate} onChange={(e) => setMaturityOverride(e.target.value)} style={dateInput} />
+            <DateInput data-testid="maturity-combine-date" type="date" value={newMaturity} min={baseDate} onChange={(e) => setMaturityOverride(e.target.value)} style={dateInput} />
             {!maturityValid && <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--c-neg)', lineHeight: 1.4 }}>{t.maturityTooEarly}</p>}
           </div>
 

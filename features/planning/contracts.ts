@@ -7,6 +7,8 @@
 // docs/architecture.md. `PlanningClient` re-exports them, so existing imports
 // keep working.
 
+export type { DcaPlanLine } from '@/lib/planning'
+
 export interface MonthlyPlan {
   id: string
   month: number
@@ -36,6 +38,7 @@ export interface DirectSaving {
   interest_rate: number | null
   expiry_date: string | null
   investment_date: string
+  recurring_saving_id?: string | null
   savings_goals: { goal_name: string } | null
 }
 

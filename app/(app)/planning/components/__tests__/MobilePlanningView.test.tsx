@@ -122,6 +122,7 @@ const defaultProps = {
   recurringSavingOverrides: [],
   recurringFulfillments: [] as RecurringFulfillment[],
   dcaSkips: [],
+  dcaPlans: [],
   funds: [],
   goals: [],
   onPlanCreated: vi.fn(),
@@ -483,6 +484,15 @@ describe('MobilePlanningView — recurring savings in By goal', () => {
   it('exposes a Manage savings action on the By goal section', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} recurringSavings={recurringSavings} />)
     expect(screen.getByTestId('mobile-manage-savings')).toBeInTheDocument()
+  })
+
+  it('keeps an open goal open over the reload that follows a save', async () => {
+    const props = { ...defaultProps, plan: basePlan, investments: [{ ...baseInvestments[0], is_dca_seeded: true, units: null }] }
+    const { rerender } = render(<MobilePlanningView {...props} />)
+    await userEvent.click(screen.getByText('Retirement'))
+    rerender(<MobilePlanningView {...props} loading />)
+    rerender(<MobilePlanningView {...props} />)
+    expect(screen.getByRole('button', { name: /Record buy/i })).toBeInTheDocument()
   })
 
   it('shows a Buy action on a pending DCA fund line', async () => {

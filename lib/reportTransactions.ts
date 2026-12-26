@@ -1,5 +1,5 @@
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
-import { txKind, txPrimaryName, type LedgerTransaction, type TxKind } from '@/features/dashboard/transactionUtils'
+import { txActionLabel, txKind, txPrimaryName, type LedgerTransaction, type TxKind } from '@/features/dashboard/transactionUtils'
 
 /** How many transactions the PDF prints. The report says so when there are more. */
 export const REPORT_TRANSACTION_LIMIT = 500
@@ -14,6 +14,8 @@ export interface ReportTransactions {
     date: string
     kind: TxKind
     assetType: string | null
+    /** What the app calls it: "Mua quỹ", "Tất toán"… */
+    label: { vi: string; en: string }
     /** The fund, the note, or the deposit a withdrawal came from. Null when it has none. */
     name: string | null
     amount: number
@@ -32,7 +34,7 @@ export async function loadReportTransactions(
 ): Promise<ReportTransactions | null> {
   const { data, error, count } = await supabase
     .from('investment_transactions')
-    .select('transaction_id, asset_type, transaction_type, parent_transaction_id, investment_date, amount_vnd, notes, held_for_merge, consumed_by_inv_id, funds!fund_id(name)', { count: 'exact' })
+    .select('transaction_id, asset_type, transaction_type, parent_transaction_id, investment_date, amount_vnd, notes, held_for_merge, consumed_by_inv_id, principal_withdrawn, funds!fund_id(name)', { count: 'exact' })
     .eq('user_id', userId)
     .is('renewed_from_transaction_id', null)
     .order('investment_date', { ascending: false })
@@ -48,23 +50,28 @@ export async function loadReportTransactions(
     tx.transaction_type === 'withdrawal' && tx.parent_transaction_id ? [tx.parent_transaction_id] : []))]
   const batches = Array.from({ length: Math.ceil(parentIds.length / PARENT_BATCH) }, (_, i) =>
     parentIds.slice(i * PARENT_BATCH, (i + 1) * PARENT_BATCH))
-  const parentNotes = new Map<string, string | null>()
+  const parentsById = new Map<string, { notes: string | null; amount_vnd: number }>()
   for (const { data: parents, error: parentError } of await Promise.all(batches.map((ids) =>
-    supabase.from('investment_transactions').select('transaction_id, notes').eq('user_id', userId).in('transaction_id', ids)))) {
+    supabase.from('investment_transactions').select('transaction_id, notes, amount_vnd').eq('user_id', userId).in('transaction_id', ids)))) {
     // Only a name is missing: the row falls back to its asset type, as in the app.
     if (parentError) console.error('[report] source names read failed:', parentError.message)
-    for (const p of parents ?? []) parentNotes.set(p.transaction_id, p.notes)
+    for (const p of parents ?? []) parentsById.set(p.transaction_id, p)
   }
 
   return {
-    rows: transactions.map((tx) => ({
+    rows: transactions.map((tx) => {
+      const parent = parentsById.get(tx.parent_transaction_id ?? '')
+      const labelled = { ...tx, parentNotes: parent?.notes, parentAmount: parent?.amount_vnd }
+      return {
       id: tx.transaction_id,
       date: tx.investment_date,
       kind: txKind(tx),
       assetType: tx.asset_type,
-      name: txPrimaryName({ ...tx, parentNotes: parentNotes.get(tx.parent_transaction_id ?? '') }, '') || null,
+      label: { vi: txActionLabel(labelled, true), en: txActionLabel(labelled, false) },
+      name: txPrimaryName(labelled, '') || null,
       amount: tx.amount_vnd,
-    })),
+      }
+    }),
     total: count ?? transactions.length,
   }
 }

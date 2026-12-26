@@ -10,6 +10,7 @@ import AmountInput from '@/components/ui/AmountInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DebtDialog, Field, fmtIsoDate } from './debtShared'
 import { iconHit } from './iconHit'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   debt: DebtData
@@ -121,7 +122,7 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
               <AmountInput id={`${uid}-amount`} className="cn-input" value={amount} onChange={setAmount} />
             </Field>
             <Field id={`${uid}-date`} label={t('paymentDate')}>
-              <input id={`${uid}-date`} type="date" className="cn-input" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+              <DateInput id={`${uid}-date`} type="date" className="cn-input" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTracked')}</p>
             <div style={{ display: 'flex', gap: 8 }}>

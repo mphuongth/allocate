@@ -97,25 +97,35 @@ describe('LogInsurancePaymentModal — what happens to the money saved (#907)', 
     const box = screen.getByTestId('insurance-carryover')
 
     // Paid today: today's own money was recorded first, so it funds this cycle too.
-    expect(box).toHaveTextContent(/Đã tích lũy3\.500\.000\s?₫Tính cho kỳ này3\.500\.000\s?₫Chuyển sang kỳ sau0\s?₫$/)
+    expect(box).toHaveTextContent(/Phí cần đóng kỳ này12\.000\.000\s?₫Dự phòng hiện có3\.500\.000\s?₫Dự phòng tính cho kỳ này3\.500\.000\s?₫Chưa dự phòng8\.500\.000\s?₫Chuyển sang kỳ sau0\s?₫$/)
     expect(onCardAfter(day(0))).toBe(0)
 
     // Paid three days ago: that day's money counts, only today's is left over.
     fireEvent.change(screen.getByDisplayValue(todayIso()), { target: { value: day(-3) } })
-    expect(box).toHaveTextContent(/Đã tích lũy3\.500\.000\s?₫Tính cho kỳ này3\.000\.000\s?₫Chuyển sang kỳ sau500\.000\s?₫$/)
+    expect(box).toHaveTextContent(/Phí cần đóng kỳ này12\.000\.000\s?₫Dự phòng hiện có3\.500\.000\s?₫Dự phòng tính cho kỳ này3\.000\.000\s?₫Chưa dự phòng9\.000\.000\s?₫Chuyển sang kỳ sau500\.000\s?₫$/)
 
     rerender(<LogInsurancePaymentModal open settle ins={ins} locale="en" contributions={contributions} onClose={vi.fn()} />)
-    expect(box).toHaveTextContent(/Saved so far3\.500\.000\s?₫Counted for this cycle3\.000\.000\s?₫Carried to the next cycle500\.000\s?₫$/)
+    expect(box).toHaveTextContent(/Premium due this cycle12\.000\.000\s?₫Reserve available3\.500\.000\s?₫Reserve counted for this cycle3\.000\.000\s?₫Not reserved9\.000\.000\s?₫Carried to the next cycle500\.000\s?₫$/)
 
     await userEvent.click(screen.getByRole('button', { name: /confirm/i }))
     const { paid_date } = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
     expect(onCardAfter(paid_date)).toBe(500_000)
   })
 
+  it('says a premium not fully reserved can still be confirmed, and does not say it when it is', () => {
+    const { rerender } = render(<LogInsurancePaymentModal open settle ins={{ ...ins, annualPremium: 24_000_000 }} locale="vi" contributions={contributions} onClose={vi.fn()} />)
+    expect(screen.getByTestId('insurance-not-reserved')).toHaveTextContent(/Bạn mới ghi nhận dự phòng 3\.500\.000\s?₫ cho kỳ này\. Nếu đã thanh toán đủ bằng nguồn tiền khác, bạn vẫn có thể xác nhận đã đóng phí\./)
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeEnabled()
+    rerender(<LogInsurancePaymentModal open settle ins={{ ...ins, annualPremium: 24_000_000 }} locale="vi" contributions={[]} onClose={vi.fn()} />)
+    expect(screen.getByTestId('insurance-not-reserved')).toHaveTextContent('Bạn chưa ghi nhận dự phòng cho kỳ này.')
+    rerender(<LogInsurancePaymentModal open settle ins={{ ...ins, annualPremium: 3_000_000 }} locale="vi" contributions={contributions} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('insurance-not-reserved')).toBeNull()
+  })
+
   it('shows no split while the recorded payments are unknown', () => {
     render(<LogInsurancePaymentModal open settle ins={{ ...ins, amountSaved: 700_000 }} locale="en" onClose={vi.fn()} />)
     expect(screen.getByTestId('insurance-carryover'))
-      .toHaveTextContent(/Saved so far700\.000\s?₫Counted for this cycle—Carried to the next cycle—$/)
+      .toHaveTextContent(/Premium due this cycle12\.000\.000\s?₫Reserve available700\.000\s?₫Reserve counted for this cycle—Not reserved—Carried to the next cycle—$/)
   })
 
   it('says nothing about it when setting money aside', () => {

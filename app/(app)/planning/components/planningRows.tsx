@@ -11,10 +11,11 @@ import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
 import { goalItemSublabel, goalProgress } from '@/features/planning/planModel'
 import { EditIcon } from './planningIcons'
+import { goalItemMenu, menuTop, PlanLineProgress, type GoalItemHandlers } from './goalItemActions'
 import { LinkLostBadge } from './LinkLostBadge'
 import TermHint from '@/components/ui/TermHint'
 
-export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecOverride, onRecEdit, onRecordBuy, onRecordDeposit, onLogContribution, onDcaSkip, onDcaRestore, onDcaPark, onDcaUnpark }: {
+export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecOverride, onRecEdit, onRecordBuy, onRecordDeposit, onLogContribution, onTopUp, openGoals, onToggleGoal, onDcaSkip, onDcaRestore, onDcaPark, onDcaUnpark }: {
   entry: GoalRow; isVI: boolean
   onRecSkip: (item: GoalItem) => void
   onRecRestore: (item: GoalItem) => void
@@ -23,19 +24,25 @@ export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecO
   onRecordBuy: (item: GoalItem) => void
   onRecordDeposit: (item: GoalItem) => void
   onLogContribution: () => void
+  // Kept by the view, so a goal stays open over the reload that follows a save.
+  openGoals?: ReadonlySet<string>
+  onToggleGoal?: (goalId: string) => void
+  onTopUp: (item: GoalItem) => void
   onDcaSkip: (item: GoalItem) => void
   onDcaRestore: (item: GoalItem) => void
   // Park this month's DCA in a term deposit / undo that (delete the deposit).
   onDcaPark: (item: GoalItem) => void
   onDcaUnpark: (item: GoalItem) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = openGoals ? openGoals.has(entry.goalId) : ownOpen
+  const toggle = () => (onToggleGoal ? onToggleGoal(entry.goalId) : setOwnOpen((o) => !o))
   const { pct, met } = goalProgress(entry)
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderTop: '1px solid var(--c-line)' }}>
         <button
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           style={{
             flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer',
             padding: 0, display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit',
@@ -68,7 +75,7 @@ export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecO
           </span>
         </button>
         <button
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           aria-label={isVI ? 'Mở/đóng mục tiêu' : 'Toggle goal'}
           style={{ border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', color: 'var(--c-muted)', padding: 0, flexShrink: 0 }}
         >
@@ -86,6 +93,7 @@ export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecO
           onEdit={() => onRecEdit(item)}
           onRecordBuy={() => onRecordBuy(item)}
           onRecordDeposit={() => onRecordDeposit(item)}
+          onTopUp={() => onTopUp(item)}
           onDcaSkip={() => onDcaSkip(item)}
           onDcaRestore={() => onDcaRestore(item)}
           onDcaPark={() => onDcaPark(item)}
@@ -113,104 +121,62 @@ export function GoalAllocationRow({ entry, isVI, onRecSkip, onRecRestore, onRecO
 
 // ─── GoalItemRow — one allocation under a goal (recurring savings get a kebab) ──
 
-function GoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onRecordBuy, onRecordDeposit, onDcaSkip, onDcaRestore, onDcaPark, onDcaUnpark }: {
-  item: GoalItem; isVI: boolean
-  onSkip: () => void; onRestore: () => void; onOverride: () => void; onEdit: () => void
-  onRecordBuy: () => void; onRecordDeposit: () => void; onDcaSkip: () => void; onDcaRestore: () => void
-  onDcaPark: () => void; onDcaUnpark: () => void
-}) {
+function GoalItemRow({ item, isVI, ...h }: GoalItemHandlers & { item: GoalItem; isVI: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
   useCloseOnScroll(menuOpen, () => setMenuOpen(false))
   const skipped = !!item.skipped
   const recorded = !!item.recorded
+  const started = (item.contributed ?? 0) > 0
 
   const sublabel = goalItemSublabel(item, isVI)
+  const menu = goalItemMenu(item, h, isVI)
 
   function openMenu() {
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect()
-      setMenuPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right })
+      setMenuPos({ top: menuTop(rect, menu.length, 88), right: window.innerWidth - rect.right })
     }
     setMenuOpen(true)
   }
 
-  // The line's actions, on its second line: a recurring's "Record" (or "Saved")
-  // and menu, or a DCA fund's "Buy" / "Bought" / "Parked" / "Restore" and menu.
-  const actions = item.isRecurring ? (
-    <>
-      {recorded ? (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600, flexShrink: 0 }}>
-          <Check size={13} />{isVI ? 'Đã gửi' : 'Saved'}
-        </span>
-      ) : !skipped && (
-        <button onClick={onRecordDeposit} aria-label={isVI ? 'Ghi nhận đã gửi' : 'Record deposit'} style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0, whiteSpace: 'nowrap' }}>
-          <Plus size={12} strokeWidth={2.4} />{isVI ? 'Ghi nhận' : 'Record'}
-        </button>
-      )}
-      <button ref={btnRef} onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())} aria-label="Saving actions" aria-haspopup="menu" aria-expanded={menuOpen} style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <MoreHorizontal size={14} />
-      </button>
-      {menuOpen && (
-        <>
-          <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
-          <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-            {skipped ? (
-              <MenuItem icon={<Check size={13} />} label={isVI ? 'Bao gồm tháng này' : 'Include this month'} onClick={() => { onRestore(); setMenuOpen(false) }} noBorder />
-            ) : (
-              <>
-                <MenuItem icon={<Plus size={13} />} label={isVI ? 'Ghi nhận đã gửi tháng này' : 'Record deposit this month'} onClick={() => { onRecordDeposit(); setMenuOpen(false) }} />
-                <MenuItem icon={<ArrowUpDown size={13} />} label={isVI ? 'Đổi số tiền tháng này' : "Change this month's amount"} onClick={() => { onOverride(); setMenuOpen(false) }} />
-                <MenuItem icon={<EditIcon size={13} />} label={isVI ? 'Sửa kế hoạch định kỳ' : 'Edit recurring plan'} onClick={() => { onEdit(); setMenuOpen(false) }} />
-                {item.overridden && <MenuItem icon={<RefreshCw size={13} />} label={isVI ? 'Khôi phục mặc định' : 'Restore default'} onClick={() => { onRestore(); setMenuOpen(false) }} />}
-                <MenuItem icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onSkip(); setMenuOpen(false) }} danger noBorder />
-              </>
-            )}
-          </div>
-        </>
-      )}
-    </>
-  ) : item.isFundDca && item.parkedIn ? (
-    <>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-navy)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
-        <PiggyBank size={13} />{isVI ? 'Đã gửi TK' : 'Parked'}
-      </span>
-      <button ref={btnRef} onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())} aria-label="Parked DCA actions" aria-haspopup="menu" aria-expanded={menuOpen} style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <MoreHorizontal size={14} />
-      </button>
-      {menuOpen && (
-        <>
-          <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
-          <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-            <MenuItem icon={<X size={13} />} label={isVI ? 'Huỷ gửi tiết kiệm (xoá sổ)' : 'Undo — delete the deposit'} onClick={() => { onDcaUnpark(); setMenuOpen(false) }} danger noBorder />
-          </div>
-        </>
-      )}
-    </>
-  ) : item.isFundDca && skipped ? (
-    <button onClick={onDcaRestore} aria-label="Restore DCA" style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+  // The line's actions, on its second line: "Record" / "Buy" until something is
+  // in (after that the progress below offers what is left), what became of it,
+  // and the menu.
+  const record = skipped || item.parkedIn || started || recorded ? null
+    : item.isRecurring ? { run: h.onRecordDeposit, label: isVI ? 'Ghi nhận đã gửi' : 'Record deposit', text: isVI ? 'Ghi nhận' : 'Record' }
+    : item.isFundDca ? { run: h.onRecordBuy, label: isVI ? 'Ghi nhận mua' : 'Record buy', text: isVI ? 'Mua' : 'Buy' }
+    : null
+  const actions = item.isFundDca && skipped && !item.parkedIn ? (
+    <button onClick={h.onDcaRestore} aria-label="Restore DCA" style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
       <Check size={12} />{isVI ? 'Khôi phục' : 'Restore'}
     </button>
-  ) : item.isFundDca && recorded ? (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600, flexShrink: 0 }}>
-      <Check size={13} />{isVI ? 'Đã mua' : 'Bought'}
-    </span>
-  ) : item.isFundDca ? (
+  ) : menu.length > 0 ? (
     <>
-      <button onClick={onRecordBuy} aria-label={isVI ? 'Ghi nhận mua' : 'Record buy'} style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0, whiteSpace: 'nowrap' }}>
-        <Plus size={12} strokeWidth={2.4} />{isVI ? 'Mua' : 'Buy'}
-      </button>
-      <button ref={btnRef} onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())} aria-label="DCA actions" aria-haspopup="menu" aria-expanded={menuOpen} style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      {item.parkedIn ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-navy)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <PiggyBank size={13} />{isVI ? 'Đã gửi TK' : 'Parked'}
+        </span>
+      ) : recorded ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <Check size={13} />{item.isRecurring ? (isVI ? 'Đã gửi' : 'Saved') : (isVI ? 'Đã mua' : 'Bought')}
+        </span>
+      ) : record && (
+        <button onClick={record.run} aria-label={record.label} style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0, whiteSpace: 'nowrap' }}>
+          <Plus size={12} strokeWidth={2.4} />{record.text}
+        </button>
+      )}
+      <button ref={btnRef} onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())} aria-label={item.isRecurring ? 'Saving actions' : item.parkedIn ? 'Parked DCA actions' : 'DCA actions'} aria-haspopup="menu" aria-expanded={menuOpen} style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <MoreHorizontal size={14} />
       </button>
       {menuOpen && (
         <>
           <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
           <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-            <MenuItem icon={<Plus size={13} />} label={isVI ? 'Ghi nhận mua tháng này' : 'Record buy this month'} onClick={() => { onRecordBuy(); setMenuOpen(false) }} />
-            <MenuItem icon={<PiggyBank size={13} />} label={isVI ? 'Gửi tiết kiệm thay' : 'Park in a deposit instead'} onClick={() => { onDcaPark(); setMenuOpen(false) }} />
-            <MenuItem icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onDcaSkip(); setMenuOpen(false) }} danger noBorder />
+            {menu.map((m, i) => (
+              <MenuItem key={m.key} icon={m.icon} label={m.label} danger={m.danger} noBorder={i === menu.length - 1} onClick={() => { m.run(); setMenuOpen(false) }} />
+            ))}
           </div>
         </>
       )}
@@ -244,6 +210,7 @@ function GoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onReco
         )}
         {actions}
       </div>
+      <PlanLineProgress item={item} isVI={isVI} onTopUp={h.onTopUp} onOverride={h.onOverride} />
     </div>
   )
 }

@@ -11,7 +11,7 @@
 // genuinely differ; what they must agree on is the *state* each row is in, not
 // the markup that shows it.
 
-import type { GoalItem, GoalRow } from '@/lib/planning'
+import type { ContributionStatus, GoalItem, GoalRow } from '@/lib/planning'
 import { fmtCompact } from '@/lib/formatters'
 import { insuranceNextDueDate } from '@/lib/finance'
 import type { FixedExpense, InsuranceMember } from './contracts'
@@ -53,6 +53,16 @@ export function goalItemSublabel(item: GoalItem, isVI: boolean): string {
   return item.isRecurring
     ? (isVI ? 'Tiết kiệm định kỳ' : 'Recurring saving')
     : (isVI ? 'Tiết kiệm' : 'Direct saving')
+}
+
+/** Where a line stands against its plan, in the words the plan uses. */
+export function contributionLabel(status: ContributionStatus, isVI: boolean): string {
+  switch (status) {
+    case 'none': return isVI ? 'Chưa góp' : 'Nothing yet'
+    case 'partial': return isVI ? 'Đã góp một phần' : 'Partly in'
+    case 'full': return isVI ? 'Đã góp đủ' : 'Fully in'
+    case 'over': return isVI ? 'Đã góp vượt kế hoạch' : 'Beyond the plan'
+  }
 }
 
 /**

@@ -309,12 +309,12 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
 
   it('shows the "<year> premium settled" confirmation chip', () => {
     render(<DesktopInsuranceDetail ins={paidIns} locale="en" onClose={vi.fn()} />)
-    expect(screen.getByText('2026 premium settled')).toBeInTheDocument()
+    expect(screen.getByText('2026 premium: Paid')).toBeInTheDocument()
   })
 
-  it('reframes the savings block as saving for the next year', () => {
+  it('shows the next cycle\'s reserve apart from the premium just paid', () => {
     render(<DesktopInsuranceDetail ins={paidIns} locale="en" onClose={vi.fn()} />)
-    expect(screen.getByText('Saving for 2027')).toBeInTheDocument()
+    expect(screen.getByTestId('insurance-next-cycle')).toHaveTextContent(/Reserve for the 2027 premium: .*₫ to go/)
   })
 
   it('hides the "Mark as paid" status CTA once paid this year', () => {
@@ -326,7 +326,7 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
     const stale: InsuranceData = { ...paidIns, lastPaymentDate: '2025-05-28' } as InsuranceData
     render(<DesktopInsuranceDetail ins={stale} locale="en" onClose={vi.fn()} />)
     expect(screen.queryByText('Paid for 2025')).not.toBeInTheDocument()
-    expect(screen.queryByText(/premium settled/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/premium: Paid/)).not.toBeInTheDocument()
   })
 })
 
@@ -359,7 +359,7 @@ describe('DesktopInsuranceDetail — settle via the payment modal', () => {
     render(<DesktopInsuranceDetail ins={{ ...ins, status: 'overdue' }} locale="en" onClose={vi.fn()} />)
     await screen.findByTestId('insurance-history-total')
     fireEvent.click(screen.getByTestId('insurance-cta-status'))
-    expect(screen.getByTestId('insurance-carryover')).toHaveTextContent(/Counted for this cycle2\.500\.000\s?₫/)
+    expect(screen.getByTestId('insurance-carryover')).toHaveTextContent(/Reserve counted for this cycle2\.500\.000\s?₫/)
   })
 
   it('settles via mark-paid when the modal is confirmed', async () => {
@@ -447,6 +447,7 @@ describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycl
   const answer = {
     entries: [{ id: 's1', amount: 500_000, date: '2026-03-15' }],
     past: [{ id: 'old1', amount: 900_000, date: '2025-11-02' }],
+    payments: ['2026-01-10', '2025-01-08'],
     pending: [
       { month: '2026-03', amount: 500_000, closed: false },
       { month: '2026-02', amount: 1_000_000, closed: false },
@@ -496,7 +497,12 @@ describe('DesktopInsuranceDetail — planned months to confirm, and earlier cycl
     render(<DesktopInsuranceDetail ins={{ ...ins, lastPaymentDate: '2025-12-20' }} locale="vi" onClose={vi.fn()} />)
     const past = await screen.findByTestId('insurance-past-cycles')
     expect(past).not.toHaveAttribute('open')
-    expect(past).toHaveTextContent('Các kỳ đã đóng phí')
+    expect(past).toHaveTextContent('Khoản để dành của các kỳ đã đóng')
+    // The premiums paid are listed apart from the money set aside for them.
+    const paid = screen.getByTestId('insurance-premium-payments')
+    expect(paid).toHaveTextContent('Phí năm 2026Đóng ngày 10/01/2026')
+    expect(paid).toHaveTextContent('Phí năm 2025Đóng ngày 08/01/2025')
+    expect(within(screen.getByTestId('insurance-payment-history')).queryByText(/Đóng ngày/)).toBeNull()
     expect(past).toHaveTextContent('Lần đóng gần nhất: 20/12/2025')
     expect(past).toHaveTextContent(/900\.000\s?₫/)
     expect(within(past).getByTestId('insurance-pending-2025-10')).toBeInTheDocument()

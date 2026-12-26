@@ -302,7 +302,7 @@ describe('DesktopGoalDetail — History date matches Recent activity (issue #300
     // not the browser-default "1/1/2026" the History tab used to print. The raw
     // `new Date('2026-01-01')` also parsed as UTC midnight, shifting the day in
     // negative-offset timezones — fmtTxDate pins it to local midnight.
-    await waitFor(() => expect(screen.getByText('01 Jan 2026')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/01 Jan 2026$/)).toBeInTheDocument())
     expect(screen.queryByText('1/1/2026')).not.toBeInTheDocument()
   })
 })

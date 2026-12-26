@@ -10,7 +10,8 @@ import type { InsuranceData } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
-import { relationshipLabel } from './insuranceShared'
+import { insuranceShort, relationshipLabel } from './insuranceShared'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   open: boolean
@@ -66,9 +67,14 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
 
   // An emptied date field settles on the business day, like the route.
   const split = contributions ? splitAtPayment(contributions, date || todayIso()) : null
+  // What the premium needs beyond the reserve. It says nothing about the payment
+  // itself: the money may have come from anywhere.
+  const notReserved = split ? insuranceShort(ins.annualPremium, split.settled) : null
   const carryover: [string, number | null][] = [
-    [isVi ? 'Đã tích lũy' : 'Saved so far', split ? split.settled + split.carried : ins.amountSaved],
-    [isVi ? 'Tính cho kỳ này' : 'Counted for this cycle', split?.settled ?? null],
+    [isVi ? 'Phí cần đóng kỳ này' : 'Premium due this cycle', ins.annualPremium],
+    [isVi ? 'Dự phòng hiện có' : 'Reserve available', split ? split.settled + split.carried : ins.amountSaved],
+    [isVi ? 'Dự phòng tính cho kỳ này' : 'Reserve counted for this cycle', split?.settled ?? null],
+    [isVi ? 'Chưa dự phòng' : 'Not reserved', notReserved],
     [isVi ? 'Chuyển sang kỳ sau' : 'Carried to the next cycle', split?.carried ?? null],
   ]
 
@@ -205,6 +211,13 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                       </div>
                     ))}
                   </dl>
+                  {split && notReserved! > 0 && (
+                    <p data-testid="insurance-not-reserved" style={{ margin: 0, padding: '8px 10px', borderRadius: 8, fontSize: 12, lineHeight: 1.5, color: 'var(--c-warn)', background: 'var(--c-warn-tint)' }}>
+                      {isVi
+                        ? `${split.settled > 0 ? `Bạn mới ghi nhận dự phòng ${fmt(split.settled)} cho kỳ này.` : 'Bạn chưa ghi nhận dự phòng cho kỳ này.'} Nếu đã thanh toán đủ bằng nguồn tiền khác, bạn vẫn có thể xác nhận đã đóng phí.`
+                        : `${split.settled > 0 ? `You have recorded ${fmt(split.settled)} toward this cycle.` : 'You have recorded nothing toward this cycle.'} If you paid the rest from other money, you can still confirm the premium as paid.`}
+                    </p>
+                  )}
                   <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>
                     {isVi
                       ? 'Chỉ khoản để dành sau ngày thanh toán mới chuyển sang kỳ sau.'
@@ -254,7 +267,7 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               )}
 
               <FormField label={t.date}>
-                <input
+                <DateInput
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}

@@ -37,6 +37,7 @@ import { isPastYm, monthsUntilYm } from '@/lib/dates'
 import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   goal: GoalData
@@ -540,7 +541,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               )}
               {!txLoading && transactions.map((tx, i) => {
                 const isRenewed = !!tx.renewed_from_transaction_id
-                const { kind, ink, fill, Icon, sign, name } = describeHistoryRow(tx, isRenewed, isVi)
+                const { kind, ink, fill, Icon, sign, name, label } = describeHistoryRow(tx, isRenewed, isVi)
                 return (
                   <div key={tx.transaction_id} data-testid={isRenewed ? 'history-renewed-row' : undefined} style={{
                     display: 'flex', alignItems: 'center', gap: 10,
@@ -570,7 +571,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
-                        {fmtTxDate(tx.investment_date, locale)}
+                        {!isRenewed && kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, locale)}
                       </div>
                       {/* Which book paid for this cycle (#656) — see the mobile
                           sheet for why it takes a line rather than a third pill. */}
@@ -1064,7 +1065,7 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
         </div>
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành' : 'Target date'}</label>
-          <input type="month" value={date} onChange={(e) => setDate(e.target.value)}
+          <DateInput type="month" value={date} onChange={(e) => setDate(e.target.value)}
             style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>
         {perMonth > 0 && (

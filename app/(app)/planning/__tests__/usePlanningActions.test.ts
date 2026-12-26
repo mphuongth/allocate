@@ -106,7 +106,11 @@ describe('usePlanningActions (#467 shared planning actions)', () => {
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ recurring_saving_id: 'r1', monthly_amount_override_vnd: 500_000 })
     // Regression guard: a recurring override must NOT hit the insurance endpoint.
     expect(calls.some(c => c.url.includes('/insurance-overrides'))).toBe(false)
-    expect(onToast).toHaveBeenCalledWith('Override saved')
+    expect(onToast).toHaveBeenCalledWith("This month's plan updated")
+    // A DCA line has a month amount of its own too; the fund is never written.
+    expect(await actions.saveOverride({ type: 'dca', id: 'f1', amount: 2_000_000 })).toBe(true)
+    expect(calls[1].url).toBe('/api/v1/monthly-plans/plan-1/dca-amounts')
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({ fund_id: 'f1', amount_vnd: 2_000_000 })
   })
 
   it('a failed write shows an error toast and does not report success', async () => {
@@ -167,7 +171,8 @@ describe('usePlanningActions (#467 shared planning actions)', () => {
     // plan, and the book it is linked to (if any).
     it('buildRecordContext describes the recurring line for its plan month', () => {
       const item = { recurringId: 's1', name: 'PVcomBank', amount: 3_000_000, linkedDepositTxId: 'b1' } as GoalItem
-      expect(buildRecordContext(item, 3, 2026, 'plan-1')).toEqual({ savingId: 's1', name: 'PVcomBank', amount: 3_000_000, ym: '2026-03', planId: 'plan-1', linkedBookId: 'b1' })
+      expect(buildRecordContext(item, 3, 2026, 'plan-1')).toEqual({ savingId: 's1', name: 'PVcomBank', amount: 3_000_000, planned: 3_000_000, contributed: 0, ym: '2026-03', planId: 'plan-1', linkedBookId: 'b1' })
+      expect(buildRecordContext({ ...item, contributed: 2_000_000 }, 3, 2026, 'plan-1')).toMatchObject({ amount: 1_000_000, planned: 3_000_000, contributed: 2_000_000 })
       expect(buildRecordContext({ ...item, linkedDepositTxId: null }, 11, 2026, null).linkedBookId).toBeNull()
     })
 

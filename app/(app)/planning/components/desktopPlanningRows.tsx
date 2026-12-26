@@ -11,6 +11,7 @@ import { type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
 import { goalItemSublabel } from '@/features/planning/planModel'
 import { EditIcon } from './planningIcons'
+import { goalItemMenu, menuTop, PlanLineProgress, type GoalItemHandlers } from './goalItemActions'
 import { LinkLostBadge } from './LinkLostBadge'
 import TermHint from '@/components/ui/TermHint'
 
@@ -94,34 +95,37 @@ export function DPlanRow({ primary, secondary, amount, relationship, defaultAmou
 // Recurring savings get a kebab (save more / edit / skip). Fund DCA lines get a
 // "Buy" pill to record the actual purchase, plus skip / restore for the month.
 
-export function DGoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit, onRecordBuy, onRecordDeposit, onDcaSkip, onDcaRestore, onDcaPark, onDcaUnpark }: {
-  item: GoalItem; isVI: boolean
-  onSkip: () => void; onRestore: () => void; onOverride: () => void; onEdit: () => void
-  onRecordBuy: () => void; onRecordDeposit: () => void; onDcaSkip: () => void; onDcaRestore: () => void
-  // Park this month's DCA in a term deposit / undo that (delete the deposit).
-  onDcaPark: () => void; onDcaUnpark: () => void
-}) {
+export function DGoalItemRow({ item, isVI, ...h }: GoalItemHandlers & { item: GoalItem; isVI: boolean }) {
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
   useCloseOnScroll(open, () => setOpen(false))
   const skipped = !!item.skipped
   const recorded = !!item.recorded
+  const started = (item.contributed ?? 0) > 0
 
   const sublabel = goalItemSublabel(item, isVI)
+  const menu = goalItemMenu(item, h, isVI)
 
   function openMenu() {
     if (btnRef.current) {
       const r = btnRef.current.getBoundingClientRect()
-      setMenuPos({ top: r.bottom + 4, right: window.innerWidth - r.right })
+      setMenuPos({ top: menuTop(r, menu.length), right: window.innerWidth - r.right })
     }
     setOpen(true)
   }
 
+  // Recording is the row's own button until something is in; after that the
+  // progress under the name offers what is left.
+  const record = skipped || item.parkedIn || started || recorded ? null
+    : item.isRecurring ? { run: h.onRecordDeposit, label: isVI ? 'Ghi nhận đã gửi' : 'Record deposit', title: isVI ? 'Ghi nhận đã gửi — số tiền, ngày' : 'Record deposit — amount, date', text: isVI ? 'Ghi nhận' : 'Record' }
+    : item.isFundDca ? { run: h.onRecordBuy, label: isVI ? 'Ghi nhận mua' : 'Record buy', title: isVI ? 'Ghi nhận mua — giá, số CCQ, ngày' : 'Record buy — price, units, date', text: isVI ? 'Mua' : 'Buy' }
+    : null
+
   return (
     <tr
-      data-testid={item.isRecurring && item.recurringId ? `plan-recurring-${item.recurringId}` : undefined}
-      data-recorded={item.isRecurring ? (recorded ? 'true' : 'false') : undefined}
+      data-testid={item.isRecurring && item.recurringId ? `plan-recurring-${item.recurringId}` : item.fundId ? `plan-dca-${item.fundId}` : undefined}
+      data-recorded={item.isRecurring || item.isFundDca ? (recorded ? 'true' : 'false') : undefined}
       style={{ borderBottom: '1px solid var(--c-line)', background: 'var(--c-card)', opacity: skipped ? 0.5 : 1 }}
     >
       <td style={{ padding: '9px 16px 9px 44px', verticalAlign: 'middle' }}>
@@ -131,91 +135,47 @@ export function DGoalItemRow({ item, isVI, onSkip, onRestore, onOverride, onEdit
           {item.isDCA && <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 4, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', fontSize: 11, fontWeight: 700 }}><TermHint term="dca" /></span>}
           {item.linkLost && <span style={{ marginLeft: 6 }}><LinkLostBadge item={item} isVI={isVI} /></span>}
         </div>
+        <PlanLineProgress item={item} isVI={isVI} onTopUp={h.onTopUp} onOverride={h.onOverride} />
       </td>
-      <td style={{ padding: '9px 12px', textAlign: 'right', verticalAlign: 'middle' }}>
+      <td style={{ padding: '9px 12px', textAlign: 'right', verticalAlign: started ? 'top' : 'middle' }}>
         <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', textDecoration: skipped ? 'line-through' : 'none' }}>{fmt(item.amount)}</span>
       </td>
-      <td style={{ padding: '9px 8px 9px 4px', textAlign: 'right', verticalAlign: 'middle', width: 96 }}>
-        {item.isRecurring ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
-            {recorded ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600 }}>
-                <Check size={13} />{isVI ? 'Đã gửi' : 'Saved'}
-              </span>
-            ) : !skipped && (
-              <button onClick={onRecordDeposit} aria-label={isVI ? 'Ghi nhận đã gửi' : 'Record deposit'} title={isVI ? 'Ghi nhận đã gửi — số tiền, ngày' : 'Record deposit — amount, date'}
-                style={{ padding: '4px 10px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-                <Plus size={12} strokeWidth={2.4} />{isVI ? 'Ghi nhận' : 'Record'}
-              </button>
-            )}
-            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label="Saving actions" aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
-              <MoreHorizontal size={14} />
-            </button>
-            {open && (
-              <>
-                <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
-                <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-                  {skipped ? (
-                    <MenuBtn icon={<Check size={13} />} label={isVI ? 'Bao gồm tháng này' : 'Include this month'} onClick={() => { onRestore(); setOpen(false) }} noBorder />
-                  ) : (
-                    <>
-                      <MenuBtn icon={<Plus size={13} />} label={isVI ? 'Ghi nhận đã gửi tháng này' : 'Record deposit this month'} onClick={() => { onRecordDeposit(); setOpen(false) }} />
-                      <MenuBtn icon={<ArrowUpDown size={13} />} label={isVI ? 'Đổi số tiền tháng này' : "Change this month's amount"} onClick={() => { onOverride(); setOpen(false) }} />
-                      <MenuBtn icon={<EditIcon size={13} />} label={isVI ? 'Sửa kế hoạch định kỳ' : 'Edit recurring plan'} onClick={() => { onEdit(); setOpen(false) }} />
-                      {item.overridden && <MenuBtn icon={<RefreshCw size={13} />} label={isVI ? 'Khôi phục mặc định' : 'Restore default'} onClick={() => { onRestore(); setOpen(false) }} />}
-                      <MenuBtn icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onSkip(); setOpen(false) }} danger noBorder />
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        ) : item.isFundDca && item.parkedIn ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-navy)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              <PiggyBank size={13} />{isVI ? 'Đã gửi TK' : 'Parked'}
-            </span>
-            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label="Parked DCA actions" aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
-              <MoreHorizontal size={14} />
-            </button>
-            {open && (
-              <>
-                <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
-                <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-                  <MenuBtn icon={<X size={13} />} label={isVI ? 'Huỷ gửi tiết kiệm (xoá sổ)' : 'Undo — delete the deposit'} onClick={() => { onDcaUnpark(); setOpen(false) }} danger noBorder />
-                </div>
-              </>
-            )}
-          </div>
-        ) : item.isFundDca && skipped ? (
-          <button onClick={onDcaRestore} aria-label="Restore DCA" style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <td style={{ padding: '9px 8px 9px 4px', textAlign: 'right', verticalAlign: started ? 'top' : 'middle', width: 96 }}>
+        {item.isFundDca && skipped && !item.parkedIn ? (
+          <button onClick={h.onDcaRestore} aria-label="Restore DCA" style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Check size={12} />{isVI ? 'Khôi phục' : 'Restore'}
           </button>
-        ) : item.isFundDca && recorded ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600 }}>
-            <Check size={13} />{isVI ? 'Đã mua' : 'Bought'}
-          </span>
-        ) : item.isFundDca ? (
+        ) : menu.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
-            <button onClick={onRecordBuy} aria-label={isVI ? 'Ghi nhận mua' : 'Record buy'} title={isVI ? 'Ghi nhận mua — giá, số CCQ, ngày' : 'Record buy — price, units, date'}
-              style={{ padding: '4px 10px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-              <Plus size={12} strokeWidth={2.4} />{isVI ? 'Mua' : 'Buy'}
-            </button>
-            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label="DCA actions" aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+            {item.parkedIn ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-navy)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <PiggyBank size={13} />{isVI ? 'Đã gửi TK' : 'Parked'}
+              </span>
+            ) : recorded ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <Check size={13} />{item.isRecurring ? (isVI ? 'Đã gửi' : 'Saved') : (isVI ? 'Đã mua' : 'Bought')}
+              </span>
+            ) : record && (
+              <button onClick={record.run} aria-label={record.label} title={record.title}
+                style={{ padding: '4px 10px', fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', background: 'var(--c-pos-tint)', border: '1px solid transparent', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                <Plus size={12} strokeWidth={2.4} />{record.text}
+              </button>
+            )}
+            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label={item.isRecurring ? 'Saving actions' : item.parkedIn ? 'Parked DCA actions' : 'DCA actions'} aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
               <MoreHorizontal size={14} />
             </button>
             {open && (
               <>
                 <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 5 }} />
                 <div role="menu" style={{ position: 'fixed', top: menuPos.top, right: menuPos.right, zIndex: 6, background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 8, boxShadow: '0 6px 20px rgba(15,23,42,0.12)', minWidth: 200, overflow: 'hidden' }}>
-                  <MenuBtn icon={<Plus size={13} />} label={isVI ? 'Ghi nhận mua tháng này' : 'Record buy this month'} onClick={() => { onRecordBuy(); setOpen(false) }} />
-                  <MenuBtn icon={<PiggyBank size={13} />} label={isVI ? 'Gửi tiết kiệm thay' : 'Park in a deposit instead'} onClick={() => { onDcaPark(); setOpen(false) }} />
-                  <MenuBtn icon={<X size={13} />} label={isVI ? 'Bỏ qua tháng này' : 'Skip this month'} onClick={() => { onDcaSkip(); setOpen(false) }} danger noBorder />
+                  {menu.map((m, i) => (
+                    <MenuBtn key={m.key} icon={m.icon} label={m.label} danger={m.danger} noBorder={i === menu.length - 1} onClick={() => { m.run(); setOpen(false) }} />
+                  ))}
                 </div>
               </>
             )}
           </div>
-        ) : null}
+        )}
       </td>
     </tr>
   )

@@ -10,7 +10,7 @@ import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
 import LoadError from './LoadError'
 import ImportForm from './ImportForm'
-import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txKind, txPrimaryName, fmtTxDate } from '@/features/dashboard/transactionUtils'
+import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
 import { useDialogMount } from '@/components/ui/useDialogMount'
@@ -19,6 +19,7 @@ import PendingButton from '@/components/ui/PendingButton'
 import { AffectsProgressControl } from './goalDetailShared'
 import { clearOverviewCache } from '@/features/dashboard/overviewData'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import DateInput from '@/components/ui/DateInput'
 
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
 interface Fund { id: string; name: string; code: string; nav: number }
@@ -48,14 +49,6 @@ const labelStyle: React.CSSProperties = {
 const dateFilterStyle: React.CSSProperties = {
   width: '100%', maxWidth: '100%', minWidth: 0,
   boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none',
-}
-
-// iOS Safari shows NOTHING in an empty <input type=date> (no native placeholder),
-// so we overlay our own. pointerEvents:none lets taps fall through to the input;
-// the .cn-date-empty class blanks Chrome's native "mm/dd/yyyy" so they don't stack.
-const datePlaceholderStyle: React.CSSProperties = {
-  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-  fontSize: 16, color: 'var(--c-muted)', pointerEvents: 'none',
 }
 
 /** Neighbouring rows of the same day; the list already arrives newest first. */
@@ -510,11 +503,12 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   // Held/merged settlements read neutrally — parked cash, not a red "−" spend.
   const dirMeta = (tx: LedgerTransaction) => {
+    const label = txActionLabel(tx, locale === 'vi')
     switch (txKind(tx)) {
-      case 'held': return { Icon: PiggyBank, color: 'var(--c-muted)', label: t('held') }
-      case 'consumed': return { Icon: GitMerge, color: 'var(--c-muted)', label: t('merged') }
-      case 'withdrawal': return { Icon: ArrowDownRight, color: 'var(--c-neg)', label: t('withdrawal') }
-      default: return { Icon: ArrowUpRight, color: 'var(--c-pos)', label: t('investment') }
+      case 'held': return { Icon: PiggyBank, color: 'var(--c-muted)', label }
+      case 'consumed': return { Icon: GitMerge, color: 'var(--c-muted)', label }
+      case 'withdrawal': return { Icon: ArrowDownRight, color: 'var(--c-neg)', label }
+      default: return { Icon: ArrowUpRight, color: 'var(--c-pos)', label }
     }
   }
 
@@ -528,7 +522,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <m.Icon size={12} strokeWidth={2.2} />
         </span>
         <span style={{ fontSize: 12, fontWeight: 600, color: m.color }}>{m.label}</span>
-        {tx.asset_type && (
+        {/* The label names the asset, except for parked and merged cash. */}
+        {tx.asset_type && (txKind(tx) === 'held' || txKind(tx) === 'consumed') && (
           <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: aColor, background: `color-mix(in srgb, ${aColor} 14%, transparent)` }}>{assetLabelOf(tx.asset_type)}</span>
         )}
       </span>
@@ -619,10 +614,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 </select>
               </Field>
               <Field label={t('lblFrom')}>
-                <input type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
+                <DateInput type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
               </Field>
               <Field label={t('lblTo')}>
-                <input type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
+                <DateInput type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
               </Field>
               {hasFilters && (
                 <button onClick={resetFilters} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>{tc('reset')}</button>
@@ -674,16 +669,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       appearance:none/max-width so the control is clamped to its cell. */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
                     <Field label={t('lblFrom')}>
-                      <div style={{ position: 'relative' }}>
-                        <input type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} aria-label={t('lblFrom')} className={`cn-input tabular${dateFrom ? '' : ' cn-date-empty'}`} style={dateFilterStyle} />
-                        {!dateFrom && <span aria-hidden style={datePlaceholderStyle}>{t('datePlaceholder')}</span>}
-                      </div>
+                      <DateInput type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} aria-label={t('lblFrom')} className="cn-input tabular" style={dateFilterStyle} />
                     </Field>
                     <Field label={t('lblTo')}>
-                      <div style={{ position: 'relative' }}>
-                        <input type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} aria-label={t('lblTo')} className={`cn-input tabular${dateTo ? '' : ' cn-date-empty'}`} style={dateFilterStyle} />
-                        {!dateTo && <span aria-hidden style={datePlaceholderStyle}>{t('datePlaceholder')}</span>}
-                      </div>
+                      <DateInput type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} aria-label={t('lblTo')} className="cn-input tabular" style={dateFilterStyle} />
                     </Field>
                   </div>
                   </>}
@@ -861,7 +850,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
             <Field label={t('colDate')}>
-              <input type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+              <DateInput type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
             </Field>
             <Field label={t('colAmount')}>
               <AmountInput value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
@@ -896,7 +885,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 <DecimalInput rate value={txForm.interest_rate} onChange={(v) => setTxForm((f) => ({ ...f, interest_rate: v }))} placeholder="6,5" className="cn-input tabular" />
               </Field>
               <Field label={t('colExpiry')}>
-                <input type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
+                <DateInput type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
               </Field>
             </div>
           )}
@@ -922,7 +911,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           </Field>
           <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('editWithdrawHint')}</p>
           <Field label={t('colDate')}>
-            <input type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+            <DateInput type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
           </Field>
           <Field label={tc('notes')}>
             <textarea value={wdForm.notes} onChange={(e) => setWdForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />

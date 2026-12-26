@@ -38,7 +38,7 @@ export const fmtShare = (n: number, isVi: boolean) => decimalMark(`${n.toFixed(n
 export const fmtRate = (rate: number | string, isVi: boolean) =>
   decimalMark(`${rate}%/${isVi ? 'năm' : 'yr'}`, isVi)
 
-function decimalMark(text: string, isVi: boolean): string {
+export function decimalMark(text: string, isVi: boolean): string {
   return isVi ? text.replace('.', ',') : text
 }
 

@@ -95,6 +95,7 @@ describe('GET /api/v1/insurance-members/[id]/savings', () => {
     expect(body.totalSaved).toBe(0)
     expect(body.past).toEqual([{ id: 'saving-1', amount: 500_000, date: '2026-01-15' }])
     expect(body.pending).toEqual([{ month: '2026-01', amount: 500_000, closed: true }])
+    expect(body.payments).toEqual(['2026-02-01'])
   })
 
   it('leaves out a month skipped in the plan and uses its changed amount', async () => {
@@ -120,7 +121,7 @@ describe('GET /api/v1/insurance-members/[id]/savings', () => {
     const res = await call()
     expect(res.status).toBe(200)
     await expect(res.json()).resolves.toEqual({
-      entries: [], totalSaved: 0, past: [], pending: [{ month: '2026-01', amount: 1_000_000, closed: false }],
+      entries: [], totalSaved: 0, past: [], payments: [], pending: [{ month: '2026-01', amount: 1_000_000, closed: false }],
     })
   })
 

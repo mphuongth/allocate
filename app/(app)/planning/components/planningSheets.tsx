@@ -4,6 +4,8 @@
 // wrapper and the salary / delete-plan / other-expense / simple-override sheets.
 // The income/delete/other-expense writes go through planActions; the override sheet
 // hands its amount up to the parent. Layout + local form state only.
+import type { OverrideType } from '../usePlanningActions'
+import { overrideTitle, OverrideScope } from './overrideScope'
 import { useState, useRef } from 'react'
 import { useLocale } from 'next-intl'
 import { toast } from 'sonner'
@@ -348,23 +350,26 @@ export function OtherExpenseSheet({
 // ─── Main MobilePlanningView ──────────────────────────────────────────────────
 
 export function SimpleOverrideSheet({
-  open, onClose, name, defaultAmount, isVI, onSaved,
+  open, onClose, type, name, defaultAmount, amount = defaultAmount, isVI, onSaved,
 }: {
   open: boolean
   onClose: () => void
+  type: OverrideType
   name: string
   defaultAmount: number
+  /** What the month holds now, when it already has an amount of its own. */
+  amount?: number
   isVI: boolean
   // The parent owns the single write (and the failure toast); this sheet only
   // collects + validates the amount, then hands it up.
   onSaved: (amount: number) => void | Promise<void>
 }) {
   const locale = isVI ? 'vi' : 'en'
-  const [value, setValue] = useState(String(defaultAmount))
+  const [value, setValue] = useState(String(amount))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  useResetOnOpen(open, () => { setValue(String(defaultAmount)); setError('') }, defaultAmount)
+  useResetOnOpen(open, () => { setValue(String(amount)); setError('') }, amount)
 
   async function handleSave() {
     const num = Number(value)
@@ -375,9 +380,10 @@ export function SimpleOverrideSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={isVI ? 'Ghi đè số tiền' : 'Override amount'}>
+    <Sheet open={open} onClose={onClose} title={overrideTitle(type, isVI)}>
       <div style={{ display: 'grid', gap: 14 }}>
         <div style={{ fontSize: 13, color: 'var(--c-muted)' }}>{name}</div>
+        <OverrideScope type={type} isVI={isVI} />
         {error && <p style={{ color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <input
           type="text"

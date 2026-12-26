@@ -252,7 +252,7 @@ describe('GoalDetailSheet — History date matches Recent activity (issue #300)'
 
     // Must match fmtTxDate (day: 2-digit, month: short, year: numeric — en-GB),
     // not the browser-default "1/15/2024" the History tab used to print.
-    await waitFor(() => expect(screen.getByText('15 Jan 2024')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/15 Jan 2024$/)).toBeInTheDocument())
     expect(screen.queryByText('1/15/2024')).not.toBeInTheDocument()
   })
 })

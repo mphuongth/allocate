@@ -1375,6 +1375,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   })
   const prefill = { asset_type: 'bank' as const, goal_id: 'g1', amount_vnd: 3_000_000, investment_date: '2026-11-04', plan_id: 'plan-1' }
   const record = { savingId: 's1', name: 'PVcomBank', amount: 3_000_000, ym: '2026-11', planId: 'plan-1', linkedBookId: 'b1' }
+  const planLine = { name: 'PVcomBank', planned: 3_000_000, contributed: 0 }
   const postTo = (m: ReturnType<typeof fetchWith>) => {
     const c = m.mock.calls.find((x) => (x[1] as RequestInit)?.method === 'POST')
     return c ? { url: String(c[0]), body: JSON.parse(String((c[1] as RequestInit).body)) } : undefined
@@ -1385,12 +1386,12 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     const m = fetchWith([anchor('b2'), anchor('b1')])
     vi.stubGlobal('fetch', m)
     const onSaved = vi.fn()
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={onSaved} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={onSaved} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     expect(screen.getByRole('dialog', { name: 'recordTitle' })).toBeInTheDocument()
     expect(screen.getByTestId('record-context')).toBeInTheDocument()
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
-    expect(screen.getByTestId('record-counts')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full')
 
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
@@ -1405,27 +1406,28 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   // a fund, gold or another goal could only file the month in the wrong place.
   it('asks neither the asset type nor the goal when recording a recurring', async () => {
     vi.stubGlobal('fetch', fetchWith([anchor('b1')]))
-    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
     expect(screen.queryByText('Gold')).not.toBeInTheDocument()
     expect(screen.queryByTestId('addtx-goal-select')).not.toBeInTheDocument()
   })
 
-  it('records into another book as an ordinary top-up, and warns when the amount means the line will not count', async () => {
+  it('records into another book as an ordinary top-up, and says what the line still misses', async () => {
     const m = fetchWith([anchor('b2'), anchor('b1')])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
     fireEvent.click(choice(/Book b2/))
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '2500000' } })
-    expect(screen.getByTestId('record-wont-count')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'partial')
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('500.000')
     expect(screen.queryByTestId('recurring-match')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
     expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')
-    expect(postTo(m)!.body).toMatchObject({ tops_up_deposit_id: 'b2', amount_vnd: 2_500_000 })
+    expect(postTo(m)!.body).toMatchObject({ tops_up_deposit_id: 'b2', amount_vnd: 2_500_000, recurring_saving_id: 's1' })
   })
 
   // Follow-up to #342: a new deposit holding this month's saving on top of other
@@ -1433,12 +1435,12 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('folds the month into a new deposit larger than the planned amount', async () => {
     const m = fetchWith([])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} planLine={planLine} />)
 
     await waitFor(() => expect(screen.getByPlaceholderText('10.000.000')).toBeInTheDocument())
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '103000000' } })
     expect(screen.getByTestId('record-folds')).toBeInTheDocument()
-    expect(screen.queryByTestId('record-wont-count')).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full')
 
     fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
@@ -1450,15 +1452,41 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('records the planned amount into a new deposit the usual way, tied to the plan', async () => {
     const m = fetchWith([])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} planLine={planLine} />)
 
-    await waitFor(() => expect(screen.getByTestId('record-counts')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full'))
     expect(screen.queryByTestId('record-folds')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
-    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1' })
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1', recurring_saving_id: 's1' })
     expect(postTo(m)!.body).not.toHaveProperty('folds_recurring_saving_id')
+  })
+
+  it('counts a larger deposit whole when the user says so', async () => {
+    const m = fetchWith([])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} planLine={planLine} />)
+    await waitFor(() => expect(screen.getByPlaceholderText('10.000.000')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '4000000' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'recordWhole' }))
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'over')
+    fireEvent.click(screen.getByTestId('deposit-type-flex'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 4_000_000, plan_id: 'plan-1', recurring_saving_id: 's1' })
+  })
+
+  it('tops up a month that already has money in, without folding', async () => {
+    const m = fetchWith([])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={{ ...prefill, amount_vnd: 1_000_000 }} depositOnly
+      record={{ ...record, linkedBookId: null, amount: 1_000_000, planned: 3_000_000, contributed: 2_000_000 }} planLine={{ ...planLine, contributed: 2_000_000 }} />)
+    expect(screen.getByRole('dialog', { name: 'recordMoreTitle' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full'))
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '5000000' } })
+    expect(screen.queryByTestId('record-folds')).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'over')
   })
 
   it('recurring-saving-remembers-bank', async () => {
@@ -1505,7 +1533,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('will not file a tranche without its rate', async () => {
     const m = fetchWith([anchor('b1', { interest_rate: null })])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
     fireEvent.click(screen.getByTestId('addtx-submit'))
@@ -1516,7 +1544,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('leaves the choice open when the linked book refuses today, and its successor takes the month along', async () => {
     const m = fetchWith([anchor('b1', { expiry_date: '2026-11-20', top_up_lock_days: 30 }), anchor('b2')])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     await waitFor(() => expect(choice(/Book b1/)).toBeDisabled())
     expect(choice(/Book b2/)).not.toBeChecked()

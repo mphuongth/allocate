@@ -587,7 +587,11 @@ export function displayIsoDate(iso: string): string {
 export interface RecordContext {
   savingId: string
   name: string
+  /** To record now: the planned amount, or what is left of it. */
   amount: number
+  /** Planned for the month and already in; absent = nothing in yet, `amount` planned. */
+  planned?: number
+  contributed?: number
   ym: string
   planId: string | null
   linkedBookId: string | null
@@ -663,21 +667,31 @@ export function recordDefaultChoice(books: TopUpBook[], linkedBookId: string | n
   return defaultBookChoice(books)
 }
 
-// Whether saving this marks the recurring line done this month: a top-up of its
-// linked book always does (a fulfillment is filed); any other deposit only at the
-// planned amount (the month + goal + amount rule in lib/finance, lib/planning).
-export function recordCounts(rec: RecordContext, chosen: string, amount: string): boolean {
-  if (rec.linkedBookId && chosen === rec.linkedBookId) return true
-  if (recordFolds(rec, chosen, amount)) return true
-  return Number(amount.replace(/\./g, '')) === rec.amount
+// Whether saving this folds the month into a NEW deposit that holds it on top of
+// other money (a deposit split out of a settled one, plus this month's saving):
+// only the planned part is this month's, unless the user says the whole deposit
+// is (`wholeCounts`). The route writes the month's fulfillment with the deposit
+// (lib/recurringFold). A month with money in it already takes a plain top-up.
+export function recordFolds(rec: RecordContext, chosen: string, amount: string, wholeCounts = false): boolean {
+  if (chosen !== 'new' || wholeCounts || rec.contributed) return false
+  return Number(amount.replace(/\./g, '')) > rec.amount
 }
 
-// Whether saving this folds the month into a NEW deposit that holds it on top of
-// other money (a deposit split out of a settled one, plus this month's saving).
-// Its amount is not the planned amount, so the month + goal + amount rule cannot
-// see it; the route writes the month's fulfillment with the deposit instead
-// (lib/recurringFold). Exactly the planned amount keeps the usual path.
-export function recordFolds(rec: RecordContext, chosen: string, amount: string): boolean {
-  if (chosen !== 'new') return false
-  return Number(amount.replace(/\./g, '')) > rec.amount
+/** The plan line a purchase or deposit is recorded for. */
+export interface PlanLineContext {
+  name: string
+  planned: number
+  /** Already in this month, before this one. */
+  contributed: number
+  /** A fund line: another fund or goal chosen in the form is not this line's. */
+  fundId?: string | null
+  goalId?: string | null
+}
+
+// A purchase turned to another fund, or away from the goal the line feeds, is a
+// contribution to that one: the line it was opened from still waits for its own.
+// A line with no goal yet takes whichever goal the purchase is given.
+export function leavesPlanLine(line: PlanLineContext, chosen: { fundId: string; goalId: string }): boolean {
+  if (line.fundId && chosen.fundId !== line.fundId) return true
+  return !!line.goalId && chosen.goalId !== line.goalId
 }

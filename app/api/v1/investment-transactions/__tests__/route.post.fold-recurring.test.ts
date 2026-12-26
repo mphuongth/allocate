@@ -41,6 +41,7 @@ vi.mock('@/lib/supabase-server', () => {
       maybeSingle: async () => {
         if (table === 'monthly_plans') return { data: h.plan, error: null }
         if (table === 'recurring_saving_overrides') return { data: h.override, error: null }
+        if (table === 'recurring_savings') return { data: h.saving, error: null }
         return { data: null, error: null }
       },
     }
@@ -193,5 +194,30 @@ describe('POST /api/v1/investment-transactions — folding a recurring saving in
     expect(res.status).toBe(201)
     expect(h.rpcCalls).toHaveLength(0)
     expect(h.inserts).toHaveLength(1)
+  })
+})
+
+describe('recording a deposit for a recurring saving, at any amount', () => {
+  const OTHER = '44444444-4444-4444-8444-444444444444'
+  const DEP = { ...FOLD, amount_vnd: 2_000_000, folds_recurring_saving_id: undefined, recurring_saving_id: SAVING, plan_id: PLAN }
+
+  beforeEach(() => { h.inserts = []; h.saving = { goal_id: GOAL } })
+
+  it('links the deposit to the saving, in the plan', async () => {
+    expect((await call(DEP)).status).toBe(201)
+    expect(h.inserts[0]).toMatchObject({ recurring_saving_id: SAVING, plan_id: PLAN, amount_vnd: 2_000_000 })
+  })
+
+  it('leaves it out when the deposit is for another goal', async () => {
+    h.saving = { goal_id: OTHER }
+    expect((await call(DEP)).status).toBe(201)
+    expect(h.inserts[0]).not.toHaveProperty('recurring_saving_id')
+  })
+
+  it('refuses it without a plan month, and for a saving that is not the caller\'s', async () => {
+    expect((await call({ ...DEP, plan_id: undefined })).status).toBe(400)
+    h.saving = null
+    expect((await call(DEP)).status).toBe(404)
+    expect(h.inserts).toEqual([])
   })
 })

@@ -48,8 +48,8 @@ describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => 
     mockTxs([heldTx])
     render(<TransactionLedgerSheet {...props} />)
     const row = await screen.findByTestId('tx-ledger-row')
-    expect(screen.getByText('held')).toBeInTheDocument()
-    expect(screen.queryByText('withdrawal')).toBeNull()
+    expect(screen.getByText('For merge')).toBeInTheDocument()
+    expect(screen.queryByText(/withdrawal|Withdrawal|sale$/)).toBeNull()
     expect(row.textContent).not.toContain('−')
   })
 
@@ -57,7 +57,7 @@ describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => 
     mockTxs([withdrawTx])
     render(<TransactionLedgerSheet {...props} />)
     const row = await screen.findByTestId('tx-ledger-row')
-    expect(screen.getByText('withdrawal')).toBeInTheDocument()
+    expect(screen.getByText(/withdrawal|Withdrawal|sale$/)).toBeInTheDocument()
     expect(row.textContent).toContain('−')
   })
 

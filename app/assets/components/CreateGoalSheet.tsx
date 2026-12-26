@@ -15,6 +15,7 @@ import { newRecurringSaving, postRecurringSaving } from '@/features/planning/rec
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   open: boolean
@@ -198,7 +199,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
               <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
                 {tg('targetDateLabelSheet')}
               </label>
-              <input
+              <DateInput
                 type="month"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}

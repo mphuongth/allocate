@@ -81,6 +81,7 @@ const defaultProps = {
   recurringSavingOverrides: [],
   recurringFulfillments: [] as RecurringFulfillment[],
   dcaSkips: [],
+  dcaPlans: [],
   funds: [],
   goals: [],
   loading: false,

@@ -8,6 +8,7 @@ import TransactionLedgerSheet from './TransactionLedgerSheet'
 import {
   type LedgerTransaction,
   type AssetType,
+  txActionLabel,
   txDir,
   txPrimaryName,
   fmtTxDate,
@@ -105,7 +106,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
       const { kind, tone, sign } = txDir(tx)
       const color = tone === 'pos' ? 'var(--c-pos)' : tone === 'neg' ? 'var(--c-neg)' : 'var(--c-muted)'
       const badgeColor = kind === 'investment' ? (ASSET_BADGE[tx.asset_type as AssetType] ?? 'var(--c-muted)') : color
-      const badgeText = kind === 'held' ? tt('held') : kind === 'consumed' ? tt('merged') : kind === 'withdrawal' ? tt('withdrawal') : assetLabel(tx)
+      const badgeText = txActionLabel(tx, locale === 'vi')
       const DirIcon = kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight
       const goalName = tx.savings_goals?.goal_name ?? tt('noGoal')
       return (

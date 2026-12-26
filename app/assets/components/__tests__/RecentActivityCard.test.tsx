@@ -104,8 +104,8 @@ describe('RecentActivityCard — held-for-merge rows read neutrally', () => {
     mockTxs([heldTx])
     render(<RecentActivityCard locale="en" />)
     const row = await screen.findByTestId('recent-activity-row')
-    expect(screen.getByText('held')).toBeInTheDocument()
-    expect(screen.queryByText('withdrawal')).toBeNull()
+    expect(screen.getByText('For merge')).toBeInTheDocument()
+    expect(screen.queryByText(/withdrawal|Withdrawal|sale$/)).toBeNull()
     expect(row.textContent).not.toContain('−')
   })
 
@@ -113,7 +113,7 @@ describe('RecentActivityCard — held-for-merge rows read neutrally', () => {
     mockTxs([consumedTx])
     render(<RecentActivityCard locale="en" />)
     const row = await screen.findByTestId('recent-activity-row')
-    expect(screen.getByText('merged')).toBeInTheDocument()
+    expect(screen.getByText('Merged')).toBeInTheDocument()
     expect(row.textContent).not.toContain('−')
   })
 
@@ -121,7 +121,7 @@ describe('RecentActivityCard — held-for-merge rows read neutrally', () => {
     mockTxs([withdrawTx])
     render(<RecentActivityCard locale="en" />)
     const row = await screen.findByTestId('recent-activity-row')
-    expect(screen.getByText('withdrawal')).toBeInTheDocument()
+    expect(screen.getByText(/withdrawal|Withdrawal|sale$/)).toBeInTheDocument()
     expect(row.textContent).toContain('−')
   })
 

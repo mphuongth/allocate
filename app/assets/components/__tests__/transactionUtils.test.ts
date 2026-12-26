@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { txKind, txDir, txPrimaryName } from '@/features/dashboard/transactionUtils'
+import { txActionLabel, txKind, txDir, txPrimaryName } from '@/features/dashboard/transactionUtils'
 
 // A held-for-merge settlement is a withdrawal whose cash was PARKED for a future
 // merge, not spent — so across the History tab, Recent activity, and the ledger it
@@ -115,5 +115,27 @@ describe('txPrimaryName — a withdrawal names the source it drew from (#712 fol
   it('a gold withdrawal follows the same rule — the source outranks its own note', () => {
     const tx = { transaction_type: 'withdrawal', asset_type: 'gold', notes: 'Bán vàng trả nợ', parentNotes: 'PNJ', funds: null }
     expect(txPrimaryName(tx as never, 'Vàng')).toBe('PNJ')
+  })
+})
+
+describe('txActionLabel', () => {
+  const W = 'withdrawal'
+  it.each([
+    [{ asset_type: 'fund' }, 'Mua quỹ', 'Fund purchase'],
+    [{ asset_type: 'fund', transaction_type: W }, 'Bán quỹ', 'Fund sale'],
+    [{ asset_type: 'gold' }, 'Mua vàng', 'Gold purchase'],
+    [{ asset_type: 'gold', transaction_type: W }, 'Bán vàng', 'Gold sale'],
+    [{ asset_type: 'bank' }, 'Gửi tiết kiệm', 'Savings deposit'],
+    [{ asset_type: 'bank', transaction_type: W, principal_withdrawn: 4, parentAmount: 10 }, 'Rút tiết kiệm', 'Savings withdrawal'],
+    [{ asset_type: 'bank', transaction_type: W, principal_withdrawn: 10, parentAmount: 10 }, 'Tất toán', 'Deposit closed'],
+    [{ asset_type: 'bank', renewed_from_transaction_id: 'x' }, 'Tái tục', 'Renewed'],
+    [{ asset_type: 'bank', transaction_type: W, held_for_merge: true }, 'Chờ gộp', 'For merge'],
+    [{ asset_type: 'bank', transaction_type: W, consumed_by_inv_id: 'x' }, 'Đã gộp', 'Merged'],
+    // A deposit whose parent could not be read, and a legacy row with no asset.
+    [{ asset_type: 'bank', transaction_type: W, principal_withdrawn: 10 }, 'Rút tiết kiệm', 'Savings withdrawal'],
+    [{ asset_type: null, transaction_type: W }, 'Rút tiền', 'Withdrawal'],
+  ])('%o reads %s', (tx, vi, en) => {
+    expect(txActionLabel(tx, true)).toBe(vi)
+    expect(txActionLabel(tx, false)).toBe(en)
   })
 })

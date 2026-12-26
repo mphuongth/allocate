@@ -69,14 +69,14 @@ export async function GET(request: NextRequest) {
 
     const planDateForActive = `${plan.year}-${String(plan.month).padStart(2, '0')}-01`
     const ym = `${plan.year}-${String(plan.month).padStart(2, '0')}`
-    const [invRes, savRes, overridesRes, expRes, insRes, exclRes, insOverridesRes, goalsRes, fundsRes, otherExpRes, recSavRes, recSavOverridesRes, dcaSkipsRes, recFulfillmentsRes, debtsRes] = await Promise.all([
+    const [invRes, savRes, overridesRes, expRes, insRes, exclRes, insOverridesRes, goalsRes, fundsRes, otherExpRes, recSavRes, recSavOverridesRes, dcaSkipsRes, recFulfillmentsRes, debtsRes, dcaAmountsRes] = await Promise.all([
       supabase
         .from('investment_transactions')
         .select('transaction_id, plan_id, fund_id, goal_id, amount_vnd, units, unit_price, investment_date, is_dca_seeded, funds!fund_id(name, nav), savings_goals(goal_name)')
         .eq('plan_id', plan.id).eq('asset_type', 'fund'),
       supabase
         .from('investment_transactions')
-        .select('transaction_id, plan_id, goal_id, amount_vnd, interest_rate, expiry_date, investment_date, renewed_from_transaction_id, savings_goals(goal_name)')
+        .select('transaction_id, plan_id, goal_id, amount_vnd, interest_rate, expiry_date, investment_date, renewed_from_transaction_id, recurring_saving_id, savings_goals(goal_name)')
         .eq('plan_id', plan.id).eq('asset_type', 'bank'),
       supabase
         .from('fixed_expense_overrides')
@@ -144,6 +144,12 @@ export async function GET(request: NextRequest) {
         .from('debts')
         .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
         .eq('user_id', user.id),
+      // What the month plans for each DCA fund, kept apart from what was bought.
+      supabase
+        .from('plan_dca_amounts')
+        .select('fund_id, goal_id, amount_vnd, is_override, funds!fund_id(name, dca_monthly_amount_vnd), savings_goals(goal_name)')
+        .eq('plan_id', plan.id)
+        .order('created_at', { ascending: true }).order('fund_id', { ascending: true }),
     ])
 
     // Fail closed: every child query above feeds the plan the client renders.
@@ -167,6 +173,7 @@ export async function GET(request: NextRequest) {
       ['dca_skips', dcaSkipsRes.error],
       ['recurring_fulfillments', recFulfillmentsRes.error],
       ['debts', debtsRes.error],
+      ['dca_amounts', dcaAmountsRes.error],
     ]
     const failedSources = childErrors.filter(([, e]) => e).map(([name]) => name)
     if (failedSources.length > 0) {
@@ -191,6 +198,7 @@ export async function GET(request: NextRequest) {
       recurring_savings:           recSavRes.data ?? [],
       recurring_saving_overrides:  recSavOverridesRes.data ?? [],
       dca_skips:                   dcaSkipsRes.data ?? [],
+      dca_amounts:                 dcaAmountsRes.data ?? [],
       recurring_fulfillments:      recFulfillmentsRes.data ?? [],
       debt_installments:           debtInstallmentsForMonth((debtsRes.data ?? []) as DebtRow[], ym),
     })

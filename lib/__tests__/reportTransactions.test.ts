@@ -33,22 +33,22 @@ describe('loadReportTransactions', () => {
     h.list = {
       data: [
         row({ transaction_id: 'f', asset_type: 'fund', funds: { name: 'VESAF' } }),
-        row({ transaction_id: 'w', transaction_type: 'withdrawal', parent_transaction_id: 'p' }),
+        row({ transaction_id: 'w', transaction_type: 'withdrawal', parent_transaction_id: 'p', principal_withdrawn: 1_000_000 }),
         row({ transaction_id: 'h', transaction_type: 'withdrawal', held_for_merge: true, notes: 'Chờ gộp' }),
         row({ transaction_id: 'g', asset_type: 'gold' }),
       ],
       error: null, count: 4,
     }
-    h.parents = { data: [{ transaction_id: 'p', notes: 'Sổ ACB' }], error: null }
+    h.parents = { data: [{ transaction_id: 'p', notes: 'Sổ ACB', amount_vnd: 1_000_000 }], error: null }
 
     const result = await loadReportTransactions(supabase, 'user-1')
     expect(result).toEqual({
       total: 4,
       rows: [
-        { id: 'f', date: '2026-12-01', kind: 'investment', assetType: 'fund', name: 'VESAF', amount: 1_000_000 },
-        { id: 'w', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', name: 'Sổ ACB', amount: 1_000_000 },
-        { id: 'h', date: '2026-12-01', kind: 'held', assetType: 'bank', name: 'Chờ gộp', amount: 1_000_000 },
-        { id: 'g', date: '2026-12-01', kind: 'investment', assetType: 'gold', name: null, amount: 1_000_000 },
+        { id: 'f', date: '2026-12-01', kind: 'investment', assetType: 'fund', label: { vi: 'Mua quỹ', en: 'Fund purchase' }, name: 'VESAF', amount: 1_000_000 },
+        { id: 'w', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', label: { vi: 'Tất toán', en: 'Deposit closed' }, name: 'Sổ ACB', amount: 1_000_000 },
+        { id: 'h', date: '2026-12-01', kind: 'held', assetType: 'bank', label: { vi: 'Chờ gộp', en: 'For merge' }, name: 'Chờ gộp', amount: 1_000_000 },
+        { id: 'g', date: '2026-12-01', kind: 'investment', assetType: 'gold', label: { vi: 'Mua vàng', en: 'Gold purchase' }, name: null, amount: 1_000_000 },
       ],
     })
   })

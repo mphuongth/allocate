@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordCounts, recordFolds, lastRecording, sameTermMaturity,
+  computeFundPricing, computeSellPreview, bankReceivedPrefill, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordFolds, leavesPlanLine, lastRecording, sameTermMaturity,
   type PreviewHolding, type TxForm, type BookCandidateRow,
 } from '../addTransactionModel'
 
@@ -571,29 +571,33 @@ describe('recording a recurring saving', () => {
     })
   })
 
-  describe('recordCounts', () => {
-    it('counts a top-up of the linked book, at any amount', () => {
-      expect(recordCounts(rec, 'b1', '2.500.000')).toBe(true)
+  describe('leavesPlanLine', () => {
+    const line = { name: 'VESAF', planned: 3_000_000, contributed: 0, fundId: 'f1', goalId: 'g1' }
+    it('keeps a purchase of the line\'s own fund and goal, and lets go of any other', () => {
+      expect(leavesPlanLine(line, { fundId: 'f1', goalId: 'g1' })).toBe(false)
+      expect(leavesPlanLine(line, { fundId: 'f2', goalId: 'g1' })).toBe(true)
+      expect(leavesPlanLine(line, { fundId: 'f1', goalId: 'g2' })).toBe(true)
+      expect(leavesPlanLine(line, { fundId: 'f1', goalId: '' })).toBe(true)
     })
-    it('counts any other deposit only at the planned amount (the month + goal + amount rule)', () => {
-      expect(recordCounts(rec, 'new', '3.000.000')).toBe(true)
-      expect(recordCounts(rec, 'b2', '2.500.000')).toBe(false)
+    it('lets a line with no goal take the one the purchase is given', () => {
+      expect(leavesPlanLine({ ...line, goalId: null }, { fundId: 'f1', goalId: 'g2' })).toBe(false)
     })
   })
 
-  // A new deposit that holds the month's saving on top of other money: the
-  // split-out deposit plus this month's 3.5M (follow-up to #342).
   describe('recordFolds', () => {
+    it('does not fold a deposit the user counts whole, nor a top-up of a month already started', () => {
+      expect(recordFolds(rec, 'new', '4.000.000', true)).toBe(false)
+      expect(recordFolds({ ...rec, contributed: 2_000_000 }, 'new', '4.000.000')).toBe(false)
+    })
+
     it('folds the month into a new deposit larger than the planned amount', () => {
       expect(recordFolds(rec, 'new', '103.000.000')).toBe(true)
-      expect(recordCounts(rec, 'new', '103.000.000')).toBe(true)
     })
     it('leaves the planned amount to the month + goal + amount rule', () => {
       expect(recordFolds(rec, 'new', '3.000.000')).toBe(false)
     })
     it('cannot fold into less than the planned amount', () => {
       expect(recordFolds(rec, 'new', '2.000.000')).toBe(false)
-      expect(recordCounts(rec, 'new', '2.000.000')).toBe(false)
     })
     it('folds only into a NEW deposit — the linked book has its own top-up, another book is a tranche', () => {
       expect(recordFolds(rec, 'b1', '103.000.000')).toBe(false)

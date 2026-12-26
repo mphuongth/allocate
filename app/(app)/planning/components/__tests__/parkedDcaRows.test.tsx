@@ -23,7 +23,7 @@ const parked: GoalItem = {
 
 const handlers = () => ({
   onRecSkip: vi.fn(), onRecRestore: vi.fn(), onRecOverride: vi.fn(), onRecEdit: vi.fn(),
-  onRecordBuy: vi.fn(), onRecordDeposit: vi.fn(), onLogContribution: vi.fn(),
+  onRecordBuy: vi.fn(), onRecordDeposit: vi.fn(), onLogContribution: vi.fn(), onTopUp: vi.fn(),
   onDcaSkip: vi.fn(), onDcaRestore: vi.fn(), onDcaPark: vi.fn(), onDcaUnpark: vi.fn(),
 })
 
@@ -37,7 +37,7 @@ function renderDesktop(item: GoalItem) {
     <table><tbody>
       <DGoalItemRow item={item} isVI
         onSkip={h.onRecSkip} onRestore={h.onRecRestore} onOverride={h.onRecOverride} onEdit={h.onRecEdit}
-        onRecordBuy={h.onRecordBuy} onRecordDeposit={h.onRecordDeposit}
+        onRecordBuy={h.onRecordBuy} onRecordDeposit={h.onRecordDeposit} onTopUp={h.onTopUp}
         onDcaSkip={h.onDcaSkip} onDcaRestore={h.onDcaRestore} onDcaPark={h.onDcaPark} onDcaUnpark={h.onDcaUnpark} />
     </tbody></table>,
   )

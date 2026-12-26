@@ -1,6 +1,7 @@
 'use client'
 
 import { inputStyle, labelStyle } from './planningManagerShell'
+import DateInput from '@/components/ui/DateInput'
 
 // The "effective from / effective to" pair both planning managers ask for
 // (#689). Identical in both but for the ids and the label copy — which is
@@ -29,7 +30,7 @@ export default function EffectiveMonthFields({
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 10 }}>
       <div>
         <label htmlFor={`${idPrefix}-from`} style={labelStyle}>{fromLabel}</label>
-        <input
+        <DateInput
           id={`${idPrefix}-from`}
           data-testid={`${idPrefix}-from`}
           type="month"
@@ -40,7 +41,7 @@ export default function EffectiveMonthFields({
       </div>
       <div>
         <label htmlFor={`${idPrefix}-to`} style={labelStyle}>{toLabel}</label>
-        <input
+        <DateInput
           id={`${idPrefix}-to`}
           data-testid={`${idPrefix}-to`}
           type="month"

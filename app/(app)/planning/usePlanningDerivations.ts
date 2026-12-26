@@ -4,6 +4,7 @@ import {
   buildByGoal,
   resolveRecurringSavings,
   DEPOSIT_BACKED_FULFILLMENT_SOURCES,
+  type DcaPlanLine,
   type GoalRow,
 } from '@/lib/planning'
 import type {
@@ -43,6 +44,7 @@ export interface PlanningDerivationsInput {
   recurringSavingOverrides: RecurringSavingOverride[]
   recurringFulfillments: RecurringFulfillment[]
   dcaSkips: DcaSkip[]
+  dcaPlans?: DcaPlanLine[]
   funds: Fund[]
   goals: Goal[]
   isVI: boolean
@@ -64,6 +66,7 @@ export function usePlanningDerivations(input: PlanningDerivationsInput) {
     plan, investments, savings, fixedExpenses, insuranceMembers, otherExpenses,
     recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, funds, goals, isVI, ym,
   } = input
+  const dcaPlans = input.dcaPlans
 
   const goalsById = useMemo(() => new Map(goals.map(g => [g.goal_id, g.goal_name])), [goals])
 
@@ -75,7 +78,7 @@ export function usePlanningDerivations(input: PlanningDerivationsInput) {
   // Skipped DCA funds are no longer seeded as rows, so synthesize struck-through
   // lines from the fund config + the plan's skip list.
   // …and a skip that parked the DCA in a deposit carries it (lib/planning).
-  const skippedDcaInvestments = useMemo(() => skippedDcaLines(funds, dcaSkips), [funds, dcaSkips])
+  const skippedDcaInvestments = useMemo(() => skippedDcaLines(funds, dcaSkips, dcaPlans), [funds, dcaSkips, dcaPlans])
 
   const fulfillments = useMemo(
     () => new Map(recurringFulfillments.map(f => [f.recurring_saving_id, {
@@ -89,8 +92,8 @@ export function usePlanningDerivations(input: PlanningDerivationsInput) {
   const byGoal: GoalRow[] = useMemo(
     () => buildByGoal([...investments, ...skippedDcaInvestments], savings, resolvedRecurring, goalsById, {
       unallocated: isVI ? 'Chưa phân bổ' : 'Unallocated',
-    }, fulfillments),
-    [investments, skippedDcaInvestments, savings, resolvedRecurring, goalsById, isVI, fulfillments],
+    }, fulfillments, (dcaPlans ?? []).filter((p) => !dcaSkips.some((s) => s.fund_id === p.fund_id))),
+    [investments, skippedDcaInvestments, savings, resolvedRecurring, goalsById, isVI, fulfillments, dcaPlans, dcaSkips],
   )
 
   const totalGoals = useMemo(() => byGoal.reduce((s, g) => s + g.totalAllocated, 0), [byGoal])
