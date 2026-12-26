@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NextIntlClientProvider } from 'next-intl'
 import { LandingProductTour } from '../LandingProductTour'
@@ -44,6 +44,22 @@ describe('LandingProductTour — tabs', () => {
     const tabs = screen.getAllByRole('tab')
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(tabs[1]).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('brings the chosen tab into view in the scrolling row, and marks the side with more', async () => {
+    renderIn('vi')
+    const row = screen.getByRole('tablist')
+    const last = screen.getAllByRole('tab')[3]
+    Object.defineProperty(row, 'clientWidth', { value: 300, configurable: true })
+    Object.defineProperty(row, 'scrollWidth', { value: 420, configurable: true })
+    Object.defineProperty(last, 'offsetLeft', { value: 330 })
+    Object.defineProperty(last, 'offsetWidth', { value: 90 })
+    fireEvent.scroll(row)
+    expect(row).toHaveAttribute('data-more', 'right')
+    await userEvent.click(last)
+    expect(row.scrollLeft).toBe(225)
+    fireEvent.scroll(row)
+    expect(row).toHaveAttribute('data-more', 'left')
   })
 
   it('switches the visible screenshot when another tab is clicked', async () => {

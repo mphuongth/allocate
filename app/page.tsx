@@ -172,9 +172,15 @@ html, body { overflow-x: clip; }
     margin-bottom: 20px !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    scroll-behavior: smooth;
+    --l: 0px; --r: 0px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
   }
+  .lp-tour-tabs[data-more~="left"] { --l: 36px; }
+  .lp-tour-tabs[data-more~="right"] { --r: 36px; }
   .lp-tour-tabs::-webkit-scrollbar { display: none; }
-  .lp-tour-tab { padding: 7px 14px !important; font-size: 12.5px !important; }
+  .lp-tour-tab { padding: 7px 12px !important; min-height: 44px; flex-shrink: 0; font-size: 12.5px !important; }
   .lp-tour-caption { font-size: 13.5px !important; margin-top: 18px !important; }
 
   /* Below this width the <picture> in LandingProductTour swaps to the app's real mobile
@@ -346,12 +352,12 @@ export default async function HomePage() {
               <LandingLangToggle />
               <Link href="/auth/login"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.82)', fontSize: 13, fontWeight: 500, padding: '7px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none' }}
-                className="lp-nav-login hover:!bg-white/[0.15] transition-colors duration-150">
+                className="lp-nav-login hit-44 hover:!bg-white/[0.15] transition-colors duration-150">
                 {t('loginLink')}
               </Link>
               <Link href="/auth/signup"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: NAVY, fontSize: 13, fontWeight: 600, padding: '7px 16px', borderRadius: 10, border: 'none', textDecoration: 'none' }}
-                className="lp-nav-signup hover:opacity-90 transition-opacity duration-150">
+                className="lp-nav-signup hit-44 hover:opacity-90 transition-opacity duration-150">
                 {t('signupLink')}
               </Link>
             </div>

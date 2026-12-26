@@ -34,6 +34,8 @@ export default function AssetChangeSection({ range, refreshKey, totalAssets, deb
   }, [range, key])
 
   const loading = answer?.key !== key
+  // Kept here so picking another range does not fold the explanation away.
+  const [open, setOpen] = useState(false)
   const data = answer?.data ?? null
   const note = (text: string) => <p data-testid="asset-change" style={{ margin: '12px 0 0', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>{text}</p>
   if (loading) return note(isVi ? 'Đang tính thay đổi tài sản…' : 'Working out the change…')
@@ -73,7 +75,7 @@ export default function AssetChangeSection({ range, refreshKey, totalAssets, deb
   ]
 
   return (
-    <details data-testid="asset-change" style={{ marginTop: 12, borderTop: '1px solid var(--c-line)', fontSize: 12.5 }}>
+    <details data-testid="asset-change" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} style={{ marginTop: 12, borderTop: '1px solid var(--c-line)', fontSize: 12.5 }}>
       <summary style={{ cursor: 'pointer', padding: '12px 0 4px', minHeight: 44, lineHeight: 1.5 }}>
         <span style={{ fontWeight: 600 }}>{isVi ? 'Vì sao tài sản thay đổi?' : 'Why did assets change?'}</span>{' '}
         <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: total >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{signed(total)}</span>{' '}

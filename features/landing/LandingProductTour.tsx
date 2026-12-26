@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 
 // The landing page's "what does this actually look like?" section.
@@ -50,14 +50,33 @@ export function LandingProductTour() {
   const current = SCREENS[active]
   const currentName = tNav(current.navKey)
 
+  // On a phone the tabs are one scrolling row: the chosen one is brought into
+  // view, and a side with more tabs beyond it fades out so the row reads as scrollable.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+    const measure = () => setMore({ left: row.scrollLeft > 4, right: row.scrollLeft + row.clientWidth < row.scrollWidth - 4 })
+    measure()
+    row.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => { row.removeEventListener('scroll', measure); window.removeEventListener('resize', measure) }
+  }, [locale])
+  function select(i: number) {
+    setActive(i)
+    const row = rowRef.current, tab = tabRefs.current[i]
+    if (row && tab) row.scrollLeft = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2
+  }
+
   // Roving-tabindex arrow navigation, wrapping at both ends (WAI-ARIA tabs pattern).
   function onKeyDown(e: React.KeyboardEvent) {
     const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!delta) return
     e.preventDefault()
     const next = (active + delta + SCREENS.length) % SCREENS.length
-    setActive(next)
-    tabRefs.current[next]?.focus()
+    tabRefs.current[next]?.focus({ preventScroll: true })
+    select(next)
   }
 
   return (
@@ -88,7 +107,9 @@ export function LandingProductTour() {
 
         {/* Tabs */}
         <div
+          ref={rowRef}
           role="tablist"
+          data-more={[more.left && 'left', more.right && 'right'].filter(Boolean).join(' ')}
           aria-label={t('tourKicker')}
           onKeyDown={onKeyDown}
           className="reveal reveal-delay-1 lp-tour-tabs"
@@ -105,7 +126,7 @@ export function LandingProductTour() {
                 aria-selected={selected}
                 aria-controls="lp-tour-panel"
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setActive(i)}
+                onClick={() => select(i)}
                 className="lp-tour-tab"
                 style={{
                   padding: '8px 18px',

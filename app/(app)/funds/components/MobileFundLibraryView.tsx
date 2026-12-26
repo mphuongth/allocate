@@ -425,8 +425,8 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
           <div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
             {fmtNav(fund.nav)}
           </div>
-          {fund.nav_auto_sync && priceUpdatedAt(fund) && (
-            <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }} />
+          {priceUpdatedAt(fund) && (
+            <FundNavAge isoStr={priceUpdatedAt(fund)} auto={fund.nav_auto_sync} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }} />
           )}
         </div>
 
@@ -546,7 +546,7 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function MobileFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void }) {
+export default function MobileFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded, holdings }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void; holdings?: React.ReactNode }) {
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const locale = useLocale()
@@ -557,6 +557,8 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
   const [refreshing, setRefreshing] = useState(false)
 
   // ── UI state ──────────────────────────────────────────────────────────────
+  // The prototype has no live price feed and says so instead of naming a source.
+  const priceNote = t(process.env.NEXT_PUBLIC_SAMPLE_PRICES ? 'priceNoteSample' : 'priceNote')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<TypeFilter>('all')
   const [sortKey, setSortKey] = useState<SortKey>('code')
@@ -770,7 +772,9 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
         ))}
       </div>
 
-      <div style={{ padding: '0 0 96px', display: 'grid', gap: 10 }}>
+      <div style={{ padding: '0 0 96px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
+        {holdings}
+        {holdings && <h2 style={{ margin: '6px 2px 0', fontSize: 14, fontWeight: 700, color: 'var(--c-ink)' }}>{t('libraryTitle')}</h2>}
         {/* Search */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
           <Search size={16} color="var(--c-muted)" style={{ flexShrink: 0 }} />
@@ -809,6 +813,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
           <span>{loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: sortedFunds.length })}</span>
           <TermHints terms={['dca', 'nav', 'ccq']} />
         </div>
+        {!loading && !error && funds.length > 0 && <p style={{ margin: 0, paddingLeft: 2, fontSize: 11.5, lineHeight: 1.5, color: 'var(--c-muted)' }}>{priceNote}</p>}
 
         {/* Loading skeleton */}
         {loading && (

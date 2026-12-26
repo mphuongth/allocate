@@ -50,6 +50,8 @@ vi.mock('../components/useFundsData', async (importOriginal) => ({
 }))
 
 let fetchMock: ReturnType<typeof vi.fn>
+// The page also reads what is held; only the writes matter here.
+const saves = () => fetchMock.mock.calls.filter(([, init]) => init?.method)
 
 beforeEach(() => {
   fetchMock = vi.fn(() => new Promise(() => {}))
@@ -68,7 +70,7 @@ describe('FundLibraryClient — DCA busy state is shared by both mounted views',
     await userEvent.type(input, '3000000')
     fireEvent.blur(input)
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(saves()).toHaveLength(1))
 
     // The other viewport must not offer a second write on the same fund.
     const card = screen.getByTestId('fund-card-f1')
@@ -76,6 +78,6 @@ describe('FundLibraryClient — DCA busy state is shared by both mounted views',
     expect(within(card).getByLabelText('disableDca')).toBeDisabled()
     await userEvent.click(within(card).getByTestId('dca-amount-btn-f1'))
     expect(within(card).queryByTestId('dca-amount-input-f1')).not.toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(saves()).toHaveLength(1)
   })
 })

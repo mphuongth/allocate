@@ -315,7 +315,7 @@ function FormField({ label, children }: { label: string; children: ReactNode }) 
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function DesktopFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void }) {
+export default function DesktopFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded, holdings }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void; holdings?: React.ReactNode }) {
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const locale = useLocale()
@@ -323,6 +323,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
   // funds / goals / loading / error / reload come from FundLibraryClient (#10).
 
   // Table state
+  // The prototype has no live price feed and says so instead of naming a source.
+  const priceNote = t(process.env.NEXT_PUBLIC_SAMPLE_PRICES ? 'priceNoteSample' : 'priceNote')
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [sortKey, setSortKey] = useState<SortKey>('code')
@@ -542,6 +544,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       {/* ─── Main panel ─────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, padding: '20px 24px 40px', minWidth: 0, overflowY: 'auto' }}>
 
+        {holdings && <div style={{ marginBottom: 20 }}>{holdings}</div>}
+        {holdings && <h2 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--c-ink)' }}>{t('libraryTitle')}</h2>}
+
         {/* Toolbar */}
         <div data-testid="desktop-funds-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
           {/* Search */}
@@ -613,6 +618,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
           <span>{loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: displayFunds.length })}</span>
           <TermHints terms={['dca', 'nav', 'ccq']} />
         </div>
+        {!loading && !error && funds.length > 0 && <p style={{ margin: '0 0 10px', fontSize: 11.5, lineHeight: 1.5, color: 'var(--c-muted)' }}>{priceNote}</p>}
 
         {/* Table or states */}
         {loading ? (
@@ -685,8 +691,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                           {fmtNav(fund.nav)}
                         </span>
-                        {fund.nav_auto_sync && priceUpdatedAt(fund) && (
-                          <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }} />
+                        {priceUpdatedAt(fund) && (
+                          <FundNavAge isoStr={priceUpdatedAt(fund)} auto={fund.nav_auto_sync} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }} />
                         )}
                       </td>
 
