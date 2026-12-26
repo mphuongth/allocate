@@ -77,7 +77,7 @@ export function DebtDialog({ desktop, titleId, title, closeLabel, onClose, dismi
         ...(desktop ? { padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)' } : { padding: '0 16px 12px' }),
       }}>
         <h3 id={titleId} style={{
-          margin: 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)',
+          margin: 0, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.3, color: 'var(--c-ink)',
           ...(desktop ? { fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' } : { fontSize: 17, fontWeight: 600 }),
         }}>
           {title}

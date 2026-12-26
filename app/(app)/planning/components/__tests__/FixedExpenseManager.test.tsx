@@ -352,3 +352,17 @@ describe('FixedExpenseManager — categories (#881)', () => {
     expect(JSON.parse(put[1].body).category).toBe('Food')
   })
 })
+
+// Stored spellings differ ('housing', 'transport'); what is read never does.
+describe('FixedExpenseManager — category labels', () => {
+  afterEach(() => { i18n.locale = 'en' })
+  it('shows a Vietnamese label however the category was stored, and keeps it when editing', async () => {
+    i18n.locale = 'vi'
+    const stored = ['housing', 'transport', 'food', 'utilities', 'education', 'Subscriptions'].map((category, i) => ({ ...expenses[0], expense_id: `c${i}`, expense_name: `Khoản ${i}`, category }))
+    mockFetch((url, init) => ((init?.method ?? 'GET') === 'GET' && url.includes('fixed-expenses') ? { ok: true, json: async () => ({ expenses: stored }) } : undefined))
+    render(<FixedExpenseManager onChange={vi.fn()} />)
+    for (const label of ['Nhà ở', 'Đi lại', 'Ăn uống', 'Điện nước, tiện ích', 'Giáo dục', 'Dịch vụ thuê bao']) expect(await screen.findByText(label)).toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId('fe-row-c1')).getByTestId('fe-edit'))
+    expect(screen.getByTestId('fe-category')).toHaveDisplayValue('Đi lại')
+  })
+})

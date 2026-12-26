@@ -651,7 +651,7 @@ describe('DesktopPlanningView — debt installments', () => {
   it('lists the installment among the fixed expenses, read-only', () => {
     render(<DesktopPlanningView {...defaultProps} plan={basePlan} fixedExpenses={rent} debtInstallments={installments} />)
     const row = screen.getByText('iPhone 16').closest('tr') as HTMLElement
-    expect(within(row).getByText('Installment · edit on the Dashboard')).toBeInTheDocument()
+    expect(within(row).getByText('Debt · edit on the Dashboard')).toBeInTheDocument()
     expect(within(row).getByText('2000000 ₫')).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: 'More options' })).toBeNull()
     // Rent keeps its menu.

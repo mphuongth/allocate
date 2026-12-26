@@ -179,7 +179,7 @@ export function insuranceOutlook(member: InsuranceMember, now: { year: number; m
  * line says where to go instead of offering skip/override.
  */
 export function debtInstallmentNote(isVI: boolean): string {
-  return isVI ? 'Trả góp · sửa ở Tổng quan' : 'Installment · edit on the Dashboard'
+  return isVI ? 'Trả nợ · sửa ở Tổng quan' : 'Debt · edit on the Dashboard'
 }
 
 // ─── Summary ─────────────────────────────────────────────────────────────────

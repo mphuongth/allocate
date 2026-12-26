@@ -147,6 +147,9 @@ function AdjustDialog({ desktop, isVI, planId, month, year, income, remaining, b
     { l: isVI ? 'Thử thách tiết kiệm' : 'Savings challenge', v: locked.challenge },
   ].filter((r) => r.v > 0)
 
+  // The dialog body's bottom padding: the bar covers it, so no field shows under Save.
+  const edge = desktop ? 18 : 32
+
   return (
     <DebtDialog desktop={desktop} titleId={`${id}-title`} title={isVI ? `Điều chỉnh phân bổ ${name}` : `Adjust ${name}`} closeLabel={isVI ? 'Đóng' : 'Close'} onClose={onClose} dismissOnClickAway={!saving && changes.length === 0} gap={16}>
       {start.lines.length === 0 && (
@@ -241,7 +244,7 @@ function AdjustDialog({ desktop, isVI, planId, month, year, income, remaining, b
         </fieldset>
       )}
 
-      <div data-testid="adjust-summary" aria-live="polite" style={{ position: 'sticky', bottom: 0, display: 'grid', gap: 10, padding: '12px 0 4px', background: 'var(--c-card)', borderTop: '1px solid var(--c-line)' }}>
+      <div data-testid="adjust-summary" aria-live="polite" style={{ position: 'sticky', bottom: -edge, marginBottom: -edge, zIndex: 1, display: 'grid', gap: 10, padding: `12px 0 ${desktop ? edge : 20}px`, background: 'var(--c-card)', borderTop: '1px solid var(--c-line)' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '2px 12px', fontSize: 12, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
           <span>{isVI ? 'Đã phân bổ trước' : 'Allocated before'}<br /><b style={{ fontSize: 13, color: 'var(--c-ink)' }}>{fmt(income - start.remaining)}</b></span>
           <span>{isVI ? 'Sau điều chỉnh' : 'After'}<br /><b style={{ fontSize: 13, color: 'var(--c-ink)' }}>{fmt(income - remainingAfter)}</b></span>

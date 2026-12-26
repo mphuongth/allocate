@@ -6,7 +6,7 @@ export default function DebtInstallmentNote({ paid, isVI }: { paid?: boolean; is
   if (!paid) return debtInstallmentNote(isVI)
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--c-pos)', fontWeight: 600 }}>
-      <Check size={12} aria-hidden />{isVI ? 'Đã trả' : 'Paid'}
+      <Check size={12} aria-hidden />{isVI ? 'Trả nợ · đã trả' : 'Debt · paid'}
     </span>
   )
 }

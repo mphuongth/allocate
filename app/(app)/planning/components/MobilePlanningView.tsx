@@ -9,6 +9,7 @@ import SavingsChallengeCard from '@/components/challenge/SavingsChallengeCard'
 import RecurringManager from './RecurringManager'
 import { useParkDca } from './useParkDca'
 import DebtInstallmentNote from './DebtInstallmentNote'
+import { FixedSplitNote } from './planNotes'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
 import { PlanLineItem } from './planningRows'
@@ -278,6 +279,7 @@ export default function MobilePlanningView({
                   </button>
                 }
               >
+                {totalDebt > 0 && <FixedSplitNote living={totalFixed - totalDebt} debt={totalDebt} isVI={isVI} />}
                 {fixedLineCount === 0 && (
                   <div style={{ padding: '14px', fontSize: 13, color: 'var(--c-muted)' }}>
                     {isVI ? 'Chưa có chi phí cố định nào' : 'No fixed expenses yet'}

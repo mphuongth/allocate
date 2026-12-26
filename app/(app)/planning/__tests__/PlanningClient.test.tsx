@@ -252,7 +252,7 @@ describe('PlanningClient — debt installments', () => {
       render(<PlanningClient />)
       // Desktop and mobile views are both mounted.
       expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
-      expect(screen.getAllByText('Installment · edit on the Dashboard')).toHaveLength(2)
+      expect(screen.getAllByText('Debt · edit on the Dashboard')).toHaveLength(2)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -276,7 +276,7 @@ describe('PlanningClient — debt installments', () => {
     try {
       render(<PlanningClient />)
       expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
-      expect(screen.getAllByText('Paid')).toHaveLength(2)
+      expect(screen.getAllByText('Debt · paid')).toHaveLength(2)
     } finally {
       vi.unstubAllGlobals()
     }

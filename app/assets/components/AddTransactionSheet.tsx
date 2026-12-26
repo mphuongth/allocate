@@ -22,7 +22,7 @@ import { MoneyDestination, SaleFields, saleMessage, saleSummary, useSale } from 
 import { DateAndNote, GoldAmountFields, GoldKindFields, Segmented, TradeFooter, inputStyle, labelStyle } from './tradeUi'
 import { isBankLike, type TxProblem } from './saleModel'
 import { savedToast } from './savedToast'
-import { fmtCompact, fmtNav } from '@/lib/formatters'
+import { fmt, fmtNav } from '@/lib/formatters'
 import { GOLD_KINDS, type GoldKind } from '@/lib/tradeInput'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
@@ -768,7 +768,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const feedsLine = planLine && dir === 'buy' && countedNow > 0
     && !leavesPlanLine(planLine, { fundId: assetType === 'fund' ? fundId : '', goalId }) && (!planLine.ym || !countedYm || countedYm === planLine.ym)
   const summary = traded && feedsLine
-    ? { ...traded, facts: [{ text: t('sumPlan', { before: fmtCompact(planLine.contributed, isVI ? 'vi' : 'en'), after: fmtCompact(planLine.contributed + countedNow, isVI ? 'vi' : 'en'), planned: fmtCompact(planLine.planned, isVI ? 'vi' : 'en') }) }, ...traded.facts] }
+    ? { ...traded, facts: [{ text: t('sumPlan', { before: fmt(planLine.contributed), after: fmt(planLine.contributed + countedNow), planned: fmt(planLine.planned) }) }, ...traded.facts] }
     : traded
   const isAllName = selectedHolding ? [selectedHolding.name, selectedHolding.source].filter(Boolean).join(' · ') : ''
 

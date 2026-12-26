@@ -28,7 +28,7 @@ import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, type OverrideType } from '../usePlanningActions'
 import { useContributionSheet } from './useContributionSheet'
 import { SuggestedIncomeNote, OneOffNote } from './planningSheets'
-import { NewPlanNote, DeletePlanNote } from './planNotes'
+import { FixedSplitNote, NewPlanNote, DeletePlanNote } from './planNotes'
 import { useGoalPlan, type RecurringTarget } from './useGoalPlan'
 import PlanOverview from './PlanOverview'
 import InsurancePlanNote from './InsurancePlanNote'
@@ -463,6 +463,7 @@ export default function DesktopPlanningView({
               >
                 <THead col1={isVI ? 'Chi phí' : 'Expense'} col2={isVI ? 'Số tiền' : 'Amount'} />
                 <tbody>
+                  {totalDebt > 0 && <tr><td colSpan={3} style={{ padding: '0 2px' }}><FixedSplitNote living={fixedTotal - totalDebt} debt={totalDebt} isVI={isVI} /></td></tr>}
                   {fixedExpenses.length + debtInstallments.length === 0 ? (
                     <tr><td colSpan={3} style={{ padding: '16px', textAlign: 'center', color: 'var(--c-muted)', fontSize: 12 }}>{isVI ? 'Chưa có chi phí cố định nào' : 'No fixed expenses yet'}</td></tr>
                   ) : fixedExpenses.map((fe, i) => {

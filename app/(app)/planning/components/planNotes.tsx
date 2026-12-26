@@ -1,7 +1,18 @@
+import { fmt } from '@/lib/formatters'
+
 // What a new month starts with, and what deleting one takes away: said before either happens.
 
 const box = { margin: 0, fontSize: 12, lineHeight: 1.5 } as const
 const list = { margin: '2px 0 0', paddingLeft: 18 } as const
+
+/** The two parts of the fixed total. Together they are the total, so neither is counted again. */
+export function FixedSplitNote({ living, debt, isVI }: { living: number; debt: number; isVI: boolean }) {
+  return (
+    <p data-testid="fixed-split" style={{ ...box, padding: '9px 14px', color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
+      {isVI ? `Gồm sinh hoạt ${fmt(living)} + trả nợ ${fmt(debt)}` : `Living costs ${fmt(living)} + debt repayment ${fmt(debt)}`}
+    </p>
+  )
+}
 
 export function NewPlanNote({ isVI }: { isVI: boolean }) {
   return (

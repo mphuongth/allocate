@@ -279,7 +279,7 @@ export function BudgetSection({
             <Icon size={16} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: 'var(--c-ink)' }}>{title}</div>
             {/* The total sits under the title (next to the count) so it doesn't
                 collide with the action/chevron on the right. Compact like every
                 other total on the page; line items stay exact (#768). */}

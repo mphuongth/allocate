@@ -848,7 +848,7 @@ describe('MobilePlanningView — debt installments', () => {
     render(<MobilePlanningView {...defaultProps} plan={basePlan} fixedExpenses={baseFixedExpenses} debtInstallments={installments} />)
     const section = screen.getByTestId('section-fixed-expenses').closest('[data-testid="budget-section"]') as HTMLElement
     expect(within(section).getByText('iPhone 16')).toBeInTheDocument()
-    expect(within(section).getByText('Installment · edit on the Dashboard')).toBeInTheDocument()
+    expect(within(section).getByText('Debt · edit on the Dashboard')).toBeInTheDocument()
     // 8.5M + 1.2M + 2M
     expect(within(section).getByTestId('budget-section-total')).toHaveTextContent('11.7M ₫')
     expect(within(section).getByText('· 3 items')).toBeInTheDocument()
