@@ -5,7 +5,7 @@
 // by the fixed/insurance sections, plus the shared kebab MenuBtn. Prop-driven and
 // layout-only — DesktopPlanningView owns the data + action handlers.
 import { useState, useRef } from 'react'
-import { Check, Plus, RefreshCw, ArrowUpDown, MoreHorizontal, X, PiggyBank } from 'lucide-react'
+import { Check, Plus, RefreshCw, MoreHorizontal, X, PiggyBank } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
 import { type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'

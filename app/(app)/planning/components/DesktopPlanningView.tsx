@@ -24,10 +24,10 @@ import PlanMenu from './PlanMenu'
 import DebtInstallmentNote from './DebtInstallmentNote'
 import { DPlanRow, DGoalItemRow } from './desktopPlanningRows'
 import { DModal, PlanTable, THead, AllocationCard } from './desktopPlanningCards'
-import { type GoalItem, type GoalRow } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, type OverrideType } from '../usePlanningActions'
 import { useContributionSheet } from './useContributionSheet'
+import { SuggestedIncomeNote } from './planningSheets'
 import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { useDeleteOtherExpense } from './useDeleteOtherExpense'
@@ -62,6 +62,8 @@ interface Props {
   plan: MonthlyPlan | null
   // The last income before a month with no plan; the income form opens on it.
   suggestedIncome?: number | null
+  /** The month that income was entered for, YYYY-MM. */
+  suggestedIncomeFrom?: string | null
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
@@ -96,7 +98,7 @@ interface Props {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function DesktopPlanningView({
-  month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
+  month, year, plan, suggestedIncome = null, suggestedIncomeFrom = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers,
   otherExpenses, recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, loading, error,
   onRetry, onPrev, onNext, onToday, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
@@ -669,6 +671,7 @@ export default function DesktopPlanningView({
                 className="cn-input tabular"
               />
             </label>
+            {!plan && suggestedIncome && suggestedIncomeFrom && typedIncome === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
             {incomeVal && Number(incomeVal) > 0 && (
               <div style={{ background: 'var(--c-navy-tint)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
                 {fmt(Number(incomeVal))}

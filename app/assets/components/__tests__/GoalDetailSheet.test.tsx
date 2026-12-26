@@ -113,7 +113,17 @@ describe('GoalDetailSheet — recurring saving from the goal (#913)', () => {
     const thisMonth = `${year}-${String(month).padStart(2, '0')}`
     expect(screen.getByTestId('rs-goal')).toHaveDisplayValue('House Fund')
     expect(screen.getByTestId('rs-from')).toHaveValue(thisMonth)
-    expect(dialog).toHaveTextContent('Leave the start blank to count every month, past ones included.')
+    // Nothing retroactive until the start is cleared or moved back, and then it says so.
+    expect(screen.queryByTestId('rs-retroactive')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('rs-from'), { target: { value: '' } })
+    expect(screen.getByTestId('rs-retroactive')).toHaveTextContent('with no start month this enters every month’s plan')
+    fireEvent.change(screen.getByTestId('rs-from'), { target: { value: '2025-03' } })
+    expect(screen.getByTestId('rs-retroactive')).toHaveTextContent('from 03/2025')
+    fireEvent.change(screen.getByTestId('rs-from'), { target: { value: thisMonth } })
+    expect(screen.queryByTestId('rs-retroactive')).not.toBeInTheDocument()
+    // The bank is a field of its own, and the goal's name is not put in it.
+    expect(screen.getByLabelText('Bank / product (optional)')).toHaveValue('')
+    await userEvent.type(screen.getByTestId('rs-product'), 'Techcombank')
 
     await userEvent.type(screen.getByTestId('rs-amount'), '5000000')
     await userEvent.click(screen.getByTestId('rs-save'))
@@ -121,7 +131,7 @@ describe('GoalDetailSheet — recurring saving from the goal (#913)', () => {
     const post = vi.mocked(global.fetch).mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(post[0]).toBe('/api/v1/recurring-savings')
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({
-      goal_id: 'goal-1', name: 'House Fund', amount_vnd: 5_000_000, effective_from: thisMonth, effective_to: null,
+      goal_id: 'goal-1', name: 'House Fund', product: 'Techcombank', amount_vnd: 5_000_000, effective_from: thisMonth, effective_to: null,
     })
     expect(onDataChanged).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem('planningCache_1_2026')).toBeNull()

@@ -89,9 +89,10 @@ export default function PlanningClient() {
   // The last income entered before an empty month, offered when that month gets
   // its own (#817). Kept with the month it answers for: changing month leaves
   // the old answer in place until the next one lands.
-  const [previousIncome, setPreviousIncome] = useState<{ month: number; year: number; salary: number | null } | null>(null)
-  const suggestedIncome =
-    previousIncome?.month === month && previousIncome.year === year ? previousIncome.salary : null
+  const [previousIncome, setPreviousIncome] = useState<{ month: number; year: number; salary: number | null; from: string | null } | null>(null)
+  const previous = previousIncome?.month === month && previousIncome.year === year ? previousIncome : null
+  const suggestedIncome = previous?.salary ?? null
+  const suggestedIncomeFrom = previous?.from ?? null
 
   /** Put one month's data on screen; anything it leaves out is cleared. */
   const showPlanData = useCallback((data: Partial<PlanData>) => {
@@ -247,7 +248,7 @@ export default function PlanningClient() {
       bustPlanCaches()
       const body = await res.json().catch(() => null)
       if (stale()) return
-      setPreviousIncome({ month, year, salary: body?.previous_salary_vnd ?? null })
+      setPreviousIncome({ month, year, salary: body?.previous_salary_vnd ?? null, from: body?.previous_salary_month ?? null })
       showPlanData({})
       // Still load fixed expenses and insurance even without a plan
       try {
@@ -334,43 +335,31 @@ export default function PlanningClient() {
       title: isVI ? 'Kế hoạch Tháng' : 'Monthly Plan',
       subtitle: isVI ? 'Kế hoạch' : 'Planning',
       trailing: (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {!(month === initialMonth && year === initialYear) && (
-          <button
-            onClick={navigateToday}
-            data-testid="mobile-today"
-            aria-label={isVI ? 'Về tháng hiện tại' : 'Jump to current month'}
-            style={{ minWidth: 36, minHeight: 36, border: '1px solid var(--c-line)', background: 'var(--c-card)', cursor: 'pointer', borderRadius: 8, color: 'var(--c-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          >
-            <RotateCcw size={15} />
-          </button>
-        )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: 3, background: 'var(--c-card-2)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 0, padding: 3, background: 'var(--c-card-2)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
           <button
             onClick={navigatePrev}
             data-testid="mobile-prev-month"
-            aria-label="Previous month"
-            style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
+            aria-label={isVI ? 'Tháng trước' : 'Previous month'}
+            style={{ minWidth: 32, minHeight: 40, justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
           >
             <ChevronLeft size={16} color="var(--c-ink)" />
           </button>
-          <span style={{ padding: '4px 10px', minWidth: 78, textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 7 }}>
+          <span style={{ padding: '4px 6px', minWidth: 72, whiteSpace: 'nowrap', textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 7 }}>
             {shortLabel}
           </span>
           <button
             onClick={navigateNext}
             data-testid="mobile-next-month"
-            aria-label="Next month"
-            style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
+            aria-label={isVI ? 'Tháng sau' : 'Next month'}
+            style={{ minWidth: 32, minHeight: 40, justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
           >
             <ChevronRight size={16} color="var(--c-ink)" />
           </button>
         </div>
-        </div>
       ),
     })
     return () => setMobileTopBar({ title: '' })
-  }, [month, year, isVI, initialMonth, initialYear, navigatePrev, navigateNext, navigateToday, setMobileTopBar])
+  }, [month, year, isVI, navigatePrev, navigateNext, setMobileTopBar])
 
   function handlePlanCreated(p: MonthlyPlan) {
     clearOverviewCache()
@@ -418,12 +407,29 @@ export default function PlanningClient() {
 
   return (
     <>
+      {/* Its own line on a phone: beside the month it squeezed the page title onto two. */}
+      {!(month === initialMonth && year === initialYear) && (
+        <div className="md:hidden" style={{ textAlign: 'right', margin: '-12px 0 4px' }}>
+        <button
+          type="button"
+          onClick={navigateToday}
+          data-testid="mobile-today"
+          className="cn-btn ghost"
+          style={{ minHeight: 44, padding: '0 4px', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--c-navy)' }}
+        >
+          <RotateCcw size={14} />
+          {isVI ? 'Về tháng hiện tại' : 'Jump to current month'}
+        </button>
+        </div>
+      )}
+
       {/* Mobile view — replaces the desktop layout on small screens */}
       <MobilePlanningView
         month={month}
         year={year}
         plan={plan}
         suggestedIncome={suggestedIncome}
+        suggestedIncomeFrom={suggestedIncomeFrom}
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
@@ -456,6 +462,7 @@ export default function PlanningClient() {
         year={year}
         plan={plan}
         suggestedIncome={suggestedIncome}
+        suggestedIncomeFrom={suggestedIncomeFrom}
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}

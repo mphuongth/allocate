@@ -7,6 +7,8 @@ import { bustPlanCaches } from './planCache'
 /** The form as typed: '' for anything left open. */
 export interface RecurringSavingForm {
   name: string
+  /** The bank or product it is saved in, when given. */
+  product: string
   goal_id: string
   amount_vnd: string
   /** First and last month it applies to, YYYY-MM. */
@@ -19,6 +21,7 @@ export interface RecurringSavingForm {
 export function newRecurringSaving(goal?: { goal_id: string; goal_name: string }): RecurringSavingForm {
   return {
     name: goal?.goal_name ?? '',
+    product: '',
     goal_id: goal?.goal_id ?? '',
     amount_vnd: '',
     effective_from: todayIso().slice(0, 7),
@@ -30,6 +33,7 @@ export function newRecurringSaving(goal?: { goal_id: string; goal_name: string }
 export function recurringSavingBody(form: RecurringSavingForm) {
   return {
     name: form.name.trim(),
+    product: form.product.trim() || null,
     goal_id: form.goal_id || null,
     amount_vnd: Number(form.amount_vnd),
     effective_from: form.effective_from || null,

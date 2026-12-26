@@ -5,7 +5,7 @@
 // plus the generic plan line item used by the fixed/insurance/other sections.
 // Prop-driven and layout-only — the view owns the data + action handlers.
 import { useState, useRef } from 'react'
-import { Check, ChevronDown, ChevronUp, MoreHorizontal, Plus, RefreshCw, Target, ArrowUpDown, X, PiggyBank } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, MoreHorizontal, Plus, RefreshCw, Target, X, PiggyBank } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
 import { type GoalRow, type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'

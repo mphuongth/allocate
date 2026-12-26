@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('recurring_savings')
-    .select('saving_id, name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, unlinked_at, unlinked_from_book, unlinked_reason, savings_goals(goal_name)')
+    .select('saving_id, name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, unlinked_at, unlinked_from_book, unlinked_reason, savings_goals(goal_name)')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
 
@@ -76,9 +76,10 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id } = body
+  const { name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id } = body
 
   let cleanName: string
+  let cleanProduct: string | null = null
   let cleanGoalId: string | null = null
   let cleanAmount: number
   let cleanFromYm: string | null = null
@@ -87,6 +88,7 @@ export async function POST(request: NextRequest) {
 
   try {
     cleanName = validateText(name, 'name')
+    if (product) cleanProduct = validateText(product, 'product')
     cleanAmount = validateAmount(amount_vnd, 'amount_vnd')
     if (cleanAmount <= 0) throw new ValidationError('Amount must be greater than 0.')
     if (goal_id) cleanGoalId = validateUUID(goal_id, 'goal_id')
@@ -126,13 +128,14 @@ export async function POST(request: NextRequest) {
     .insert({
       user_id: user.id,
       name: cleanName,
+      product: cleanProduct,
       goal_id: cleanGoalId,
       amount_vnd: cleanAmount,
       effective_from: fromDate,
       effective_to: toDate,
       linked_deposit_tx_id: cleanLinkedTxId,
     })
-    .select('saving_id, name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, savings_goals(goal_name)')
+    .select('saving_id, name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, savings_goals(goal_name)')
     .single()
 
   // A link the validator waved through — because a balance read failed, or

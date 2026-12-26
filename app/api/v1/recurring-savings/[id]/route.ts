@@ -29,7 +29,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, amount_from } = body
+  const { name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, amount_from } = body
 
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
 
@@ -42,6 +42,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     if (name !== undefined) {
       updates.name = validateText(name, 'name')
+    }
+    if ('product' in body) {
+      updates.product = product ? validateText(product, 'product') : null
     }
     if ('goal_id' in body) {
       updates.goal_id = goal_id ? validateUUID(goal_id, 'goal_id') : null

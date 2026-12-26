@@ -15,7 +15,7 @@ import { GoalAllocationRow, PlanLineItem } from './planningRows'
 import { NoPlanState, PlanErrorState, SalaryCard, AllocationSummaryCard, FixedExpIcon, BudgetSection } from './planningCards'
 import { useDeleteOtherExpense } from './useDeleteOtherExpense'
 import { Sheet, SalarySheet, DeletePlanSheet, OtherExpenseSheet, SimpleOverrideSheet } from './planningSheets'
-import { type GoalRow, type GoalItem } from '@/lib/planning'
+import { type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, type OverrideType } from '../usePlanningActions'
 import { useContributionSheet } from './useContributionSheet'
@@ -37,6 +37,8 @@ interface Props {
   plan: MonthlyPlan | null
   // The last income before a month with no plan; the income sheet opens on it.
   suggestedIncome?: number | null
+  /** The month that income was entered for, YYYY-MM. */
+  suggestedIncomeFrom?: string | null
   investments: FundInvestment[]
   savings: DirectSaving[]
   fixedExpenses: FixedExpense[]
@@ -79,7 +81,7 @@ type SheetState =
 // ─── Main MobilePlanningView ──────────────────────────────────────────────────
 
 export default function MobilePlanningView({
-  month, year, plan, suggestedIncome = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
+  month, year, plan, suggestedIncome = null, suggestedIncomeFrom = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, loading, error,
   onRetry, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onToast, challenge,
 }: Props) {
@@ -462,6 +464,7 @@ export default function MobilePlanningView({
         onClose={() => setSheet(null)}
         plan={plan}
         suggestedIncome={suggestedIncome}
+        suggestedIncomeFrom={suggestedIncomeFrom}
         month={month}
         year={year}
         onPlanCreated={onPlanCreated}

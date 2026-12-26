@@ -261,6 +261,7 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
           onPick={(f) => {
             if (!name.trim() || name === code) setName(f.name ?? f.code)
             setCode(f.code); setNav(String(f.nav)); setAutoSync(true)
+            if (f.type) setType(f.type)
           }}
         />
       )}

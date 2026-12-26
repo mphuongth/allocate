@@ -10,6 +10,7 @@ import OfflineBanner from '@/components/layout/OfflineBanner'
 import CacheOwnerAnnouncer from '@/components/layout/CacheOwnerAnnouncer'
 import SessionExpiredGate from '@/components/layout/SessionExpiredGate'
 import IosEdgeBand from '@/components/layout/IosEdgeBand'
+import { useMainScroll } from '@/components/layout/useMainScroll'
 
 function getInitials(email: string): string {
   const parts = email.split('@')[0].split(/[._-]/)
@@ -36,6 +37,7 @@ const PAGES_WITH_FULL_HEIGHT_DESKTOP = new Set(['/dashboard', '/planning', '/fun
 function AuthenticatedLayoutInner({ children, email, initials, overlays }: { children: React.ReactNode; email: string; initials: string; overlays?: React.ReactNode }) {
   const { mobileTopBar, openAddTransaction, openTransactions } = useNavigation()
   const pathname = usePathname()
+  const mainRef = useMainScroll(pathname)
   const hideDesktopHeader = PAGES_WITH_OWN_HEADER.has(pathname)
   const isFullHeightDesktop = PAGES_WITH_FULL_HEIGHT_DESKTOP.has(pathname)
 
@@ -67,7 +69,7 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
           </div>
         )}
         <OfflineBanner />
-        <main className={`flex-1 overflow-y-auto px-4 py-4 pb-[calc(112px+var(--tab-lift))] md:pb-4${isFullHeightDesktop ? ' md:p-0 md:overflow-hidden md:flex md:flex-col' : ' md:px-6'}`}>
+        <main ref={mainRef} className={`flex-1 overflow-y-auto px-4 py-4 pb-[calc(112px+var(--tab-lift))] md:pb-4${isFullHeightDesktop ? ' md:p-0 md:overflow-hidden md:flex md:flex-col' : ' md:px-6'}`}>
           {children}
         </main>
       </div>

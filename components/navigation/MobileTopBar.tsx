@@ -38,7 +38,7 @@ export default function MobileTopBar({ title, subtitle, trailing, dense }: Mobil
           )}
           <h1 style={{
             margin: 0,
-            fontSize: dense ? 17 : 22,
+            fontSize: dense ? 17 : 'clamp(14.5px, calc(9.2vw - 15px), 22px)',
             fontWeight: 600,
             letterSpacing: '-0.015em',
             color: 'var(--c-ink)',

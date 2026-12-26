@@ -65,15 +65,29 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   )
 }
 
+/** Says where the income already in the field comes from. */
+export function SuggestedIncomeNote({ from, isVI }: { from: string; isVI: boolean }) {
+  const month = from.split('-').reverse().join('/')
+  return (
+    <p data-testid="suggested-income-note" style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>
+      {isVI
+        ? `Gợi ý từ thu nhập tháng ${month}. Bạn có thể chỉnh sửa số tiền cho tháng này.`
+        : `Suggested from your ${month} income. You can change the amount for this month.`}
+    </p>
+  )
+}
+
 // ─── Salary sheet ─────────────────────────────────────────────────────────────
 
 export function SalarySheet({
-  open, onClose, plan, suggestedIncome = null, month, year, onPlanCreated, onIncomeSaved, onToast,
+  open, onClose, plan, suggestedIncome = null, suggestedIncomeFrom = null, month, year, onPlanCreated, onIncomeSaved, onToast,
 }: {
   open: boolean
   onClose: () => void
   plan: MonthlyPlan | null
   suggestedIncome?: number | null
+  /** The month that income was entered for, YYYY-MM. */
+  suggestedIncomeFrom?: string | null
   month: number
   year: number
   onPlanCreated: (p: MonthlyPlan) => void
@@ -140,6 +154,7 @@ export function SalarySheet({
           data-testid="mobile-salary-input"
           autoFocus
         />
+        {!plan && suggestedIncome && suggestedIncomeFrom && typed === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button
             onClick={onClose}

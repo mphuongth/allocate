@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-export interface SupportedFund { code: string; nav: number; name?: string }
+export interface SupportedFund { code: string; nav: number; name?: string; type?: 'equity' | 'debt' | 'balanced' }
 
 /** The funds the price source knows, loaded while `enabled`. `null` while loading; `failed` means type it in instead. */
 export function useSupportedFunds(enabled: boolean): { funds: SupportedFund[] | null; failed: boolean } {

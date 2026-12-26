@@ -51,6 +51,7 @@ import { todayIso } from '@/lib/dates'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import DateInput from '@/components/ui/DateInput'
 
 type Mode = RenewMode | 'withdraw' | 'combine' | 'move'
@@ -1248,6 +1249,7 @@ export function MaturityResolveSheet({
   const [saving, setSaving] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open && !!inv, () => { if (!saving) onClose() })
+  const keyboard = useKeyboardViewport(open && !!inv)
 
   if (!open || !inv) return null
   return (
@@ -1266,16 +1268,26 @@ export function MaturityResolveSheet({
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
-          padding: '0 0 env(safe-area-inset-bottom,0)', maxHeight: '92vh', overflowY: 'auto',
+          padding: '0 0 env(safe-area-inset-bottom,0)', maxHeight: '92dvh', overflowY: 'auto',
+          // Above the on-screen keyboard, and a focused field clear of the fixed title and buttons.
+          ...(keyboard ? { bottom: 'auto', top: keyboard.top, maxHeight: keyboard.height } : null),
+          scrollPadding: '64px 0 84px',
           boxShadow: SHEET_FILL,
           animation: 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       >
-        <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '6px auto 14px' }} />
-        <div style={{ padding: '0 16px 20px' }}>
-          <h2 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
-            {isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}
-          </h2>
+        {/* Stays on top: the form is several screens long, and the way out must not
+            be a scroll away. */}
+        <div data-testid="maturity-sheet-header" style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--c-card)', borderBottom: '1px solid var(--c-line)', padding: '6px 8px 4px 16px' }}>
+          <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '0 auto' }} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              {isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}
+            </h2>
+            <button type="button" onClick={() => { if (!saving) onClose() }} className="cn-btn ghost" style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }} aria-label={isVi ? 'Đóng' : 'Close'}><X size={20} /></button>
+          </div>
+        </div>
+        <div style={{ padding: '14px 16px 20px' }}>
           <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
         </div>
       </div>

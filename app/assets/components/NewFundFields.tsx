@@ -57,7 +57,7 @@ export default function NewFundFields({ value, onChange, typing, setTyping, inpu
             onChange={(e) => {
               if (e.target.value === OTHER) { setTyping(true); onChange({ ...value, code: '', listedNav: null, name: undefined }); return }
               const fund = funds?.find((f) => f.code === e.target.value)
-              onChange({ ...value, code: e.target.value, listedNav: fund?.nav ?? null, name: fund?.name })
+              onChange({ ...value, code: e.target.value, listedNav: fund?.nav ?? null, name: fund?.name, type: fund?.type ?? '' })
             }}
             style={inputStyle}
           >
@@ -78,7 +78,7 @@ export default function NewFundFields({ value, onChange, typing, setTyping, inpu
       </div>
       {!byHand && funds && (
         <div style={{ gridColumn: '1 / -1' }}>
-          <FundSearch funds={funds} inputStyle={inputStyle} onPick={(f) => onChange({ ...value, code: f.code, listedNav: f.nav, name: f.name })} />
+          <FundSearch funds={funds} inputStyle={inputStyle} onPick={(f) => onChange({ ...value, code: f.code, listedNav: f.nav, name: f.name, type: f.type ?? '' })} />
         </div>
       )}
       <div style={{ gridColumn: '1 / -1', fontSize: 11, lineHeight: 1.5, color: 'var(--c-muted)' }}>

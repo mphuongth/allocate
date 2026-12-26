@@ -754,7 +754,10 @@
     "emptyRecordAsset": "Ghi nhận tài sản đang có",
     "emptyRecordAssetDesc": "Sổ tiết kiệm, chứng chỉ quỹ hoặc vàng",
     "emptyPlanMonth": "Lập kế hoạch tháng",
-    "emptyPlanMonthDesc": "Chia thu nhập cho chi tiêu và tiết kiệm"
+    "emptyPlanMonthDesc": "Chia thu nhập cho chi tiêu và tiết kiệm",
+    "firstGoalTitle": "Bạn chưa có mục tiêu nào",
+    "firstGoalDesc": "Đặt số tiền và thời hạn, rồi gán tài sản đang có vào khi bạn muốn.",
+    "firstGoalBtn": "Tạo mục tiêu đầu tiên"
   },
   "funds": {
     "title": "Quỹ đầu tư",
@@ -971,7 +974,7 @@
     "title": "Thử thách tiết kiệm",
     "pickPrompt": "Chọn mức tiết kiệm cho tháng này. Chọn xong là khoá khi bạn tick ngày đầu tiên.",
     "graceNote": "Tháng đã qua — vẫn tick bổ sung được đến hết ngày {day}/{month}.",
-    "startNote": "Bạn bắt đầu từ ngày {day}. Những ngày trước ngày {day} không bị tính là thiếu.",
+    "startNote": "Bạn bắt đầu từ ngày {day}. Các ô “bổ sung” là những ngày trước đó: không bị tính là thiếu. Nếu tick, số tiền và ngày đó được cộng thêm vào mục tiêu của tháng.",
     "monthClosedEmpty": "Tháng này không chạy thử thách nào.",
     "trackerNote": "Chỉ là bảng đánh dấu, số tiền này không được cộng vào tài sản.",
     "stepTotal": "{total}/tháng",
@@ -1001,7 +1004,9 @@
     "todayTitle": "Hôm nay, ngày {day}",
     "markToday": "Để dành",
     "todayDone": "Đã để dành",
-    "seeMonth": "Xem cả tháng"
+    "seeMonth": "Xem cả tháng",
+    "extraDay": "bổ sung",
+    "extraDayLabel": "Ngày {day}, trước khi bạn bắt đầu — để dành bổ sung {amount}"
   },
   "auth": {
     "loginTitle": "Chào mừng trở lại",

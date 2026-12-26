@@ -754,7 +754,10 @@
     "emptyRecordAsset": "Record what you already have",
     "emptyRecordAssetDesc": "Savings deposits, funds or gold",
     "emptyPlanMonth": "Plan this month",
-    "emptyPlanMonthDesc": "Split your income between spending and saving"
+    "emptyPlanMonthDesc": "Split your income between spending and saving",
+    "firstGoalTitle": "You have no goals yet",
+    "firstGoalDesc": "Set an amount and a date, then assign what you already own whenever you like.",
+    "firstGoalBtn": "Create your first goal"
   },
   "funds": {
     "title": "Fund library",
@@ -971,7 +974,7 @@
     "title": "Savings challenge",
     "pickPrompt": "Pick this month's step. It locks as soon as you tick the first day.",
     "graceNote": "This month is over — you can still fill in its days through {month}/{day}.",
-    "startNote": "You started on day {day}. Days before day {day} do not count as missed.",
+    "startNote": "You started on day {day}. Days marked “extra” came before that: they are never counted as missed. Ticking one adds its amount and its day to the month’s target.",
     "monthClosedEmpty": "No challenge ran this month.",
     "trackerNote": "This is only a tracker. The amount is not added to your assets.",
     "stepTotal": "{total}/month",
@@ -1001,7 +1004,9 @@
     "todayTitle": "Today, the {day}",
     "markToday": "Set aside",
     "todayDone": "Set aside",
-    "seeMonth": "See the month"
+    "seeMonth": "See the month",
+    "extraDay": "extra",
+    "extraDayLabel": "Day {day}, before you started — set aside {amount} extra"
   },
   "auth": {
     "loginTitle": "Welcome back",

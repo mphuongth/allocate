@@ -47,14 +47,14 @@ export async function GET(request: NextRequest) {
     // turning an empty month into an error.
     const { data: previous } = await supabase
       .from('monthly_plans')
-      .select('salary_vnd')
+      .select('salary_vnd, month, year')
       .eq('user_id', user.id)
       .or(`year.lt.${yearNum},and(year.eq.${yearNum},month.lt.${monthNum})`)
       .order('year', { ascending: false })
       .order('month', { ascending: false })
       .limit(1)
       .maybeSingle()
-    return NextResponse.json({ ...notFound, previous_salary_vnd: previous?.salary_vnd ?? null }, { status: 404 })
+    return NextResponse.json({ ...notFound, previous_salary_vnd: previous?.salary_vnd ?? null, previous_salary_month: previous ? `${previous.year}-${String(previous.month).padStart(2, '0')}` : null }, { status: 404 })
   }
 
   if (searchParams.get('full') === 'true') {

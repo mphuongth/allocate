@@ -13,11 +13,13 @@ import DeleteConfirm from '@/components/ui/DeleteConfirm'
 import PendingButton from '@/components/ui/PendingButton'
 import { ghostBtn, inputStyle, labelStyle, ListLoadError, monthRangeLabel, primaryBtn, toMonthInput } from './planningManagerShell'
 import type { Goal } from '@/features/planning/contracts'
+import { todayIso } from '@/lib/dates'
 import { newRecurringSaving, postRecurringSaving, recurringSavingBody } from '@/features/planning/recurringSaving'
 
 interface Saving {
   saving_id: string
   name: string
+  product?: string | null
   goal_id: string | null
   amount_vnd: number
   effective_from: string | null
@@ -128,6 +130,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
     setEditing(s)
     setForm({
       name: s.name,
+      product: s.product ?? '',
       goal_id: s.goal_id ?? '',
       amount_vnd: String(s.amount_vnd),
       effective_from: toMonthInput(s.effective_from),
@@ -147,6 +150,10 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
   const stillRuns = !form.effective_to || form.effective_to >= viewedMonth
   const canKeepEarlier = amountChanged && startsEarlier && stillRuns
   const fromViewed = canKeepEarlier && amountScope === 'from'
+
+  // Starts before this month, by choice or by clearing the field: said before it is saved.
+  const retroactive = (!form.effective_from || form.effective_from < todayIso().slice(0, 7))
+    && !(editing && form.effective_from === toMonthInput(editing.effective_from))
 
   async function handleSave() {
     setFormError('')
@@ -273,15 +280,28 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
         })()}
 
         <div>
-          <label htmlFor="rs-name" style={labelStyle}>{isVI ? 'Ngân hàng / sản phẩm' : 'Bank / product'}</label>
+          <label htmlFor="rs-name" style={labelStyle}>{isVI ? 'Tên khoản tiết kiệm' : 'Saving name'}</label>
           <input
             id="rs-name"
             data-testid="rs-name"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder={isVI ? 'VD. VCB Tiết kiệm' : 'e.g. VCB Savings'}
+            placeholder={isVI ? 'VD. Tiết kiệm mua nhà' : 'e.g. House savings'}
             style={inputStyle}
             autoFocus
+          />
+        </div>
+
+        <div>
+          <label htmlFor="rs-product" style={labelStyle}>{isVI ? 'Ngân hàng / sản phẩm (tuỳ chọn)' : 'Bank / product (optional)'}</label>
+          <input
+            id="rs-product"
+            data-testid="rs-product"
+            value={form.product}
+            maxLength={255}
+            onChange={(e) => setForm({ ...form, product: e.target.value })}
+            placeholder={isVI ? 'VD. Techcombank – Tích luỹ' : 'e.g. Techcombank savings'}
+            style={inputStyle}
           />
         </div>
 
@@ -319,9 +339,21 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
 
         <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--c-muted)', marginTop: -4 }}>
           {isVI
-            ? 'Khoản này nằm trong kế hoạch mỗi tháng. Gửi tiền xong, bấm “Ghi nhận” ở trang Kế hoạch. Bỏ trống tháng bắt đầu: tính cho mọi tháng, kể cả tháng đã qua. Bỏ trống tháng kết thúc: áp dụng vô thời hạn.'
-            : 'This is in your plan every month. Once the money is in, press “Record” on the Planning page. Leave the start blank to count every month, past ones included. Leave the end blank to run indefinitely.'}
+            ? 'Khoản này nằm trong kế hoạch mỗi tháng. Gửi tiền xong, bấm “Ghi nhận” ở trang Kế hoạch. Bỏ trống tháng kết thúc: áp dụng vô thời hạn.'
+            : 'This is in your plan every month. Once the money is in, press “Record” on the Planning page. Leave the end blank to run indefinitely.'}
         </div>
+
+        {retroactive && (
+          <p role="status" data-testid="rs-retroactive" style={{ margin: 0, padding: '9px 11px', borderRadius: 10, fontSize: 12, lineHeight: 1.5, color: 'var(--c-warn)', background: 'var(--c-warn-tint)' }}>
+            {form.effective_from
+              ? (isVI
+                ? `Áp dụng hồi tố: khoản này cũng vào kế hoạch của các tháng đã qua, từ ${form.effective_from.split('-').reverse().join('/')}. Tiền chỉ được tính khi bạn ghi nhận.`
+                : `Retroactive: this also enters the plans of past months, from ${form.effective_from.split('-').reverse().join('/')}. Money counts only once you record it.`)
+              : (isVI
+                ? 'Áp dụng hồi tố: bỏ trống tháng bắt đầu thì khoản này vào kế hoạch của mọi tháng, kể cả các tháng đã qua. Tiền chỉ được tính khi bạn ghi nhận.'
+                : 'Retroactive: with no start month this enters every month’s plan, past ones included. Money counts only once you record it.')}
+          </p>
+        )}
 
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button type="button" onClick={leaveForm} style={ghostBtn}>{tc('cancel')}</button>
@@ -370,7 +402,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
                   </span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-                  {fmt(s.amount_vnd)} · {monthRangeLabel(s.effective_from, s.effective_to, isVI, isVI ? 'Hàng tháng' : 'Every month')}
+                  {s.product ? `${s.product} · ` : ''}{fmt(s.amount_vnd)} · {monthRangeLabel(s.effective_from, s.effective_to, isVI, isVI ? 'Hàng tháng' : 'Every month')}
                 </div>
               </div>
               <button

@@ -326,7 +326,7 @@ describe('PlanningClient — income of a month with no plan', () => {
     localStorage.clear()
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (String(url).includes('/api/v1/monthly-plans?')) {
-        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none', previous_salary_vnd: previous }) })
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none', previous_salary_vnd: previous, previous_salary_month: previous ? '2026-12' : null }) })
       }
       if (init?.method === 'POST') return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve(FULL_PLAN) })
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) })
@@ -345,6 +345,7 @@ describe('PlanningClient — income of a month with no plan', () => {
       const [mobileOpen] = (await screen.findAllByRole('button', { name: 'Set income' })).filter((b) => !desktop.contains(b))
       await userEvent.click(mobileOpen)
       expect(screen.getByTestId('mobile-salary-input')).toHaveValue('45.000.000')
+      expect(screen.getByTestId('suggested-income-note')).toHaveTextContent('Suggested from your 12/2026 income.')
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
       await userEvent.click(within(desktop).getByRole('button', { name: 'Set income' }))

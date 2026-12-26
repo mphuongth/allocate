@@ -782,6 +782,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                 onPick={f => {
                   if (!formName.trim() || formName === formCode) setFormName(f.name ?? f.code)
                   setFormCode(f.code); setFormNav(String(f.nav)); setFormAutoSync(true)
+                  if (f.type) setFormType(f.type)
                 }}
               />
             )}

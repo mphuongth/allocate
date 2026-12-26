@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { toast } from 'sonner'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import { CreateGoalSheet } from './components/CreateGoalSheet'
+import FirstGoalCard from './components/FirstGoalCard'
 import { DashboardSkeleton, DesktopDashboardSkeleton } from './components/Skeletons'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import NetWorthCard from './components/NetWorthCard'
@@ -478,6 +479,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   </section>
                 )}
 
+                {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} style={{ marginBottom: 24 }} />}
                 {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} style={{ marginBottom: 24 }} />}
                 {/* Completed goals — kept on the page, out of the tracked grid */}
                 {completedGoals.length > 0 && (
@@ -692,6 +694,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 </section>
               )}
 
+              {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} />}
               {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} />}
 
               {/* Completed goals — kept on the page, out of the tracked list */}

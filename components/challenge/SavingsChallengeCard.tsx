@@ -202,19 +202,21 @@ export default function SavingsChallengeCard({
           // its turn.
           const open = view.isCurrentMonth || view.inGrace
           const enabled = confirmed && open && (ticked || view.canTick(day))
+          // Before the user joined: neither owed nor missed, only extra if ticked.
+          const extra = day < view.startDay
           return (
             <button
               key={day}
               type="button"
               aria-pressed={ticked}
-              aria-label={t('dayLabel', { day, amount: fmt(amountVnd) })}
+              aria-label={t(extra ? 'extraDayLabel' : 'dayLabel', { day, amount: fmt(amountVnd) })}
               disabled={!enabled}
               onClick={() => state.toggleDay(day)}
               style={{
                 position: 'relative',
                 padding: '7px 4px 6px',
                 borderRadius: 10,
-                border: `1px solid ${ticked ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
+                border: `1px ${extra && !ticked ? 'dashed' : 'solid'} ${ticked ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
                 background: ticked ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
                 color: enabled || ticked ? 'var(--c-ink)' : 'var(--c-muted)',
                 opacity: enabled || ticked ? 1 : 0.55,
@@ -225,6 +227,7 @@ export default function SavingsChallengeCard({
             >
               <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
               <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{fmtCompactNumber(amountVnd, locale)}</span>
+              {extra && <span style={{ fontSize: 10.5, color: 'var(--c-muted)', lineHeight: 1.1 }}>{t('extraDay')}</span>}
               {ticked && (
                 <Check
                   size={11}

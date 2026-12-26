@@ -219,7 +219,10 @@ describe('the running total', () => {
     // The goal is the fifteen days left, not a month that was half over.
     expect(screen.getByText('trên 120.000 ₫ · 0/15 ngày')).toBeInTheDocument()
     expect(screen.getByText('Mức 1.000 ₫ · từ ngày 16')).toBeInTheDocument()
-    expect(screen.getByText(/trước ngày 16 không bị tính là thiếu/)).toBeInTheDocument()
+    // The days before it say what they are in words, and what ticking one does.
+    expect(screen.getByText(/Nếu tick, số tiền và ngày đó được cộng thêm vào mục tiêu của tháng/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ngày 15, trước khi bạn bắt đầu — để dành bổ sung/ })).toHaveTextContent(/^15.*bổ sung$/)
+    expect(screen.getByRole('button', { name: /^Ngày 16[^0-9,]/ })).not.toHaveTextContent('bổ sung')
   })
 
   it('says so when nothing is owed', () => {
