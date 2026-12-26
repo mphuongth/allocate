@@ -62,17 +62,24 @@ export function useDialogA11y(
     }
   }, [active, token])
 
+  // What had focus before the dialog. Read while rendering: an autoFocus field
+  // takes focus on commit, so by the time an effect runs the opener is forgotten
+  // and closing would drop focus on the page body.
+  const opener = useMemo(
+    () => (active && typeof document !== 'undefined' ? document.activeElement as HTMLElement | null : null),
+    [active],
+  )
+
   // Focus in on open; restore on close.
   useEffect(() => {
     if (!active) return
     const node = ref.current
-    const prevFocused = document.activeElement as HTMLElement | null
     if (node && !node.contains(document.activeElement)) {
       const els = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
       ;(els[0] ?? node).focus?.()
     }
-    return () => { prevFocused?.focus?.() }
-  }, [active, ref])
+    return () => { opener?.focus?.() }
+  }, [active, ref, opener])
 
   // Escape to close + Tab trap.
   useEffect(() => {

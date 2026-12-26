@@ -550,11 +550,12 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
+              aria-label={t('searchPlaceholder')}
               placeholder={t('searchPlaceholder')}
               style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 13, color: 'var(--c-ink)', fontFamily: 'inherit' }}
             />
             {query && (
-              <button onClick={() => setQuery('')} className="cn-btn ghost" style={{ padding: 3 }}>
+              <button aria-label={t('clearSearch')} onClick={() => setQuery('')} className="cn-btn ghost" style={{ padding: 3 }}>
                 <X size={13} />
               </button>
             )}
@@ -788,7 +789,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               />
             )}
             <FormField label={t('nameLabel')}>
-              <input
+              <input aria-label={t('nameLabel')}
                 value={formName}
                 onChange={e => setFormName(e.target.value)}
                 className="cn-input"
@@ -799,7 +800,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
             </FormField>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <FormField label={t('codeLabel')}>
-                <input
+                <input aria-label={t('codeLabel')}
                   value={formCode}
                   onChange={e => setFormCode(e.target.value.toUpperCase())}
                   className="cn-input"
@@ -809,7 +810,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                 />
               </FormField>
               <FormField label={t('typeLabel')}>
-                <select
+                <select aria-label={t('typeLabel')}
                   value={formType}
                   onChange={e => setFormType(e.target.value as FundType)}
                   className="cn-input"
@@ -821,7 +822,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               </FormField>
             </div>
             <FormField label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}>
-              <DecimalInput
+              <DecimalInput aria-label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}
                 value={formNav}
                 onChange={setFormNav}
                 className="cn-input"

@@ -177,7 +177,7 @@ export default function NetWorthCard({
         >
           {fmt(netWorth)}
         </span>
-        {refreshing && <CairnLoader size={14} variant="muted" />}
+        {refreshing && <CairnLoader label={locale === 'vi' ? 'Đang tải' : 'Loading'} size={14} variant="muted" />}
       </div>
 
       {/* P&L row */}

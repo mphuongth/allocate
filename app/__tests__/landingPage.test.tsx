@@ -82,7 +82,10 @@ describe('landing page — trying it with sample data', () => {
     unmount()
     vi.stubEnv('NEXT_PUBLIC_DEMO_URL', '/demo')
     await renderLanding('vi')
-    expect(screen.getByRole('link', { name: 'Thử với dữ liệu mẫu' })).toHaveAttribute('href', '/demo')
+    // The hero and the closing section both lead to it, each next to the sign-up.
+    const demos = screen.getAllByRole('link', { name: 'Thử với dữ liệu mẫu' })
+    expect(demos.map((a) => a.getAttribute('href'))).toEqual(['/demo', '/demo'])
+    expect(screen.getAllByRole('link', { name: 'Bắt đầu miễn phí' }).map((a) => a.getAttribute('href'))).toEqual(['/auth/signup', '/auth/signup'])
   })
 })
 
@@ -156,7 +159,7 @@ describe('landing page — narrow phones', () => {
     const { container } = await renderLanding('vi')
     const css = container.querySelector('style')!.textContent!
     const narrow = css.match(/@media \(max-width: 400px\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
-    expect(narrow).toMatch(/\.lp-nav-inner \{ padding: 0 14px !important; \}/)
+    expect(narrow).toMatch(/\.lp-nav-inner \{ padding: 9px 14px 0 !important; \}/)
     expect(narrow).toMatch(/\.lp-nav-actions \{ gap: 4px !important; \}/)
     expect(narrow).toMatch(/\.lp-nav-login,\s*\.lp-nav-signup \{ padding: 6px 8px !important; \}/)
     expect(narrow).toMatch(/\.lp-lang-toggle > button \{ padding: 5px 8px !important; \}/)
@@ -167,6 +170,7 @@ describe('landing page — narrow phones', () => {
     expect(nav.getByRole('link', { name: 'Đăng nhập' })).toHaveClass('lp-nav-login')
     expect(nav.getByRole('link', { name: 'Bắt đầu ngay' })).toHaveClass('lp-nav-signup')
     expect(css).not.toMatch(/\.lp-(nav-login|nav-signup|lang-toggle)[^{]*\{[^}]*display: none/)
+    expect(css).not.toMatch(/\.lp-nav-links \{[^}]*display: none/)
   })
 
   it('shows the phone picture of the app instead of the shrunken desktop one', async () => {
@@ -196,6 +200,15 @@ describe('landing page — hero', () => {
     const ctas = within(container.querySelector('.lp-hero-ctas')!)
     expect(ctas.getByRole('link', { name: 'Get started free' })).toHaveAttribute('href', '/auth/signup')
     expect(ctas.getByRole('link', { name: /how it works/i })).toHaveAttribute('href', '#how')
+  })
+})
+
+describe('landing page — what Cairn is not', () => {
+  it('says beside the first button that it holds no money and places no trades', async () => {
+    const { container, unmount } = await renderLanding('vi')
+    expect(container.querySelector('.lp-hero-copy')).toHaveTextContent('Không giữ tiền, không thực hiện giao dịch thay bạn.')
+    unmount()
+    expect((await renderLanding('en')).container.querySelector('.lp-hero-copy')).toHaveTextContent('never holds your money or trades for you')
   })
 })
 

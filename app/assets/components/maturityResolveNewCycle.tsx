@@ -44,14 +44,14 @@ export function CombineNewCycleSection({
             <div>
               <div style={fieldLabel}>{t.newTerm}</div>
               <div style={{ position: 'relative' }}>
-                <input type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
+                <input aria-label={t.newTerm} type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>{t.mo}</span>
               </div>
             </div>
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <DecimalInput rate value={rate} onChange={setRate} style={moneyInput} />
+                <DecimalInput aria-label={t.newRate} rate value={rate} onChange={setRate} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>
@@ -68,7 +68,7 @@ export function CombineNewCycleSection({
                 </button>
               )}
             </div>
-            <DateInput data-testid="maturity-combine-date" type="date" value={newMaturity} min={baseDate} onChange={(e) => setMaturityOverride(e.target.value)} style={dateInput} />
+            <DateInput aria-label={t.newMaturityLabel} data-testid="maturity-combine-date" type="date" value={newMaturity} min={baseDate} onChange={(e) => setMaturityOverride(e.target.value)} style={dateInput} />
             {!maturityValid && <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--c-neg)', lineHeight: 1.4 }}>{t.maturityTooEarly}</p>}
           </div>
 

@@ -112,7 +112,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
     <div style={{ display: 'grid', gap: 14 }}>
       {/* Name */}
       <FormField label={t.name}>
-        <input
+        <input aria-label={t.name}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t.namePh}
@@ -148,7 +148,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
 
       {/* Premium */}
       <FormField label={t.premium}>
-        <input
+        <input aria-label={t.premium}
           type="text"
           inputMode="numeric"
           value={premium ? formatIntVN(String(premium)) : ''}
@@ -176,7 +176,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
 
       {/* Annual premium due date */}
       <FormField label={t.start}>
-        <DateInput
+        <DateInput aria-label={t.start}
           type="date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}

@@ -92,7 +92,7 @@ export function RecurringRedepositSection({
           {/* Re-deposit amount (suggested = principal + interest + recurring) */}
           <div>
             <div style={fieldLabel}>{t.redepositAmount}</div>
-            <MoneyInputCore testId="maturity-redeposit" value={redeposit}
+            <MoneyInputCore label={t.redepositAmount} testId="maturity-redeposit" value={redeposit}
               onChange={(v) => { setRedeposit(v); setRedepositTouched(true) }}
               style={{ borderColor: 'var(--c-navy)' }} />
             <p style={{ margin: '7px 2px 0', fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.45 }}>{t.redepositHint(fmtCompact(principal + iNum + linkedAmt, locale))}</p>

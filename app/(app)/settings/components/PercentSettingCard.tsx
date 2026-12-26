@@ -105,6 +105,8 @@ export default function PercentSettingCard({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <input
             id={inputId}
+            // Both layouts are in the page, so the id alone can point at the hidden one.
+            aria-label={label}
             type="text"
             inputMode="decimal"
             value={draft}

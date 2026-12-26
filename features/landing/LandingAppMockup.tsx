@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { Calendar, TrendingUp, Settings } from 'lucide-react'
-import { fmtCompact } from '@/lib/formatters'
-import { CANVAS, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, POS_TINT } from './landingSample'
+import { fmtCompact, fmtShare } from '@/lib/formatters'
+import { CANVAS, GAIN, GAIN_PCT, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, POS_TINT } from './landingSample'
 
 // A scaled-down still of the real Overview screen, drawn in CSS for the landing hero.
 //
@@ -108,7 +108,7 @@ export function LandingAppMockup() {
         <div style={{ flex: 1, background: CANVAS, padding: '13px 15px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Page header */}
           <div style={{ marginBottom: 12, borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
-            <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{tDash('overview')}</div>
+            <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{tDash('overview')} · {t('sampleFigures')}</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: INK, letterSpacing: '-0.025em' }}>{tDash('greeting', { name: t('mockUserFirstName') })}</div>
           </div>
 
@@ -117,8 +117,8 @@ export function LandingAppMockup() {
             <div style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED, marginBottom: 4 }}>{tDash('netWorth')}</div>
             <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH, locale)}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}>
-              <span style={{ padding: '2px 6px', borderRadius: 999, fontSize: 9, fontWeight: 600, background: POS_TINT, color: POS }}>+9.3%</span>
-              <span style={{ fontSize: 9.5, color: POS, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(41_300_000, locale)}</span>
+              <span style={{ padding: '2px 6px', borderRadius: 999, fontSize: 9, fontWeight: 600, background: POS_TINT, color: POS }}>+{fmtShare(GAIN_PCT, locale === 'vi')}</span>
+              <span style={{ fontSize: 9.5, color: POS, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(GAIN, locale)}</span>
               <span style={{ fontSize: 9, color: MUTED }}>{tDash('overall')}</span>
             </div>
             {/* Sparkline */}
@@ -159,7 +159,7 @@ export function LandingAppMockup() {
                 </div>
               </div>
               <div style={{ height: 4, background: LINE, borderRadius: 99, overflow: 'hidden' }}>
-                <div style={{ height: '100%', borderRadius: 99, background: g.pct >= 100 ? POS : NAVY, width: `${g.pct}%` }}/>
+                <div style={{ height: '100%', borderRadius: 99, background: g.pct >= 100 ? POS : NAVY, width: `${Math.min(100, g.pct)}%` }}/>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
                 <span style={{ fontSize: 9, color: MUTED, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(g.value, locale)}</span>

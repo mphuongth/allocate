@@ -413,6 +413,20 @@ describe('TransactionLedgerSheet — editing a transaction under a finished goal
     expect(await within(form).findByText('maturityNotAfterDeposit')).toBeInTheDocument()
     expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
   })
+
+  it('says in Vietnamese, under the date, that a future date was refused', async () => {
+    const list = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((url, init) => init?.method === 'PUT'
+      ? Promise.resolve({ ok: false, status: 400, json: async () => ({ error: 'Investment date cannot be in the future.' }) } as Response)
+      : list(url, init))
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={() => {}} />)
+    ;(await screen.findByRole('button', { name: 'edit' })).click()
+    const form = await screen.findByRole('dialog', { name: 'editTitle' })
+    fireEvent.click(within(form).getByRole('button', { name: 'save' }))
+    const alert = await within(form).findByRole('alert')
+    expect(alert).toHaveTextContent('Ngày giao dịch không được ở tương lai.')
+    expect(alert.parentElement).toContainElement(within(form).getByLabelText('colDate'))
+  })
 })
 
 

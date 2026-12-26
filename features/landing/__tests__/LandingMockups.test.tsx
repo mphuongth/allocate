@@ -4,6 +4,8 @@ import { NextIntlClientProvider } from 'next-intl'
 import { LandingAppMockup } from '../LandingAppMockup'
 import { LandingPlanMockup } from '../LandingPlanMockup'
 import { LandingPhoneMockup } from '../LandingPhoneMockup'
+import { fmtCompact } from '@/lib/formatters'
+import { GAIN, GOALS, KPI_VALUES, NET_WORTH, PLAN } from '../landingSample'
 import viMessages from '../../../messages/vi.json'
 
 // The landing mockups used to be hardcoded English markup ("Overview", "Hi, Minh",
@@ -67,6 +69,33 @@ describe('LandingPlanMockup — mirrors the real Monthly plan screen', () => {
     renderVi(<LandingPlanMockup />)
     for (const stale of ['Monthly plan', 'Invest this month', 'Remaining', 'Contribution by goal']) {
       expect(screen.queryByText(stale)).not.toBeInTheDocument()
+    }
+  })
+})
+
+describe('the sample figures add up', () => {
+  const amount = (n: number) => fmtCompact(n, 'vi').replace(/\s/g, ' ')
+
+  it('plan: every đồng of the salary is in a row, and the total is the sum of the rows', () => {
+    const { container } = renderVi(<LandingPlanMockup />)
+    expect(PLAN.goals.reduce((sum, g) => sum + g.amount, 0) + PLAN.fixedExpenses + PLAN.insurance).toBe(32_800_000)
+    expect(PLAN).toMatchObject({ salary: 45_000_000, allocated: 32_800_000, remaining: 12_200_000 })
+    for (const shown of ['Chi phí Cố định', 'Bảo hiểm', '45.000.000', amount(32_800_000), amount(12_200_000), amount(PLAN.fixedExpenses), amount(PLAN.insurance)]) {
+      expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
+    }
+    expect(container).toHaveTextContent('Số liệu mẫu')
+  })
+
+  it('overview: net worth, gain and goal percentages follow from the parts', () => {
+    expect(NET_WORTH).toBe(KPI_VALUES.assets - KPI_VALUES.liabilities)
+    expect(GAIN).toBe(KPI_VALUES.current - KPI_VALUES.invested)
+    expect(GOALS.reduce((sum, g) => sum + g.value, 0)).toBeLessThanOrEqual(KPI_VALUES.assets)
+    for (const mockup of [<LandingAppMockup key="d" />, <LandingPhoneMockup key="m" />]) {
+      const { container, unmount } = renderVi(mockup)
+      for (const shown of ['+9,3%', amount(41_300_000), amount(487_500_000), '29%', '85%', 'Số liệu mẫu']) {
+        expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
+      }
+      unmount()
     }
   })
 })

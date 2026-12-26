@@ -9,12 +9,37 @@ export const POS_TINT = '#ecfdf5'
 export const MUTED = '#78716c'
 export const INK = '#18181b'
 
-// Sample figures. Written as raw numbers and run through the app's own fmtCompact so the
-// mockups can never show a money format the app doesn't produce.
-export const NET_WORTH = 487_500_000
-export const KPI_VALUES = { invested: 446_200_000, current: 487_500_000, assets: 512_400_000, liabilities: 24_900_000 }
-export const GOALS = [
-  { key: 'mockGoalRetirement', value: 215_400_000, target: 2_000_000_000, pct: 10.8 },
-  { key: 'mockGoalHouse', value: 142_800_000, target: 500_000_000, pct: 28.6 },
-  { key: 'mockGoalEmergency', value: 85_000_000, target: 100_000_000, pct: 85 },
+// Sample figures: raw numbers, run through the app's own formatters. Every total, balance
+// and percentage below is worked out from these, so the page can never show a sum its own
+// rows do not add up to.
+const ASSETS = 512_400_000
+const LIABILITIES = 24_900_000
+const INVESTED = 446_200_000
+const CURRENT = 487_500_000
+
+export const NET_WORTH = ASSETS - LIABILITIES
+export const GAIN = CURRENT - INVESTED
+export const GAIN_PCT = (GAIN / INVESTED) * 100
+export const KPI_VALUES = { invested: INVESTED, current: CURRENT, assets: ASSETS, liabilities: LIABILITIES }
+export const GOALS = ([
+  { key: 'mockGoalRetirement', value: 215_400_000, target: 2_000_000_000 },
+  { key: 'mockGoalHouse', value: 142_800_000, target: 500_000_000 },
+  { key: 'mockGoalEmergency', value: 85_000_000, target: 100_000_000 },
+] as const).map((goal) => ({ ...goal, pct: (goal.value / goal.target) * 100 }))
+
+// The month in the plan still: what goes to goals, then what the month costs anyway.
+const GOAL_ROWS = [
+  { key: 'mockGoalRetirement', sub: 'VFMVF1 + DCDS', amount: 8_000_000 },
+  { key: 'mockGoalHouse', sub: 'VESAF + VCB Save', amount: 7_500_000 },
+  { key: 'mockGoalEmergency', sub: 'VCB Flex Save + MB 6M', amount: 4_000_000 },
+  { key: 'mockGoalLaptop', sub: 'MB Term 3M', amount: 3_300_000 },
 ] as const
+const SALARY = 45_000_000
+const FIXED_EXPENSES = 8_000_000
+const INSURANCE = 2_000_000
+const ALLOCATED = GOAL_ROWS.reduce((sum, row) => sum + row.amount, 0) + FIXED_EXPENSES + INSURANCE
+
+export const PLAN = {
+  salary: SALARY, goals: GOAL_ROWS, fixedExpenses: FIXED_EXPENSES, insurance: INSURANCE,
+  allocated: ALLOCATED, remaining: SALARY - ALLOCATED,
+}

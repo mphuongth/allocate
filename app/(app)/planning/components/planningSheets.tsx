@@ -151,6 +151,7 @@ export function SalarySheet({
             border: '1px solid var(--c-line)', borderRadius: 10,
             background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
           }}
+          aria-label={isVI ? 'Thu nhập tháng (VND)' : 'Monthly income (VND)'}
           data-testid="mobile-salary-input"
           autoFocus
         />
@@ -303,7 +304,7 @@ export function OtherExpenseSheet({
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }}>
             {isVI ? 'Mô tả' : 'Description'}
           </label>
-          <input
+          <input aria-label={isVI ? 'Mô tả' : 'Description'}
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             placeholder={isVI ? 'VD. Mua laptop...' : 'e.g. Buy laptop...'}
@@ -319,7 +320,7 @@ export function OtherExpenseSheet({
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }}>
             {isVI ? 'Số tiền (VND)' : 'Amount (VND)'}
           </label>
-          <input
+          <input aria-label={isVI ? 'Số tiền (VND)' : 'Amount (VND)'}
             type="text"
             inputMode="numeric"
             value={formatIntVN(amount)}

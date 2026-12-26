@@ -6,6 +6,7 @@ import Sidebar from '../navigation/Sidebar'
 import Header from '../navigation/Header'
 import MobileBottomTabs from '../navigation/MobileBottomTabs'
 import MobileTopBar from '../navigation/MobileTopBar'
+import DemoBanner from '@/components/layout/DemoBanner'
 import OfflineBanner from '@/components/layout/OfflineBanner'
 import CacheOwnerAnnouncer from '@/components/layout/CacheOwnerAnnouncer'
 import SessionExpiredGate from '@/components/layout/SessionExpiredGate'
@@ -69,6 +70,7 @@ function AuthenticatedLayoutInner({ children, email, initials, overlays }: { chi
           </div>
         )}
         <OfflineBanner />
+        <DemoBanner email={email} />
         <main ref={mainRef} className={`flex-1 overflow-y-auto px-4 py-4 pb-[calc(112px+var(--tab-lift))] md:pb-4${isFullHeightDesktop ? ' md:p-0 md:overflow-hidden md:flex md:flex-col' : ' md:px-6'}`}>
           {children}
         </main>

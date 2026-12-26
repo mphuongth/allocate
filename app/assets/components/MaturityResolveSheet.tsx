@@ -460,6 +460,10 @@ export function MaturityResolveBody({
     const change = Math.round(mode === 'withdraw' ? -payoutNum : newPrincipal - principal - iNum)
     if (change === 0) return stays
     const amount = fmt(Math.abs(change))
+    // The withdrawal form that follows asks whether it counts against the goal.
+    if (mode === 'withdraw') {
+      return isVi ? `giảm ${amount}, trừ khi ở bước sau bạn chọn không tính vào tiến độ.` : `goes down by ${amount}, unless you choose in the next step not to count it.`
+    }
     return change < 0
       ? (isVi ? `giảm ${amount} vì số tiền này ra khỏi sổ.` : `goes down by ${amount}, which leaves the deposit.`)
       : (isVi ? `tăng ${amount} từ tiền bạn thêm vào.` : `goes up by ${amount}, the money you add.`)
@@ -819,19 +823,19 @@ export function MaturityResolveBody({
           </div>
           <div>
             <label style={fieldLabel}>{isVi ? 'Tiền thực nhận (₫)' : 'Cash received (₫)'}</label>
-            <input data-testid="merge-received" type="text" inputMode="numeric"
+            <input aria-label={isVi ? 'Tiền thực nhận (₫)' : 'Cash received (₫)'} data-testid="merge-received" type="text" inputMode="numeric"
               value={formatIntVN(mergeRecvStr === '' ? String(Math.round(mergeValue ?? inv.value)) : mergeRecvStr)}
               onChange={(e) => setMergeRecvStr(parseIntVN(e.target.value))} style={moneyInput} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
               <label style={fieldLabel}>{isVi ? 'Lãi suất phần gộp' : 'Rate for this tranche'}</label>
-              <input data-testid="merge-rate" type="text" inputMode="decimal" value={mergeRate}
+              <input aria-label={isVi ? 'Lãi suất phần gộp' : 'Rate for this tranche'} data-testid="merge-rate" type="text" inputMode="decimal" value={mergeRate}
                 onChange={(e) => setMergeRate(e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.'))} style={moneyInput} />
             </div>
             <div>
               <label style={fieldLabel}>{isVi ? 'Ngày gộp' : 'Merge date'}</label>
-              <DateInput data-testid="merge-date" type="date" value={mergeDate}
+              <DateInput aria-label={isVi ? 'Ngày gộp' : 'Merge date'} data-testid="merge-date" type="date" value={mergeDate}
                 onChange={(e) => setMergeDate(e.target.value)} style={dateInput} />
             </div>
           </div>
@@ -1023,7 +1027,7 @@ export function MaturityResolveBody({
             <div>
               <div style={fieldLabel}>{t.newTerm}</div>
               <div style={{ position: 'relative' }}>
-                <input data-testid="maturity-term-input" type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
+                <input aria-label={t.newTerm} data-testid="maturity-term-input" type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>{t.mo}</span>
               </div>
             </div>
@@ -1032,7 +1036,7 @@ export function MaturityResolveBody({
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <DecimalInput data-testid="maturity-rate-input" rate value={rate} onChange={setRate} style={moneyInput} />
+                <DecimalInput aria-label={t.newRate} data-testid="maturity-rate-input" rate value={rate} onChange={setRate} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>
@@ -1055,7 +1059,7 @@ export function MaturityResolveBody({
                 </button>
               )}
             </div>
-            <DateInput
+            <DateInput aria-label={t.newMaturityLabel}
               data-testid="maturity-date-input"
               type="date"
               value={newMaturity}

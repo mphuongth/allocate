@@ -12,7 +12,6 @@ import { assetTypeName } from '@/lib/assetTypeName'
 import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
 import type { ReportTransactions } from '@/lib/reportTransactions'
-import type { TxKind } from '@/features/dashboard/transactionUtils'
 import { reportAllocation, type AllocationKind } from '@/lib/reportAllocation'
 
 Font.register({

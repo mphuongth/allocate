@@ -307,7 +307,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
             // No answer from the prerequisite check yet — running, or failed.
             // Neither state may show a form whose submit would be a guess.
             checking ? (
-              <div style={{ padding: '40px 0', display: 'flex', justifyContent: 'center' }}><CairnLoader /></div>
+              <div style={{ padding: '40px 0', display: 'flex', justifyContent: 'center' }}><CairnLoader label={isVI ? 'Đang tải' : 'Loading'} /></div>
             ) : (
               <div data-testid="finish-goal-check-failed" style={{ display: 'grid', gap: 12, paddingTop: 20, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>

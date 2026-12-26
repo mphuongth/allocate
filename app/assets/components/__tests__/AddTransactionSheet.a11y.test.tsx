@@ -88,3 +88,21 @@ for (const [name, desktop] of [['desktop', true], ['mobile', false]] as const) {
     })
   })
 }
+
+// The sheet is mounted with the page, so a page left open overnight still held the
+// day it was loaded: a contribution recorded on 1 January was offered 31 December.
+describe('AddTransactionSheet — the day it offers', () => {
+  it('is the day it is opened, not the day the page was loaded', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-31T23:50:00+07:00'))
+      const sheet = (open: boolean) => <AddTransactionSheet open={open} onClose={vi.fn()} desktop />
+      const { rerender } = render(sheet(false))
+      vi.setSystemTime(new Date('2027-01-01T00:10:00+07:00'))
+      rerender(sheet(true))
+      expect(document.querySelector('input[type="date"]')).toHaveValue('2027-01-01')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

@@ -1054,12 +1054,12 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
         {error && <p style={{ margin: 0, color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Tên mục tiêu' : 'Goal name'}</label>
-          <input autoFocus type="text" value={name} onChange={(e) => setName(e.target.value)}
+          <input aria-label={isVi ? 'Tên mục tiêu' : 'Goal name'} autoFocus type="text" value={name} onChange={(e) => setName(e.target.value)}
             style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1.5px solid var(--c-navy)', borderRadius: 10, background: 'var(--c-card)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Số tiền mục tiêu (₫)' : 'Target amount (₫)'}</label>
-          <input
+          <input aria-label={isVi ? 'Số tiền mục tiêu (₫)' : 'Target amount (₫)'}
             type="text"
             inputMode="numeric"
             value={formatIntVN(target)}
@@ -1068,7 +1068,7 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
         </div>
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'}</label>
-          <DateInput type="month" value={date} onChange={(e) => setDate(e.target.value)}
+          <DateInput aria-label={isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'} type="month" value={date} onChange={(e) => setDate(e.target.value)}
             style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>
         {perMonth > 0 && (

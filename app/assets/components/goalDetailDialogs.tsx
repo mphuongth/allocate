@@ -388,7 +388,7 @@ export function EditGoalSheet({
             <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }}>
               {isVI ? 'Tên mục tiêu' : 'Goal name'}
             </label>
-            <input
+            <input aria-label={isVI ? 'Tên mục tiêu' : 'Goal name'}
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -404,7 +404,7 @@ export function EditGoalSheet({
             <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }}>
               {isVI ? 'Mục tiêu (không bắt buộc)' : 'Target amount (optional)'}
             </label>
-            <input
+            <input aria-label={isVI ? 'Mục tiêu (không bắt buộc)' : 'Target amount (optional)'}
               type="text"
               inputMode="numeric"
               value={formatIntVN(target)}

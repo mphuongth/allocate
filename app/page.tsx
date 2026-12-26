@@ -44,6 +44,28 @@ const LANDING_RESPONSIVE_CSS = `
    Chrome configurations. clip clips without creating a scroll context. */
 html, body { overflow-x: clip; }
 
+/* A section reached from the nav stops below the sticky bar. */
+.lp-root section[id] { scroll-margin-top: 58px; }
+
+.lp-text-link {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 4px;
+  font-size: 13.5px; font-weight: 500; color: rgba(255,255,255,0.82);
+  text-decoration: underline; text-decoration-color: rgba(255,255,255,0.35); text-underline-offset: 4px;
+}
+.lp-text-link:hover { color: #fff; }
+
+/* What a tour picture covers once it is there: the box is never blank meanwhile. */
+.lp-tour-frame picture {
+  display: block; aspect-ratio: 1440 / 900;
+  background: linear-gradient(100deg, #f1eee7 40%, #faf8f4 50%, #f1eee7 60%) 0 0 / 300% 100%;
+  animation: lp-loading 1.4s linear 20;
+}
+@keyframes lp-loading { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .lp-tour-frame picture { animation: none; } }
+
+/* ── One line each, whatever the language ───────────────────────────────── */
+.lp-nav-links > a, .lp-nav-login, .lp-nav-signup { white-space: nowrap; }
+
 /* ── Responsive: tablet ─────────────────────────────────────────────────── */
 @media (max-width: 960px) {
   .lp-nav-inner,
@@ -54,6 +76,9 @@ html, body { overflow-x: clip; }
   .lp-spotlight-inner,
   .lp-cta-inner,
   .lp-footer-inner { padding-left: 32px !important; padding-right: 32px !important; }
+
+  .lp-nav-links { gap: 14px !important; }
+  .lp-nav-links > a { font-size: 12.5px !important; }
 
   .lp-hero-inner {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -75,11 +100,26 @@ html, body { overflow-x: clip; }
   .lp-spotlight-copy { max-width: none !important; }
 }
 
+@media (max-width: 860px) {
+  .lp-nav-inner { padding: 0 20px !important; }
+  .lp-nav-links { gap: 11px !important; }
+  .lp-nav-login, .lp-nav-signup { padding: 7px 11px !important; }
+}
+
+@media (max-width: 760px) {
+  /* Nav — the section links take a slim row of their own under brand + lang + login */
+  .lp-nav-inner { height: auto !important; flex-wrap: wrap !important; padding: 9px 18px 0 !important; }
+  .lp-nav-links {
+    order: 3 !important; width: 100% !important; gap: 4px !important;
+    justify-content: space-between !important; overflow-x: auto !important; scrollbar-width: none;
+  }
+  .lp-nav-links::-webkit-scrollbar { display: none; }
+  .lp-nav-links > a { padding: 10px 0 !important; font-size: 12px !important; white-space: nowrap !important; }
+  .lp-root section[id] { scroll-margin-top: 82px; }
+}
+
 /* ── Responsive: phone ──────────────────────────────────────────────────── */
 @media (max-width: 640px) {
-  /* Nav — collapse links, keep brand + lang + login */
-  .lp-nav-inner { height: 54px !important; padding: 0 18px !important; }
-  .lp-nav-links { display: none !important; }
   .lp-nav-actions { gap: 6px !important; flex-shrink: 0 !important; }
   /* Both auth buttons get the smaller mobile padding so Vietnamese labels
      (Đăng nhập / Đăng ký) fit cleanly next to the language toggle. */
@@ -113,6 +153,8 @@ html, body { overflow-x: clip; }
     max-width: none !important;
   }
   .lp-hero-ctas { gap: 8px !important; flex-wrap: wrap !important; }
+  .lp-hero-ctas > a:not(.lp-text-link) { min-height: 44px !important; }
+  .lp-hero-ctas > .lp-text-link { flex-basis: 100% !important; }
   .lp-hero-ctas > a { flex: 1 !important; justify-content: center !important; min-width: 140px !important; }
 
   /* Mockup — the phone layout, at sizes that can be read without zooming (#910) */
@@ -145,7 +187,7 @@ html, body { overflow-x: clip; }
     max-width: 320px !important;
     margin: 0 auto !important;
   }
-  .lp-tour-shot { aspect-ratio: 390 / 844 !important; }
+  .lp-tour-shot, .lp-tour-frame picture { aspect-ratio: 390 / 844 !important; }
 
   /* Section headers */
   .lp-tour,
@@ -182,7 +224,7 @@ html, body { overflow-x: clip; }
   .lp-cta-h2 { font-size: 32px !important; letter-spacing: -0.035em !important; }
   .lp-cta-sub { font-size: 14.5px !important; margin-bottom: 28px !important; }
   .lp-cta-btns { flex-direction: column !important; gap: 8px !important; }
-  .lp-cta-btns > a { width: 100% !important; justify-content: center !important; }
+  .lp-cta-btns > a { min-height: 44px !important; width: 100% !important; justify-content: center !important; }
 
   /* Footer */
   .lp-footer { padding: 22px 0 !important; }
@@ -198,13 +240,22 @@ html, body { overflow-x: clip; }
    In Vietnamese the logo, the toggle and both buttons need 376px at the sizes
    above, and the overflow is clipped rather than scrollable (#901). */
 @media (max-width: 400px) {
-  .lp-nav-inner { padding: 0 14px !important; }
+  .lp-nav-inner { padding: 9px 14px 0 !important; }
   .lp-nav-actions { gap: 4px !important; }
   .lp-nav-login,
   .lp-nav-signup { padding: 6px 8px !important; }
   .lp-lang-toggle { margin-right: 0 !important; }
   .lp-lang-toggle > button { padding: 5px 8px !important; }
   .lp-logo { gap: 6px !important; }
+}
+
+@media (max-width: 340px) {
+  .lp-nav-inner { padding: 9px 12px 0 !important; }
+  .lp-nav-login,
+  .lp-nav-signup { padding: 6px 5px !important; font-size: 11px !important; }
+  .lp-lang-toggle > button { padding: 5px 6px !important; }
+  .lp-logo-wordmark { font-size: 15px !important; }
+  .lp-nav-links > a { font-size: 11px !important; }
 }
 
 /* ── Responsive: small phone polish ─────────────────────────────────────── */
@@ -322,25 +373,22 @@ export default async function HomePage() {
               <p className="lp-hero-sub" style={{ margin: '0 0 36px', fontSize: 17, color: 'rgba(255,255,255,0.75)', lineHeight: 1.65, maxWidth: 430 }}>
                 {t('heroSub')}
               </p>
-              <div className="lp-hero-ctas" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <div className="lp-hero-ctas" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 <Link href="/auth/signup"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: NAVY, fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: 'none', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: NAVY, fontSize: 13.5, fontWeight: 600, padding: '9px 16px', borderRadius: 10, border: 'none', textDecoration: 'none', whiteSpace: 'nowrap' }}
                   className="hover:opacity-90 transition-opacity duration-150">
                   {t('heroCta1')}
                 </Link>
                 {process.env.NEXT_PUBLIC_DEMO_URL && (
                   <a href={process.env.NEXT_PUBLIC_DEMO_URL} data-testid="landing-demo"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: '#fff', fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: '#fff', fontSize: 13.5, fontWeight: 600, padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
                     className="hover:!bg-white/[0.15] transition-colors duration-150">
                     {t('demoCta')}
                   </a>
                 )}
-                <a href="#how"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.82)', fontSize: 13.5, fontWeight: 500, padding: '9px 20px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
-                  className="hover:!bg-white/[0.15] transition-colors duration-150">
-                  {t('heroCta2')}
-                </a>
+                <a href="#how" className="lp-text-link">{t('heroCta2')}</a>
               </div>
+              <p className="lp-trust" style={{ margin: '18px 0 0', fontSize: 12.5, lineHeight: 1.6, color: 'rgba(255,255,255,0.7)', maxWidth: 430 }}>{t('trustNote')}</p>
             </div>
 
             {/* App mockup — a still of the real Overview screen, built from the same i18n
@@ -438,20 +486,21 @@ export default async function HomePage() {
             </div>
             <h2 className="reveal lp-cta-h2" style={{ fontSize: 44, fontWeight: 700, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1.1, margin: '0 0 16px' }}>{t('ctaH2')}</h2>
             <p className="reveal reveal-delay-1 lp-cta-sub" style={{ fontSize: 16, color: 'rgba(255,255,255,0.75)', lineHeight: 1.65, margin: '0 0 38px' }}>{t('ctaSub')}</p>
-            <div className="reveal reveal-delay-2 lp-cta-btns" style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+            <div className="reveal reveal-delay-2 lp-cta-btns" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
               <Link href="/auth/signup"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: NAVY, fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: 'none', textDecoration: 'none', whiteSpace: 'nowrap' }}
                 className="hover:opacity-90 transition-opacity duration-150">
                 {t('ctaCta1')}
               </Link>
-              {/* Was href="/auth/login" while the label promised a demo — a visitor who
-                  clicked to look before committing landed on the login form instead. It
-                  now goes where the product actually is on display. */}
-              <a href="#tour"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.82)', fontSize: 13.5, fontWeight: 500, padding: '9px 20px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
-                className="hover:!bg-white/[0.15] transition-colors duration-150">
-                {t('ctaCta2')}
-              </a>
+              {process.env.NEXT_PUBLIC_DEMO_URL && (
+                <a href={process.env.NEXT_PUBLIC_DEMO_URL} data-testid="landing-demo-bottom"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: '#fff', fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                  className="hover:!bg-white/[0.15] transition-colors duration-150">
+                  {t('demoCta')}
+                </a>
+              )}
+              {/* Goes to the tour, where the product is on display — never to the login form. */}
+              <a href="#tour" className="lp-text-link">{t('ctaCta2')}</a>
             </div>
           </div>
         </section>

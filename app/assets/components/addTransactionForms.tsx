@@ -120,7 +120,7 @@ export function BuyFundFields({
         </div>
         <div>
           <label style={labelStyle}>{t('units')}</label>
-          <DecimalInput
+          <DecimalInput aria-label={t('units')}
             value={units || autoUnits || ''}
             onChange={(v) => { setUnits(v); setAmount(navNum > 0 && v ? String(Math.round(Number(v) * navNum)) : amount) }}
             placeholder={t('unitsAuto')}
@@ -357,7 +357,7 @@ export function BuyBankFields({
       {depositType === 'accumulating' && !joining && (
         <div>
           <label style={labelStyle}>{t('topUpLockDays')}</label>
-          <input type="number" min="0" step="1" value={topUpLockDays} onChange={(e) => setTopUpLockDays(e.target.value)} disabled={lockType} placeholder="30" style={{ ...inputStyle, ...(lockType ? { opacity: 0.6 } : null) }} />
+          <input aria-label={t('topUpLockDays')} type="number" min="0" step="1" value={topUpLockDays} onChange={(e) => setTopUpLockDays(e.target.value)} disabled={lockType} placeholder="30" style={{ ...inputStyle, ...(lockType ? { opacity: 0.6 } : null) }} />
           <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>{t('topUpLockHint')}</div>
         </div>
       )}
@@ -666,7 +666,7 @@ export function SellForm({
                       <div>
                         <label style={labelStyle}>{t('unitsToSell')}</label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-card)', border: '1.5px solid var(--c-navy)', borderRadius: 10 }}>
-                          <DecimalInput
+                          <DecimalInput aria-label={t('unitsToSell')}
                             data-testid="sell-fund-units-input"
                             value={fundSellUnits}
                             onChange={(v) => {

@@ -155,26 +155,26 @@ export default function SuccessorBookSheet({
         </div>
         <div>
           <label style={lbl}>{isVi ? 'Số tiền nạp (₫)' : 'Contribution (₫)'}</label>
-          <input data-testid="successor-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} style={field} />
+          <input aria-label={isVi ? 'Số tiền nạp (₫)' : 'Contribution (₫)'} data-testid="successor-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} style={field} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div>
             <label style={lbl}>{isVi ? 'Ngày nạp' : 'Contribution date'}</label>
-            <DateInput data-testid="successor-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+            <DateInput aria-label={isVi ? 'Ngày nạp' : 'Contribution date'} data-testid="successor-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
           </div>
           <div>
             <label style={lbl}>{isVi ? 'Đáo hạn sổ mới' : 'New maturity'}</label>
-            <DateInput data-testid="successor-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} style={field} />
+            <DateInput aria-label={isVi ? 'Đáo hạn sổ mới' : 'New maturity'} data-testid="successor-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} style={field} />
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div>
             <label style={lbl}>{isVi ? 'Lãi suất (%)' : 'Rate (%)'}</label>
-            <DecimalInput data-testid="successor-rate" rate value={rate} onChange={setRate} placeholder="4,2" style={field} />
+            <DecimalInput aria-label={isVi ? 'Lãi suất (%)' : 'Rate (%)'} data-testid="successor-rate" rate value={rate} onChange={setRate} placeholder="4,2" style={field} />
           </div>
           <div>
             <label style={lbl}>{isVi ? 'Khoá nạp (ngày)' : 'Lock window (days)'}</label>
-            <input data-testid="successor-lock" type="text" inputMode="numeric" value={lockDays} onChange={(e) => setLockDays(e.target.value.replace(/\D/g, ''))} placeholder="30" style={field} />
+            <input aria-label={isVi ? 'Khoá nạp (ngày)' : 'Lock window (days)'} data-testid="successor-lock" type="text" inputMode="numeric" value={lockDays} onChange={(e) => setLockDays(e.target.value.replace(/\D/g, ''))} placeholder="30" style={field} />
           </div>
         </div>
         {sourceStillOpen && (

@@ -443,7 +443,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
 
   return (
     <>
-      <button type="button" data-testid="top-up-btn" onClick={() => setOpen(true)}
+      <button type="button" data-testid="top-up-btn" onClick={() => { setDate(todayIso()); setOpen(true) }}
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid var(--c-line)', background: 'var(--c-card)', color: 'var(--c-navy)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 4 }}>
         <Plus size={14} strokeWidth={2.4} />{isVi ? 'Nạp thêm' : 'Top up'}
       </button>
@@ -459,16 +459,16 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
             <div id={TOP_UP_TITLE_ID} style={{ fontSize: 15, fontWeight: 700 }}>{isVi ? 'Nạp thêm vào sổ' : 'Top up deposit'}</div>
             <div>
               <label style={lbl}>{isVi ? 'Số tiền nạp (₫)' : 'Top-up amount (₫)'}</label>
-              <input data-testid="top-up-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} placeholder="2.000.000" style={field} />
+              <input aria-label={isVi ? 'Số tiền nạp (₫)' : 'Top-up amount (₫)'} data-testid="top-up-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} placeholder="2.000.000" style={field} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <div>
                 <label style={lbl}>{isVi ? 'Lãi suất lần này' : 'Rate this top-up'}</label>
-                <DecimalInput data-testid="top-up-rate" rate value={rate} onChange={setRate} placeholder="3,5" style={field} />
+                <DecimalInput aria-label={isVi ? 'Lãi suất lần này' : 'Rate this top-up'} data-testid="top-up-rate" rate value={rate} onChange={setRate} placeholder="3,5" style={field} />
               </div>
               <div>
                 <label style={lbl}>{isVi ? 'Ngày nạp' : 'Date'}</label>
-                <DateInput type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+                <DateInput aria-label={isVi ? 'Ngày nạp' : 'Date'} type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
               </div>
             </div>
             {lockMessage && <p data-testid="top-up-locked" style={{ margin: 0, padding: '9px 10px', borderRadius: 10, background: 'var(--c-warn-tint)', color: 'var(--c-warn)', fontSize: 12, lineHeight: 1.45 }}>{lockMessage}</p>}

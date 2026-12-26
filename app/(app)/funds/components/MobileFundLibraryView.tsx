@@ -267,12 +267,12 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
       )}
       <div style={{ display: 'grid', gap: 6 }}>
         <label style={labelStyle}>{t('nameLabel')}</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={255} placeholder={t('namePlaceholder')} style={inputStyle} />
+        <input aria-label={t('nameLabel')} value={name} onChange={(e) => setName(e.target.value)} maxLength={255} placeholder={t('namePlaceholder')} style={inputStyle} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div style={{ display: 'grid', gap: 6 }}>
           <label style={labelStyle}>{t('codeLabel')}</label>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={50} placeholder={t('codePlaceholder')} style={{ ...inputStyle, fontFamily: 'var(--font-mono,monospace)' }} />
+          <input aria-label={t('codeLabel')} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={50} placeholder={t('codePlaceholder')} style={{ ...inputStyle, fontFamily: 'var(--font-mono,monospace)' }} />
         </div>
         <div style={{ display: 'grid', gap: 6 }}>
           <label style={labelStyle}>{t('typeLabel')}</label>
@@ -281,7 +281,7 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         <label style={labelStyle}>{t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}</label>
-        <DecimalInput value={nav} onChange={setNav} placeholder={autoSync ? t('pricePlaceholderAuto') : t('navPlaceholder')} style={{ ...inputStyle, fontVariantNumeric: 'tabular-nums' }} />
+        <DecimalInput aria-label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')} value={nav} onChange={setNav} placeholder={autoSync ? t('pricePlaceholderAuto') : t('navPlaceholder')} style={{ ...inputStyle, fontVariantNumeric: 'tabular-nums' }} />
       </div>
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <input
@@ -778,10 +778,11 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
+            aria-label={t('searchPlaceholder')}
             style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 16, color: 'var(--c-ink)', fontFamily: 'inherit' }}
           />
           {query && (
-            <button onClick={() => setQuery('')} style={{ padding: 4, background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+            <button aria-label={t('clearSearch')} onClick={() => setQuery('')} style={{ padding: 4, background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
               <X size={14} color="var(--c-muted)" />
             </button>
           )}

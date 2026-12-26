@@ -1369,6 +1369,8 @@ describe('MaturityResolveBody — the user picks how the deposit is settled', ()
     await userEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     expect(confirm).toBeEnabled()
     expect(screen.getByTestId('maturity-goal-effect')).toHaveTextContent('không đổi')
+    // Every field answers to the words above it.
+    for (const name of [/kỳ hạn/i, /lãi suất/i, /đáo hạn/i]) expect(screen.getAllByLabelText(name).length).toBeGreaterThan(0)
 
     await userEvent.click(screen.getByTestId('maturity-option-principal_only'))
     expect(screen.getByTestId('maturity-goal-effect')).toHaveTextContent(/giảm 2\.030\.000/)

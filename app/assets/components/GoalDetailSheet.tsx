@@ -281,6 +281,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32 }}>
             <button
               data-testid="goal-back-btn"
+              aria-label={isVI ? 'Quay lại' : 'Back'}
               onClick={onClose}
               style={{ ...iconHit, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--c-ink)', flexShrink: 0 }}
             >

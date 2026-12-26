@@ -332,7 +332,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           className="md:hidden -mx-4 -mt-4 overflow-hidden flex items-center justify-center"
           style={{ height: `${pullY}px`, transition: pullY === 0 ? 'height 0.25s ease' : 'none' }}
         >
-          <CairnLoader size={20} variant="pos" />
+          <CairnLoader label={isVi ? 'Đang tải' : 'Loading'} size={20} variant="pos" />
         </div>
 
         <OverviewNotice updating={updating} error={error} onRetry={() => fetchData({ force: true })} />

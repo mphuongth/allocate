@@ -22,6 +22,7 @@ import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
 import DateInput from '@/components/ui/DateInput'
+import { useResetOnOpen } from '@/components/ui/useDialogMount'
 
 export interface Fund { id: string; name: string; nav: number; code: string | null; fund_type?: string; is_dca?: boolean; dca_goal_id?: string | null }
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
@@ -226,6 +227,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     return own ? [own, ...active] : active
   }, [goals, goalId])
   const [date, setDate] = useState(todayIso())
+  // The sheet outlives midnight when the page is left open; the day it offers must not.
+  useResetOnOpen(open, () => setDate(todayIso()))
   // A contribution counts for the month of its day; the user may say it is still
   // the plan's month it was opened from (or is filed under).
   const [keepsPlanYm, setKeepsPlanYm] = useState(false)
@@ -872,7 +875,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {dir === 'buy' && !record && (
             <div>
               <label style={labelStyle}>{t('goal')}</label>
-              <select
+              <select aria-label={t('goal')}
                 data-testid="addtx-goal-select"
                 value={goalId}
                 onChange={(e) => setGoalId(e.target.value)}
@@ -1009,7 +1012,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
           <div>
             <label style={labelStyle}>{t('note')}</label>
-            <textarea
+            <textarea aria-label={t('note')}
               rows={2}
               value={shownNote}
               onChange={(e) => { setNoteTouched(true); setNote(e.target.value) }}

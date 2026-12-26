@@ -1,6 +1,6 @@
 'use client'
 
-import { apiErrorText } from '@/lib/apiErrors'
+import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
 import { Plus, ClipboardPaste, SlidersHorizontal, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge, RefreshCw } from 'lucide-react'
@@ -612,23 +612,23 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             /* Desktop: filters left, actions right */
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
               <Field label={t('lblAsset')}>
-                <select value={filters.asset_type} onChange={(e) => setSelectFilter('asset_type', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
+                <select aria-label={t('lblAsset')} value={filters.asset_type} onChange={(e) => setSelectFilter('asset_type', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
                   <option value="">{t('filterAll')}</option>
                   {ASSET_TYPES.map((v) => <option key={v} value={v}>{assetLabelOf(v)}</option>)}
                 </select>
               </Field>
               <Field label={t('filterGoal')}>
-                <select value={filters.goal_id} onChange={(e) => setSelectFilter('goal_id', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
+                <select aria-label={t('filterGoal')} value={filters.goal_id} onChange={(e) => setSelectFilter('goal_id', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
                   <option value="">{t('allGoals')}</option>
                   <option value="unassigned">{t('noGoal')}</option>
                   {goals.map((g) => <option key={g.goal_id} value={g.goal_id}>{g.goal_name}</option>)}
                 </select>
               </Field>
               <Field label={t('lblFrom')}>
-                <DateInput type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
+                <DateInput aria-label={t('lblFrom')} type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
               </Field>
               <Field label={t('lblTo')}>
-                <DateInput type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
+                <DateInput aria-label={t('lblTo')} type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
               </Field>
               {hasFilters && (
                 <button onClick={resetFilters} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>{tc('reset')}</button>
@@ -845,14 +845,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {txForm.asset_type === 'fund' ? (
               <Field label={t('assetFund')}>
-                <select value={txForm.fund_id} onChange={(e) => setTxForm((f) => ({ ...f, fund_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
+                <select aria-label={t('assetFund')} value={txForm.fund_id} onChange={(e) => setTxForm((f) => ({ ...f, fund_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
                   <option value="">{t('selectFund')}</option>
                   {funds.map((f) => <option key={f.id} value={f.id}>{f.code} - {f.name}</option>)}
                 </select>
               </Field>
             ) : <div />}
             <Field label={t('colGoal')}>
-              <select data-testid="ledger-goal-select" value={txForm.goal_id} onChange={(e) => setTxForm((f) => ({ ...f, goal_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
+              <select aria-label={t('colGoal')} data-testid="ledger-goal-select" value={txForm.goal_id} onChange={(e) => setTxForm((f) => ({ ...f, goal_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
                 <option value="">{t('noGoal')}</option>
                 {goalOptions.map((g) => <option key={g.goal_id} value={g.goal_id} disabled={!!g.completed_at}>{g.goal_name}</option>)}
               </select>
@@ -861,20 +861,21 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
             <Field label={t('colDate')}>
-              <DateInput type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+              <DateInput aria-label={t('colDate')} type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+              {isFutureDateError(formError) && <p role="alert" style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-neg)' }}>{formError}</p>}
             </Field>
             <Field label={t('colAmount')}>
-              <AmountInput value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
+              <AmountInput aria-label={t('colAmount')} value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
             </Field>
           </div>
 
           {txForm.asset_type === 'fund' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Field label={t('navAtBuy')}>
-                <DecimalInput value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} placeholder="22.215,12" className="cn-input tabular" />
+                <DecimalInput aria-label={t('navAtBuy')} value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} placeholder="22.215,12" className="cn-input tabular" />
               </Field>
               <Field label={t('unitsFund')}>
-                <DecimalInput value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} placeholder="450,25" className="cn-input tabular" />
+                <DecimalInput aria-label={t('unitsFund')} value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} placeholder="450,25" className="cn-input tabular" />
               </Field>
             </div>
           )}
@@ -882,10 +883,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           {txForm.asset_type !== 'bank' && txForm.asset_type !== 'fund' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Field label={t('unitPrice')}>
-                <DecimalInput value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} className="cn-input tabular" />
+                <DecimalInput aria-label={t('unitPrice')} value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} className="cn-input tabular" />
               </Field>
               <Field label={txForm.asset_type === 'stock' ? t('unitsStock') : t('unitsGold')}>
-                <DecimalInput value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} className="cn-input tabular" />
+                <DecimalInput aria-label={txForm.asset_type === 'stock' ? t('unitsStock') : t('unitsGold')} value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} className="cn-input tabular" />
               </Field>
             </div>
           )}
@@ -893,19 +894,19 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           {txForm.asset_type === 'bank' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <Field label={t('colInterest')}>
-                <DecimalInput rate value={txForm.interest_rate} onChange={(v) => setTxForm((f) => ({ ...f, interest_rate: v }))} placeholder="6,5" className="cn-input tabular" />
+                <DecimalInput aria-label={t('colInterest')} rate value={txForm.interest_rate} onChange={(v) => setTxForm((f) => ({ ...f, interest_rate: v }))} placeholder="6,5" className="cn-input tabular" />
               </Field>
               <Field label={t('colExpiry')}>
-                <DateInput type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
+                <DateInput aria-label={t('colExpiry')} type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
               </Field>
             </div>
           )}
 
           <Field label={tc('notes')}>
-            <textarea value={txForm.notes} onChange={(e) => setTxForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
+            <textarea aria-label={tc('notes')} value={txForm.notes} onChange={(e) => setTxForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
           </Field>
 
-          {formError && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{formError}</p>}
+          {formError && !isFutureDateError(formError) && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{formError}</p>}
 
           <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
             <button type="button" onClick={() => setFormMode(null)} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
@@ -918,14 +919,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       <Shell open={!!wdTx} onClose={() => setWdTx(null)} title={t('editWithdrawTitle')} desktop={desktop} width={420} testId="tx-ledger-withdraw-edit-form">
         <form onSubmit={(e) => { e.preventDefault(); handleWithdrawSave() }} style={{ display: 'grid', gap: 14 }}>
           <Field label={t('receivedAmount')}>
-            <AmountInput data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
+            <AmountInput aria-label={t('receivedAmount')} data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
           </Field>
           <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('editWithdrawHint')}</p>
           <Field label={t('colDate')}>
-            <DateInput type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+            <DateInput aria-label={t('colDate')} type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
           </Field>
           <Field label={tc('notes')}>
-            <textarea value={wdForm.notes} onChange={(e) => setWdForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
+            <textarea aria-label={tc('notes')} value={wdForm.notes} onChange={(e) => setWdForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
           </Field>
           {wdTx?.goal_id && (
             <AffectsProgressControl

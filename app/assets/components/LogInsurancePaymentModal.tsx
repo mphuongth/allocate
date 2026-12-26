@@ -279,7 +279,7 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               )}
 
               <FormField label={t.date}>
-                <DateInput
+                <DateInput aria-label={t.date}
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}

@@ -44,7 +44,7 @@ export function DestinationBankField({ banks, value, onChange, label, noneLabel,
   return (
     <div>
       <div style={fieldLabel}>{label}</div>
-      <select
+      <select aria-label={label}
         data-testid="dest-bank"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -58,14 +58,15 @@ export function DestinationBankField({ banks, value, onChange, label, noneLabel,
   )
 }
 
-export function MoneyInputCore({ value, onChange, testId, style, compact }: {
+export function MoneyInputCore({ value, onChange, testId, style, compact, label }: {
   value: string; onChange: (v: string) => void; testId?: string;
-  style?: React.CSSProperties; compact?: boolean
+  style?: React.CSSProperties; compact?: boolean; label?: string
 }) {
   return (
     <div style={{ position: 'relative', ...(compact ? { flex: 1 } : null) }}>
       <AmountInput
         data-testid={testId}
+        aria-label={label}
         value={value}
         onChange={onChange}
         style={compact ? { ...moneyInput, padding: '7px 24px 7px 10px', fontSize: 16, ...style } : { ...moneyInput, ...style }}
@@ -79,7 +80,7 @@ export function MoneyField({ label, value, onChange, testId }: { label: string; 
   return (
     <div>
       <div style={fieldLabel}>{label}</div>
-      <MoneyInputCore value={value} onChange={onChange} testId={testId} />
+      <MoneyInputCore value={value} onChange={onChange} testId={testId} label={label} />
     </div>
   )
 }

@@ -287,7 +287,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
       {editing ? (
         <div className="cn-card" style={{ padding: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           <Field label={isVi ? 'Họ tên' : 'Full name'}>
-            <input value={editName} onChange={(e) => setEditName(e.target.value)} className="cn-input" autoFocus />
+            <input aria-label={isVi ? 'Họ tên' : 'Full name'} value={editName} onChange={(e) => setEditName(e.target.value)} className="cn-input" autoFocus />
           </Field>
           <Field label={isVi ? 'Mối quan hệ' : 'Relationship'}>
             {/* Five choices do not fit one row of the 300px desktop column. */}
@@ -314,7 +314,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             </div>
           </Field>
           <Field label={isVi ? 'Phí bảo hiểm năm (₫)' : 'Annual premium (₫)'}>
-            <input
+            <input aria-label={isVi ? 'Phí bảo hiểm năm (₫)' : 'Annual premium (₫)'}
               type="text"
               inputMode="numeric"
               value={editPremium ? formatIntVN(String(editPremium)) : ''}
@@ -327,7 +327,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             </div>
           </Field>
           <Field label={isVi ? 'Ngày đóng phí' : 'Payment date'}>
-            <DateInput type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="cn-input" />
+            <DateInput aria-label={isVi ? 'Ngày đóng phí' : 'Payment date'} type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="cn-input" />
           </Field>
           {editError && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{editError}</div>}
           <div style={{ display: 'flex', gap: 8 }}>

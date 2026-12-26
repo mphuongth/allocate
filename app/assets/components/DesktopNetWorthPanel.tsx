@@ -112,7 +112,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             The `num-refresh` wrapper is what scopes the `.num` pulse animation. */}
         <div className={refreshing ? 'num-refresh' : undefined} style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className={refreshing ? 'num' : undefined}><Amount locale={locale} value={netWorth.netWorth} /></span>
-          {refreshing && <CairnLoader size={14} variant="muted" />}
+          {refreshing && <CairnLoader label={isVi ? 'Đang tải' : 'Loading'} size={14} variant="muted" />}
         </div>
 
         {/* P&L chip */}
