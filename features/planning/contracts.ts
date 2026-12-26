@@ -7,6 +7,8 @@
 // docs/architecture.md. `PlanningClient` re-exports them, so existing imports
 // keep working.
 
+import type { OffKind } from '@/lib/recurringPeriods'
+
 export type { DcaPlanLine } from '@/lib/planning'
 
 export interface MonthlyPlan {
@@ -46,6 +48,7 @@ export interface FixedExpense {
   expense_id: string
   expense_name: string
   amount_vnd: number
+  category?: string
   override?: number // overridden monthly amount if set
 }
 
@@ -99,6 +102,8 @@ export interface RecurringSaving {
   // term deposit — it decides which consequence the warning may claim.
   unlinked_from_book?: boolean | null
   savings_goals: { goal_name: string } | null
+  /** Why it is not planned in this month, when it is not. */
+  off?: OffKind | null
 }
 
 export interface RecurringSavingOverride {
@@ -122,6 +127,8 @@ export interface Fund {
   is_dca?: boolean
   dca_monthly_amount_vnd?: number | null
   dca_goal_id?: string | null
+  /** Why its DCA is not planned in this month, when it is not. */
+  dca_off?: OffKind | null
 }
 
 export interface DcaSkip {

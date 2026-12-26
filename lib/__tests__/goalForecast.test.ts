@@ -54,3 +54,16 @@ describe('goalOutlook', () => {
     expect(goalOutlook({ ...house, currentValue: 0, plannedLines: [] })).toMatchObject({ status: 'behind', projected: 0 })
   })
 })
+
+describe('plannedLinesByGoal over time', () => {
+  const funds = [{ id: 'f', name: 'VESAF', is_dca: true, dca_monthly_amount_vnd: 4, dca_goal_id: 'g' }]
+  const recurring = [{ saving_id: 's', name: 'TCB', goal_id: 'g', amount_vnd: 6 }]
+  it('counts the amount in force this month and leaves out what is paused', () => {
+    const history = [{ saving_id: 's', until_month: '2027-01-01', amount_vnd: 5 }]
+    const off = [{ fund_id: 'f', kind: 'paused' as const, from_month: '2027-01-01', to_month: null }]
+    expect(plannedLinesByGoal(funds, recurring, '2026-12', { history, off }).get('g')).toEqual([
+      { name: 'VESAF', amount: 4, kind: 'fund', until: '2026-12' }, { name: 'TCB', amount: 5, kind: 'bank', until: null },
+    ])
+    expect(plannedLinesByGoal(funds, recurring, '2027-01', { history, off }).get('g')).toEqual([{ name: 'TCB', amount: 6, kind: 'bank', until: null }])
+  })
+})

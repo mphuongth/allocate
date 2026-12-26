@@ -5,6 +5,8 @@ import { linkRefusalMessage, validateLinkedDeposit } from './linkValidation'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
 import { INVERTED_RANGE_MESSAGE } from '@/lib/effectiveRange'
+import { offKindIn, rowsOf, tableMissing, type OffPeriodRow } from '@/lib/recurringPeriods'
+import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
 
 function toDateCol(ym: string | undefined | null): string | null {
   if (!ym) return null
@@ -46,11 +48,13 @@ export async function GET(request: NextRequest) {
   // a maturity-combine renewal — the maturity "combine" picker uses this to avoid
   // offering (and double-folding) a recurring that's already been folded in.
   if (planMonth && savings && savings.length > 0) {
-    const { data: fulfilled, error: fulfilledError } = await supabase
-      .from('recurring_saving_fulfillments')
-      .select('recurring_saving_id')
-      .eq('user_id', user.id)
-      .eq('ym', planMonth.ym)
+    const { ym } = planMonth
+    const [{ data: fulfilled, error: fulfilledError }, offRes] = await Promise.all([
+      supabase.from('recurring_saving_fulfillments').select('recurring_saving_id').eq('user_id', user.id).eq('ym', ym),
+      supabase.from('recurring_off_periods').select('saving_id, fund_id, kind, from_month, to_month').eq('user_id', user.id),
+    ])
+    if (offRes.error && !tableMissing(offRes.error)) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
+    const off = (offRes.data ?? []) as OffPeriodRow[]
     // Fail closed rather than default every saving to unfulfilled (#533). The
     // combine picker reads this flag to avoid re-folding a recurring that is
     // already folded into a renewed deposit, so the "safe-looking" fallback is
@@ -61,8 +65,16 @@ export async function GET(request: NextRequest) {
     }
     const fulfilledSet = new Set((fulfilled ?? []).map((f) => f.recurring_saving_id))
     return NextResponse.json({
-      savings: savings.map((s) => ({ ...s, fulfilled: fulfilledSet.has(s.saving_id) })),
+      // Paused that month: nothing to put in, so nothing to offer.
+      savings: savings.filter((s) => !offKindIn(rowsOf(off, s.saving_id), ym)).map((s) => ({ ...s, fulfilled: fulfilledSet.has(s.saving_id) })),
     })
+  }
+
+  // The list that manages them also says what each was, when it is off and up to when it was recorded.
+  if (searchParams.get('periods') === 'true') {
+    const periods = await loadRecurringPeriods(supabase, user.id)
+    if (!periods) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
+    return NextResponse.json({ savings: (savings ?? []).map((s) => ({ ...s, ...periods.of(s.saving_id) })) })
   }
 
   return NextResponse.json({ savings })

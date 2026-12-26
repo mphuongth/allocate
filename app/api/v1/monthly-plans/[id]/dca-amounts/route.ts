@@ -3,7 +3,6 @@ import { ValidationError, validateAmount, validateUUID } from '@/lib/validation'
 import { ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
 import { requireOwnedPlan } from '../overrideRoutes'
-import { keepEarlierDcaAmount } from './keepEarlierDcaAmount'
 
 // Give one fund's DCA its own planned amount for this month, or — with
 // `from_this_month` — change the fund's monthly amount from this month on. Earlier
@@ -35,9 +34,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const everyMonth = parsed.body.from_this_month === true
   if (everyMonth) {
-    if (!await keepEarlierDcaAmount(supabase, user.id, fundId, planId)) {
-      return NextResponse.json({ error: 'Failed to save the planned amount' }, { status: 500 })
-    }
+    const { data: plan, error: planError } = await supabase.from('monthly_plans').select('month, year').eq('id', planId).maybeSingle()
+    const { error: keepError } = plan
+      ? await supabase.rpc('keep_amount_before', { p_saving_id: null, p_fund_id: fundId, p_month: `${plan.year}-${String(plan.month).padStart(2, '0')}-01`, p_new_amount: amount })
+      : { error: planError ?? true }
+    if (keepError) return NextResponse.json({ error: 'Failed to save the planned amount' }, { status: 500 })
     const { error: fundError } = await supabase
       .from('funds')
       .update({ dca_monthly_amount_vnd: amount })

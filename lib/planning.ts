@@ -8,6 +8,7 @@
 // by goal, and keeps the Unallocated group (null goal) last.
 
 import { businessYearMonth } from './dates'
+import type { OffKind } from './recurringPeriods'
 
 const UNALLOCATED = '__unallocated__'
 
@@ -238,6 +239,8 @@ export interface GoalItem {
   // Deleted out from under the saving (#655), or closed by a full withdrawal
   // (#650). Two different things to be told.
   linkLostReason?: 'deleted' | 'closed'
+  /** Out of this month because the recurring plan is, not because the month was skipped. */
+  off?: OffKind
 }
 
 export interface GoalRow {

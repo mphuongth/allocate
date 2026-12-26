@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { readJsonBody } from '@/lib/apiBody'
+import { todayIso } from '@/lib/dates'
 import { parseFundPayload, dcaGoalOwnershipError, unpriceableFundCodeError } from '@/lib/fundPayload'
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -55,7 +56,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // update below already scopes by id + user_id and reports a missing row.
   const { data: previous } = await supabase
     .from('funds')
-    .select('code, nav_auto_sync, nav')
+    .select('code, nav_auto_sync, nav, is_dca, dca_monthly_amount_vnd')
     .eq('id', id)
     .eq('user_id', user.id)
     .maybeSingle()
@@ -70,6 +71,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const denied = await dcaGoalOwnershipError(supabase, dca.dca_goal_id, user.id)
       if (denied) return denied
     }
+  }
+
+  // The library has no month of its own: a new amount counts from this month on, and
+  // the months before keep theirs.
+  const thisMonth = `${todayIso().slice(0, 7)}-01`
+  if (previous?.is_dca && dca?.is_dca && dca.dca_monthly_amount_vnd && dca.dca_monthly_amount_vnd !== previous.dca_monthly_amount_vnd) {
+    const { error: keepError } = await supabase.rpc('keep_amount_before', {
+      p_saving_id: null, p_fund_id: id, p_month: thisMonth, p_new_amount: dca.dca_monthly_amount_vnd,
+    })
+    if (keepError) return NextResponse.json({ error: 'Failed to update fund' }, { status: 500 })
   }
 
   // Disabling is a cross-table state change: the fund config and every pending
@@ -120,6 +131,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   if (!fund) {
     return NextResponse.json({ error: 'Fund not found' }, { status: 404 })
+  }
+
+  // A DCA that starts now is not owed for the months already gone.
+  if (previous && !previous.is_dca && dca?.is_dca) {
+    const { error: startError } = await supabase.rpc('set_recurring_off', {
+      p_saving_id: null, p_fund_id: id, p_kind: 'not_started', p_from: null, p_to: thisMonth,
+    })
+    if (startError) console.error('[funds] could not set the first DCA month', startError.message)
   }
 
   return NextResponse.json(fund)

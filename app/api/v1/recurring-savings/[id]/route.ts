@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateText, validateUUID, validateYearMonth } from '@/lib/validation'
+import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
 import { pinRecordedMonths } from '../pinRecordedMonths'
-import { keepEarlierAmount } from '../keepEarlierAmount'
 import { linkRefusalMessage, validateLinkedDeposit } from '../linkValidation'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
@@ -140,8 +140,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
   }
 
-  if (amountFrom && 'amount_vnd' in updates) {
-    if (!await keepEarlierAmount(supabase, user.id, savingId, amountFrom)) {
+  // The months before `amount_from` keep what they had, those planned later included;
+  // without it the amount is for every month, and nothing is kept.
+  if ('amount_vnd' in updates) {
+    const { error: keepError } = await supabase.rpc('keep_amount_before', {
+      p_saving_id: savingId, p_fund_id: null, p_month: toDateCol(amountFrom), p_new_amount: updates.amount_vnd,
+    })
+    if (keepError) {
       return NextResponse.json({ error: 'Failed to update recurring saving' }, { status: 500 })
     }
   }
@@ -184,6 +189,14 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  // Deleting is for an item made by mistake. One with money recorded for it is ended
+  // instead: its months, and what a maturity folded into a deposit, are read off it.
+  const periods = await loadRecurringPeriods(supabase, user.id)
+  if (!periods) return NextResponse.json({ error: 'Failed to delete recurring saving' }, { status: 500 })
+  if (periods.of(savingId).last_recorded_month) {
+    return NextResponse.json({ error: 'This saving has recorded months. End it instead.', code: 'has_records' }, { status: 409 })
+  }
 
   const { error } = await supabase
     .from('recurring_savings')

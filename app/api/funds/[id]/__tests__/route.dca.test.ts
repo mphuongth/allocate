@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   // The fund as stored, read before the write so the fund-code check can tell a
   // real pricing change from a DCA edit that merely echoes the current flag.
-  previous: { code: 'VFMVF1', nav_auto_sync: false } as { code: string; nav_auto_sync: boolean; nav?: number } | null,
+  previous: { code: 'VFMVF1', nav_auto_sync: false } as { code: string; nav_auto_sync: boolean; nav?: number; is_dca?: boolean; dca_monthly_amount_vnd?: number } | null,
   priceable: true as boolean | null,
 }))
 
@@ -128,13 +128,22 @@ describe('PUT /api/funds/[id] — DCA fields use partial-update semantics (sibli
     expect(h.rpcCalls).toHaveLength(0)
   })
 
-  it('an explicit is_dca:true persists amount + goal without calling disable RPC', async () => {
+  it('an explicit is_dca:true persists amount + goal, and is not owed for the months gone', async () => {
     const goal = '11111111-1111-1111-1111-111111111111'
     await PUT(makeReq({ ...baseBody, is_dca: true, dca_monthly_amount_vnd: 2_000_000, dca_goal_id: goal }), ctx)
     expect(h.captured!.is_dca).toBe(true)
     expect(h.captured!.dca_monthly_amount_vnd).toBe(2_000_000)
     expect(h.captured!.dca_goal_id).toBe(goal)
-    expect(h.rpcCalls).toHaveLength(0)
+    expect(h.rpcCalls).toEqual([{ fn: 'set_recurring_off', args: expect.objectContaining({ p_fund_id: 'f1', p_kind: 'not_started', p_from: null }) }])
+  })
+
+  it('keeps the months before when the amount of a running DCA changes', async () => {
+    h.previous = { code: 'VFMVF1', nav_auto_sync: false, is_dca: true, dca_monthly_amount_vnd: 1_000_000 }
+    await PUT(makeReq({ ...baseBody, is_dca: true, dca_monthly_amount_vnd: 2_000_000 }), ctx)
+    expect(h.rpcCalls).toEqual([{ fn: 'keep_amount_before', args: expect.objectContaining({ p_fund_id: 'f1', p_new_amount: 2_000_000, p_month: expect.stringMatching(/^\d{4}-\d{2}-01$/) }) }])
+    h.rpcCalls = []
+    await PUT(makeReq({ ...baseBody, is_dca: true, dca_monthly_amount_vnd: 1_000_000 }), ctx)
+    expect(h.rpcCalls).toEqual([])
   })
 })
 

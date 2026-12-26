@@ -5,6 +5,7 @@ import { readJsonBody } from '@/lib/apiBody'
 import { insuranceCycleTotals } from '@/lib/finance'
 import { previewPlanDca } from '@/lib/planDcaPreview'
 import { debtInstallmentsForMonth, type DebtRow } from '@/lib/debts'
+import { amountInMonth, offKindIn, rowsOf, tableMissing, type AmountHistoryRow, type OffPeriodRow } from '@/lib/recurringPeriods'
 
 export async function GET(request: NextRequest) {
   const supabase = await createSupabaseServerClient()
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     const planDateForActive = `${plan.year}-${String(plan.month).padStart(2, '0')}-01`
     const ym = `${plan.year}-${String(plan.month).padStart(2, '0')}`
-    const [invRes, savRes, overridesRes, expRes, insRes, exclRes, insOverridesRes, goalsRes, fundsRes, otherExpRes, recSavRes, recSavOverridesRes, dcaSkipsRes, recFulfillmentsRes, debtsRes, dcaAmountsRes] = await Promise.all([
+    const [invRes, savRes, overridesRes, expRes, insRes, exclRes, insOverridesRes, goalsRes, fundsRes, otherExpRes, recSavRes, recSavOverridesRes, dcaSkipsRes, recFulfillmentsRes, debtsRes, dcaAmountsRes, historyRes, offRes] = await Promise.all([
       supabase
         .from('investment_transactions')
         .select('transaction_id, plan_id, fund_id, goal_id, amount_vnd, units, unit_price, investment_date, is_dca_seeded, funds!fund_id(name, nav), savings_goals(goal_name)')
@@ -154,6 +155,9 @@ export async function GET(request: NextRequest) {
         .select('fund_id, goal_id, amount_vnd, is_override, funds!fund_id(name, dca_monthly_amount_vnd), savings_goals(goal_name)')
         .eq('plan_id', plan.id)
         .order('created_at', { ascending: true }).order('fund_id', { ascending: true }),
+      // What each recurring plan was before its current amount, and when it is off.
+      supabase.from('recurring_amount_history').select('saving_id, fund_id, until_month, amount_vnd').eq('user_id', user.id),
+      supabase.from('recurring_off_periods').select('saving_id, fund_id, kind, from_month, to_month').eq('user_id', user.id),
     ])
 
     // Fail closed: every child query above feeds the plan the client renders.
@@ -178,6 +182,8 @@ export async function GET(request: NextRequest) {
       ['recurring_fulfillments', recFulfillmentsRes.error],
       ['debts', debtsRes.error],
       ['dca_amounts', dcaAmountsRes.error],
+      ['recurring_amount_history', tableMissing(historyRes.error) ? null : historyRes.error],
+      ['recurring_off_periods', tableMissing(offRes.error) ? null : offRes.error],
     ]
     const failedSources = childErrors.filter(([, e]) => e).map(([name]) => name)
     if (failedSources.length > 0) {
@@ -185,13 +191,26 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch plan data' }, { status: 500 })
     }
 
+    // The month is compared with the recurring amount of its own time, not today's.
+    const history = (historyRes.data ?? []) as AmountHistoryRow[]
+    const offPeriods = (offRes.data ?? []) as OffPeriodRow[]
+    const then = (id: string, base: number) => amountInMonth(rowsOf(history, id), base, ym)
+    const offIn = (id: string) => offKindIn(rowsOf(offPeriods, id), ym)
+    const funds = (fundsRes.data ?? []).map((f) => ({
+      ...f, dca_monthly_amount_vnd: f.dca_monthly_amount_vnd && then(f.id, f.dca_monthly_amount_vnd), dca_off: offIn(f.id),
+    }))
+    const dcaAmounts = (dcaAmountsRes.data ?? []).map((a) => {
+      const fund = Array.isArray(a.funds) ? a.funds[0] : a.funds
+      return { ...a, funds: fund?.dca_monthly_amount_vnd ? { ...fund, dca_monthly_amount_vnd: then(a.fund_id, fund.dca_monthly_amount_vnd) } : a.funds }
+    })
+
     const dca = readonly
       ? previewPlanDca({
-          amounts: dcaAmountsRes.data ?? [], funds: fundsRes.data ?? [], purchases: invRes.data ?? [],
+          amounts: dcaAmounts, funds, purchases: invRes.data ?? [],
           skippedFundIds: (dcaSkipsRes.data ?? []).map((s) => s.fund_id),
           goalNames: new Map((goalsRes.data ?? []).map((g) => [g.goal_id, g.goal_name])),
         })
-      : { amounts: dcaAmountsRes.data ?? [], purchases: invRes.data ?? [] }
+      : { amounts: dcaAmounts, purchases: invRes.data ?? [] }
 
     return NextResponse.json({
       ...plan,
@@ -205,9 +224,9 @@ export async function GET(request: NextRequest) {
       excluded_insurance:      exclRes.data ?? [],
       insurance_overrides:     insOverridesRes.data ?? [],
       goals:                   goalsRes.data ?? [],
-      funds:                   fundsRes.data ?? [],
+      funds,
       other_expenses:          otherExpRes.data ?? [],
-      recurring_savings:           recSavRes.data ?? [],
+      recurring_savings:           (recSavRes.data ?? []).map((s) => ({ ...s, amount_vnd: then(s.saving_id, s.amount_vnd), off: offIn(s.saving_id) })),
       recurring_saving_overrides:  recSavOverridesRes.data ?? [],
       dca_skips:                   dcaSkipsRes.data ?? [],
       dca_amounts:                 dca.amounts,

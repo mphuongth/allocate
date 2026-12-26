@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { requireOwnedPlan } from '../../overrideRoutes'
+import { amountInMonth, tableMissing } from '@/lib/recurringPeriods'
 
 // Put this month's DCA back to the fund's own monthly amount.
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string; fundId: string }> }) {
@@ -30,9 +31,20 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: 'This fund has no monthly DCA amount to go back to.' }, { status: 409 })
   }
 
+  // A month before the fund's last change goes back to what the fund planned then,
+  // and stays there: following the fund would give it today's amount.
+  const [planRes, historyRes] = await Promise.all([
+    supabase.from('monthly_plans').select('month, year').eq('id', planId).maybeSingle(),
+    supabase.from('recurring_amount_history').select('until_month, amount_vnd').eq('fund_id', fundId),
+  ])
+  if (planRes.error || (historyRes.error && !tableMissing(historyRes.error))) return NextResponse.json({ error: 'Failed to restore the planned amount' }, { status: 500 })
+  const ym = planRes.data ? `${planRes.data.year}-${String(planRes.data.month).padStart(2, '0')}` : '9999-12'
+  const history = historyRes.data ?? []
+  const amount = amountInMonth(history, fund.dca_monthly_amount_vnd, ym)
+
   const { error } = await supabase
     .from('plan_dca_amounts')
-    .update({ amount_vnd: fund.dca_monthly_amount_vnd, is_override: false, updated_at: new Date().toISOString() })
+    .update({ amount_vnd: amount, is_override: history.some((h) => h.until_month.slice(0, 7) > ym), updated_at: new Date().toISOString() })
     .eq('plan_id', planId)
     .eq('fund_id', fundId)
   if (error) return NextResponse.json({ error: 'Failed to restore the planned amount' }, { status: 500 })

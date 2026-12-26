@@ -5,6 +5,7 @@
 // assumption the screens state, not a prediction.
 
 import { isPastYm, monthsUntilYm } from './dates'
+import { amountInMonth, offKindIn, plannedUntil, rowsOf, type AmountHistoryRow, type OffPeriodRow } from './recurringPeriods'
 
 /** One line of the plan that pays into a goal every month. */
 export interface PlannedLine {
@@ -15,27 +16,36 @@ export interface PlannedLine {
   until: string | null
 }
 
-interface DcaFund { name: string; code?: string | null; is_dca?: boolean | null; dca_monthly_amount_vnd?: number | null; dca_goal_id?: string | null }
-interface Recurring { name: string; goal_id: string | null; amount_vnd: number; effective_from?: string | null; effective_to?: string | null }
+interface DcaFund { id?: string; name: string; code?: string | null; is_dca?: boolean | null; dca_monthly_amount_vnd?: number | null; dca_goal_id?: string | null }
+interface Recurring { saving_id?: string; name: string; goal_id: string | null; amount_vnd: number; effective_from?: string | null; effective_to?: string | null }
 
 /**
  * What the plan pays into each goal every month, from the standing definitions:
  * a fund's DCA and the recurring savings in force in `ym`. Never from what one
- * month happened to receive, nor from that month's own adjustment.
+ * month happened to receive, nor from that month's own adjustment. One that is
+ * paused or not started in `ym` pays in nothing.
  */
-export function plannedLinesByGoal(funds: DcaFund[], recurring: Recurring[], ym: string): Map<string, PlannedLine[]> {
+export function plannedLinesByGoal(
+  funds: DcaFund[], recurring: Recurring[], ym: string,
+  periods: { history: AmountHistoryRow[]; off: OffPeriodRow[] } = { history: [], off: [] },
+): Map<string, PlannedLine[]> {
   const byGoal = new Map<string, PlannedLine[]>()
   const add = (goalId: string | null | undefined, line: PlannedLine) => {
     if (!goalId || !(line.amount > 0)) return
     byGoal.set(goalId, [...(byGoal.get(goalId) ?? []), line])
   }
+  const offOf = (id?: string) => (id ? rowsOf(periods.off, id) : [])
+  const paused = (id?: string) => offKindIn(offOf(id), ym) != null
+  const stops = (id?: string) => plannedUntil(offOf(id))
+  const inForce = (id: string | undefined, base: number) => (id ? amountInMonth(rowsOf(periods.history, id), base, ym) : base)
   for (const f of funds) {
-    if (f.is_dca) add(f.dca_goal_id, { name: f.code || f.name, amount: f.dca_monthly_amount_vnd ?? 0, kind: 'fund', until: null })
+    if (!f.is_dca || paused(f.id)) continue
+    add(f.dca_goal_id, { name: f.code || f.name, amount: inForce(f.id, f.dca_monthly_amount_vnd ?? 0), kind: 'fund', until: stops(f.id) })
   }
   for (const r of recurring) {
     const from = r.effective_from?.slice(0, 7), to = r.effective_to?.slice(0, 7) ?? null
-    if ((from && from > ym) || (to && to < ym)) continue
-    add(r.goal_id, { name: r.name, amount: r.amount_vnd, kind: 'bank', until: to })
+    if ((from && from > ym) || (to && to < ym) || paused(r.saving_id)) continue
+    add(r.goal_id, { name: r.name, amount: inForce(r.saving_id, r.amount_vnd), kind: 'bank', until: to ?? stops(r.saving_id) })
   }
   return byGoal
 }

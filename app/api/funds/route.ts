@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { readJsonBody } from '@/lib/apiBody'
+import { todayIso } from '@/lib/dates'
 import { parseFundPayload, dcaGoalOwnershipError, unpriceableFundCodeError } from '@/lib/fundPayload'
 import { priceAutoSyncFunds } from '@/lib/fundPricing'
 
@@ -88,6 +89,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Code already exists' }, { status: 409 })
     }
     return NextResponse.json({ error: 'Failed to create fund' }, { status: 500 })
+  }
+
+  // A DCA that starts now is not owed for the months already gone.
+  if (dca.is_dca) {
+    const { error: startError } = await supabase.rpc('set_recurring_off', {
+      p_saving_id: null, p_fund_id: fund.id, p_kind: 'not_started', p_from: null, p_to: `${todayIso().slice(0, 7)}-01`,
+    })
+    if (startError) console.error('[funds] could not set the first DCA month', startError.message)
   }
 
   return NextResponse.json(fund, { status: 201 })

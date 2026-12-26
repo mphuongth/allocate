@@ -77,9 +77,20 @@ export function derivePlanning(input: PlanningDerivationsInput) {
     depositTxId: f.deposit_tx_id,
   }]))
 
+  // A plan that has ended, or not started, is not in this month at all; a paused one
+  // is shown as such. Money recorded for one keeps its line (it is not skipped then).
+  const off = new Map([...recurringSavings.map((s) => [s.saving_id, s.off] as const), ...funds.map((f) => [f.id, f.dca_off] as const)])
   const byGoal: GoalRow[] = buildByGoal([...investments, ...skippedDcaInvestments], savings, resolvedRecurring, goalsById, {
     unallocated: isVI ? 'Chưa phân bổ' : 'Unallocated',
   }, fulfillments, (dcaPlans ?? []).filter((p) => !dcaSkips.some((s) => s.fund_id === p.fund_id)))
+    .map((g) => ({
+      ...g,
+      items: g.items.flatMap((i) => {
+        const kind = i.skipped ? off.get((i.recurringId ?? i.fundId)!) : null
+        return !kind ? [i] : kind === 'paused' ? [{ ...i, off: kind }] : []
+      }),
+    }))
+    .filter((g) => g.items.length > 0 || g.contributed > 0)
 
   const totalGoals = byGoal.reduce((s, g) => s + g.totalAllocated, 0)
   const contributedTotal = byGoal.reduce((s, g) => s + g.contributed, 0)

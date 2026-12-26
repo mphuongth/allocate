@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
   let idFilter: string[] | null = null
   let fundId: string | null = null
   let paidFor: string | null = null
+  let recurringId: string | null = null
   try {
     const ids = searchParams.get('ids')
     if (ids) {
@@ -55,6 +56,8 @@ export async function GET(request: NextRequest) {
     if (fund) fundId = validateUUID(fund, 'fund_id')
     const paid = searchParams.get('paid_for')
     if (paid) paidFor = validateUUID(paid, 'paid_for')
+    const recurring = searchParams.get('recurring_saving_id')
+    if (recurring) recurringId = validateUUID(recurring, 'recurring_saving_id')
     // Only finite positive integers; garbage (page=abc) is a 400, not a NaN
     // range call. limit is clamped to the documented ceiling of 1000.
     page = validatePositiveIntParam(searchParams.get('page'), 'page', { fallback: 1 })
@@ -87,6 +90,8 @@ export async function GET(request: NextRequest) {
   if (goal_id) query = query.eq('goal_id', goal_id)
   if (plan_id) query = query.eq('plan_id', plan_id)
   if (fundId) query = query.eq('fund_id', fundId)
+  // What was put in for one recurring saving.
+  if (recurringId) query = query.eq('recurring_saving_id', recurringId)
   // The sale or withdrawal whose money bought this one.
   if (paidFor) query = query.eq('moved_to_fund_tx_id', paidFor)
   if (unassigned === 'true') query = query.is('goal_id', null)

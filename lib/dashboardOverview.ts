@@ -22,6 +22,7 @@ import { buildDebtsOverview, type DebtRow } from '@/lib/debts'
 import { buildLoansGivenOverview, type LoanGivenRow } from '@/lib/loansGiven'
 import { plannedLinesByGoal } from '@/lib/goalForecast'
 import { isUnitEstimateDue } from '@/lib/depositMove'
+import { tableMissing } from '@/lib/recurringPeriods'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
@@ -127,7 +128,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes, dcaFundsRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes, dcaFundsRes, historyRes, offRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -186,9 +187,11 @@ export async function buildDashboardOverview(
     // Which goals the funds' DCA pays into — for the goals' outlook only.
     supabase
       .from('funds')
-      .select('name, code, is_dca, dca_monthly_amount_vnd, dca_goal_id')
+      .select('id, name, code, is_dca, dca_monthly_amount_vnd, dca_goal_id')
       .eq('user_id', userId)
       .eq('is_dca', true),
+    supabase.from('recurring_amount_history').select('saving_id, fund_id, until_month, amount_vnd').eq('user_id', userId),
+    supabase.from('recurring_off_periods').select('saving_id, fund_id, kind, from_month, to_month').eq('user_id', userId),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -605,9 +608,9 @@ export async function buildDashboardOverview(
   }
 
   // Commentary on the goals, not a figure of theirs: a failed read leaves it out.
-  const plannedByGoal = dcaFundsRes.error
+  const plannedByGoal = [dcaFundsRes.error, historyRes.error, offRes.error].some((e) => e && !tableMissing(e))
     ? null
-    : plannedLinesByGoal(dcaFundsRes.data ?? [], recSavingsRes.data ?? [], today.slice(0, 7))
+    : plannedLinesByGoal(dcaFundsRes.data ?? [], recSavingsRes.data ?? [], today.slice(0, 7), { history: historyRes.data ?? [], off: offRes.data ?? [] })
 
   const goalsOutput = Array.from(goalMap.values()).map((g) => {
     const profitLoss = g.currentValue - g.totalInvested
