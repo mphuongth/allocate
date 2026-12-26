@@ -89,6 +89,7 @@ function Shell({ open, onClose, title, desktop, width = 520, testId, children }:
   testId?: string
   children: React.ReactNode
 }) {
+  const tc = useTranslations('common')
   const mounted = useDialogMount(open)
   // Every dialog in this file goes through here, so the accessible name is
   // derived from the title each one already passes — four overlays, one rule.
@@ -98,7 +99,7 @@ function Shell({ open, onClose, title, desktop, width = 520, testId, children }:
   const header = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: desktop ? '18px 20px 14px' : '0 16px 16px', borderBottom: desktop ? '1px solid var(--c-line)' : 'none', flexShrink: 0 }}>
       <h3 id={titleId} style={{ margin: 0, fontSize: desktop ? 16 : 17, fontWeight: desktop ? 700 : 600, letterSpacing: '-0.01em', color: 'var(--c-ink)' }}>{title}</h3>
-      <button onClick={onClose} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label="Close"><X size={18} /></button>
+      <button onClick={onClose} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label={tc('close')}><X size={18} /></button>
     </div>
   )
 

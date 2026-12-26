@@ -14,7 +14,7 @@ const LINE = '#e9e5dc'
 const CANVAS = '#faf8f4'
 const POS = '#047857'
 const POS_TINT = '#ecfdf5'
-const MUTED = '#78716c'
+const MUTED = '#57534e'
 const INK = '#18181b'
 const INK_2 = '#3f3f46'
 
@@ -287,7 +287,7 @@ export default async function HomePage() {
             </Link>
             <div className="lp-nav-links" style={{ display: 'flex', gap: 28 }}>
               {[['#tour', t('navTour')], ['#features', t('navFeatures')], ['#how', t('navHow')], ['#plan', t('navPlan')]].map(([href, label]) => (
-                <a key={href} href={href} style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,0.6)', textDecoration: 'none' }}
+                <a key={href} href={href} style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,0.75)', textDecoration: 'none' }}
                   className="hover:!text-white transition-colors duration-150">{label}</a>
               ))}
             </div>
@@ -312,22 +312,29 @@ export default async function HomePage() {
           <div className="lp-hero-inner" style={{ maxWidth: 1120, margin: '0 auto', padding: '0 48px', display: 'grid', gridTemplateColumns: '1fr 1fr', alignItems: 'flex-end', gap: 56 }}>
             {/* Copy */}
             <div className="lp-hero-copy" style={{ paddingBottom: 80 }}>
-              <div className="lp-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: 22 }}>
+              <div className="lp-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)', marginBottom: 22 }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: POS, display: 'block', flexShrink: 0 }}/>
                 {t('eyebrow')}
               </div>
               <h1 className="lp-hero-h1" style={{ margin: '0 0 18px', fontSize: 58, fontWeight: 700, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1.06 }}>
                 {t('heroH1')}
               </h1>
-              <p className="lp-hero-sub" style={{ margin: '0 0 36px', fontSize: 17, color: 'rgba(255,255,255,0.58)', lineHeight: 1.65, maxWidth: 430 }}>
+              <p className="lp-hero-sub" style={{ margin: '0 0 36px', fontSize: 17, color: 'rgba(255,255,255,0.75)', lineHeight: 1.65, maxWidth: 430 }}>
                 {t('heroSub')}
               </p>
-              <div className="lp-hero-ctas" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <div className="lp-hero-ctas" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <Link href="/auth/signup"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: NAVY, fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: 'none', textDecoration: 'none', whiteSpace: 'nowrap' }}
                   className="hover:opacity-90 transition-opacity duration-150">
                   {t('heroCta1')}
                 </Link>
+                {process.env.NEXT_PUBLIC_DEMO_URL && (
+                  <a href={process.env.NEXT_PUBLIC_DEMO_URL} data-testid="landing-demo"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: '#fff', fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                    className="hover:!bg-white/[0.15] transition-colors duration-150">
+                    {t('demoCta')}
+                  </a>
+                )}
                 <a href="#how"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.82)', fontSize: 13.5, fontWeight: 500, padding: '9px 20px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.14)', textDecoration: 'none', whiteSpace: 'nowrap' }}
                   className="hover:!bg-white/[0.15] transition-colors duration-150">
@@ -430,7 +437,7 @@ export default async function HomePage() {
               <CairnLogo width={58} height={49} />
             </div>
             <h2 className="reveal lp-cta-h2" style={{ fontSize: 44, fontWeight: 700, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1.1, margin: '0 0 16px' }}>{t('ctaH2')}</h2>
-            <p className="reveal reveal-delay-1 lp-cta-sub" style={{ fontSize: 16, color: 'rgba(255,255,255,0.55)', lineHeight: 1.65, margin: '0 0 38px' }}>{t('ctaSub')}</p>
+            <p className="reveal reveal-delay-1 lp-cta-sub" style={{ fontSize: 16, color: 'rgba(255,255,255,0.75)', lineHeight: 1.65, margin: '0 0 38px' }}>{t('ctaSub')}</p>
             <div className="reveal reveal-delay-2 lp-cta-btns" style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
               <Link href="/auth/signup"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: NAVY, fontSize: 13.5, fontWeight: 600, padding: '9px 20px', borderRadius: 10, border: 'none', textDecoration: 'none', whiteSpace: 'nowrap' }}
@@ -454,11 +461,11 @@ export default async function HomePage() {
           <div className="lp-footer-inner" style={{ maxWidth: 1120, margin: '0 auto', padding: '0 48px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div className="lp-footer-brand" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <span style={{ opacity: 0.45 }}><CairnLogo width={22} height={19} /></span>
-              <span className="lp-footer-copy" style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.35)' }}>{t('footerCopy')}</span>
+              <span className="lp-footer-copy" style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{t('footerCopy')}</span>
             </div>
             <nav aria-label={tLegal('linksLabel')} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
-              <Link href="/privacy" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{tLegal('privacyTitle')}</Link>
-              <Link href="/terms" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>{tLegal('termsTitle')}</Link>
+              <Link href="/privacy" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{tLegal('privacyTitle')}</Link>
+              <Link href="/terms" style={{ padding: '6px 0', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{tLegal('termsTitle')}</Link>
             </nav>
           </div>
         </footer>

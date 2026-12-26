@@ -1105,7 +1105,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
             <h3 id={TITLE_ID} style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-            <button onClick={leave} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label="Close"><X size={18} /></button>
+            <button onClick={leave} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label={isVI ? 'Đóng' : 'Close'}><X size={18} /></button>
           </div>
           <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }} onInput={() => { typed.current = true }}>
             {formBody}
@@ -1147,7 +1147,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           <button
             onClick={leave}
             style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}
-            aria-label="Close"
+            aria-label={isVI ? 'Đóng' : 'Close'}
           >
             <X size={18} />
           </button>

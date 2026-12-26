@@ -181,7 +181,8 @@
     "refresh": "Làm mới",
     "reset": "Đặt lại",
     "expandMenu": "Mở rộng menu",
-    "collapseMenu": "Thu gọn menu"
+    "collapseMenu": "Thu gọn menu",
+    "close": "Đóng"
   },
   "terms": {
     "title": "Giải thích:",
@@ -198,7 +199,8 @@
     "transactions": "Giao dịch",
     "planning": "Kế hoạch",
     "funds": "Quỹ đầu tư",
-    "settings": "Cài đặt"
+    "settings": "Cài đặt",
+    "addTransaction": "Thêm giao dịch"
   },
   "settings": {
     "title": "Cài đặt",
@@ -303,7 +305,7 @@
     "nameLabelSheet": "Tên",
     "namePlaceholderSheet": "VD. Mua nhà",
     "targetLabelSheet": "Số tiền mục tiêu (₫)",
-    "targetDateLabelSheet": "Hạn hoàn thành",
+    "targetDateLabelSheet": "Hạn hoàn thành (không bắt buộc)",
     "targetDatePast": "Hạn hoàn thành không được ở quá khứ.",
     "createBtn": "Tạo",
     "closeBtn": "Đóng",
@@ -712,7 +714,7 @@
     "plPercent": "% L/L",
     "investmentAssets": "Tài sản đầu tư ₫",
     "navStaleTooltip": "Dữ liệu NAV có thể chưa cập nhật",
-    "noHistoryYet": "Không có dữ liệu",
+    "noHistoryYet": "Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên",
     "historyLoading": "Đang tải…",
     "now": "Hiện tại",
     "totalInvested": "Tổng Đầu tư",
@@ -1171,7 +1173,8 @@
     "mockPlanMonth": "Tháng 5, 2026",
     "navFeatures": "Tính năng",
     "navHow": "Cách hoạt động",
-    "navPlan": "Kế hoạch tháng"
+    "navPlan": "Kế hoạch tháng",
+    "demoCta": "Dùng thử với dữ liệu mẫu"
   },
   "deleteTransaction": {
     "settlement_consumed": "Khoản tất toán này thuộc một lần gộp đã hoàn tất nên không thể xoá.",

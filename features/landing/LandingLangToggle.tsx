@@ -25,7 +25,7 @@ export function LandingLangToggle() {
       {(['en', 'vi'] as const).map(lang => (
         <button key={lang} onClick={() => switchLocale(lang)} style={{
           padding: '5px 11px', fontSize: 12, fontWeight: 600,
-          color: locale === lang ? '#fff' : 'rgba(255,255,255,0.5)',
+          color: locale === lang ? '#fff' : 'rgba(255,255,255,0.75)',
           background: locale === lang ? 'rgba(255,255,255,0.16)' : 'transparent',
           border: 'none', cursor: 'pointer', fontFamily: 'inherit',
           transition: 'background 120ms, color 120ms', letterSpacing: '0.03em',

@@ -3,6 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DModal } from '../desktopPlanningCards'
 
+vi.mock('next-intl', () => ({ useLocale: () => 'en' }))
+
 // #709 gave every overlay a backdrop that can tell a click from the end of a
 // drag, but its sweep went through the sheets and missed the three desktop
 // `DModal` copies — including this one, which is what the Plan page opens for

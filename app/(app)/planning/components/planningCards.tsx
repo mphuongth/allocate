@@ -130,7 +130,7 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
       <div style={{ display: 'flex', marginRight: -10 }}>
         <button
           onClick={onEdit}
-          aria-label="Edit income"
+          aria-label={isVI ? 'Sửa thu nhập' : 'Edit income'}
           style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
           onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
@@ -302,7 +302,7 @@ export function BudgetSection({
           </div>
         </button>
         {action}
-        <button onClick={toggle} aria-label="Toggle section" className="hit-44" style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--c-muted)', padding: 0 }}>
+        <button onClick={toggle} aria-expanded={open} aria-label={locale === 'vi' ? 'Thu gọn hoặc mở rộng' : 'Toggle section'} className="hit-44" style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--c-muted)', padding: 0 }}>
           {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
       </div>

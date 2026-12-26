@@ -408,7 +408,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
               <button
                 type="button"
                 data-testid="rs-edit"
-                aria-label="Edit"
+                aria-label={isVI ? 'Sửa' : 'Edit'}
                 onClick={() => openEdit(s)}
                 style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}
               >
@@ -417,7 +417,7 @@ export default function RecurringSavingManager({ goals, onChange, onToast, varia
               <button
                 type="button"
                 data-testid="rs-delete"
-                aria-label="Delete"
+                aria-label={isVI ? 'Xóa' : 'Delete'}
                 onClick={() => setConfirmDelete(s)}
                 style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}
               >

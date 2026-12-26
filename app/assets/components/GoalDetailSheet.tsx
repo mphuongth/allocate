@@ -546,7 +546,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                       <button
                         onClick={() => { setActionInv(inv); setInvestActionOpen(true) }}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, color: 'var(--c-muted)', flexShrink: 0 }}
-                        aria-label="Options"
+                        aria-label={isVI ? 'Tùy chọn' : 'Options'}
                       >
                         <MoreHorizontal size={16} />
                       </button>

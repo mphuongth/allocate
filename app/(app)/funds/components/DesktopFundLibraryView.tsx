@@ -65,6 +65,7 @@ const FundIcon = ({ code, type, size = 32 }: { code: string; type: FundType; siz
 function DModal({ open, onClose, title, width = 460, dismissOnBackdrop = true, children }: {
   open: boolean; onClose: () => void; title: string; width?: number; dismissOnBackdrop?: boolean; children: ReactNode
 }) {
+  const tc = useTranslations('common')
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open, onClose)
   if (!open) return null
@@ -86,7 +87,7 @@ function DModal({ open, onClose, title, width = 460, dismissOnBackdrop = true, c
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span data-testid="fund-modal-title" style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
-          <button onClick={onClose} aria-label="Close" className="cn-btn ghost" style={{ padding: 6 }}>
+          <button onClick={onClose} aria-label={tc('close')} className="cn-btn ghost" style={{ padding: 6 }}>
             <X size={16} />
           </button>
         </div>
@@ -122,7 +123,7 @@ function DeleteModal({ open, onClose, fundCode, onConfirm, deleting }: {
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{t('deleteModal', { name: fundCode })}</span>
-          <button onClick={onClose} aria-label="Close" className="cn-btn ghost" style={{ padding: 6 }}>
+          <button onClick={onClose} aria-label={tc('close')} className="cn-btn ghost" style={{ padding: 6 }}>
             <X size={16} />
           </button>
         </div>

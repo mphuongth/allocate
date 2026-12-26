@@ -81,8 +81,8 @@ test('can edit a savings goal from the goal detail panel', async ({ page }) => {
   const panel = page.getByTestId('desktop-goal-detail')
   await expect(panel).toBeVisible({ timeout: 10_000 })
 
-  // Hero "Goal options" (aria-label is hardcoded, not localised) → Edit.
-  await panel.getByRole('button', { name: 'Goal options', exact: true }).click()
+  // Hero "Goal options" → Edit.
+  await panel.getByRole('button', { name: /^(Goal options|Tùy chọn mục tiêu)$/ }).click()
   await page.getByText(/^(Edit goal|Chỉnh sửa mục tiêu)$/).click()
 
   const dialog = page.getByRole('dialog')
@@ -106,7 +106,7 @@ test('can delete a savings goal from the goal detail panel', async ({ page }) =>
   const panel = page.getByTestId('desktop-goal-detail')
   await expect(panel).toBeVisible({ timeout: 10_000 })
 
-  await panel.getByRole('button', { name: 'Goal options', exact: true }).click()
+  await panel.getByRole('button', { name: /^(Goal options|Tùy chọn mục tiêu)$/ }).click()
   // Options menu → Delete goal.
   await page.getByText(/^(Delete goal|Xoá mục tiêu)$/).click()
   // Confirm in the delete dialog (its title carries a "?").

@@ -212,7 +212,7 @@ export default function MobilePlanningView({
               </div>
             </div>
 
-            <InsuranceShortfallNotice members={insuranceMembers} month={month} year={year} isVI={isVI} />
+            <InsuranceShortfallNotice collapsible members={insuranceMembers} month={month} year={year} isVI={isVI} />
 
             {/* Allocation summary card */}
             <AllocationSummaryCard
@@ -420,7 +420,7 @@ export default function MobilePlanningView({
                   </div>
                   <button
                     onClick={() => { setSheet({ type: 'other-expense', existing: o }) }}
-                    aria-label="Edit expense"
+                    aria-label={isVI ? 'Sửa khoản chi' : 'Edit expense'}
                     style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   >
                     <EditIcon size={14} color="var(--c-muted)" />

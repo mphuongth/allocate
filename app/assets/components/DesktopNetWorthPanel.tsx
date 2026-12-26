@@ -137,7 +137,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           {history.length > 1
             ? <Sparkline data={history} positive={isPos} height={SPARKLINE_HEIGHT} />
             : <div style={{ height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{historyLoading ? (isVi ? 'Đang tải…' : 'Loading…') : (isVi ? 'Không có dữ liệu' : 'No history yet')}</span>
+                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{historyLoading ? (isVi ? 'Đang tải…' : 'Loading…') : (isVi ? 'Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên' : 'The chart appears once there are 2 days of data')}</span>
               </div>
           }
         </div>

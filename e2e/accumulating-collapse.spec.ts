@@ -64,8 +64,8 @@ test.describe('Accumulating book collapse (Loại 2 book-level renewal)', () => 
       await expect(panel).toBeVisible({ timeout: 5_000 })
 
       // The book rolls up to ONE holding; open its options.
-      await expect(panel.getByRole('button', { name: 'Options', exact: true })).toHaveCount(1)
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await expect(panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ })).toHaveCount(1)
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
 
       // A matured book now surfaces "Handle maturity" (the single-row path excludes
       // books — this is the book-only entry point).

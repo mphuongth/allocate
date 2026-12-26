@@ -145,7 +145,7 @@ test.describe('Desktop overview layout', () => {
     // inline `display: flex` overrode the `md:hidden` class. Each desktop page
     // already exposes its own add buttons in the header, so the FAB must not
     // appear on md+ viewports.
-    const fab = page.getByRole('button', { name: 'Add transaction' })
+    const fab = page.getByRole('button', { name: /^(Add transaction|Thêm giao dịch)$/ })
     await expect(fab).toBeHidden()
   })
 

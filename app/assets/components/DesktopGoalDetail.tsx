@@ -31,7 +31,7 @@ import { fmtIsoDate } from './debtShared'
 import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { invToSellItem } from './invToSellItem'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useResetOnOpen, useResetOnChange } from '@/components/ui/useDialogMount'
 import { isPastYm, monthsUntilYm } from '@/lib/dates'
 import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
@@ -245,7 +245,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                 onClick={() => setActionsOpen(true)}
                 className="cn-btn ghost"
                 style={{ ...iconHit }}
-                aria-label="Goal options"
+                aria-label={isVi ? 'Tùy chọn mục tiêu' : 'Goal options'}
               >
                 <MoreHorizontal size={15} color="var(--c-muted)" />
               </button>
@@ -415,7 +415,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       onClick={() => { setActionInv(inv); setShowInvOptions(true) }}
                       className="cn-btn ghost"
                       style={{ ...iconHit, flexShrink: 0 }}
-                      aria-label="Options"
+                      aria-label={isVi ? 'Tùy chọn' : 'Options'}
                     >
                       <MoreHorizontal size={14} color="var(--c-muted)" />
                     </button>
@@ -913,6 +913,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
 function DModal({ onClose, busy = false, title, width = 380, children }: {
   onClose: () => void; busy?: boolean; title: string; width?: number; children: React.ReactNode
 }) {
+  const isVi = useLocale() === 'vi'
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, true, () => { if (!busy) onClose() })
   return (
@@ -942,7 +943,7 @@ function DModal({ onClose, busy = false, title, width = 380, children }: {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-          <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label="Close"><X size={18} /></button>
+          <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label={isVi ? 'Đóng' : 'Close'}><X size={18} /></button>
         </div>
         <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>{children}</div>
       </div>
@@ -1064,7 +1065,7 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
             style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
         </div>
         <div>
-          <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành' : 'Target date'}</label>
+          <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'}</label>
           <DateInput type="month" value={date} onChange={(e) => setDate(e.target.value)}
             style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>

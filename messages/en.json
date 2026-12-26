@@ -181,7 +181,8 @@
     "refresh": "Refresh",
     "reset": "Reset",
     "expandMenu": "Expand menu",
-    "collapseMenu": "Collapse menu"
+    "collapseMenu": "Collapse menu",
+    "close": "Close"
   },
   "terms": {
     "title": "What is:",
@@ -198,7 +199,8 @@
     "transactions": "Transactions",
     "planning": "Plan",
     "funds": "Funds",
-    "settings": "Settings"
+    "settings": "Settings",
+    "addTransaction": "Add transaction"
   },
   "settings": {
     "title": "Settings",
@@ -303,7 +305,7 @@
     "nameLabelSheet": "Name",
     "namePlaceholderSheet": "e.g. Buy a house",
     "targetLabelSheet": "Target amount (₫)",
-    "targetDateLabelSheet": "Target date",
+    "targetDateLabelSheet": "Target date (optional)",
     "targetDatePast": "Target date can't be in the past.",
     "createBtn": "Create",
     "closeBtn": "Close",
@@ -712,7 +714,7 @@
     "plPercent": "P/L %",
     "investmentAssets": "Investment Assets ₫",
     "navStaleTooltip": "NAV data may not be up to date",
-    "noHistoryYet": "No history yet",
+    "noHistoryYet": "The chart appears once there are 2 days of data",
     "historyLoading": "Loading…",
     "now": "Now",
     "totalInvested": "Total Invested",
@@ -1171,7 +1173,8 @@
     "mockPlanMonth": "May 2026",
     "navFeatures": "Features",
     "navHow": "How it works",
-    "navPlan": "Monthly plan"
+    "navPlan": "Monthly plan",
+    "demoCta": "Try with sample data"
   },
   "deleteTransaction": {
     "settlement_consumed": "This settlement is part of a completed merge, so it can’t be removed.",

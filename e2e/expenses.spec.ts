@@ -33,7 +33,7 @@ async function openManager(page: Page) {
 }
 
 async function closeManager(page: Page) {
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: /^(Close|Đóng)$/ }).click()
   await expect(page.getByTestId('fixed-expense-manager')).not.toBeVisible({ timeout: 5_000 })
 }
 

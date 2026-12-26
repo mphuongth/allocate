@@ -73,6 +73,19 @@ async function renderLanding(locale: 'en' | 'vi' = 'en') {
   )
 }
 
+describe('landing page — trying it with sample data', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('offers the sample account only where one is set up', async () => {
+    const { unmount } = await renderLanding('vi')
+    expect(screen.queryByTestId('landing-demo')).toBeNull()
+    unmount()
+    vi.stubEnv('NEXT_PUBLIC_DEMO_URL', '/demo')
+    await renderLanding('vi')
+    expect(screen.getByRole('link', { name: 'Dùng thử với dữ liệu mẫu' })).toHaveAttribute('href', '/demo')
+  })
+})
+
 describe('landing page — who it is served to', () => {
   it('sends a signed-in visitor straight to the dashboard', async () => {
     getUser.mockResolvedValue({ data: { user: { id: 'u1' } } })

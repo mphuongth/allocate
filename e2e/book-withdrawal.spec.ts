@@ -75,7 +75,7 @@ test.describe('Whole-book withdrawal (full close)', () => {
     await page.getByText('E2E Book Close UI').first().click()
     const panel = page.getByTestId('desktop-goal-detail')
     await expect(panel).toBeVisible({ timeout: 5_000 })
-    await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+    await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
     // Withdraw is offered for a book → editable sheet; "All" = full close.
     await page.getByRole('button', { name: /Withdraw|Rút tiền/i }).first().click()
     await expect(page.getByTestId('sell-amount-input')).toBeVisible({ timeout: 5_000 })

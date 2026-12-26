@@ -197,18 +197,18 @@ describe('DesktopNetWorthPanel — chart states', () => {
   it('net-worth-chart-loading-state', () => {
     const { unmount } = renderPanel({ locale: 'vi', history: [], historyLoading: true })
     expect(screen.getByText('Đang tải…')).toBeInTheDocument()
-    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
     unmount()
 
     const loaded = renderPanel({ locale: 'vi', history: POINTS.slice(0, 1), historyLoading: false })
-    expect(screen.getByText('Không có dữ liệu')).toBeInTheDocument()
+    expect(screen.getByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).toBeInTheDocument()
     expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
     loaded.unmount()
 
     // A refetch over a drawn line keeps the line.
     renderPanel({ locale: 'vi', history: POINTS, historyLoading: true })
     expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
-    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
   })
 })
 

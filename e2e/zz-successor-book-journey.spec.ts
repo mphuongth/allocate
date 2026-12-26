@@ -175,13 +175,13 @@ test('a locked book hands over to a successor, which absorbs it at maturity', as
   // the source's notes when the caller supplies none, and the sheet supplies
   // none. So the rows are told apart by their amounts, which this test chose to
   // be an order of magnitude apart (50M source, 2M successor).
-  const options = panel.getByRole('button', { name: 'Options', exact: true })
+  const options = panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ })
   await expect(options).toHaveCount(2)
   const rowA = panel.locator('div')
     .filter({ hasText: /5\d(,\d)?\striệu/ })
-    .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
+    .filter({ has: page.getByRole('button', { name: /^(Options|Tùy chọn)$/ }) })
     .last()
-  await rowA.getByRole('button', { name: 'Options', exact: true }).click()
+  await rowA.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
   await page.getByRole('button', { name: /Handle maturity|Xử lý đáo hạn/i }).first().click()
 
   // The maturity sheet leads with the promise rather than the ordinary renewal.
@@ -252,10 +252,10 @@ test('a locked book hands over to a successor, which absorbs it at maturity', as
   ])
   await page.getByText(`E2E Successor Goal ${stamp}`).first().click()
   await expect(panel).toBeVisible({ timeout: 10_000 })
-  await expect(panel.getByRole('button', { name: 'Options', exact: true })).toHaveCount(1)
+  await expect(panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ })).toHaveCount(1)
 
   // The one left is the book that absorbed the other: its top-up history carries
   // the provenance line Phase 4 added, which only a merged tranche renders.
-  await panel.getByRole('button', { name: 'Options', exact: true }).click()
+  await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
   await expect(page.getByTestId('tranche-merged-from')).toBeVisible({ timeout: 10_000 })
 })

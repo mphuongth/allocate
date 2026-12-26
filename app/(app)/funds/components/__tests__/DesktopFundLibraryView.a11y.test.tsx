@@ -60,7 +60,7 @@ describe('DesktopFundLibraryView — dialog accessible names', () => {
     render(<Harness />)
     await userEvent.click(screen.getByRole('button', { name: 'add' }))
     const modal = screen.getByTestId('fund-modal')
-    expect(within(modal).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: 'close' })).toBeInTheDocument()
   })
 
   it('the delete modal has an accessible name and a labelled close button', async () => {
@@ -68,7 +68,7 @@ describe('DesktopFundLibraryView — dialog accessible names', () => {
     await userEvent.click(screen.getByTestId('fund-delete-btn'))
     const modal = screen.getByTestId('delete-fund-modal')
     expect(modal.getAttribute('aria-label')).toBeTruthy()
-    expect(within(modal).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: 'close' })).toBeInTheDocument()
   })
 })
 
@@ -84,7 +84,7 @@ describe('DesktopFundLibraryView — a selection drag is not a click-away (#709)
     const modal = screen.getByTestId('delete-fund-modal')
     const backdrop = modal.parentElement as HTMLElement
 
-    fireEvent.pointerDown(within(modal).getByRole('button', { name: 'Close' }))
+    fireEvent.pointerDown(within(modal).getByRole('button', { name: 'close' }))
     fireEvent.pointerUp(backdrop)
     fireEvent.click(backdrop)
 

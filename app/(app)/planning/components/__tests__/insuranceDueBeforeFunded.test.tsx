@@ -68,4 +68,16 @@ describe('planning: a premium due before it is saved up (#846)', () => {
       unmount()
     }
   })
+
+  it('folds several premiums behind their total on a phone, and lists them on a desktop', () => {
+    const two = [member, { ...member, member_id: 'i2', member_name: 'An', payment_date: '2026-12-28' }]
+    const { unmount } = render(<MobilePlanningView {...props(two)} />)
+    const notice = screen.getByTestId('insurance-shortfall')
+    expect(notice.querySelector('summary')).toHaveTextContent(/2 khoản phí bảo hiểm còn thiếu tổng 22\.000\.000\s?₫, hạn gần nhất 22\/12\/2026/)
+    expect(notice.querySelector('details')).not.toHaveAttribute('open')
+    expect(notice).toHaveTextContent('Phí bảo hiểm của An còn thiếu')
+    unmount()
+    render(<DesktopPlanningView {...props(two)} />)
+    expect(screen.getByTestId('insurance-shortfall').querySelector('details')).toBeNull()
+  })
 })

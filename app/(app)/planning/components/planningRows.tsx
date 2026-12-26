@@ -149,7 +149,7 @@ function GoalItemRow({ item, isVI, ...h }: GoalItemHandlers & { item: GoalItem; 
     : item.isFundDca ? { run: h.onRecordBuy, label: isVI ? 'Ghi nhận mua' : 'Record buy', text: isVI ? 'Mua' : 'Buy' }
     : null
   const actions = item.isFundDca && skipped && !item.parkedIn ? (
-    <button onClick={h.onDcaRestore} aria-label="Restore DCA" style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+    <button onClick={h.onDcaRestore} aria-label={isVI ? 'Khôi phục khoản góp' : 'Restore DCA'} style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
       <Check size={12} />{isVI ? 'Khôi phục' : 'Restore'}
     </button>
   ) : menu.length > 0 ? (
@@ -276,7 +276,7 @@ export function PlanLineItem({
       {readOnly ? <span aria-hidden style={{ minWidth: 44 }} /> : <button
         ref={btnRef}
         onClick={() => menuOpen ? setMenuOpen(false) : openMenu()}
-        aria-label="More options"
+        aria-label={isVI ? 'Tùy chọn khác' : 'More options'}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}

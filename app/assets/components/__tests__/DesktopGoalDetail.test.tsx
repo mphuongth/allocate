@@ -870,7 +870,7 @@ describe('DesktopGoalDetail — what deleting a goal does to its assets (#828)',
     for (const locale of ['vi', 'en'] as const) {
       localeRef.current = locale
       const desktop = render(<DesktopGoalDetail {...baseProps} locale={locale} />)
-      await userEvent.click(screen.getByRole('button', { name: 'Goal options' }))
+      await userEvent.click(screen.getByRole('button', { name: /^(Goal options|Tùy chọn mục tiêu)$/ }))
       await userEvent.click(await screen.findByTestId('goal-delete-action'))
       expect(await screen.findByText(copy[locale])).toBeInTheDocument()
       expect(screen.queryByText(/liên kết đầu tư|linked investments/)).not.toBeInTheDocument()

@@ -67,7 +67,7 @@ export function DPlanRow({ primary, secondary, amount, relationship, defaultAmou
         </span>
       </td>
       <td style={{ padding: '11px 8px 11px 4px', textAlign: 'right', verticalAlign: 'middle', width: 36 }}>
-        {!readOnly && <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label="More options" aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+        {!readOnly && <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label={isVI ? 'Tùy chọn khác' : 'More options'} aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
           <MoreHorizontal size={14} />
         </button>}
         {open && (
@@ -142,7 +142,7 @@ export function DGoalItemRow({ item, isVI, ...h }: GoalItemHandlers & { item: Go
       </td>
       <td style={{ padding: '9px 8px 9px 4px', textAlign: 'right', verticalAlign: started ? 'top' : 'middle', width: 96 }}>
         {item.isFundDca && skipped && !item.parkedIn ? (
-          <button onClick={h.onDcaRestore} aria-label="Restore DCA" style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <button onClick={h.onDcaRestore} aria-label={isVI ? 'Khôi phục khoản góp' : 'Restore DCA'} style={{ padding: '4px 9px', fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', background: 'transparent', border: '1px solid var(--c-line)', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Check size={12} />{isVI ? 'Khôi phục' : 'Restore'}
           </button>
         ) : menu.length > 0 && (

@@ -72,10 +72,10 @@ test.describe('Term-deposit maturity — merge a sibling deposit into the re-dep
       // or we'd open S's options (no "Handle maturity" → timeout).
       const dRow = panel
         .locator('div')
-        .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: /^(Options|Tùy chọn)$/ }) })
         .filter({ hasText: 'E2E Merge D' })
         .last()
-      await dRow.getByRole('button', { name: 'Options', exact: true }).click()
+      await dRow.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
       await page.getByRole('button', { name: /Settle & re-deposit|Tất toán & gửi lại/i }).click()
 
@@ -165,10 +165,10 @@ test.describe('Term-deposit maturity — merge a sibling deposit into the re-dep
 
       const dRow = panel
         .locator('div')
-        .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: /^(Options|Tùy chọn)$/ }) })
         .filter({ hasText: 'E2E Elig D' })
         .last()
-      await dRow.getByRole('button', { name: 'Options', exact: true }).click()
+      await dRow.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
       await page.getByRole('button', { name: /Settle & re-deposit|Tất toán & gửi lại/i }).click()
 
@@ -215,10 +215,10 @@ test.describe('Term-deposit maturity — merge a sibling deposit into the re-dep
 
       const dRow = panel
         .locator('div')
-        .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: /^(Options|Tùy chọn)$/ }) })
         .filter({ hasText: 'E2E Dest D' })
         .last()
-      await dRow.getByRole('button', { name: 'Options', exact: true }).click()
+      await dRow.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
       await page.getByRole('button', { name: /Settle & re-deposit|Tất toán & gửi lại/i }).click()
 

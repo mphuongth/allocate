@@ -63,10 +63,10 @@ async function openHandleMaturity(page: Page, goalName: string, depositNotes: st
   // The list renders every deposit; target the row that actually names this one
   // (Options buttons are otherwise indistinguishable).
   const row = panel.locator('div')
-    .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
+    .filter({ has: page.getByRole('button', { name: /^(Options|Tùy chọn)$/ }) })
     .filter({ hasText: depositNotes })
     .last()
-  await row.getByRole('button', { name: 'Options', exact: true }).click()
+  await row.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
   await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
 }
 

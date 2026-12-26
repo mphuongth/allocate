@@ -272,7 +272,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               <button
                 type="button"
                 data-testid="fe-edit"
-                aria-label="Edit"
+                aria-label={isVI ? 'Sửa' : 'Edit'}
                 onClick={() => openEdit(e)}
                 style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}
               >
@@ -281,7 +281,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               <button
                 type="button"
                 data-testid="fe-delete"
-                aria-label="Delete"
+                aria-label={isVI ? 'Xóa' : 'Delete'}
                 onClick={() => setConfirmDelete(e)}
                 style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}
               >

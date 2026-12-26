@@ -268,14 +268,14 @@ export default function DesktopPlanningView({
           <button
             data-testid="prev-month"
             onClick={onPrev}
-            aria-label="Previous month"
+            aria-label={isVI ? 'Tháng trước' : 'Previous month'}
             style={{ padding: '5px 8px', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}
           >
             <ChevronLeft size={15} />
           </button>
           <button
             onClick={onToday}
-            aria-label="Jump to current month"
+            aria-label={isVI ? 'Về tháng hiện tại' : 'Jump to current month'}
             style={{ padding: '5px 14px', minWidth: 90, textAlign: 'center', background: 'var(--c-canvas)', border: '1px solid var(--c-line)', borderRadius: 7, fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', cursor: 'pointer', fontFamily: 'inherit' }}
           >
             {shortLabel}
@@ -283,7 +283,7 @@ export default function DesktopPlanningView({
           <button
             data-testid="next-month"
             onClick={onNext}
-            aria-label="Next month"
+            aria-label={isVI ? 'Tháng sau' : 'Next month'}
             style={{ padding: '5px 8px', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}
           >
             <ChevronRight size={15} />
@@ -369,7 +369,7 @@ export default function DesktopPlanningView({
                     c: 'var(--c-ink)',
                     extra: (
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <button onClick={() => { setIncomeVal(String(plan.salary_vnd)); setShowIncome(true) }} aria-label="Edit income" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+                        <button onClick={() => { setIncomeVal(String(plan.salary_vnd)); setShowIncome(true) }} aria-label={isVI ? 'Sửa thu nhập' : 'Edit income'} style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
                           <EditIcon size={15} />
                         </button>
                         <PlanMenu isVI={isVI} onDelete={() => setShowDelete(true)} />
@@ -599,7 +599,7 @@ export default function DesktopPlanningView({
                       </td>
                       <td style={{ padding: '10px 8px 10px 4px', width: 64 }}>
                         <div style={{ display: 'flex', gap: 2 }}>
-                          <button aria-label="Edit" onClick={() => openOtherModal(o)} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+                          <button aria-label={isVI ? 'Sửa' : 'Edit'} onClick={() => openOtherModal(o)} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
                             <EditIcon size={13} />
                           </button>
                           <button aria-label={isVI ? 'Xoá khoản chi' : 'Delete expense'} onClick={() => otherDelete.askDelete(o)} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}>

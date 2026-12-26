@@ -26,6 +26,7 @@ function DModal({ open, onClose, title, dismissOnBackdrop = true, children }: {
   dismissOnBackdrop?: boolean
   children: React.ReactNode
 }) {
+  const locale = useLocale()
   const dialogRef = useRef<HTMLDivElement>(null)
   // Esc-to-close, focus-trap and focus-restore — same hook the Plan page modals use.
   useDialogA11y(dialogRef, open, onClose)
@@ -62,7 +63,7 @@ function DModal({ open, onClose, title, dismissOnBackdrop = true, children }: {
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
-          <button onClick={onClose} className="cn-btn ghost" style={{ padding: 6 }} aria-label="Close">
+          <button onClick={onClose} className="cn-btn ghost" style={{ padding: 6 }} aria-label={locale === 'vi' ? 'Đóng' : 'Close'}>
             <X size={16} />
           </button>
         </div>

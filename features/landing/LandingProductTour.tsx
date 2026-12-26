@@ -19,7 +19,7 @@ import { useLocale, useTranslations } from 'next-intl'
 // never name a screen something the app doesn't call it.
 
 const NAVY = '#0F2A4A'
-const MUTED_ON_NAVY = 'rgba(255,255,255,0.58)'
+const MUTED_ON_NAVY = 'rgba(255,255,255,0.75)'
 
 // Capture sizes (see generate-tour-screenshots.mjs). Declared on the tags so each box
 // reserves its aspect ratio and the section doesn't reflow as the PNGs load.
@@ -75,7 +75,7 @@ export function LandingProductTour() {
       <div className="lp-tour-inner" style={{ maxWidth: 1120, margin: '0 auto', padding: '0 48px' }}>
         {/* Header */}
         <div className="reveal lp-section-header" style={{ textAlign: 'center', marginBottom: 36 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: 10 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)', marginBottom: 10 }}>
             {t('tourKicker')}
           </div>
           <h2 className="lp-section-h2" style={{ fontSize: 40, fontWeight: 700, color: '#fff', letterSpacing: '-0.038em', lineHeight: 1.1, margin: '0 0 14px' }}>

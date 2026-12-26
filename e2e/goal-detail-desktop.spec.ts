@@ -114,7 +114,7 @@ test.describe('Desktop goal detail panel', () => {
       // exact: true so we hit the row's "Options" button, not the hero's
       // "Goal options" (substring matches would pick the hero first).
       // UI text is localised (the suite may run in Vietnamese), so match both.
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Withdraw|Rút tiền)$/).click()
       await page.getByRole('button', { name: /^(All|Tất cả)$/ }).click()
       await page.getByRole('button', { name: /Confirm withdrawal|Xác nhận rút/i }).click()
@@ -172,7 +172,7 @@ test.describe('Desktop goal detail panel', () => {
       const progressBefore = (await panel.getByTestId('desktop-goal-detail-progress').textContent())?.trim()
       expect(valueBefore).toBeGreaterThan(0)
 
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Withdraw|Rút tiền)$/).click()
 
       // Switch off "Count toward goal progress", then withdraw the full balance.
@@ -244,7 +244,7 @@ test.describe('Desktop goal detail panel', () => {
 
       // Open the holding options → Handle maturity → confirm the default renewal
       // (principal + interest).
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
 
@@ -297,7 +297,7 @@ test.describe('Desktop goal detail panel', () => {
       // renewal-history summary. The panel stays open and refetches after the
       // renewal, so the holding's Options button is the still-active deposit.
       await expect(panel.getByText('E2E Maturity Deposit')).toBeVisible({ timeout: 15_000 })
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       const summary = page.getByTestId('renewal-summary')
       await expect(summary).toBeVisible({ timeout: 10_000 })
       await expect(summary).toContainText(/Renewed 1|Đã tái tục 1/)
@@ -353,7 +353,7 @@ test.describe('Desktop goal detail panel', () => {
       await expect(panel.getByText('E2E Renew Withdraw Deposit')).toBeVisible({ timeout: 10_000 })
 
       // Renew through the UI (principal + interest — the default).
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
       await expectRenewalCommitted(page)

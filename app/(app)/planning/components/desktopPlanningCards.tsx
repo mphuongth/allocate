@@ -15,6 +15,7 @@ import { planRemaining } from '@/features/planning/planModel'
 export function DModal({ onClose, title, width = 400, children }: {
   onClose: () => void; title: string; width?: number; children: React.ReactNode
 }) {
+  const isVI = useLocale() === 'vi'
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, true, onClose)
   return (
@@ -35,7 +36,7 @@ export function DModal({ onClose, title, width = 400, children }: {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-          <button onClick={onClose} aria-label="Close" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+          <button onClick={onClose} aria-label={isVI ? 'Đóng' : 'Close'} style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
             <X size={18} />
           </button>
         </div>
@@ -69,7 +70,7 @@ export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, a
           <span data-testid="budget-section-total" style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtCompact(total, locale)}</span>
         </button>
         {action}
-        <button onClick={toggle} aria-label="Toggle section" style={{ border: 'none', cursor: 'pointer', background: 'transparent', display: 'flex', color: 'var(--c-muted)', padding: 0 }}>
+        <button onClick={toggle} aria-expanded={open} aria-label={locale === 'vi' ? 'Thu gọn hoặc mở rộng' : 'Toggle section'} style={{ border: 'none', cursor: 'pointer', background: 'transparent', display: 'flex', color: 'var(--c-muted)', padding: 0 }}>
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
       </div>

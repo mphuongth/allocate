@@ -288,7 +288,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{t.title}</h3>
             <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{goalName}</div>
           </div>
-          <button onClick={handleClose} aria-label="Close" style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}>
+          <button onClick={handleClose} aria-label={isVI ? 'Đóng' : 'Close'} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}>
             <X size={18} />
           </button>
         </div>

@@ -10,7 +10,7 @@ test.describe('Desktop Add Transaction modal', () => {
 
   test('clicking Transaction button opens centered modal', async ({ page }) => {
     await page.getByTestId('desktop-add-tx-btn').click()
-    await expect(page.locator('[aria-label="Close"]').first()).toBeVisible({ timeout: 5_000 })
+    await expect(page.locator('[aria-label="Close"], [aria-label="Đóng"]').first()).toBeVisible({ timeout: 5_000 })
     // Modal should be centered (not a bottom sheet)
     const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
     await expect(modal).toBeVisible({ timeout: 5_000 })
@@ -33,7 +33,7 @@ test.describe('Desktop Add Transaction modal', () => {
     await page.getByTestId('desktop-add-tx-btn').click()
     const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
     await expect(modal).toBeVisible({ timeout: 5_000 })
-    await page.locator('[aria-label="Close"]').first().click()
+    await page.locator('[aria-label="Close"], [aria-label="Đóng"]').first().click()
     await expect(modal).not.toBeVisible({ timeout: 3_000 })
   })
 
@@ -73,7 +73,7 @@ test.describe('Desktop New Goal modal', () => {
     await page.getByTestId('desktop-new-goal-btn').click()
     const modal = page.locator('h3').filter({ hasText: /goal|mục tiêu/i }).first()
     await expect(modal).toBeVisible({ timeout: 5_000 })
-    await page.locator('[aria-label="Close"]').first().click()
+    await page.locator('[aria-label="Close"], [aria-label="Đóng"]').first().click()
     await expect(modal).not.toBeVisible({ timeout: 3_000 })
   })
 
