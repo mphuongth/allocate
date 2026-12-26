@@ -171,7 +171,9 @@ export default function MobilePlanningView({
 
   return (
     <div className="md:hidden" style={{ background: 'var(--c-canvas)', minHeight: '100%' }}>
-      <div style={{ padding: '4px 16px 100px', display: 'grid', gap: 10 }}>
+      {/* The side padding gives way below 360px, and the column never grows past
+          the screen: at 320px a card's content pushed it off the right edge. */}
+      <div style={{ padding: '4px clamp(0px, calc((100vw - 320px) * 0.4), 16px) 100px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
         {loading ? (
           <MobilePlanningSkeleton income={plan?.salary_vnd} isVI={isVI} />
         ) : error ? (

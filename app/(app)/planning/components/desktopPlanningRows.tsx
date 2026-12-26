@@ -11,7 +11,7 @@ import { type GoalItem } from '@/lib/planning'
 import { useCloseOnScroll } from '@/components/ui/useDialogA11y'
 import { goalItemSublabel } from '@/features/planning/planModel'
 import { EditIcon } from './planningIcons'
-import { goalItemMenu, menuTop, PlanLineProgress, type GoalItemHandlers } from './goalItemActions'
+import { goalItemMenu, goalRowActionsLabel, menuTop, PlanLineProgress, type GoalItemHandlers } from './goalItemActions'
 import { LinkLostBadge } from './LinkLostBadge'
 import TermHint from '@/components/ui/TermHint'
 
@@ -161,7 +161,7 @@ export function DGoalItemRow({ item, isVI, ...h }: GoalItemHandlers & { item: Go
                 <Plus size={12} strokeWidth={2.4} />{record.text}
               </button>
             )}
-            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label={item.isRecurring ? 'Saving actions' : item.parkedIn ? 'Parked DCA actions' : 'DCA actions'} aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+            <button ref={btnRef} onClick={() => open ? setOpen(false) : openMenu()} aria-label={goalRowActionsLabel(item, isVI)} aria-haspopup="menu" aria-expanded={open} style={{ padding: 5, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
               <MoreHorizontal size={14} />
             </button>
             {open && (

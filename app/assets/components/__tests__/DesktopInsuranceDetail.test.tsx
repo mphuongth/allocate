@@ -36,6 +36,11 @@ beforeEach(() => {
 })
 
 describe('DesktopInsuranceDetail — payment history (issue #223)', () => {
+  it('writes the progress with the decimal mark of the language', () => {
+    render(<DesktopInsuranceDetail ins={ins} locale="vi" onClose={vi.fn()} />)
+    expect(screen.getByText('20,8%')).toBeInTheDocument()
+  })
+
   it('shows the exact logged amount, not a lossy compact value', async () => {
     render(<DesktopInsuranceDetail ins={ins} locale="en" onClose={vi.fn()} />)
     expect(await screen.findByText(/1\.500\.000\s?₫/)).toBeInTheDocument()

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, Edit2, Plus, Trash2, Calendar, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt } from '@/lib/formatters'
+import { decimalMark, fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidLabel, insurancePaidState, insuranceShort, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
@@ -445,7 +445,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               {[
                 { l: isVi ? 'Phí hàng năm' : 'Annual premium', v: fmt(ins.annualPremium) },
                 { l: isVi ? 'Đã tích lũy' : 'Saved', v: fmt(ins.amountSaved) },
-                { l: isVi ? 'Tiến độ' : 'Progress', v: `${ins.savingsProgressPercentage.toFixed(1)}%` },
+                { l: isVi ? 'Tiến độ' : 'Progress', v: decimalMark(`${ins.savingsProgressPercentage.toFixed(1)}%`, isVi) },
                 { l: isVi ? 'Hàng tháng' : 'Monthly', v: fmt(ins.annualPremium / 12) },
               ].map((k, i) => (
                 <div key={i} style={{ background: 'var(--c-card)', padding: '9px 12px' }}>

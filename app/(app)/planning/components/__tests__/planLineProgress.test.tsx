@@ -58,7 +58,7 @@ describe.each([['desktop', desktop], ['mobile', mobile]])('%s plan line', (label
     const h = draw(line({ contributed: 0 }))
     await open()
     expect(screen.queryByTestId('plan-line-progress')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'DCA actions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tùy chọn khoản góp quỹ' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Điều chỉnh kế hoạch tháng này' }))
     expect(h.onOverride).toHaveBeenCalledOnce()
   })
@@ -66,7 +66,7 @@ describe.each([['desktop', desktop], ['mobile', mobile]])('%s plan line', (label
   it('no longer offers to skip or park a line with money in it', async () => {
     draw(line({ contributed: 2 * M }))
     await open()
-    await userEvent.click(screen.getByRole('button', { name: 'DCA actions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tùy chọn khoản góp quỹ' }))
     expect(screen.queryByText('Bỏ qua tháng này')).toBeNull()
     expect(screen.queryByText('Gửi tiết kiệm thay')).toBeNull()
   })

@@ -110,3 +110,10 @@ export function PlanLineProgress({ item, isVI, onTopUp, onOverride }: {
     </div>
   )
 }
+
+/** What the menu button of a line in a goal is called. */
+export function goalRowActionsLabel(item: GoalItem, isVI: boolean): string {
+  if (item.isRecurring) return isVI ? 'Tùy chọn khoản tiết kiệm' : 'Saving actions'
+  if (item.parkedIn) return isVI ? 'Tùy chọn khoản góp đã gửi tiết kiệm' : 'Parked DCA actions'
+  return isVI ? 'Tùy chọn khoản góp quỹ' : 'DCA actions'
+}

@@ -82,7 +82,7 @@ describe('landing page — trying it with sample data', () => {
     unmount()
     vi.stubEnv('NEXT_PUBLIC_DEMO_URL', '/demo')
     await renderLanding('vi')
-    expect(screen.getByRole('link', { name: 'Dùng thử với dữ liệu mẫu' })).toHaveAttribute('href', '/demo')
+    expect(screen.getByRole('link', { name: 'Thử với dữ liệu mẫu' })).toHaveAttribute('href', '/demo')
   })
 })
 

@@ -487,7 +487,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 const label = (
                   <>
                     <div style={{ fontSize: 13, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, color: 'var(--c-ink)' }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{inv.name}</span>
                       {readOnly && (
                         <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
                           {isVI ? 'Định kỳ' : 'Recurring'}
@@ -726,7 +726,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{name}</span>
                         {isRenewed && (
                           <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {isVI ? 'Đã tái tục' : 'Renewed'}

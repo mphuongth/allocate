@@ -11,7 +11,7 @@ export default function PlanningLoading() {
   return (
     <>
       <div className="md:hidden" style={{ background: 'var(--c-canvas)', minHeight: '100%' }}>
-        <div style={{ padding: '4px 16px 100px', display: 'grid', gap: 10 }}>
+        <div style={{ padding: '4px clamp(0px, calc((100vw - 320px) * 0.4), 16px) 100px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
           <MobilePlanningSkeleton />
         </div>
       </div>

@@ -95,11 +95,11 @@ export default function PercentSettingCard({
 
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Icon size={15} />
         </div>
-        <label htmlFor={inputId} style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>
+        <label htmlFor={inputId} style={{ flex: '1 1 60px', fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>
           {label}
         </label>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -131,7 +131,7 @@ export default function PercentSettingCard({
           // assumption): "Save" alone leaves a screen reader without a way to tell them
           // apart. The visible label stays short.
           aria-label={saveLabel}
-          style={{
+          style={{ marginLeft: 'auto',
             padding: '7px 14px', fontSize: 12, fontWeight: 600,
             background: 'var(--c-btn-primary)', border: 'none', borderRadius: 8,
             color: '#fff', cursor: invalid || saving ? 'not-allowed' : 'pointer',

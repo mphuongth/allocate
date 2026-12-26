@@ -56,7 +56,7 @@ describe.each([
   it('offers parking the pending DCA in a deposit', async () => {
     const user = userEvent.setup()
     const h = renderRow(pending)
-    await user.click(screen.getByRole('button', { name: 'DCA actions' }))
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khoản góp quỹ' }))
     await user.click(within(screen.getByRole('menu')).getByText('Gửi tiết kiệm thay'))
     expect(h.onDcaPark).toHaveBeenCalledTimes(1)
   })
@@ -68,7 +68,7 @@ describe.each([
     expect(screen.queryByRole('button', { name: /Ghi nhận mua/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restore DCA' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Parked DCA actions' }))
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khoản góp đã gửi tiết kiệm' }))
     await user.click(within(screen.getByRole('menu')).getByText('Huỷ gửi tiết kiệm (xoá sổ)'))
     expect(h.onDcaUnpark).toHaveBeenCalledTimes(1)
   })

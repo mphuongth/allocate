@@ -1174,7 +1174,7 @@
     "navFeatures": "Tính năng",
     "navHow": "Cách hoạt động",
     "navPlan": "Kế hoạch tháng",
-    "demoCta": "Dùng thử với dữ liệu mẫu"
+    "demoCta": "Thử với dữ liệu mẫu"
   },
   "deleteTransaction": {
     "settlement_consumed": "Khoản tất toán này thuộc một lần gộp đã hoàn tất nên không thể xoá.",
