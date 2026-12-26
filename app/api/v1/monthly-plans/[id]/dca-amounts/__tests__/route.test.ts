@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   fund: { dca_monthly_amount_vnd: 3_000_000 } as { dca_monthly_amount_vnd: number | null } | null,
   line: { fund_id: 'f' } as unknown,
   ownership: null as Response | null,
+  plans: [] as { id: string; month: number; year: number }[],
   writes: [] as { table: string; payload: Record<string, unknown>; filters: [string, unknown][] }[],
 }))
 
@@ -19,9 +20,11 @@ vi.mock('@/lib/supabase-server', () => ({
         select: () => chain,
         eq: (c: string, v: unknown) => { filters.push([c, v]); return chain },
         update: (payload: Record<string, unknown>) => { h.writes.push({ table, payload, filters }); return chain },
+        in: (c: string, v: unknown) => { filters.push([c, v]); return chain },
+        upsert: (payload: Record<string, unknown>) => { h.writes.push({ table, payload, filters }); return chain },
         single: async () => ({ data: h.plan, error: null }),
         maybeSingle: async () => ({ data: table === 'funds' ? h.fund : h.line, error: null }),
-        then: (r: (v: unknown) => void) => r({ data: null, error: null }),
+        then: (r: (v: unknown) => void) => r({ data: table === 'monthly_plans' ? h.plans : null, error: null }),
       }
       return chain
     },
@@ -72,5 +75,16 @@ describe('a month\'s own DCA amount', () => {
     expect(h.writes[0]).toMatchObject({ payload: { amount_vnd: 3_000_000, is_override: false } })
     h.fund = { dca_monthly_amount_vnd: null }
     expect((await del()).status).toBe(409)
+  })
+
+  it('from this month on: keeps earlier plans at the old amount, then changes the fund', async () => {
+    h.plans = [{ id: 'old', month: 12, year: 2026 }, { id: PLAN, month: 1, year: 2027 }, { id: 'next', month: 2, year: 2027 }]
+    expect((await post({ fund_id: FUND, amount_vnd: 2_000_000, from_this_month: true })).status).toBe(200)
+    expect(h.writes.map((w) => w.table)).toEqual(['plan_dca_amounts', 'plan_dca_amounts', 'funds', 'plan_dca_amounts'])
+    expect(h.writes[0]).toMatchObject({ payload: { is_override: true } })
+    expect(h.writes[0].filters).toContainEqual(['plan_id', ['old']])
+    expect(h.writes[1].payload).toEqual([expect.objectContaining({ plan_id: 'old', amount_vnd: 3_000_000, is_override: true })])
+    expect(h.writes[2]).toMatchObject({ payload: { dca_monthly_amount_vnd: 2_000_000 } })
+    expect(h.writes[3]).toMatchObject({ payload: { amount_vnd: 2_000_000, is_override: false } })
   })
 })

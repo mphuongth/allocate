@@ -327,7 +327,8 @@ export function buildByGoal(
       isDCA: true, isFundDca: true, fundId: p.fund_id,
       transactionId: rows.find((i) => i.is_dca_seeded && i.units == null)?.transaction_id,
       recorded: contributed > 0 && contributed >= p.amount_vnd,
-      overridden: !!p.is_override,
+      // A month pinned at the fund's own amount has nothing of its own to announce.
+      overridden: !!p.is_override && p.amount_vnd !== p.funds?.dca_monthly_amount_vnd,
     })
   }
 

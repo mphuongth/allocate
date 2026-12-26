@@ -21,6 +21,7 @@ import { usePlanningActions, type OverrideType } from '../usePlanningActions'
 import { useContributionSheet } from './useContributionSheet'
 import { monthLabel as formatMonthLabel, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
+import AdjustAllocation from './AdjustAllocation'
 import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { MobilePlanningSkeleton } from './PlanningSkeleton'
 import type {
@@ -110,7 +111,7 @@ export default function MobilePlanningView({
   // Derived model shared with the desktop view via usePlanningDerivations (#467).
   const {
     byGoal,
-    totalGoals, contributedTotal, totalFixed, totalInsurance, totalOther, totalOutflow, remaining,
+    totalGoals, contributedTotal, totalFixed, totalInsurance, totalOther, totalOutflow, remaining, totalDebt,
   } = usePlanningDerivations({
     plan, investments, savings, fixedExpenses, debtInstallments, insuranceMembers, otherExpenses,
     recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, isVI,
@@ -213,6 +214,14 @@ export default function MobilePlanningView({
                 {savedPercentNote(saved, isVI)}
               </div>
             </div>
+
+            <AdjustAllocation
+              desktop={false} isVI={isVI} planId={plan.id} month={month} year={year}
+              income={plan.salary_vnd} remaining={remaining} byGoal={byGoal} otherExpenses={otherExpenses}
+              recurringOverrides={recurringSavingOverrides}
+              locked={{ fixed: totalFixed - totalDebt, debt: totalDebt, insurance: totalInsurance, challenge: challenge.view.savedVnd }}
+              onSaved={onRefresh}
+            />
 
             <InsuranceShortfallNotice collapsible members={insuranceMembers} month={month} year={year} isVI={isVI} />
 

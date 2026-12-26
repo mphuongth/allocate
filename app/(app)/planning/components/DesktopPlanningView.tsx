@@ -32,6 +32,7 @@ import { monthLabel as formatMonthLabel, goalProgress, fixedExpenseRow, insuranc
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { useDeleteOtherExpense } from './useDeleteOtherExpense'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
+import AdjustAllocation from './AdjustAllocation'
 import InsuranceShortfallNotice from './InsuranceShortfallNotice'
 import { businessYearMonth } from '@/lib/dates'
 import type {
@@ -131,7 +132,7 @@ export default function DesktopPlanningView({
     byGoal,
     totalGoals: totalGoalAmount, contributedTotal,
     totalFixed: fixedTotal, totalInsurance: insTotal, totalOther: otherTotal,
-    totalOutflow, remaining,
+    totalOutflow, remaining, totalDebt,
   } = usePlanningDerivations({
     plan, investments, savings, fixedExpenses, debtInstallments, insuranceMembers, otherExpenses,
     recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, isVI,
@@ -393,6 +394,16 @@ export default function DesktopPlanningView({
                 <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '8px 18px', fontSize: 11, color: 'var(--c-muted)' }}>
                   {savedPercentNote(saved, isVI)}
                 </div>
+              </div>
+
+              <div className="empty:hidden" style={{ marginBottom: 20 }}>
+                <AdjustAllocation
+                  desktop isVI={isVI} planId={plan.id} month={month} year={year}
+                  income={plan.salary_vnd} remaining={remaining} byGoal={byGoal} otherExpenses={otherExpenses}
+                  recurringOverrides={recurringSavingOverrides}
+                  locked={{ fixed: fixedTotal - totalDebt, debt: totalDebt, insurance: insTotal, challenge: challenge.view.savedVnd }}
+                  onSaved={onRefresh}
+                />
               </div>
 
               <div className="empty:hidden" style={{ marginBottom: 20 }}>

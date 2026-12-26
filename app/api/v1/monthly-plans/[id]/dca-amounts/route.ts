@@ -3,10 +3,11 @@ import { ValidationError, validateAmount, validateUUID } from '@/lib/validation'
 import { ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
 import { requireOwnedPlan } from '../overrideRoutes'
+import { keepEarlierDcaAmount } from './keepEarlierDcaAmount'
 
-// Give one fund's DCA its own planned amount for this month. The fund's monthly
-// amount — what every other month follows — is edited in the fund library and is
-// never written here, and neither is anything already bought.
+// Give one fund's DCA its own planned amount for this month, or — with
+// `from_this_month` — change the fund's monthly amount from this month on. Earlier
+// months keep what they were planned at, and nothing already bought is written.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const owned = await requireOwnedPlan(id)
@@ -32,10 +33,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const ownErr = await ownershipError(supabase, 'funds', 'id', fundId, user.id, 'fund')
   if (ownErr) return ownErr
 
+  const everyMonth = parsed.body.from_this_month === true
+  if (everyMonth) {
+    if (!await keepEarlierDcaAmount(supabase, user.id, fundId, planId)) {
+      return NextResponse.json({ error: 'Failed to save the planned amount' }, { status: 500 })
+    }
+    const { error: fundError } = await supabase
+      .from('funds')
+      .update({ dca_monthly_amount_vnd: amount })
+      .eq('id', fundId).eq('user_id', user.id).eq('is_dca', true)
+    if (fundError) return NextResponse.json({ error: 'Failed to save the planned amount' }, { status: 500 })
+  }
+
   // The line exists already: opening the plan seeds it (seed_and_sync_plan_dca).
   const { data, error } = await supabase
     .from('plan_dca_amounts')
-    .update({ amount_vnd: amount, is_override: true, updated_at: new Date().toISOString() })
+    .update({ amount_vnd: amount, is_override: !everyMonth, updated_at: new Date().toISOString() })
     .eq('plan_id', planId)
     .eq('fund_id', fundId)
     .select()
