@@ -116,16 +116,15 @@ test.describe('Desktop goal detail panel', () => {
       // UI text is localised (the suite may run in Vietnamese), so match both.
       await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Withdraw|Rút tiền)$/).click()
-      await page.getByRole('button', { name: /^(All|Tất cả)$/ }).click()
-      await page.getByRole('button', { name: /Confirm withdrawal|Xác nhận rút/i }).click()
+      await page.getByTestId('sell-all-btn').click()
+      await page.getByTestId('sell-interest-input').fill('0')
+      // Taking everything out is asked once more.
+      await page.getByTestId('sell-confirm-btn').click()
+      await page.getByTestId('trade-confirm-all').getByTestId('sell-confirm-btn').click()
 
-      // The withdrawal shows a ~2s success state (which itself displays the
-      // deposit name), then auto-closes and triggers the Investments-tab
-      // refetch. Wait for that confirmation first — it proves the withdrawal
-      // registered — then assert the row is gone. Asserting count(0) directly
-      // races both the success modal's own name text and a not-yet-settled
-      // refetch, which flakes whenever the backend is slow.
-      await expect(page.getByText(/Đã ghi nhận khoản rút|Withdrawal recorded/)).toBeVisible({ timeout: 20_000 })
+      // The message proves the withdrawal registered; asserting count(0) at once
+      // would race the refetch it triggers.
+      await expect(page.getByRole('button', { name: /^(Undo|Hoàn tác)$/ })).toBeVisible({ timeout: 20_000 })
 
       // The fully-withdrawn deposit must no longer be listed. Generous timeout
       // so a slow post-withdrawal refetch can land instead of being raced.

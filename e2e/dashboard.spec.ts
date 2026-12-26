@@ -210,6 +210,7 @@ test('partial bank withdrawal records the principal entered in the UI, not a sli
   // The reported numbers: ask the bank for 4,365,100 of principal, receive 4,366,416.
   await page.getByTestId('sell-amount-input').fill('4365100')
   await page.getByTestId('sell-received-input').fill('4366416')
+  await page.getByTestId('trade-summary-toggle').click()
   // The preview must show the entered principal — the bug previewed 4.333.849.
   await expect(page.getByTestId('sell-bank-principal')).toContainText('4.365.100')
   await expect(page.getByTestId('sell-bank-remaining')).toContainText('15.874.352')
@@ -228,7 +229,7 @@ test('partial bank withdrawal records the principal entered in the UI, not a sli
   expect(wd[0].amount_vnd).toBe(4_366_416)
 })
 
-test('sell success state appears after confirm', async ({ page }) => {
+test('a saved sale closes the form and can be undone from the message', async ({ page }) => {
   const fund = await api.createFund({ name: 'E2E Success Fund', code: 'E2ESUCFUND', fund_type: 'equity', nav: 10000 })
   cleanup.add(() => api.deleteFund(fund.id))
   const tx = await api.createTransaction({
@@ -247,7 +248,14 @@ test('sell success state appears after confirm', async ({ page }) => {
   await page.getByTestId('sell-amount-input').fill('1000000')
   await page.getByTestId('sell-confirm-btn').click()
 
-  await expect(page.getByTestId('sell-success')).toBeVisible({ timeout: 5_000 })
+  const undo = page.getByRole('button', { name: /^(Undo|Hoàn tác)$/ })
+  await expect(undo).toBeVisible({ timeout: 8_000 })
+  await expect(page.getByTestId('sell-sheet')).not.toBeVisible()
+  const [undone] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/api/v1/investment-transactions/') && r.request().method() === 'DELETE'),
+    undo.click(),
+  ])
+  expect(undone.ok()).toBe(true)
 })
 
 test('insurance "Mark as Paid" updates status', async ({ page }) => {

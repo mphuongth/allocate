@@ -80,6 +80,7 @@ export function useContributionSheet({ plan, investments, month, year, isVI, des
       // The buy we were editing is gone: reload the plan so the list stops
       // offering a row the server no longer has (#721).
       onStale={() => { close(); onRefresh() }}
+      ownToast
       onSaved={(summary) => {
         const wasBuy = !!target?.line?.fundId
         close()

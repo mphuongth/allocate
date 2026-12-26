@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
 import AddTransactionSheet from '@/app/assets/components/AddTransactionSheet'
@@ -26,7 +25,7 @@ export default function FundAddedNext({ fund, onDone }: { fund: Fund; onDone: ()
       <AddTransactionSheet
         open desktop={desktop} prefill={prefill}
         onClose={onDone}
-        onSaved={() => { toast.success(t('addedRecorded')); onDone() }}
+        onSaved={onDone}
       />
     )
   }

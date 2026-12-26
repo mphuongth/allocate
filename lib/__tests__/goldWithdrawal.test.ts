@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { goldCostBasis, goldUnitCost } from '../goldWithdrawal'
+import { goldCostBasis } from '../goldWithdrawal'
 
 // The cost basis used to be derived through a rounded per-unit price, which
 // rounds twice and drifts ABOVE the real basis whenever the principal isn't
@@ -40,13 +40,5 @@ describe('goldCostBasis', () => {
     expect(goldCostBasis({ currentPrincipal: null, units: 10, sellUnits: 1 })).toBeNull()
     expect(goldCostBasis({ currentPrincipal: 10_000_000, units: 0, sellUnits: 1 })).toBeNull()
     expect(goldCostBasis({ currentPrincipal: 10_000_000, units: null, sellUnits: 1 })).toBeNull()
-  })
-})
-
-describe('goldUnitCost', () => {
-  it('is the rounded per-unit price, for display', () => {
-    expect(goldUnitCost(123_456_789, 10)).toBe(12_345_679)
-    expect(goldUnitCost(null, 10)).toBeNull()
-    expect(goldUnitCost(10_000_000, 0)).toBeNull()
   })
 })

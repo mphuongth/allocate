@@ -24,6 +24,14 @@ export interface LedgerTransaction {
   deposit_group_id?: string | null
   top_up_lock_days?: number | null
   notes: string | null
+  /** Off the confirmation: inside a purchase's amount, already taken off a sale's. */
+  fee_vnd?: number | null
+  tax_vnd?: number | null
+  gold_kind?: string | null
+  /** Worked out from a reference NAV; the matched one is still to come. */
+  units_estimated?: boolean | null
+  /** On a withdrawal: the purchase of another tracked asset its money paid for. */
+  moved_to_fund_tx_id?: string | null
   principal_withdrawn?: number | null
   units_withdrawn?: number | null
   // A withdrawal's "count toward goal progress" flag; null/absent reads as on.

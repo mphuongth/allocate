@@ -485,6 +485,41 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     })
   })
 
+  it('a fund sale: a fee or tax put right changes what was received, not what was sold', async () => {
+    mockTxs([{ ...withdrawTx, asset_type: 'fund', funds: { id: 'f1', name: 'VESAF', nav: 30_000 }, amount_vnd: 9_990_000, tax_vnd: 10_000, fee_vnd: null, principal_withdrawn: 9_000_000, unit_price: 31_240, units_estimated: true }])
+    render(<TransactionLedgerSheet {...props} />)
+    // All of it can be read against the confirmation, on a wide screen too.
+    fireEvent.click(await screen.findByTestId('tx-ledger-open'))
+    const detail = await screen.findByTestId('tx-detail')
+    for (const text of ['navAtSale31.240', 'lblStatusestimated', 'tax10.000', 'principalOut9.000.000', 'gainOut+990.000']) expect(detail).toHaveTextContent(text)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(await screen.findByTestId('tx-ledger-withdraw-edit'))
+    fireEvent.change(await screen.findByTestId('withdraw-fee-input'), { target: { value: '15.000' } })
+    fireEvent.change(screen.getByTestId('withdraw-tax-input'), { target: { value: '9.000' } })
+    expect(screen.getByTestId('withdraw-received-input')).toHaveValue('9.976.000')
+    screen.getByTestId('withdraw-edit-save').click()
+    await vi.waitFor(() => expect(putCalls).toHaveLength(1))
+    expect(putCalls[0].body).toMatchObject({ amount_vnd: 9_976_000, fee_vnd: 15_000, tax_vnd: 9_000 })
+  })
+
+  it('money moved inside: deleting either half says both go, and deletes the purchase', async () => {
+    const sale = { ...withdrawTx, transaction_id: 's1', moved_to_fund_tx_id: 'p1' }
+    const buy = { ...base, transaction_id: 'p1', transaction_type: 'investment' }
+    for (const [list, paid] of [[[sale], []], [[buy], [sale]]]) {
+      mockTxs(list)
+      const answers = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => (url.includes('paid_for=')
+        ? Promise.resolve({ ok: true, json: async () => ({ transactions: paid }) }) : answers(url, init)))
+      global.fetch = fetchMock as never
+      const { unmount } = render(<TransactionLedgerSheet {...props} />)
+      fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
+      expect(await screen.findByTestId('tx-delete-pair')).toBeInTheDocument()
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'deleteTitle' })).getAllByRole('button').at(-1)!)
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/investment-transactions/p1', { method: 'DELETE' }))
+      unmount()
+    }
+  })
+
   it('answers the save click with a loader and a busy label, not a still button', async () => {
     // Reported from the running app: "Sửa Giao dịch Rút" sat there unchanged
     // for the whole PUT — no loader, no label change, nothing to say the click

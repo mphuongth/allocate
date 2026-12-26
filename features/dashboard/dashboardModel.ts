@@ -241,6 +241,7 @@ export function nonFundToSellItem(item: NonFundUnallocatedItem, isVi: boolean): 
     transactionId: item.transactionId, // for a book this is the anchor (= deposit_group_id)
     purchasePrice: item.amount,
     depositGroupId: item.depositGroupId ?? null,
+    expiryDate: item.expiryDate, investmentDate: item.investmentDate, goldKind: item.goldKind,
   }
 }
 
@@ -258,6 +259,7 @@ export function sellItemForFund(fund: FundBreakdownItem): SellItem {
     // Not purchasePrice: a sale draws on the REMAINING basis, net of prior
     // sells, and the sheet refuses to take out more than that (#587).
     costBasis: fund.costBasis,
+    fundCode: fund.fundCode, fundType: fund.fundType, navUpdatedAt: fund.navUpdatedAt,
   }
 }
 
@@ -277,6 +279,7 @@ export function sellItemForMaturingDeposit(dep: MaturingDep, isVi: boolean): Sel
     purchasePrice: dep.inv.principal ?? dep.inv.value,
     depositGroupId: dep.inv.depositGroupId,
     interestRate: dep.inv.interestRate ?? undefined,
+    expiryDate: dep.inv.expiryDate, investmentDate: dep.inv.investmentDate,
   }
 }
 
@@ -288,7 +291,7 @@ export function sellItemForMaturingDeposit(dep: MaturingDep, isVi: boolean): Sel
 export function estimateToEditable(p: EstimatedPurchase) {
   return {
     transaction_id: p.transactionId, asset_type: 'fund', fund_id: p.fundId, goal_id: p.goalId,
-    investment_date: p.investmentDate, amount_vnd: p.amount, units: p.units, unit_price: p.unitPrice,
+    investment_date: p.investmentDate, amount_vnd: p.amount, units: p.units, unit_price: p.unitPrice, units_estimated: true,
     interest_rate: null, expiry_date: null, notes: null,
   }
 }

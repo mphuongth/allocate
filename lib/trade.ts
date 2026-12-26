@@ -6,6 +6,8 @@ import { goldCostBasis } from './goldWithdrawal'
 
 /** Open-ended funds allot units to 2 decimals (lib/depositMove.fundUnitsFor). */
 const to2 = (n: number) => Math.round(n * 100) / 100
+/** `whole`: a listed ETF, which trades in whole units. */
+const allot = (n: number, whole?: boolean) => whole ? Math.floor(n + 1e-9) : to2(n)
 /** Clears float dust from a subtraction; no holding is kept finer than this. */
 const clean = (n: number) => Math.round(n * 1e6) / 1e6
 
@@ -19,19 +21,20 @@ export interface FundPurchase {
   amountIsCalculated: boolean
 }
 
-export function fundPurchase({ amount, nav, units, fee, feeIncluded }: {
+export function fundPurchase({ amount, nav, units, fee, feeIncluded, whole }: {
   amount: number | null
   nav: number | null
   units: number | null
   fee: number
   /** The amount entered already has the fee in it. */
   feeIncluded: boolean
+  whole?: boolean
 }): FundPurchase {
   const inside = feeIncluded ? fee : 0
   const amountIsCalculated = amount == null && units != null && nav != null
   const money = amountIsCalculated ? Math.round(units! * nav!) + inside : amount
   const unitsAreCalculated = units == null && money != null && nav != null
-  const got = unitsAreCalculated ? to2(Math.max(0, money! - inside) / nav!) : units
+  const got = unitsAreCalculated ? allot(Math.max(0, money! - inside) / nav!, whole) : units
   return {
     amount: money, units: got, unitsAreCalculated, amountIsCalculated,
     total: money == null ? null : feeIncluded ? money : money + fee,
@@ -56,15 +59,17 @@ const isWhole = (held: number, units: number) => units > 0 && (units === held ||
 export const exceedsUnits = (held: number, units: number) => units > held && !isWhole(held, units)
 
 /** Units that raise this much at this price. As good as everything is everything. */
-export function unitsForGross(gross: number, nav: number, held: number): number {
+export function unitsForGross(gross: number, nav: number, held: number, whole?: boolean): number {
   if (!(nav > 0)) return 0
-  const units = to2(gross / nav)
+  const units = allot(gross / nav, whole)
   return isWhole(held, units) ? held : units
 }
 
 /** A quarter, half… of a holding, at the precision units are traded in. */
-export function shareOfUnits(held: number, pct: number): number {
-  return pct >= 100 ? held : Math.floor(clean(held * pct)) / 100
+export function shareOfUnits(held: number, pct: number, whole?: boolean): number {
+  if (pct >= 100) return held
+  const units = Math.floor(clean(held * pct)) / 100
+  return whole ? Math.floor(units) : units
 }
 
 export interface SaleFigures {

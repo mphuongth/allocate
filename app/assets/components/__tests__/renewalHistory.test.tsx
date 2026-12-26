@@ -69,11 +69,11 @@ describe('a renewal in the lists', () => {
     expect(within(detail).queryByRole('button', { name: 'delete' })).toBeNull()
   })
 
-  it('has no buttons for a closed cycle in the desktop table', async () => {
+  it('can only be read, not edited or deleted, for a closed cycle in the desktop table', async () => {
     render(<TransactionLedgerSheet open desktop locale="vi" onClose={() => {}} />)
     const rows = await screen.findAllByTestId('tx-ledger-row')
-    expect(within(rows[0]).getAllByRole('button')).toHaveLength(2)
-    expect(within(rows[1]).queryAllByRole('button')).toHaveLength(0)
+    expect(within(rows[0]).getAllByRole('button')).toHaveLength(3)
+    expect(within(rows[1]).getAllByRole('button')).toEqual([within(rows[1]).getByTestId('tx-ledger-open')])
   })
 
   it('has the same words and no plus sign in the goal history', () => {

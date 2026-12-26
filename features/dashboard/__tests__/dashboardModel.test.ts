@@ -374,7 +374,7 @@ describe('estimateToEditable', () => {
       amount: 102_991_781, units: 4119.67, unitPrice: 25_000, investmentDate: '2026-10-01',
     })).toEqual({
       transaction_id: 'buy-1', asset_type: 'fund', fund_id: 'f-e1', goal_id: 'g1',
-      investment_date: '2026-10-01', amount_vnd: 102_991_781, units: 4119.67, unit_price: 25_000,
+      investment_date: '2026-10-01', amount_vnd: 102_991_781, units: 4119.67, unit_price: 25_000, units_estimated: true,
       interest_rate: null, expiry_date: null, notes: null,
     })
   })

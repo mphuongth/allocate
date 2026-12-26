@@ -16,47 +16,10 @@
 // bank paid on top of it — which the user reads off their slip, because an early
 // withdrawal can forfeit accrued interest entirely.
 
-export interface BankWithdrawalInput {
-  /** Principal still in the book, before this withdrawal. */
-  currentPrincipal: number
-  /** Principal the user is withdrawing. */
-  amount: number
-  /** Cash the bank actually paid out. */
-  received: number
-}
-
-export interface BankWithdrawalPreview {
-  /** Principal removed from the book — exactly what the user entered. */
-  principal: number
-  received: number
-  /** received − principal. Negative when an early withdrawal costs money. */
-  interest: number
-  remainingPrincipal: number
-  /** The book doesn't hold this much principal — the confirm is blocked. */
-  exceedsPrincipal: boolean
-}
-
-export function previewBankWithdrawal({ currentPrincipal, amount, received }: BankWithdrawalInput): BankWithdrawalPreview {
-  const principal = Math.round(amount)
-  const paid = Math.round(received)
-  return {
-    principal,
-    received: paid,
-    interest: paid - principal,
-    remainingPrincipal: Math.max(0, currentPrincipal - principal),
-    exceedsPrincipal: principal > currentPrincipal,
-  }
-}
-
 /**
- * Prefill for the "amount you'll receive" field: the principal being withdrawn
- * plus its share of the interest accrued so far.
- *
- * The amount field is principal, so without adding the interest back an unedited
- * field would record a withdrawal that earned nothing. At a full withdrawal this
- * returns the whole current value, which is what the received field was
- * pre-filled with before #578 — the user still edits it down when an early
- * withdrawal cuts the interest.
+ * The principal being withdrawn plus its share of the interest accrued so far:
+ * an estimate to offer, never the figure recorded. The bank may pay less, and an
+ * early withdrawal usually does.
  */
 export function estimateReceivedForPrincipal({ currentPrincipal, currentValue, amount }: {
   currentPrincipal: number

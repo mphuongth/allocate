@@ -23,7 +23,7 @@ for (const [name, desktop] of [['desktop', true], ['mobile', false]] as const) {
     it('is a modal dialog named by its own heading', () => {
       render(<AddTransactionSheet open onClose={vi.fn()} desktop={desktop} />)
 
-      const dialog = screen.getByRole('dialog', { name: 'title' })
+      const dialog = screen.getByRole('dialog', { name: 'titleBuyFund' })
       expect(dialog).toHaveAttribute('aria-modal', 'true')
     })
 

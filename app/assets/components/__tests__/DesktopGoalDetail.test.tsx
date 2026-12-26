@@ -235,8 +235,10 @@ describe('DesktopGoalDetail — bank withdrawal links to the goal (issue #261)',
     await userEvent.click(screen.getByText('Withdraw'))
 
     // Fill the full balance, then confirm the withdrawal.
-    await userEvent.click(await screen.findByRole('button', { name: 'All' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Confirm withdrawal/i }))
+    await userEvent.click(await screen.findByTestId('sell-all-btn'))
+    await userEvent.type(screen.getByTestId('sell-interest-input'), '0')
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
 
     await waitFor(() => expect(postBody).not.toBeNull())
     expect(postBody!.transaction_type).toBe('withdrawal')
@@ -256,8 +258,10 @@ describe('DesktopGoalDetail — bank withdrawal links to the goal (issue #261)',
 
     // Switch off "Count toward goal progress", then withdraw the full balance.
     await userEvent.click(await screen.findByTestId('affects-progress-switch'))
-    await userEvent.click(await screen.findByRole('button', { name: 'All' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Confirm withdrawal/i }))
+    await userEvent.click(await screen.findByTestId('sell-all-btn'))
+    await userEvent.type(screen.getByTestId('sell-interest-input'), '0')
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
 
     await waitFor(() => expect(postBody).not.toBeNull())
     expect(postBody!.affects_progress).toBe(false)

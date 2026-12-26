@@ -3,14 +3,10 @@
 import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { fmtNav } from '@/lib/formatters'
+import { plain } from '@/lib/plainText'
 import type { SupportedFund } from './useSupportedFunds'
 
 const SHOWN = 6
-
-/** Letters without accents, so "trai phieu" finds "Trái phiếu". */
-function plain(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
-}
 
 export function searchFunds(funds: SupportedFund[], query: string): SupportedFund[] {
   const words = plain(query).split(/\s+/).filter(Boolean)

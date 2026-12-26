@@ -16,6 +16,7 @@ vi.mock('next-intl', () => ({
 
 vi.mock('@/lib/formatters', () => ({
   fmt: (n: number) => `${n} ₫`,
+  fmtNav: (n: number) => `${n}`,
   fmtCompactNumber: (n: number) => `${n}`,
   fmtCompact: (n: number) => {
     const abs = Math.abs(n)

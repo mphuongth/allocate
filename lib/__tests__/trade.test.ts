@@ -69,6 +69,14 @@ describe('unitsForGross', () => {
   })
 })
 
+describe('a listed ETF trades in whole units', () => {
+  it('drops the fraction wherever units are worked out', () => {
+    expect(fundPurchase({ amount: 3_000_000, nav: 25_300, units: null, fee: 0, feeIncluded: false, whole: true }).units).toBe(118)
+    expect(unitsForGross(1_000_000, 25_300, 400, true)).toBe(39)
+    expect(shareOfUnits(401, 50, true)).toBe(200)
+  })
+})
+
 describe('exceedsUnits', () => {
   it('lets a rounded-up figure of the whole holding through, and no more', () => {
     expect(exceedsUnits(32.4567, 32.46)).toBe(false)

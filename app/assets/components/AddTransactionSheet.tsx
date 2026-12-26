@@ -6,94 +6,34 @@ import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
-import PendingButton from '@/components/ui/PendingButton'
 import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
-import { fundSaveErrorKey } from '@/features/funds/fundListModel'
+import { fundSaveErrorKey, priceTerm } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
 import PlanMonthChoice from './PlanMonthChoice'
 import { ymOf } from '@/lib/planPeriod'
-import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
-import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
+import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { BuyFundFields, BuyBankFields, DepositTargetPicker, NEW_FUND_ID, buySummary } from './addTransactionForms'
+import LoadError from './LoadError'
+import AssetPicker, { type AssetOption } from './AssetPicker'
+import { collectHoldings, fundTitle, holdingOption, type Holding } from './holdings'
+import { MoneyDestination, SaleFields, saleMessage, saleSummary, useSale } from './SaleForm'
+import { DateAndNote, GoldAmountFields, GoldKindFields, Segmented, TradeFooter, inputStyle, labelStyle } from './tradeUi'
+import { isBankLike, type TxProblem } from './saleModel'
+import { savedToast } from './savedToast'
+import { fmtNav } from '@/lib/formatters'
+import { GOLD_KINDS, type GoldKind } from '@/lib/tradeInput'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
 import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
-import DateInput from '@/components/ui/DateInput'
 import { useResetOnOpen } from '@/components/ui/useDialogMount'
 
-export interface Fund { id: string; name: string; nav: number; code: string | null; fund_type?: string; is_dca?: boolean; dca_goal_id?: string | null }
+export interface Fund { id: string; name: string; nav: number; nav_updated_at?: string | null; code: string | null; fund_type?: string; is_dca?: boolean; dca_goal_id?: string | null }
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
 export interface Bank { code: string; name: string; logo_url?: string | null }
-
-// A sellable position, collected from the dashboard overview. Funds live in
-// goals or unallocated; bank/gold live in unallocated.
-export interface Holding {
-  key: string
-  name: string
-  source: string
-  /**
-   * The goal this position sits in (null = unallocated). `source` is its NAME,
-   * for display; the sell payload needs the id — a fund's balance is the
-   * (goal, fund) bucket, so a sell without it draws down the wrong one (#587).
-   */
-  goalId: string | null
-  type: AssetType
-  currentValue: number
-  units: number | null
-  navPerUnit: number | null
-  gainPct: number | null
-  interestRate: number | null
-  fundId?: string
-  transactionId?: string
-  purchasePrice?: number
-  /** Fund only: the bucket's remaining cost basis, which a sale draws from (#587). */
-  costBasis?: number
-}
-
-function collectHoldings(d: {
-  goals?: { goalId?: string; goalName: string; funds?: FundLike[]; nonFunds?: NonFundLike[] }[]
-  unallocated?: { funds?: FundLike[]; nonFunds?: NonFundLike[] }
-}, isVI: boolean): Holding[] {
-  const unallocated = isVI ? 'Chưa phân bổ' : 'Unallocated'
-  const out: Holding[] = []
-  // Funds: allocated to goals or unallocated. Each position keeps the goal's id
-  // as well as its name — the sell posts the id (#587).
-  const fundSources: { f: FundLike; source: string; goalId: string | null }[] = [
-    ...(d.goals ?? []).flatMap((g) => (g.funds ?? []).map((f) => ({ f, source: g.goalName, goalId: g.goalId ?? null }))),
-    ...((d.unallocated?.funds) ?? []).map((f) => ({ f, source: unallocated, goalId: null })),
-  ]
-  fundSources.forEach(({ f, source, goalId }, i) => {
-    out.push({
-      key: `fund-${f.fundId}-${i}`, name: f.fundName, source, goalId, type: 'fund',
-      currentValue: f.currentValue, units: f.quantity, navPerUnit: f.currentNAV,
-      gainPct: f.profitLossPercentage, interestRate: null,
-      fundId: f.fundId, purchasePrice: f.purchasePrice, costBasis: f.costBasis,
-    })
-  })
-  // Bank / gold: also allocated to goals or unallocated.
-  const nonFundSources: { it: NonFundLike; source: string; goalId: string | null }[] = [
-    ...(d.goals ?? []).flatMap((g) => (g.nonFunds ?? []).map((it) => ({ it, source: g.goalName, goalId: g.goalId ?? null }))),
-    ...((d.unallocated?.nonFunds) ?? []).map((it) => ({ it, source: unallocated, goalId: null })),
-  ]
-  nonFundSources.forEach(({ it, source, goalId }, i) => {
-    if (it.type !== 'bank' && it.type !== 'gold') return
-    out.push({
-      key: `nf-${it.transactionId}-${i}`, name: it.notes || (it.type === 'bank' ? (isVI ? 'Tiền gửi' : 'Bank deposit') : (isVI ? 'Vàng' : 'Gold')), source, goalId,
-      type: it.type as AssetType,
-      currentValue: it.currentValue, units: it.units,
-      navPerUnit: it.units && it.units > 0 ? it.currentValue / it.units : null,
-      gainPct: null, interestRate: it.interestRate,
-      transactionId: it.transactionId, purchasePrice: it.amount,
-    })
-  })
-  return out
-}
-
-interface FundLike { fundId: string; fundName: string; quantity: number; currentNAV: number; currentValue: number; purchasePrice: number; costBasis?: number; profitLossPercentage: number }
-interface NonFundLike { transactionId: string; type: string; amount: number; currentValue: number; interestRate: number | null; units: number | null; notes: string | null }
 
 // When set, the sheet opens in edit mode: fields are prefilled from this
 // transaction and saving issues a PUT instead of a POST. Editing is limited to
@@ -121,6 +61,11 @@ export interface EditableTransaction {
   top_up_lock_days?: number | null
   /** The month it counts for in planning (first day), when it is a contribution. */
   plan_month?: string | null
+  /** The units were worked out from a reference NAV and still await the matched one. */
+  units_estimated?: boolean | null
+  /** The part of amount_vnd that was the purchase fee. */
+  fee_vnd?: number | null
+  gold_kind?: string | null
 }
 
 // When set (and `existing` is not), the sheet opens in create mode with these
@@ -167,25 +112,13 @@ interface Props {
   record?: RecordContext | null
   /** The plan line this is recorded for: the form shows where it leaves the line. */
   planLine?: PlanLineContext | null
+  /** The opener says itself that it was saved. */
+  ownToast?: boolean
   /** 'YYYY-MM' of the plan the form was opened from. */
   planYm?: string | null
 }
 
 export interface DepositSummary { amount: number; bookName: string | null }
-
-const inputStyle: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box',
-  padding: '10px 12px', fontSize: 16,
-  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
-  borderRadius: 10, color: 'var(--c-ink)', fontFamily: 'inherit',
-  outline: 'none',
-}
-
-const labelStyle: React.CSSProperties = {
-  display: 'block', fontSize: 11, fontWeight: 600,
-  letterSpacing: '0.06em', textTransform: 'uppercase',
-  color: 'var(--c-muted)', marginBottom: 6,
-}
 
 const ASSET_TYPES = [
   { v: 'fund', Icon: TrendingUp, enLabel: 'Fund', viLabel: 'Quỹ đầu tư', color: '#2563eb', bg: 'rgba(37,99,235,0.10)' },
@@ -195,11 +128,13 @@ const ASSET_TYPES = [
 
 type AssetType = typeof ASSET_TYPES[number]['v']
 
+interface Request { url: string; method: 'POST' | 'PUT'; payload: Record<string, unknown>; summary?: DepositSummary }
+
 // The visible heading is the dialog's accessible name. One id for both
 // wrappers: only ever one of them is on screen.
 const TITLE_ID = 'add-transaction-title'
 
-export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm }: Props) {
+export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm, ownToast }: Props) {
   // A deposit larger than planned: only the planned part is this month's saving,
   // unless the user says all of it is.
   const [wholeCounts, setWholeCounts] = useState(false)
@@ -246,7 +181,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // A fund being added along with this purchase, while fundId is NEW_FUND_ID (#843).
   const [newFund, setNewFund] = useState<NewFund>(EMPTY_NEW_FUND)
   const [typingFund, setTypingFund] = useState(false)
-  const [nav, setNav] = useState('')  // editable unit price; defaults to the fund's current NAV
+  const [nav, setNav] = useState('')  // '' stands for the fund's current NAV
+  const [navConfirmed, setNavConfirmed] = useState(false)
+  const [fee, setFee] = useState('')
+  const [feeIncluded, setFeeIncluded] = useState(false)
 
   // bank fields
   const [bankCode, setBankCode] = useState('')
@@ -272,30 +210,34 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const [targetTouched, setTargetTouched] = useState(false)
 
   // gold fields
-  const [goldProvider, setGoldProvider] = useState('PNJ')
+  const [goldProvider, setGoldProvider] = useState('')
+  const [goldKind, setGoldKind] = useState<GoldKind | ''>('')
   const submitting = useRef(false)
   const [goldUnit, setGoldUnit] = useState<'chi' | 'luong'>('chi')
   const [goldQty, setGoldQty] = useState('')
   const [goldPrice, setGoldPrice] = useState('')
 
-  // sell fields — holdings collected lazily from the overview
+  // What is held, for the pickers: to sell from, or to buy more of. Collected
+  // lazily from the overview.
   const [holdings, setHoldings] = useState<Holding[]>([])
   const [holdingsLoaded, setHoldingsLoaded] = useState(false)
   const [holdingsError, setHoldingsError] = useState(false)
   // Bumped by the retry button to re-run the holdings fetch after a failure.
   const [holdingsReload, setHoldingsReload] = useState(0)
+  // The goal chosen before a fund already held brought its own along.
+  const goalBeforePick = useRef<string | null>(null)
+  const [changingFund, setChangingFund] = useState(false)
   const [holdingKey, setHoldingKey] = useState('')
-  const [sellAmount, setSellAmount] = useState('')        // fund / bank sell amount (₫)
-  const [fundSellUnits, setFundSellUnits] = useState('')  // fund sell units (linked to amount)
-  const [received, setReceived] = useState('')            // bank cash actually received (₫)
-  const [goldSellQty, setGoldSellQty] = useState('')      // gold sell quantity (chỉ)
-  const [goldSellPrice, setGoldSellPrice] = useState('')  // gold sale price per chỉ (₫)
+  const selectedHolding = holdings.find((h) => h.key === holdingKey) ?? null
+  const sale = useSale(selectedHolding, date)
+  // Selling everything is asked once more, with what it leads to.
+  const [confirmingAll, setConfirmingAll] = useState(false)
 
   const [saving, setSaving] = useState(false)
   // `field` names the input a refused save is about; without one it is the
   // server's answer to the whole form, shown above the buttons (#880).
-  const [error, setErrorState] = useState<{ field: TxField | null; message: string } | null>(null)
-  const setError = (message: string, field: TxField | null = null) => setErrorState(message ? { field, message } : null)
+  const [error, setErrorState] = useState<{ field: TxField | null; message: string; dest?: boolean } | null>(null)
+  const setError = (message: string, field: TxField | null = null, dest = false) => setErrorState(message ? { field, message, dest } : null)
   const idPrefix = useId()
   const keyboard = useKeyboardViewport(open && !desktop)
 
@@ -335,7 +277,6 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         setFunds(fundList)
         setGoals(goalList)
         setBanks(Array.isArray(banksData) ? banksData : [])
-        if (fundList.length > 0 && !existing) setFundId((chosen) => chosen || fundList[0].id)
         // An empty library, not one that failed to load.
         if (Array.isArray(fundsData?.funds) && fundList.length === 0 && !existing) setFundId(NEW_FUND_ID)
       }).catch(() => {})
@@ -365,8 +306,13 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     if (at === 'fund') {
       setFundId(existing.fund_id || '')
       setAmount(existing.amount_vnd != null ? String(existing.amount_vnd) : '')
-      setUnits(existing.units != null ? String(existing.units) : '')
+      // An estimate is there to be replaced: with the matched NAV typed in, the
+      // units follow. Units off a confirmation stay as they are.
+      setUnits(existing.units != null && !existing.units_estimated ? String(existing.units) : '')
       setNav(existing.unit_price != null ? String(existing.unit_price) : '')
+      setNavConfirmed(existing.units != null && !existing.units_estimated)
+      setFee(existing.fee_vnd ? String(existing.fee_vnd) : '')
+      setFeeIncluded(true)
       setNote(existing.notes || '')
     } else if (at === 'bank') {
       setBankAmount(existing.amount_vnd != null ? String(existing.amount_vnd) : '')
@@ -382,7 +328,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       // A note that only repeats the bank's name shows as empty (shownNote).
       setNote(existing.notes || '')
     } else {
-      setGoldProvider(existing.notes || 'PNJ')
+      setGoldProvider(existing.notes || '')
+      setGoldKind((GOLD_KINDS as readonly string[]).includes(existing.gold_kind ?? '') ? existing.gold_kind as GoldKind : '')
       setGoldUnit('chi')
       setGoldQty(existing.units != null ? String(existing.units) : '')
       setGoldPrice(existing.unit_price != null ? String(existing.unit_price) : '')
@@ -491,23 +438,25 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     })
   }
 
-  // Lazily load sellable holdings from the overview the first time the user
-  // switches to "Sell" — most opens are buys, so we don't pay for it up front.
+  // Loaded when a picker shows them: to sell, or to choose the fund bought.
+  const needsHoldings = open && !existing && (dir === 'sell' || (assetType === 'fund' && (fundId === '' || changingFund)))
   useEffect(() => {
-    if (!open || dir !== 'sell' || holdingsLoaded) return
+    if (!needsHoldings || holdingsLoaded) return
+    let live = true
     setHoldingsError(false)
     fetch('/api/v1/dashboard/overview')
       .then(r => { if (!r.ok) throw new Error('load failed'); return r.json() })
-      .then((d) => { setHoldings(collectHoldings(d ?? {}, isVI)); setHoldingsLoaded(true) })
+      .then((d) => { if (live) { setHoldings(collectHoldings(d ?? {}, isVI)); setHoldingsLoaded(true) } })
       // A failed load must show a retry — not the "no holdings" empty state,
       // which would falsely tell a user with holdings they have nothing to sell.
-      .catch(() => setHoldingsError(true))
-  }, [open, dir, holdingsLoaded, holdingsReload, isVI])
+      .catch(() => { if (live) setHoldingsError(true) })
+    return () => { live = false }
+  }, [needsHoldings, holdingsLoaded, holdingsReload, isVI])
 
   // Take the user to the field that stopped the save: it can be a screen away.
   useEffect(() => {
     if (!error?.field) return
-    const el = document.getElementById(`${idPrefix}-${error.field}`)
+    const el = document.getElementById(`${idPrefix}-${error.dest ? 'dest-' : ''}${error.field}`)
     el?.scrollIntoView?.({ block: 'center' })
     el?.focus({ preventScroll: true })
   }, [error, idPrefix])
@@ -529,6 +478,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setAssetType('fund')
     setDir('buy')
     setGoalId('')
+    goalBeforePick.current = null
     setDate(todayIso())
     setKeepsPlanYm(false)
     setNote('')
@@ -552,65 +502,50 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     setSuccessor(null)
     setTargetFundId('')
     setTargetTouched(false)
-    setGoldProvider('PNJ')
+    setNavConfirmed(false)
+    setFee('')
+    setFeeIncluded(false)
+    setGoldProvider('')
+    setGoldKind('')
     setGoldUnit('chi')
     setGoldQty('')
     setGoldPrice('')
-    setHoldingKey('')
-    setSellAmount('')
-    setFundSellUnits('')
-    setReceived('')
-    setGoldSellQty('')
-    setGoldSellPrice('')
+    // Sold or bought since: the next opening asks again.
+    setHoldings([])
+    setHoldingsLoaded(false)
+    setChangingFund(false)
+    pickHolding('')
     setError('')
+  }
+
+  function pickHolding(key: string) {
+    setHoldingKey(key)
+    setConfirmingAll(false)
+    sale.start(holdings.find((h) => h.key === key) ?? null)
   }
 
   function handleAssetTypeChange(v: AssetType) {
     setAssetType(v)
-    setDir('buy')
-    setHoldingKey('')
-    setSellAmount('')
-    setFundSellUnits('')
-    setReceived('')
-    setGoldSellQty('')
-    setGoldSellPrice('')
+    // That goal was the fund's, not one chosen for a deposit or a piece of gold.
+    if (goalBeforePick.current !== null) setGoalId(goalBeforePick.current)
+    goalBeforePick.current = null
+    pickHolding('')
     setError('')
   }
 
   function handleDirChange(d: 'buy' | 'sell') {
     setDir(d)
-    setHoldingKey('')
-    setSellAmount('')
-    setFundSellUnits('')
-    setReceived('')
-    setGoldSellQty('')
-    setGoldSellPrice('')
+    pickHolding('')
     setError('')
   }
 
-  // Fund buy pricing + all sell-side preview math live in addTransactionModel (#467);
-  // destructured back into the same names the summary UI and handleSave read.
   const addingFund = fundId === NEW_FUND_ID
   const selectedFund: Fund | undefined = addingFund && newFund.listedNav != null
     ? { id: NEW_FUND_ID, name: newFund.code, code: newFund.code, nav: newFund.listedNav }
     : funds.find(f => f.id === fundId)
-  const { navNum, displayNav, navIsCurrent, autoUnits } = computeFundPricing({ nav, amount, units, currentNav: selectedFund?.nav })
+  const wholeUnits = priceTerm(addingFund ? newFund.type : selectedFund?.fund_type) === 'marketPrice'
 
-  const sellHoldings = holdings.filter(h => h.type === assetType)
-  const selectedHolding = sellHoldings.find(h => h.key === holdingKey) ?? sellHoldings[0] ?? null
-  const sell = computeSellPreview({ assetType, dir, holding: selectedHolding, sellAmount, received, goldSellQty, goldSellPrice })
-  // The SellForm renders from the full `sell` preview; the sheet only needs these
-  // for the submit gate, the buildSellPayload call, and the gold-price prefill.
-  const { sellDisabled, numSell, sellOverMax, sellNav, numReceived, bankWithdrawPrincipal, numGoldSellQty, isOverUnits, goldProceeds, goldCost } = sell
-
-  // Prefill the gold sale price with the holding's current price per chỉ.
-  useEffect(() => {
-    if (dir === 'sell' && assetType === 'gold' && sellNav) {
-      setGoldSellPrice(String(Math.round(sellNav)))
-    }
-  }, [dir, assetType, holdingKey, sellNav])
-
-  async function submitTransaction(url: string, method: 'POST' | 'PUT', payload: Record<string, unknown>, summary?: DepositSummary) {
+  async function submitTransaction({ url, method, payload, summary }: Request) {
     // The button only turns off on the next render; two taps in one frame both get
     // here, and the second would record the purchase twice.
     if (submitting.current) return
@@ -636,13 +571,15 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       }
       if (!res.ok) {
         const d = await res.json()
-        const text = apiErrorText(d.error, isVI) ?? tc('error')
+        const text = d.code === 'transfer_refused' ? t('transferRefused') : apiErrorText(d.error, isVI) ?? tc('error')
         if (isFutureDateError(d.error)) setError(text, 'date')
         else setError(text)
         return
       }
+      const saved = await res.json().catch(() => null)
       onClose()
       onSaved?.(summary)
+      if (!existing && !ownToast) savedToast(t, saved, () => onSaved?.())
     } catch {
       setError(tc('error'))
     } finally {
@@ -683,46 +620,39 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     }
   }
 
-  async function handleSave() {
-    setError('')
-    const refuse = (errorKey: string) => setError(t(errorKey), errorField(errorKey, { dir, assetType, sellOverMax, numSell }))
+  // The request this form would send now, or what it still lacks. Read on every
+  // render, so the button and the message beside it always agree with the save.
+  function prepare(): { problem: TxProblem } | { request: Request; createsFund?: boolean } {
+    const lacks = (key: string, live = false) => ({ problem: { field: errorField(key), key, live } })
+    if (dir === 'sell') {
+      if (!selectedHolding) return { problem: { field: 'holding', key: 'holdingRequired' } }
+      if (sale.problem) return { problem: sale.problem }
+      const { url, body } = sale.request({ note, goalId: selectedHolding.goalId, affectsProgress: true })
+      return { request: { url, method: 'POST', payload: body } }
+    }
     const form: TxForm = {
       assetType, date, goalId, note: shownNote,
-      fundId, amount, units, nav, selectedFundNav: selectedFund?.nav,
+      fundId, amount, units, nav, selectedFundNav: selectedFund?.nav, navConfirmed, fee, feeIncluded, wholeUnits,
       bankCode, selectedBankName, depositType, bankAmount, rate: effectiveRate, maturity, topUpLockDays, topUpBookId: asksTarget && chosenBook ? chosenBook.id : '', targetFundId,
-      goldProvider, goldUnit, goldQty, goldPrice,
+      goldProvider, goldKind, goldUnit, goldQty, goldPrice,
     }
+    // A plan may be filled ahead of its day; anything else is recorded once it happened.
+    const dateKey = !date ? 'dateRequired' : !existing && !planYm && !prefill?.plan_id && date > todayIso() ? 'futureDate' : null
+    const wrongDate = dateKey && { problem: { field: 'date' as const, key: dateKey, live: dateKey === 'futureDate' } }
 
-    // Edit an existing investment (PUT).
     if (existing) {
       const r = buildEditPayload(form, existing)
-      if (!r.ok) { refuse(r.errorKey); return }
-      if (!date) { refuse('dateRequired'); return }
+      if (!r.ok) return lacks(r.errorKey)
+      if (wrongDate) return wrongDate
       if (countedYm) r.payload.plan_month = countedYm
-      await submitTransaction(`/api/v1/investment-transactions/${existing.transaction_id}`, 'PUT', r.payload)
-      return
+      return { request: { url: `/api/v1/investment-transactions/${existing.transaction_id}`, method: 'PUT', payload: r.payload } }
     }
 
-    // Sell / withdraw from the chosen holding (POST).
-    if (dir === 'sell') {
-      const r = buildSellPayload(selectedHolding, {
-        numSell, sellOverMax, sellNav, numGoldSellQty, isOverUnits, goldProceeds, goldCost, numReceived, bankWithdrawPrincipal,
-      }, { date, note })
-      if (!r.ok) { refuse(r.errorKey); return }
-      if (!date) { refuse('dateRequired'); return }
-      await submitTransaction('/api/v1/investment-transactions', 'POST', r.payload)
-      return
-    }
-
+    const summary = assetType === 'bank' ? { amount: Number(bankAmount), bookName: chosenBook ? (chosenBook.name || null) : null } : undefined
     // Recording a recurring into its linked book: the recurring's own top-up.
     if (record && asksTarget) {
       const rt = buildRecordTopUp({ ...record, ym: countedYm || record.ym }, bookChoice, { bankAmount, rate: effectiveRate, date })
-      if (rt) {
-        if (!rt.ok) { refuse(rt.errorKey); return }
-        if (!date) { refuse('dateRequired'); return }
-        await submitTransaction(rt.url, 'POST', rt.payload, { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null })
-        return
-      }
+      if (rt) return !rt.ok ? lacks(rt.errorKey) : wrongDate ?? { request: { url: rt.url, method: 'POST', payload: rt.payload, summary } }
     }
 
     // Recording a recurring into a new deposit that holds more than the month:
@@ -732,29 +662,35 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
     const createsFund = assetType === 'fund' && addingFund
     if (createsFund) {
-      if (!newFund.code.trim()) { setError(t('fundRequired'), 'fundCode'); return }
-      if (!newFund.type) { setError(t('newFundTypeRequired'), 'fundType'); return }
+      if (!newFund.code.trim()) return { problem: { field: 'fundCode', key: 'fundRequired' } }
+      if (!newFund.type) return { problem: { field: 'fundType', key: 'newFundTypeRequired' } }
+      if (!(Number(nav) > 0) && !newFund.listedNav) return { problem: { field: 'nav', key: 'newFundNavRequired' } }
     }
-
-    // Buy / create a new investment (POST).
     const r = buildBuyPayload(form, folds ? null : prefill?.plan_id ?? null)
-    if (!r.ok) { refuse(r.errorKey); return }
-    if (createsFund && !(navNum > 0)) { setError(t('newFundNavRequired'), 'nav'); return }
-    if (!date) { refuse('dateRequired'); return }
-    if (createsFund) {
-      const id = await createFund()
-      if (!id) return
-      r.payload.fund_id = id
-    }
+    if (!r.ok) return lacks(r.errorKey)
+    if (wrongDate) return wrongDate
     if (prefill?.plan_id && countedYm) r.payload.plan_month = countedYm
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     // Any other deposit is tied to the saving it is recorded for, so it counts
     // toward the month at whatever amount.
     else if (record?.planId && asksTarget) r.payload.recurring_saving_id = record.savingId
-    const summary = assetType === 'bank'
-      ? { amount: Number(bankAmount.replace(/\./g, '')), bookName: chosenBook ? (chosenBook.name || null) : null }
-      : undefined
-    await submitTransaction('/api/v1/investment-transactions', 'POST', r.payload, summary)
+    return { request: { url: '/api/v1/investment-transactions', method: 'POST', payload: r.payload, summary }, createsFund }
+  }
+
+  const problemText = (p: TxProblem) => (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
+
+  async function handleSave() {
+    setError('')
+    const ready = prepare()
+    if ('problem' in ready) { setError(problemText(ready.problem), ready.problem.field, ready.problem.dest); return }
+    if (dir === 'sell' && sale.view?.isAll && !confirmingAll) { setConfirmingAll(true); return }
+    if (ready.createsFund) {
+      const id = await createFund()
+      if (!id) return
+      ready.request.payload.fund_id = id
+    }
+    setConfirmingAll(false)
+    await submitTransaction(ready.request)
   }
 
   if (desktop ? !open : !mounted) return null
@@ -779,17 +715,64 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // A planned DCA buy that was never recorded: the row exists, the purchase does not.
   const recordingBuy = existing?.asset_type === 'fund' && existing.units == null
   const toppingUp = !!planLine && planLine.contributed > 0
-  const title = toppingUp ? t('recordMoreTitle') : recordingBuy || (planLine?.fundId && !existing) ? t('recordBuyTitle') : existing ? t('editTitle') : record ? t('recordTitle') : t('title')
+  const title = toppingUp ? t('recordMoreTitle') : recordingBuy || (planLine?.fundId && !existing) ? t('recordBuyTitle') : existing ? t('editTitle') : record ? t('recordTitle')
+    : t(dir === 'buy' ? { fund: 'titleBuyFund', gold: 'titleBuyGold', bank: 'titleDeposit' }[assetType] : { fund: 'titleSellFund', gold: 'titleSellGold', bank: 'titleWithdraw' }[assetType])
 
-  // Nothing to sell: there is no form to point at, so the button stays off.
-  const submitBlocked = targetBlocked || (dir === 'sell' && !selectedHolding)
-  const dateId = `${idPrefix}-date`
-  const dateError = error?.field === 'date' ? error.message : ''
+  const ready = prepare()
+  const problem = 'problem' in ready ? ready.problem : null
+  // Nothing to choose from, or the books are still loading: pressing says nothing new.
+  const submitOff = targetBlocked || (dir === 'sell' && (!holdingsLoaded || !holdings.some((h) => h.type === assetType)))
+  // What is already wrong is said at once, at its field; what is only missing waits for the save.
+  const shownError = error ?? (problem?.live ? { field: problem.field, message: problemText(problem), dest: problem.dest } : null)
+  const fieldError = shownError && !shownError.dest ? shownError : null
+
+  // Buying: what is held first, each goal's share on its own, then the other funds.
+  const heldFunds = holdings.filter((h) => h.type === 'fund' && !h.goalDone && funds.some((f) => f.id === h.fundId))
+  const heldKey = heldFunds.find((h) => h.fundId === fundId && (h.goalId ?? '') === goalId)?.key
+  const fundOptions: AssetOption[] = [
+    ...heldFunds.map((h) => ({ ...holdingOption(h, t, isVI), group: t('pickHeld') })),
+    ...funds.filter((f) => !heldFunds.some((h) => h.fundId === f.id) || (f.id === fundId && !heldKey))
+      .map((f) => ({ key: f.id, name: fundTitle(f.code, f.name), goal: null, held: t('pickNavLine', { nav: fmtNav(f.nav) }), group: heldFunds.length > 0 ? t('pickOther') : undefined })),
+    ...(existing ? [] : [{ key: NEW_FUND_ID, name: t('fundAdd'), goal: null, always: true }]),
+  ]
+  function pickFund(key: string) {
+    const held = heldFunds.find((h) => h.key === key)
+    const next = held?.fundId ?? key
+    // Another fund has another price. Naming the fund of a transaction that lost
+    // its own keeps the units and price it was recorded with (#820).
+    if (next !== fundId && (selectedFund || addingFund)) { setUnits(''); setNav(''); setNavConfirmed(false) }
+    setFundId(next)
+    if (held) { goalBeforePick.current ??= goalId; setGoalId(held.goalId ?? '') }
+    setError('')
+  }
+  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, wholeUnits })
+  const summary = dir === 'sell' ? saleSummary(sale, t, isVI) : buySummary({
+    assetType, purchase, fee: Number(fee) || 0, nav: Number(nav) || selectedFund?.nav || 0, navConfirmed, unitsTyped: units !== '',
+    goldUnit, goldQty, goldPrice, bankAmount: Number(bankAmount) || 0, rate: effectiveRate, maturity: chosenBook ? chosenBook.expiryDate ?? '' : depositType === 'flex' ? '' : maturity,
+  }, t, isVI)
+  const isAllName = selectedHolding ? [selectedHolding.name, selectedHolding.source].filter(Boolean).join(' · ') : ''
+
+  const goalSelect = dir === 'buy' && !record && (
+    <div>
+      <label style={labelStyle}>{t('goal')}</label>
+      <select aria-label={t('goal')}
+        data-testid="addtx-goal-select"
+        value={goalId}
+        onChange={(e) => { goalBeforePick.current = null; setGoalId(e.target.value) }}
+        style={inputStyle}
+      >
+        <option value="">{t('noGoal')}</option>
+        {goalOptions.map(g => (
+          <option key={g.goal_id} value={g.goal_id} disabled={!!g.completed_at}>{g.goal_name}</option>
+        ))}
+      </select>
+    </div>
+  )
 
   const formBody = (
-        <FormErrorProvider value={{ idPrefix, field: error?.field ?? null, message: error?.message ?? '' }}>
+        <FormErrorProvider value={{ idPrefix, field: fieldError?.field ?? null, message: fieldError?.message ?? '' }}>
         {/* Any edit answers the complaint; the next save checks again. */}
-        <div style={{ display: 'grid', gap: 16 }} onChange={() => { if (error) setError('') }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }} onChange={() => { if (error) setError('') }} onInputCapture={() => setConfirmingAll(false)} onClickCapture={() => setConfirmingAll(false)}>
           {recordingBuy && !toppingUp && (
             <p data-testid="record-buy-hint" style={{ margin: 0, background: 'var(--c-card-2)', borderRadius: 10, padding: '9px 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--c-ink-2)' }}>
               {t('recordBuyHint')}
@@ -804,113 +787,53 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {/* Asset type — not asked when recording a recurring: it is a bank
               deposit toward its own goal, so neither may change. */}
           {!record && (
-          <div>
-            <label style={labelStyle}>{t('assetType')}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-              {ASSET_TYPES.map(({ v, Icon, enLabel, viLabel, color, bg }) => {
-                const active = assetType === v
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => handleAssetTypeChange(v)}
-                    style={{
-                      padding: '9px 4px',
-                      background: active ? bg : 'var(--c-card-2)',
-                      color: active ? color : 'var(--c-muted)',
-                      border: `1.5px solid ${active ? color : 'transparent'}`,
-                      borderRadius: 10,
-                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                      cursor: 'pointer', fontFamily: 'inherit',
-                      fontSize: 11, fontWeight: 600, transition: 'all 150ms',
-                    }}
-                  >
-                    <Icon size={16} strokeWidth={active ? 2 : 1.6} />
-                    {isVI ? viLabel : enLabel}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+            <Segmented
+              label={t('assetType')} hideLabel value={assetType} onChange={handleAssetTypeChange}
+              options={ASSET_TYPES.map(({ v, Icon, enLabel, viLabel, color, bg }) => ({ v, Icon, color, bg, label: isVI ? viLabel : enLabel }))}
+            />
           )}
 
           {/* Direction — hidden when editing (investments only) */}
           {!existing && !depositOnly && (
-          <div>
-            <label style={labelStyle}>{t('direction')}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              {(['buy', 'sell'] as const).map((d) => {
-                const active = dir === d
-                const col = d === 'buy' ? 'var(--c-pos, #16a34a)' : 'var(--c-neg, #dc2626)'
-                const label = dirLabels[assetType][d]
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => handleDirChange(d)}
-                    style={{
-                      padding: '10px 8px',
-                      background: active ? col : 'var(--c-card-2)',
-                      color: active ? '#fff' : 'var(--c-ink)',
-                      border: `1px solid ${active ? col : 'var(--c-line)'}`,
-                      borderRadius: 10,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      cursor: 'pointer', fontFamily: 'inherit',
-                      fontSize: 13, fontWeight: 600, transition: 'all 150ms',
-                    }}
-                  >
-                    {d === 'buy'
-                      ? <ArrowUpRight size={14} strokeWidth={2.2} />
-                      : <ArrowDownRight size={14} strokeWidth={2.2} />}
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+            <Segmented
+              label={t('direction')} hideLabel value={dir} onChange={handleDirChange}
+              options={[
+                { v: 'buy', label: dirLabels[assetType].buy, Icon: ArrowUpRight, color: 'var(--c-pos)', bg: 'var(--c-pos-tint)' },
+                { v: 'sell', label: dirLabels[assetType].sell, Icon: ArrowDownRight, color: 'var(--c-neg)', bg: 'var(--c-neg-tint)' },
+              ]}
+            />
           )}
 
-          {/* Goal — attribution applies to Buy/Deposit; for Sell the source
-              holding determines the goal (mobile design). */}
-          {dir === 'buy' && !record && (
-            <div>
-              <label style={labelStyle}>{t('goal')}</label>
-              <select aria-label={t('goal')}
-                data-testid="addtx-goal-select"
-                value={goalId}
-                onChange={(e) => setGoalId(e.target.value)}
-                style={{ ...inputStyle }}
-              >
-                <option value="">{t('noGoal')}</option>
-                {goalOptions.map(g => (
-                  <option key={g.goal_id} value={g.goal_id} disabled={!!g.completed_at}>{g.goal_name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div style={{ borderTop: '1px solid var(--c-line)', margin: '0 -2px' }} />
+          {/* For Sell the asset itself says which goal it is in. */}
+          {assetType !== 'fund' && goalSelect}
 
           {/* Fund-specific */}
           {dir === 'buy' && assetType === 'fund' && (
-            <BuyFundFields
-              funds={funds} selectedFund={selectedFund}
-              fundId={fundId} setFundId={setFundId}
-              amount={amount} setAmount={setAmount}
-              units={units} setUnits={setUnits} setNav={setNav}
-              displayNav={displayNav} navIsCurrent={navIsCurrent}
-              autoUnits={autoUnits} navNum={navNum} compact={!desktop}
-              inputStyle={inputStyle} labelStyle={labelStyle}
-              newFundFields={existing ? undefined : (
+            <>
+              {/* With no fund to choose from, the new fund is the only question. */}
+              {!(addingFund && funds.length === 0) && (
+                <AssetPicker
+                  field="fund" label={t('pickFund')} testId="buy-fund" options={fundOptions}
+                  value={heldKey ?? (selectedFund || addingFund ? fundId : '')} onChange={pickFund} onOpen={() => setChangingFund(true)}
+                />
+              )}
+              {addingFund && (
                 <NewFundFields
                   value={newFund}
                   // Another fund has another price.
-                  onChange={(f) => { if (f.listedNav !== newFund.listedNav) { setNav(''); setUnits('') } setNewFund(f) }}
+                  onChange={(f) => { if (f.listedNav !== newFund.listedNav) { setNav(''); setUnits(''); setNavConfirmed(false) } setNewFund(f) }}
                   typing={typingFund} setTyping={setTypingFund}
                   inputStyle={inputStyle} labelStyle={labelStyle}
                 />
               )}
-            />
+              {goalSelect}
+              <BuyFundFields
+                fund={selectedFund} amount={amount} setAmount={setAmount} units={units} setUnits={setUnits}
+                nav={nav} navConfirmed={navConfirmed} setNav={(v, confirmed) => { setNav(v); setNavConfirmed(confirmed) }}
+                fee={fee} setFee={setFee} feeIncluded={feeIncluded} setFeeIncluded={setFeeIncluded}
+                purchase={purchase} whole={wholeUnits}
+              />
+            </>
           )}
 
           {/* Bank-specific */}
@@ -966,60 +889,45 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
           {/* Gold-specific */}
           {dir === 'buy' && assetType === 'gold' && (
-            <BuyGoldFields
-              goldProvider={goldProvider} setGoldProvider={setGoldProvider}
-              goldUnit={goldUnit} setGoldUnit={setGoldUnit}
-              goldQty={goldQty} setGoldQty={setGoldQty}
-              goldPrice={goldPrice} setGoldPrice={setGoldPrice}
-              inputStyle={inputStyle} labelStyle={labelStyle}
-            />
+            <>
+              <GoldKindFields provider={goldProvider} setProvider={setGoldProvider} kind={goldKind} setKind={setGoldKind} />
+              <GoldAmountFields
+                value={{ goldUnit, goldQty, goldPrice }} testPrefix="buy-gold" priceHint={t('goldTotalSame')}
+                onChange={(p) => { if (p.goldUnit) setGoldUnit(p.goldUnit); if (p.goldQty !== undefined) setGoldQty(p.goldQty); if (p.goldPrice !== undefined) setGoldPrice(p.goldPrice) }}
+              />
+            </>
           )}
 
-
-          {/* Sell / withdraw — pick a holding, then confirm the amount */}
+          {/* Sell / withdraw — say what, then the figures off the slip */}
           {dir === 'sell' && (
-            <SellForm
-              sell={sell} assetType={assetType} isVI={isVI}
-              holdingsLoading={!holdingsLoaded} holdingsError={holdingsError} setHoldingsError={setHoldingsError} setHoldingsReload={setHoldingsReload}
-              sellHoldings={sellHoldings} selectedHolding={selectedHolding} setHoldingKey={setHoldingKey}
-              sellAmount={sellAmount} setSellAmount={(v) => { setSellAmount(v); setError('') }}
-              fundSellUnits={fundSellUnits} setFundSellUnits={setFundSellUnits}
-              received={received} setReceived={setReceived}
-              goldSellQty={goldSellQty} setGoldSellQty={(v) => { setGoldSellQty(v); setError('') }}
-              goldSellPrice={goldSellPrice} setGoldSellPrice={setGoldSellPrice}
-              inputStyle={inputStyle} labelStyle={labelStyle}
+            <>
+              <AssetPicker
+                field="holding" label={t(assetType === 'bank' ? 'pickWithdraw' : 'pickSell')} testId="sell-holding"
+                value={holdingKey} onChange={(key) => { pickHolding(key); setError('') }}
+                options={holdings.filter((h) => h.type === assetType).map((h) => holdingOption(h, t, isVI))}
+                state={holdingsError ? (
+                  <LoadError isVI={isVI} onRetry={() => { setHoldingsError(false); setHoldingsReload((n) => n + 1) }} compact />
+                ) : !holdingsLoaded ? <p role="status" style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</p>
+                  : !holdings.some((h) => h.type === assetType) ? <p style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)' }}>{t(assetType === 'bank' ? 'noHoldingsBank' : 'noHoldings')}</p>
+                    : undefined}
+              />
+              <SaleFields key={holdingKey} sale={sale} />
+            </>
+          )}
+
+          {(dir === 'buy' || selectedHolding) && (
+            <DateAndNote
+              date={date} setDate={setDate}
+              note={dir === 'buy' ? shownNote : note}
+              // A gold purchase keeps its brand there, and a book's withdrawal has nowhere to keep one.
+              setNote={(dir === 'buy' && assetType === 'gold') || (dir === 'sell' && selectedHolding?.depositGroupId) ? undefined : (v) => { setNoteTouched(true); setNote(v) }}
+              between={otherMonth && <PlanMonthChoice dateYm={dateYm} planYm={planYm} keepsPlanYm={keepsPlanYm} onChange={setKeepsPlanYm} labelStyle={labelStyle} />}
             />
           )}
 
-
-          {/* Common: date + note */}
-          <div>
-            <label htmlFor={dateId} style={labelStyle}>{t('date')}</label>
-            <DateInput
-              id={dateId}
-              {...(dateError ? { 'aria-invalid': true, 'aria-describedby': `${dateId}-error` } : null)}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              style={inputStyle}
-            />
-            {dateError && <div id={`${dateId}-error`} role="alert" data-testid="field-error-date" style={{ fontSize: 12, color: 'var(--c-neg)', marginTop: 5 }}>{dateError}</div>}
-          </div>
-
-          {otherMonth && (
-            <PlanMonthChoice dateYm={dateYm} planYm={planYm} keepsPlanYm={keepsPlanYm} onChange={setKeepsPlanYm} labelStyle={labelStyle} />
+          {dir === 'sell' && (
+            <MoneyDestination sale={sale} goalId={selectedHolding?.goalId ?? null} idPrefix={idPrefix} error={shownError?.dest && shownError.field ? { field: shownError.field, message: shownError.message } : null} />
           )}
-
-          <div>
-            <label style={labelStyle}>{t('note')}</label>
-            <textarea aria-label={t('note')}
-              rows={2}
-              value={shownNote}
-              onChange={(e) => { setNoteTouched(true); setNote(e.target.value) }}
-              placeholder={t('notePlaceholder')}
-              style={{ ...inputStyle, resize: 'none' }}
-            />
-          </div>
 
           <SuccessorBookSheet
             target={successor} isVi={isVI}
@@ -1050,50 +958,24 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       </div>
     </div>
   ) : (
-    <div data-testid="addtx-footer" style={{
-      flexShrink: 0, display: 'grid', gap: 8, borderTop: '1px solid var(--c-line)',
-      padding: desktop ? '12px 20px 16px' : '12px 16px calc(12px + env(safe-area-inset-bottom, 0px))',
-    }}>
-      {error && !error.field && <p role="alert" data-testid="form-error" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error.message}</p>}
-
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            flex: 1, padding: '12px 16px', borderRadius: 10,
-            background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
-            color: 'var(--c-ink)', fontSize: 14, fontWeight: 600,
-            cursor: 'pointer', fontFamily: 'inherit',
-          }}
-        >
-          {tc('cancel')}
-        </button>
-        <PendingButton
-          pending={saving}
-          pendingLabel={tc('saving')}
-          onClick={handleSave}
-          data-testid="addtx-submit"
-          disabled={submitBlocked}
-          style={{
-            flex: 2, padding: '12px 16px', borderRadius: 10,
-            background: dir === 'sell' ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)', border: 'none',
-            color: '#fff', fontSize: 14, fontWeight: 600,
-            cursor: (saving || submitBlocked) ? 'not-allowed' : 'pointer',
-            fontFamily: 'inherit', opacity: (submitBlocked || sellDisabled) ? 0.7 : 1,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-          }}
-        >
-          {dir === 'sell'
-            ? (assetType === 'bank' ? t('confirmWithdrawal') : t('confirmSale'))
-            : recordingBuy ? t('recordBuyConfirm')
-            : existing ? t('saveChanges')
-            : asksTarget && bookChoice === '' && !booksLoading && !booksError ? t('chooseBook')
-            : asksTarget && chosenBook ? t('depositIntoBook', { name: chosenBook.name || t('topUpBookUnnamed') })
-            : tc('save')}
-        </PendingButton>
-      </div>
-    </div>
+    <TradeFooter
+      testId="addtx-footer" desktop={desktop} compact={!!keyboard} summary={summary}
+      error={error && !error.field ? error.message : undefined}
+      missing={problem && !problem.live && !error && !submitOff ? problemText(problem) : null}
+      confirm={confirmingAll && selectedHolding ? {
+        title: t(isBankLike(selectedHolding) ? 'confirmAllWithdraw' : 'confirmAllSell', { name: isAllName }), body: t('confirmAllBody'),
+        back: t('confirmBack'), yes: t(isBankLike(selectedHolding) ? 'confirmYesWithdraw' : 'confirmYesSell'), onBack: () => setConfirmingAll(false),
+      } : null}
+      onCancel={onClose} cancelLabel={tc('cancel')}
+      onSubmit={handleSave} submitTestId="addtx-submit" pending={saving} pendingLabel={tc('saving')}
+      blocked={!!problem} off={submitOff} danger={dir === 'sell'}
+      submitLabel={dir === 'sell' ? t(assetType === 'bank' ? 'saveWithdraw' : 'saveSell')
+        : recordingBuy ? t('recordBuyConfirm')
+        : existing ? t('saveChanges')
+        : asksTarget && bookChoice === '' && !booksLoading && !booksError ? t('chooseBook')
+        : asksTarget && chosenBook ? t('depositIntoBook', { name: chosenBook.name || t('topUpBookUnnamed') })
+        : t(assetType === 'bank' ? 'saveDeposit' : 'saveBuy')}
+    />
   )
 
   if (desktop) {
@@ -1106,7 +988,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           animation: 'fade-in 150ms ease', backdropFilter: 'blur(2px)',
         }}
         panelStyle={{
-          width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 48px)',
+          width: '100%', maxWidth: 560, maxHeight: 'calc(100vh - 48px)',
           background: 'var(--c-card)', borderRadius: 16,
           boxShadow: '0 24px 48px rgba(15,23,42,0.18), 0 8px 16px rgba(15,23,42,0.08)',
           display: 'flex', flexDirection: 'column',

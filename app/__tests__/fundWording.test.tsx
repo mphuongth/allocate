@@ -8,6 +8,7 @@ import MobileBottomTabs from '@/components/navigation/MobileBottomTabs'
 import Sidebar from '@/components/navigation/Sidebar'
 import { NavigationProvider } from '@/components/navigation/NavigationContext'
 import { BuyBankFields, BuyFundFields } from '../assets/components/addTransactionForms'
+import AssetPicker from '../assets/components/AssetPicker'
 import { MoveToFundSection } from '../assets/components/maturityResolveMoveToFund'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/funds' }))
@@ -34,8 +35,9 @@ describe('Vietnamese wording for investment funds', () => {
       setTopUpLockDays: noop, setTargetFundId: noop, inputStyle: {}, labelStyle: {},
     } as unknown as ComponentProps<typeof BuyBankFields>
     const buy = {
-      funds: [], selectedFund: undefined, fundId: '', amount: '', units: '', displayNav: '', navIsCurrent: false,
-      autoUnits: '', navNum: 0, setFundId: noop, setAmount: noop, setUnits: noop, setNav: noop, inputStyle: {}, labelStyle: {},
+      fund: undefined, amount: '', units: '', nav: '', navConfirmed: false, fee: '', feeIncluded: false, whole: false,
+      purchase: { amount: null, units: null, total: null, unitsAreCalculated: false, amountIsCalculated: false },
+      setAmount: noop, setUnits: noop, setNav: noop, setFee: noop, setFeeIncluded: noop,
     } satisfies ComponentProps<typeof BuyFundFields>
 
     const { unmount } = renderVi(
@@ -52,12 +54,13 @@ describe('Vietnamese wording for investment funds', () => {
 
     renderVi(
       <>
+        <AssetPicker field="fund" label={viMessages.addTx.pickFund} options={[]} value="" onChange={noop} />
         <BuyFundFields {...buy} />
         <BuyBankFields {...bank} />
         <MoveToFundSection isVi funds={[]} fundId="" setFundId={noop} received="" setReceived={noop} nav="" setNav={noop} units={null} />
       </>,
     )
-    expect(screen.getByText('Quỹ đầu tư')).toBeInTheDocument()
+    expect(screen.getByText('Quỹ đầu tư đã mua')).toBeInTheDocument()
     expect(screen.getByLabelText('Quỹ đầu tư nhận tiền (khi không gửi lại)')).toBeInTheDocument()
     expect(screen.getByLabelText('Quỹ đầu tư nhận tiền')).toBeInTheDocument()
     expect(JSON.stringify(viMessages)).not.toMatch(/quỹ đích/i)

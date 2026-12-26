@@ -80,6 +80,10 @@ test.describe('Whole-book withdrawal (full close)', () => {
     await page.getByRole('button', { name: /Withdraw|Rút tiền/i }).first().click()
     await expect(page.getByTestId('sell-amount-input')).toBeVisible({ timeout: 5_000 })
     await page.getByTestId('sell-all-btn').click()
+    await page.getByTestId('sell-interest-input').fill('200000')
+    // Taking everything out is asked once more.
+    await page.getByTestId('sell-confirm-btn').click()
+    await expect(page.getByTestId('trade-confirm-all')).toBeVisible()
     const [resp] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/withdraw-book') && r.request().method() === 'POST'),
       page.getByTestId('sell-confirm-btn').click(),
