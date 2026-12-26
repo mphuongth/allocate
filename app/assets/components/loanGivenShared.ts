@@ -22,5 +22,6 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 export function loanErrorMessage(t: Translate, body: { excess_vnd?: unknown; code?: unknown; error?: unknown }, excessKey: 'overReceived' | 'termsOverReceived'): string {
   if (typeof body?.excess_vnd === 'number') return t(excessKey, { amount: fmt(body.excess_vnd) })
   if (body?.code === 'received_before_lent') return t('receivedBeforeLent')
+  if (body?.code === 'terms_contradict_split') return t('termsContradictSplit')
   return typeof body?.error === 'string' && body.error ? body.error : t('error')
 }

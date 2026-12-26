@@ -11,9 +11,10 @@
 // can extend it (more months, more interest on the principal still out —
 // extensionInterest), which is an edit of term and total.
 //
-// What has been received is DERIVED from the receipts, never stored. Each
-// đồng received is part principal, part interest, in the loan's own
-// proportion (principal / totalDue). Only principal not yet back counts toward
+// What has been received is DERIVED from the receipts. Each receipt is part
+// principal, part interest, in the proportion the two have in what is still owed
+// the day it is recorded — and that split is STORED with it. Extending the loan
+// changes what is still to come, never what already came back. Only principal not yet back counts toward
 // net worth: interest not received yet is not money the user has.
 //
 // Money is whole VND.
@@ -36,6 +37,8 @@ export interface LoanReceiptInput {
   amount: number
   /** When the receipt was recorded — orders receipts on the same day. */
   createdAt?: string
+  /** The part that was principal, fixed when it was recorded. */
+  principal?: number | null
 }
 
 export type LoanStatusKind = LoanGivenData['status']
@@ -66,9 +69,8 @@ export function loanDueDate(lentDate: string, termMonths: number): string {
   return addMonths(lentDate, termMonths)
 }
 
-// Date, then when it was recorded, then id: the split of each receipt is taken
-// from the running total, so the order must not be whatever the database
-// returned.
+// Date, then when it was recorded, then id: balances run along the receipts, so
+// the order must not be whatever the database returned.
 function ordered(receipts: readonly LoanReceiptInput[]): LoanReceiptInput[] {
   return [...receipts].sort((a, b) =>
     a.receivedDate.localeCompare(b.receivedDate)
@@ -76,11 +78,54 @@ function ordered(receipts: readonly LoanReceiptInput[]): LoanReceiptInput[] {
     || a.id.localeCompare(b.id))
 }
 
-// The principal share of `received`. Taken on the running total, not per
-// receipt, so rounding never drifts: all of totalDue is all of the principal.
-function principalShare(terms: LoanTerms, received: number): number {
-  const capped = Math.min(received, terms.totalDue)
-  return Math.round((capped * terms.principal) / terms.totalDue)
+/**
+ * How much of `amount` is principal, decided against what is still owed when it
+ * comes in: the part principal takes of the rest of the total. Stored with the
+ * receipt, so later changes to the agreement leave it alone.
+ */
+export function splitReceipt(terms: LoanTerms, receipts: readonly LoanReceiptInput[], amount: number): { principal: number; interest: number } {
+  const { principalOutstanding, remaining } = loanBalance(terms, receipts)
+  return splitOf(principalOutstanding, remaining, amount)
+}
+
+/** splitReceipt from the two balances alone — what the receipt form previews. */
+export function splitOf(principalOutstanding: number, remaining: number, amount: number): { principal: number; interest: number } {
+  if (amount <= 0 || remaining <= 0) return { principal: 0, interest: 0 }
+  const principal = amount >= remaining
+    ? Math.min(principalOutstanding, amount)
+    : Math.min(amount, Math.round((amount * principalOutstanding) / remaining))
+  return { principal, interest: amount - principal }
+}
+
+// Walk the receipts in order. One without a stored split (written before splits
+// were stored) is split the same way a new one would be at that point.
+function loanBalance(terms: LoanTerms, receipts: readonly LoanReceiptInput[]) {
+  let received = 0
+  let principalRecovered = 0
+  const splits = ordered(receipts).map((r) => {
+    const principal = r.principal
+      ?? splitOf(terms.principal - principalRecovered, Math.max(0, terms.totalDue - received), r.amount).principal
+    received += r.amount
+    principalRecovered += principal
+    return { ...r, principal, interest: r.amount - principal, remainingAfter: Math.max(0, terms.totalDue - received) }
+  })
+  const remaining = Math.max(0, terms.totalDue - received)
+  return {
+    received, remaining, principalRecovered, splits,
+    // Paid off means nothing is out, whatever a đồng of rounding says.
+    principalOutstanding: remaining === 0 ? 0 : Math.max(0, terms.principal - principalRecovered),
+  }
+}
+
+/**
+ * True when edited terms can't hold the split already recorded: more principal
+ * came back than was lent, or less is left to pay than the principal still out.
+ */
+export function termsContradictSplit(terms: LoanTerms, receipts: readonly LoanReceiptInput[]): boolean {
+  if (receipts.length === 0) return false
+  const { received, principalRecovered } = loanBalance(terms, receipts)
+  const principalLeft = terms.principal - principalRecovered
+  return principalLeft < 0 || terms.totalDue - received < principalLeft
 }
 
 /** How far the receipts go past the agreed total; 0 while they fit. */
@@ -101,16 +146,14 @@ export function loanStatus(terms: LoanTerms, receipts: readonly LoanReceiptInput
   status: LoanStatusKind
   progressPct: number
 } {
-  const received = receipts.reduce((s, r) => s + r.amount, 0)
-  const principalRecovered = principalShare(terms, received)
-  const remaining = Math.max(0, terms.totalDue - received)
+  const { received, remaining, principalRecovered, principalOutstanding } = loanBalance(terms, receipts)
   const dueDate = loanDueDate(terms.lentDate, terms.termMonths)
   const base = {
     received,
     remaining,
     principalRecovered,
-    interestReceived: Math.min(received, terms.totalDue) - principalRecovered,
-    principalOutstanding: terms.principal - principalRecovered,
+    interestReceived: received - principalRecovered,
+    principalOutstanding,
     dueDate,
   }
   if (remaining === 0) return { ...base, daysUntilDue: null, status: 'paid_off', progressPct: 100 }
@@ -132,7 +175,7 @@ export interface LoanGivenRow {
   term_months: number
   total_due_vnd: number
   lent_date: string
-  loan_receipts?: { receipt_id: string; received_date: string; amount_vnd: number; created_at?: string }[] | null
+  loan_receipts?: { receipt_id: string; received_date: string; amount_vnd: number; principal_vnd?: number | null; created_at?: string }[] | null
 }
 
 export function loanTermsOf(row: LoanGivenRow): LoanTerms {
@@ -148,6 +191,7 @@ export function loanTermsOf(row: LoanGivenRow): LoanTerms {
 export function loanReceiptsOf(row: LoanGivenRow): LoanReceiptInput[] {
   return (row.loan_receipts ?? []).map((r) => ({
     id: r.receipt_id, receivedDate: r.received_date, amount: Number(r.amount_vnd), createdAt: r.created_at,
+    principal: r.principal_vnd == null ? null : Number(r.principal_vnd),
   }))
 }
 
@@ -159,17 +203,10 @@ export function loanReceiptsOf(row: LoanGivenRow): LoanReceiptInput[] {
 export function buildLoansGivenOverview(rows: readonly LoanGivenRow[], today: string): LoanGivenData[] {
   const out = rows.map((row): LoanGivenData => {
     const terms = loanTermsOf(row)
-    const receipts = ordered(loanReceiptsOf(row))
-    let running = 0
-    const split = receipts.map((r) => {
-      const before = principalShare(terms, running)
-      running += r.amount
-      const principal = principalShare(terms, running) - before
-      return {
-        receiptId: r.id, receivedDate: r.receivedDate, amount: r.amount,
-        principal, interest: r.amount - principal, remainingAfter: Math.max(0, terms.totalDue - running),
-      }
-    })
+    const receipts = loanReceiptsOf(row)
+    const split = loanBalance(terms, receipts).splits.map(({ id, receivedDate, amount, principal, interest, remainingAfter }) => (
+      { receiptId: id, receivedDate, amount, principal, interest, remainingAfter }
+    ))
     return {
       loanId: row.loan_id,
       borrowerName: row.borrower_name,

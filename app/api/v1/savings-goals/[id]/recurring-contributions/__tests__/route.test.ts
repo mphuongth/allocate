@@ -60,7 +60,7 @@ function seedHappyPath() {
       name: 'Monthly transfer',
       amount_vnd: AMOUNT,
       effective_from: null,
-      effective_to: null,
+      effective_to: null, auto_counted_through: '2999-12-01',
     }],
     error: null,
   }

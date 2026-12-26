@@ -1265,6 +1265,12 @@
     "error": "Could not save. Please try again.",
     "overReceived": "The amount is {amount} more than is still to receive.",
     "termsOverReceived": "The money already received is {amount} more than the new total.",
-    "receivedBeforeLent": "Money cannot come back before the date it was lent."
+    "receivedBeforeLent": "Money cannot come back before the date it was lent.",
+    "termsContradictSplit": "The new terms don’t fit the principal and interest already recorded. Delete the related receipt, then record it again after the edit.",
+    "splitPreview": "Of which: principal {principal} · interest {interest}",
+    "splitPreviewAfter": "Still to receive after this: {remaining}",
+    "splitFixed": "The principal and interest split is fixed once recorded.",
+    "extendKeepsPast": "Past receipts keep their principal and interest. New interest is only on the principal still out.",
+    "deleteReceiptConfirm": "Delete the {amount} received on {date}? What is still owed goes back up."
   }
 }

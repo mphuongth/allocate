@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Trash2 } from 'lucide-react'
 import type { LoanGivenData } from '@/features/dashboard/contracts'
-import { extensionInterest, loanDueDate } from '@/lib/loansGiven'
+import { extensionInterest, loanDueDate, splitOf } from '@/lib/loansGiven'
 import { fmt } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
 import AmountInput from '@/components/ui/AmountInput'
@@ -37,6 +37,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
   const [date, setDate] = useState(() => todayIso())
   const [months, setMonths] = useState('1')
   const [typedTotal, setTypedTotal] = useState<string | null>(null)
+  const [confirmReceipt, setConfirmReceipt] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -77,13 +78,16 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
   }, 'termsOverReceived', () => { setMode(null); setTypedTotal(null) })
 
   const deleteReceipt = (receiptId: string) =>
-    send(`/api/v1/loans-given/${loan.loanId}/receipts/${receiptId}`, { method: 'DELETE' }, 'overReceived', () => {})
+    send(`/api/v1/loans-given/${loan.loanId}/receipts/${receiptId}`, { method: 'DELETE' }, 'overReceived', () => setConfirmReceipt(null))
 
   const deleteLoan = () => send(`/api/v1/loans-given/${loan.loanId}`, { method: 'DELETE' }, 'overReceived', onClose)
 
   const color = DEBT_STATUS_COLOR[loan.status]
   const open = loan.status !== 'paid_off'
-  const canReceive = Number(amount) > 0 && !busy
+  const amountNum = Number(amount)
+  const canReceive = amountNum > 0 && !busy
+  // What the server will store with this receipt (lib/loansGiven splitReceipt).
+  const preview = amountNum > 0 && amountNum <= loan.remaining ? splitOf(loan.principalOutstanding, loan.remaining, amountNum) : null
   const canExtend = monthsOk && newTotalNum >= loan.totalDue && !busy
   // Three columns on desktop; on a phone each stat is a label-and-amount row.
   const stat = (label: string, value: string) => (
@@ -150,6 +154,13 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
             <Field id={`${uid}-date`} label={t('receiptDate')}>
               <input id={`${uid}-date`} type="date" className="cn-input" value={date} min={loan.lentDate} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
             </Field>
+            {preview && (
+              <div data-testid="receipt-split-preview" style={{ display: 'grid', gap: 2, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontWeight: 600 }}>{t('splitPreview', { principal: fmt(preview.principal), interest: fmt(preview.interest) })}</span>
+                <span style={{ color: 'var(--c-muted)' }}>{t('splitPreviewAfter', { remaining: fmt(loan.remaining - amountNum) })}</span>
+                <span style={{ color: 'var(--c-muted)' }}>{t('splitFixed')}</span>
+              </div>
+            )}
             <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTrackedReceived')}</p>
             <div style={{ display: 'flex', gap: 8 }}>
               {cancelButton}
@@ -171,6 +182,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
               <span style={{ color: 'var(--c-muted)' }}>{t('extendInterest', { principal: fmt(loan.principalOutstanding) })}</span>
               <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>+{fmt(extra)}</span>
             </div>
+            {loan.received > 0 && <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('extendKeepsPast')}</p>}
             <Field id={`${uid}-total`} label={t('extendNewTotal')}>
               <AmountInput id={`${uid}-total`} className="cn-input" value={newTotal} onChange={setTypedTotal} />
             </Field>
@@ -198,7 +210,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
           ) : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {loan.receipts.map((r) => (
-                <li key={r.receiptId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--c-line)' }}>
+                <li key={r.receiptId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--c-line)' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 500 }}>{fmtIsoDate(r.receivedDate)}</div>
                     <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>
@@ -207,9 +219,23 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
                   </div>
                   <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(r.amount)}</div>
                   <button type="button" className="cn-btn ghost" style={{ ...iconHit, padding: 6, flexShrink: 0 }} aria-label={t('deleteReceipt')}
-                    disabled={busy} onClick={() => deleteReceipt(r.receiptId)}>
+                    disabled={busy} onClick={() => setConfirmReceipt(r.receiptId)}>
                     <Trash2 size={14} />
                   </button>
+                  {confirmReceipt === r.receiptId && (
+                    <div style={{ flexBasis: '100%', display: 'grid', gap: 8, padding: 12, border: '1px solid var(--c-neg)', borderRadius: 12 }}>
+                      <p style={{ margin: 0, fontSize: 12 }}>{t('deleteReceiptConfirm', { amount: fmt(r.amount), date: fmtIsoDate(r.receivedDate) })}</p>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmReceipt(null)}>
+                          {t('cancel')}
+                        </button>
+                        <button type="button" className="cn-btn" disabled={busy} onClick={() => deleteReceipt(r.receiptId)}
+                          style={{ flex: 1, justifyContent: 'center', background: 'var(--c-neg-fill)', color: '#fff' }}>
+                          {t('deleteYes')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

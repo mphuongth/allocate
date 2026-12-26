@@ -13,7 +13,7 @@ const saving = (over: Partial<Parameters<typeof realizedRecurringContributions>[
   name: 'VCB Savings',
   amount_vnd: 5_000_000,
   effective_from: null,
-  effective_to: null,
+  effective_to: null, auto_counted_through: '2999-12-01',
   ...over,
 })
 
@@ -48,7 +48,7 @@ describe('realizedRecurringContributions', () => {
   it('respects the effective_from / effective_to window at month granularity', () => {
     freezeJun2026()
     const rows = realizedRecurringContributions(
-      [saving({ effective_from: '2026-05-01', effective_to: '2026-05-01' })],
+      [saving({ effective_from: '2026-05-01', effective_to: '2026-05-01', auto_counted_through: '2999-12-01' })],
       [plan('p-apr', 2026, 4), plan('p-may', 2026, 5), plan('p-jun', 2026, 6)],
       [],
     )

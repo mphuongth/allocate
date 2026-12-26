@@ -9,6 +9,8 @@ import {
   parseLoanGivenInput,
   parseReceiptInput,
   receivedBeforeLent,
+  splitReceipt,
+  termsContradictSplit,
   type LoanTerms,
   type LoanGivenRow,
 } from '../loansGiven'
@@ -235,5 +237,57 @@ describe('receivedBeforeLent', () => {
     expect(receivedBeforeLent('2026-12-13', [{ receivedDate: '2026-12-13' }])).toBe(false)
     expect(receivedBeforeLent('2026-12-13', [{ receivedDate: '2027-01-01' }, { receivedDate: '2026-12-12' }])).toBe(true)
     expect(receivedBeforeLent('2026-12-13', [])).toBe(false)
+  })
+})
+
+// 10m at 6 % for 12 months (10.6m back), 3m received, then extended one month.
+describe('a receipt keeps the split it was recorded with', () => {
+  const terms: LoanTerms = { principal: 10_000_000, annualRatePct: 6, termMonths: 12, totalDue: 10_600_000, lentDate: '2026-01-10' }
+  const split = splitReceipt(terms, [], 3_000_000)
+  const stored = { ...got('a', '2026-03-01', 3_000_000), principal: split.principal }
+
+  it('splits in the proportion of principal in what is still owed', () => {
+    expect(split).toEqual({ principal: 2_830_189, interest: 169_811 })
+  })
+
+  it('does not move the split of past receipts when the loan is extended', () => {
+    const before = loanStatus(terms, [stored], '2026-04-01')
+    const extra = extensionInterest(before.principalOutstanding, 6, 1)
+    expect(extra).toBe(35_849)
+    const longer = { ...terms, termMonths: 13, totalDue: terms.totalDue + extra }
+    const after = loanStatus(longer, [stored], '2026-04-01')
+    expect(after).toMatchObject({ principalRecovered: 2_830_189, interestReceived: 169_811, principalOutstanding: 7_169_811 })
+    expect(after.remaining).toBe(before.remaining + extra)
+  })
+
+  it('still closes to the đồng: the last receipt clears all the principal', () => {
+    const longer = { ...terms, termMonths: 13, totalDue: 10_635_849 }
+    const last = splitReceipt(longer, [stored], 7_635_849)
+    expect(last.principal).toBe(7_169_811)
+    const s = loanStatus(longer, [stored, { ...got('b', '2026-05-01', 7_635_849), principal: last.principal }], '2026-06-01')
+    expect(s).toMatchObject({ status: 'paid_off', principalOutstanding: 0, principalRecovered: 10_000_000, interestReceived: 635_849 })
+  })
+
+  it('is all principal on an interest-free loan, extended or not', () => {
+    const free = { ...terms, annualRatePct: 0, totalDue: 10_000_000 }
+    expect(splitReceipt(free, [], 3_000_000)).toEqual({ principal: 3_000_000, interest: 0 })
+    expect(loanStatus({ ...free, termMonths: 24 }, [{ ...stored, principal: 3_000_000 }], '2026-04-01').interestReceived).toBe(0)
+  })
+
+  it('shows the stored split in the overview, not one worked out again', () => {
+    const [l] = buildLoansGivenOverview([{
+      loan_id: 'l', borrower_name: 'Nam', note: null, principal_vnd: 10_000_000, annual_rate_pct: 6, term_months: 13,
+      total_due_vnd: 10_635_849, lent_date: '2026-01-10',
+      loan_receipts: [{ receipt_id: 'a', received_date: '2026-03-01', amount_vnd: 3_000_000, principal_vnd: 2_830_189 }],
+    }], '2026-04-01')
+    expect(l.receipts[0]).toMatchObject({ principal: 2_830_189, interest: 169_811 })
+  })
+
+  it('knows when new terms cannot hold the split already recorded', () => {
+    expect(termsContradictSplit(terms, [stored])).toBe(false)
+    // Less left to pay than principal still out.
+    expect(termsContradictSplit({ ...terms, totalDue: 10_000_000 }, [stored])).toBe(true)
+    // More principal came back than the new terms lent.
+    expect(termsContradictSplit({ ...terms, principal: 2_000_000 }, [stored])).toBe(true)
   })
 })

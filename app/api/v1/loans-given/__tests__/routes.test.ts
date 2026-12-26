@@ -258,7 +258,7 @@ describe('POST /api/v1/loans-given/[id]/receipts', () => {
     const res = await receipts.POST(req('POST', body), params({ id: LOAN }))
     expect(res.status).toBe(201)
     expect(h.ops.map((o) => `${o.table}:${o.op}`)).toEqual(['loans_given:select', 'loan_receipts:insert', 'loans_given:select'])
-    expect(h.ops[1].payload).toEqual({ loan_id: LOAN, ...body })
+    expect(h.ops[1].payload).toEqual({ loan_id: LOAN, ...body, principal_vnd: Math.round(body.amount_vnd * 100 / 110) })
   })
 
   it('undoes its own insert and 409s when a concurrent receipt went past the total', async () => {

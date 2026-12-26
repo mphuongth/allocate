@@ -116,10 +116,25 @@ describe('LoansGivenSection — detail and money received', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ngày nhận tiền không thể trước ngày cho vay.')
   })
 
+  it('shows how the money splits into principal and interest before confirming', async () => {
+    renderSection([nam])
+    await userEvent.click(screen.getByRole('button', { name: /Nam/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận tiền nhận' }))
+    expect(screen.queryByTestId('receipt-split-preview')).toBeNull()
+    await userEvent.type(screen.getByLabelText('Số tiền nhận (₫)'), '11000000')
+    const preview = screen.getByTestId('receipt-split-preview')
+    expect(preview).toHaveTextContent('gốc 10.000.000 ₫ · lãi 1.000.000 ₫')
+    expect(preview).toHaveTextContent('còn phải thu 44.000.000 ₫')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('deletes a receipt', async () => {
     const { onChanged } = renderSection([nam])
     await userEvent.click(screen.getByRole('button', { name: /Nam/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Xoá lần nhận này' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.getByText(/Xoá lần nhận 55.000.000 ₫ ngày 01\/06\/2026/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Xoá' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/loans-given/l-1/receipts/r-1', { method: 'DELETE' })
   })

@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { loanReceiptsOf, loanTermsOf, parseReceiptInput, receiptsExcess, receivedBeforeLent, type LoanGivenRow } from '@/lib/loansGiven'
+import { loanReceiptsOf, loanTermsOf, parseReceiptInput, receiptsExcess, receivedBeforeLent, splitReceipt, type LoanGivenRow } from '@/lib/loansGiven'
 import { todayIso } from '@/lib/dates'
 
-const LOAN_COLUMNS = 'loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, created_at)'
+const LOAN_COLUMNS = 'loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, principal_vnd, created_at)'
 
-// Record money received back on a loan. What is still to come is derived on
-// read (lib/loansGiven), so nothing else is written here.
+// Record money received back on a loan, with the part of it that is principal:
+// that split is fixed now, so extending the loan later can't rewrite it. What is
+// still to come is derived on read (lib/loansGiven).
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createSupabaseServerClient()
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { data: receipt, error } = await supabase
     .from('loan_receipts')
-    .insert({ loan_id: loanId, ...input })
+    .insert({ loan_id: loanId, ...input, principal_vnd: splitReceipt(terms, loanReceiptsOf(row), input.amount_vnd).principal })
     .select('receipt_id')
     .single()
 

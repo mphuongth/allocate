@@ -247,7 +247,7 @@ describe('currentCycleSavings / splitAtPayment', () => {
 describe('realizedRecurringContributions — dedup against logged deposits', () => {
   afterEach(() => vi.useRealTimers())
 
-  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null }
+  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null, auto_counted_through: '2999-12-01' }
   const plan = { id: 'p1', year: 2026, month: 5 }
 
   it('synthesizes a realized contribution when no deposit is logged', () => {
@@ -292,7 +292,7 @@ describe('recurring-not-double-counted-after-edit', () => {
 
   it('counts the logged 2,000,000 once, and still counts the other recurring of the goal', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 22)) // December 2026
-    const base = { goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null }
+    const base = { goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null, auto_counted_through: '2999-12-01' }
     // `other` comes first on purpose: it must not take the deposit that belongs
     // to the edited one.
     const other = { ...base, saving_id: 'other' }
@@ -312,7 +312,7 @@ describe('recurring-not-double-counted-after-edit', () => {
 })
 
 describe('matchRecurringDeposits', () => {
-  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_500_000, effective_from: null, effective_to: null }
+  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_500_000, effective_from: null, effective_to: null, auto_counted_through: '2999-12-01' }
   const plans = [{ id: 'p5', year: 2026, month: 5 }]
 
   it('sets a book top-up aside by what was paid, not by the amount edited since', () => {
@@ -452,7 +452,7 @@ describe('business-day boundaries (Asia/Ho_Chi_Minh)', () => {
 describe('realizedRecurringContributions — a goal that has been finished', () => {
   afterEach(() => vi.useRealTimers())
 
-  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: '2026-08-01' }
+  const saving = { saving_id: 's1', goal_id: 'g1', name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: '2026-08-01', auto_counted_through: '2999-12-01' }
   const plan = { id: 'p1', year: 2026, month: 5 }
 
   it('stops synthesizing once the goal it feeds is finished', () => {

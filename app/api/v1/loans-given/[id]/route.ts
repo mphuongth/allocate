@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { loanReceiptsOf, loanTermsOf, parseLoanGivenInput, receiptsExcess, receivedBeforeLent, type LoanGivenRow } from '@/lib/loansGiven'
+import { loanReceiptsOf, loanTermsOf, parseLoanGivenInput, receiptsExcess, receivedBeforeLent, termsContradictSplit, type LoanGivenRow } from '@/lib/loansGiven'
 import { todayIso } from '@/lib/dates'
 
 const TERM_COLUMNS = ['borrower_name', 'note', 'principal_vnd', 'annual_rate_pct', 'term_months', 'total_due_vnd', 'lent_date'] as const
-const TERMS_AND_RECEIPTS = `${TERM_COLUMNS.join(', ')}, loan_receipts(receipt_id, received_date, amount_vnd, created_at)`
+const TERMS_AND_RECEIPTS = `${TERM_COLUMNS.join(', ')}, loan_receipts(receipt_id, received_date, amount_vnd, principal_vnd, created_at)`
 
 // Edit replaces the whole agreement — the form always sends every field.
 // Extending a loan ("gia hạn") is an edit too: more months, a bigger total.
@@ -54,6 +54,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const excess = receiptsExcess(terms, received)
   if (excess > 0) {
     return NextResponse.json({ error: `The money received is ${excess} more than this total.`, excess_vnd: excess }, { status: 400 })
+  }
+  if (termsContradictSplit(terms, received)) {
+    return NextResponse.json({ error: 'These terms do not fit the principal and interest already recorded.', code: 'terms_contradict_split' }, { status: 400 })
   }
 
   const { data: loan, error } = await supabase

@@ -1267,6 +1267,12 @@
     "error": "Không thể lưu. Vui lòng thử lại.",
     "overReceived": "Số tiền vượt số còn phải thu {amount}.",
     "termsOverReceived": "Số tiền đã nhận vượt tổng phải trả mới {amount}.",
-    "receivedBeforeLent": "Ngày nhận tiền không thể trước ngày cho vay."
+    "receivedBeforeLent": "Ngày nhận tiền không thể trước ngày cho vay.",
+    "termsContradictSplit": "Điều khoản mới không khớp phần gốc và lãi đã ghi nhận. Hãy xoá lần nhận tiền liên quan rồi ghi lại sau khi sửa.",
+    "splitPreview": "Trong đó: gốc {principal} · lãi {interest}",
+    "splitPreviewAfter": "Sau lần này còn phải thu {remaining}",
+    "splitFixed": "Tỷ lệ gốc và lãi được giữ cố định từ lúc ghi nhận.",
+    "extendKeepsPast": "Các lần đã nhận giữ nguyên phần gốc và lãi. Lãi thêm chỉ tính trên gốc còn lại.",
+    "deleteReceiptConfirm": "Xoá lần nhận {amount} ngày {date}? Khoản phải thu sẽ tăng lại."
   }
 }

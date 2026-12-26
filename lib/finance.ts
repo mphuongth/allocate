@@ -99,17 +99,20 @@ export function insurancePaidYear(lastPaymentDate: string | null): number | null
   return paid.getFullYear() === businessYearMonth().year ? paid.getFullYear() : null
 }
 
-// A monthly plan exists only once income is set for that month. Its recurring
-// savings count once the month has arrived — the current month or any past one.
+// Has the month arrived — the current month or any past one? A monthly plan
+// exists only once income is set for it.
 export function isPlanMonthRealized(year: number, month: number): boolean {
   const { year: nowYear, month: nowMonth } = businessYearMonth()
   return year < nowYear || (year === nowYear && month <= nowMonth)
 }
 
 // ─── Recurring savings — realized-saved expansion ──────────────────────────────
-// Recurring savings are plan definitions, not logged transactions. A recurring
-// saving counts toward its goal once the month it applies to has arrived. This
-// expands the definitions into one contribution per (realized plan-month × active
+// Recurring savings are plan definitions, not logged transactions. A month counts
+// only once the user records it — as a real deposit, which the holdings already
+// carry, so nothing is synthesized here for it. The exception is what was counted
+// before that rule existed (auto_counted_through): dropping it would lower the
+// net worth of accounts that relied on it. This
+// expands those into one contribution per (realized plan-month × active
 // saving), so the same result feeds both the goal progress (dashboard) and the
 // goal history (synthesized read-only rows). A month qualifies only when a monthly
 // plan exists for it AND the month is realized.
@@ -121,6 +124,8 @@ export interface RecurringSavingDef {
   amount_vnd: number
   effective_from: string | null // 'YYYY-MM-DD' (stored as first-of-month) or null = open
   effective_to: string | null
+  /** Months up to this one count without having been recorded (accounts from before the rule below). */
+  auto_counted_through: string | null
 }
 
 export interface RecurringPlanMonth {
@@ -254,6 +259,8 @@ export function matchRecurringDeposits<D extends LoggedRecurringDeposit>(
       // this contribution — consume it and skip the synthesized duplicate.
       const deposit = pool.get(poolKey(ym, s.goal_id, amount))?.shift()
       if (deposit) { matched.push({ savingId: s.saving_id, ym, deposit }); continue }
+      // Planned, not recorded: an intention adds nothing.
+      if (!s.auto_counted_through || s.auto_counted_through.slice(0, 7) < ym) continue
       contributions.push({
         savingId: s.saving_id,
         goalId: s.goal_id,

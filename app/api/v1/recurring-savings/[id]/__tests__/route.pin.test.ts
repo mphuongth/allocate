@@ -50,7 +50,7 @@ const put = (body: unknown) =>
     { params: Promise.resolve({ id: SAVING }) })
 
 const saving = (saving_id: string) => ({
-  saving_id, goal_id: GOAL, name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null,
+  saving_id, goal_id: GOAL, name: 'Vikki', amount_vnd: 2_000_000, effective_from: null, effective_to: null, auto_counted_through: '2999-12-01',
 })
 const deposit = (transaction_id: string, investment_date: string, amount_vnd = 2_000_000) => ({
   transaction_id, goal_id: GOAL, asset_type: 'bank', transaction_type: 'investment', investment_date, amount_vnd,

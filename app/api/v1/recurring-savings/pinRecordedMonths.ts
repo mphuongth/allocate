@@ -33,7 +33,7 @@ export async function pinRecordedMonths(
   const plansQuery = supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId)
   const savingsQuery = supabase
     .from('recurring_savings')
-    .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to')
+    .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to, auto_counted_through')
     .eq('user_id', userId)
   const depositsQuery = supabase
     .from('active_investment_transactions')

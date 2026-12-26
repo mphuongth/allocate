@@ -150,7 +150,7 @@ export async function buildDashboardOverview(
       .eq('user_id', userId),
     supabase
       .from('recurring_savings')
-      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to')
+      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to, auto_counted_through')
       .eq('user_id', userId),
     supabase
       .from('gold_price_settings')
@@ -171,7 +171,7 @@ export async function buildDashboardOverview(
     // Money lent out — an asset until it comes back.
     supabase
       .from('loans_given')
-      .select('loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, created_at)')
+      .select('loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, principal_vnd, created_at)')
       .eq('user_id', userId),
     // The closed cycles of renewed deposits — never holdings, only read to tell
     // the interest rolled into a deposit from the money put into it.
@@ -510,9 +510,10 @@ export async function buildDashboardOverview(
     }
   }
 
-  // Recurring savings count once the month they apply to has arrived (real-saved
-  // model, mirroring insurance). There is no investment_transactions row for
-  // these, so add them straight to the running totals. Equal amounts go to value
+  // Recurring savings count once recorded, and a recorded one is a real deposit
+  // already in the holdings above. What is added here is only the months counted
+  // before that rule existed (auto_counted_through). There is no
+  // investment_transactions row for these, so add them straight to the running totals. Equal amounts go to value
   // and invested (no growth modeled), keeping P&L neutral. They count toward net
   // worth (totalAssets, the bank asset-type bucket, and global invested) and,
   // when allocated, toward their goal. They are intentionally NOT added to the
