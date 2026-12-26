@@ -68,10 +68,11 @@ type NonFundEntry = {
   // A single term deposit's fund for when it is not renewed at maturity
   // (20261001000001). The maturity sheet offers the move to it.
   targetFundId: string | null
+  goldKind: string | null
 }
 
 function buildNonFund(
-  tx: { transaction_id: string; asset_type: string; interest_rate: number | null; expiry_date: string | null; investment_date: string; notes: string | null; deposit_group_id?: string | null; bank_code?: string | null; currency?: string | null; is_pledged?: boolean | null; successor_deposit_tx_id?: string | null; target_fund_id?: string | null },
+  tx: { transaction_id: string; asset_type: string; interest_rate: number | null; expiry_date: string | null; investment_date: string; notes: string | null; deposit_group_id?: string | null; bank_code?: string | null; currency?: string | null; is_pledged?: boolean | null; successor_deposit_tx_id?: string | null; target_fund_id?: string | null; gold_kind?: string | null },
   amount: number,
   currentValue: number,
   units: number | null,
@@ -94,6 +95,7 @@ function buildNonFund(
     isPledged: tx.is_pledged ?? false,
     successorDepositTxId: tx.successor_deposit_tx_id ?? null,
     targetFundId: tx.target_fund_id ?? null,
+    goldKind: tx.gold_kind ?? null,
   }
 }
 
@@ -137,7 +139,7 @@ export async function buildDashboardOverview(
       .from('active_investment_transactions')
       // funds(*): a release is live a few minutes before its migration, and naming
       // nav_updated_at then would fail the whole dashboard (#829).
-      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, is_dca_seeded, funds!fund_id(*)')
+      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, is_dca_seeded, gold_kind, funds!fund_id(*)')
       .eq('user_id', userId),
     supabase
       .from('insurance_members')
@@ -356,6 +358,7 @@ export async function buildDashboardOverview(
   type FundAccum = {
     fundId: string
     fundName: string
+    fundCode: string | null
     fundType: string
     totalUnits: number
     totalInvested: number
@@ -408,6 +411,7 @@ export async function buildDashboardOverview(
         fundAccumMap.set(key, {
           fundId: fund.id,
           fundName: fund.name,
+          fundCode: fund.code ?? null,
           fundType: fund.fund_type,
           totalUnits: tx.units,
           totalInvested: tx.amount_vnd,
@@ -482,7 +486,7 @@ export async function buildDashboardOverview(
 
   // Convert fund accumulators to breakdown items
   const unallocatedFunds: Array<{
-    fundId: string; fundName: string; fundType: string; quantity: number; currentNAV: number; navUpdatedAt: string
+    fundId: string; fundName: string; fundCode: string | null; fundType: string; quantity: number; currentNAV: number; navUpdatedAt: string
     currentValue: number; purchasePrice: number; costBasis: number; profitLoss: number; profitLossPercentage: number; goalId: null
   }> = []
   let unallocatedFundValue = 0
@@ -500,6 +504,7 @@ export async function buildDashboardOverview(
     const fundItem = {
       fundId: acc.fundId,
       fundName: acc.fundName,
+      fundCode: acc.fundCode,
       fundType: acc.fundType,
       quantity: acc.totalUnits,
       currentNAV: acc.currentNAV,

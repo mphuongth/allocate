@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateBankCode, validateDate, validateEnum, validateNotes, validateRate, validateUUID, validateYearMonth } from '@/lib/validation'
 import { monthStart, movedYm } from '@/lib/planPeriod'
+import { parseTradeDetails } from '@/lib/tradeInput'
 import { readJsonBody } from '@/lib/apiBody'
 import { completedGoalError } from '@/lib/assertOwned'
 import { isFutureInvestmentDate } from '@/lib/dates'
@@ -65,6 +66,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   let cleanLockDays: number | null = null
   let cleanAffectsProgress: boolean | undefined
   let namedYm: string | null = null
+  let details: ReturnType<typeof parseTradeDetails> = {}
 
   try {
     txId = validateUUID(id, 'transaction_id')
@@ -110,6 +112,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (target_fund_id !== undefined) {
       cleanTargetFundId = target_fund_id === null || target_fund_id === '' ? null : validateUUID(target_fund_id, 'target_fund_id')
     }
+    details = parseTradeDetails(body)
     if (plan_month) namedYm = validateYearMonth(plan_month, 'plan_month')
     if (affects_progress !== undefined) {
       if (typeof affects_progress !== 'boolean') throw new ValidationError('affects_progress must be a boolean')
@@ -372,11 +375,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     updates.is_dca_seeded = false
   }
   if (existing.recurring_saving_id && (changesAssetType || leavesGoal)) updates.recurring_saving_id = null
-  // A purchase made by moving a deposit is priced at the NAV the app knew and
+  // A trade recorded before its NAV was matched is priced at the NAV the app knew and
   // flagged as estimated (20261001000001). Saving it here is the user's
-  // correction, so the flag goes; and a row that stops being a fund cannot
+  // correction, so the flag goes unless they say it still waits; and a row that stops being a fund cannot
   // carry an estimate of fund units at all.
-  updates.units_estimated = false
+  const { units_estimated: stillEstimated, ...costs } = details
+  Object.assign(updates, costs)
+  updates.units_estimated = stillEstimated === true && (cleanAssetType ?? existing.asset_type) === 'fund'
 
   const { data: transaction, error } = await supabase
     .from('investment_transactions')
@@ -577,6 +582,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
           error: 'A withdrawal is recorded against this holding. Remove it before deleting the holding.',
           code: 'withdrawal_invariant',
         },
+        { status: 409 },
+      )
+    }
+    if (error.message?.startsWith('move to fund: ')) {
+      return NextResponse.json(
+        { error: 'This money bought another asset. Delete that purchase to undo both.', code: 'transfer_linked' },
         { status: 409 },
       )
     }

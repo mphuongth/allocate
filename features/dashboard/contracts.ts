@@ -14,6 +14,8 @@ import type { PlannedLine } from '@/lib/goalForecast'
 export interface FundBreakdownItem {
   fundId: string
   fundName: string
+  /** Optional for cached payloads predating the field. */
+  fundCode?: string | null
   fundType: string
   quantity: number
   currentNAV: number
@@ -192,6 +194,8 @@ export interface NonFundUnallocatedItem {
   // A single term deposit's fund for when it is not renewed at maturity
   // (20261001000001). Optional for cached payloads predating the field.
   targetFundId?: string | null
+  /** bar / ring / other; the brand is in `notes`. Unset on gold recorded before it was asked. */
+  goldKind?: string | null
 }
 
 export interface DashboardData {
@@ -329,4 +333,13 @@ export interface SellItem {
   // Set when this bank item is an accumulating book (its anchor id). Switches the
   // sheet to a FULL close: every tranche is withdrawn at once (no partial amount).
   depositGroupId?: string | null
+  /** The goal's name, for the asset card. */
+  source?: string
+  fundCode?: string | null
+  fundType?: string | null
+  /** When the fund's price was last set (FundBreakdownItem.navUpdatedAt). */
+  navUpdatedAt?: string | null
+  expiryDate?: string | null
+  investmentDate?: string | null
+  goldKind?: string | null
 }

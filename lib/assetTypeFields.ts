@@ -22,7 +22,7 @@ export type SubtypeAssetType = 'fund' | 'bank' | 'gold' | 'stock'
  * are not listed: they are never contradictory.
  *
  * - fund  — the linked fund plus the NAV pair the units are priced at.
- * - gold  — quantity in chỉ and the price per chỉ; no fund, no deposit terms.
+ * - gold  — quantity in chỉ, the price per chỉ and what kind it is; no fund, no deposit terms.
  * - stock — legacy, priced like gold (quantity × price), never a deposit.
  * - bank  — the deposit terms; a deposit has no units, no NAV and no fund.
  *   `deposit_group_id` ties an accumulating book's tranches together,
@@ -32,7 +32,7 @@ export type SubtypeAssetType = 'fund' | 'bank' | 'gold' | 'stock'
  */
 export const ASSET_SUBTYPE_FIELDS: Record<SubtypeAssetType, readonly string[]> = {
   fund: ['fund_id', 'units', 'unit_price'],
-  gold: ['units', 'unit_price'],
+  gold: ['units', 'unit_price', 'gold_kind'],
   stock: ['units', 'unit_price'],
   bank: ['interest_rate', 'expiry_date', 'bank_code', 'interest_earned_vnd', 'deposit_group_id', 'top_up_lock_days', 'target_fund_id'],
 }

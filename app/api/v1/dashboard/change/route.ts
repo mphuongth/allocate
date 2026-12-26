@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     // The closed cycles too: they are how a renewal is told from new money.
     supabase
       .from('investment_transactions')
-      .select('transaction_id, asset_type, transaction_type, amount_vnd, units, interest_rate, investment_date, expiry_date, created_at, updated_at, parent_transaction_id, principal_withdrawn, renewed_from_transaction_id, interest_earned_vnd, held_for_merge, consumed_by_inv_id')
+      .select('transaction_id, asset_type, transaction_type, amount_vnd, units, interest_rate, investment_date, expiry_date, created_at, updated_at, parent_transaction_id, principal_withdrawn, renewed_from_transaction_id, interest_earned_vnd, held_for_merge, consumed_by_inv_id, moved_to_fund_tx_id')
       .eq('user_id', user.id),
     supabase
       .from('loans_given')

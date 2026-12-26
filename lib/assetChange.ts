@@ -4,8 +4,8 @@
 // total and no price history, so it cannot be split further and is not made up.
 //
 // Moves inside the portfolio cancel out: a renewal counts only what was added or
-// paid out, money held for a merge has not left, and a sale put straight into
-// something else is the same sum out and in. Assigning to a goal is not a flow.
+// paid out, money held for a merge has not left, and a sale whose money bought
+// another asset is no flow beyond what was left over. Assigning to a goal is not a flow.
 
 import { calcProjectedInterest } from './finance'
 import { todayIso } from './dates'
@@ -29,6 +29,8 @@ export interface ChangeRow {
   interest_earned_vnd: number | null
   held_for_merge?: boolean | null
   consumed_by_inv_id?: string | null
+  /** On a withdrawal: the purchase of another tracked asset its money paid for. */
+  moved_to_fund_tx_id?: string | null
 }
 
 export interface ChangeLoan {
@@ -76,6 +78,11 @@ export function assetChange(rows: ChangeRow[], loans: ChangeLoan[], opening: { d
 
   const folded = new Map<string, number>()
   const byId = new Map(rows.map((r) => [r.transaction_id, r]))
+  // Paid for by a sale: the money was already here.
+  const movedIn = new Map(rows.flatMap((w): [string, number][] => {
+    const bought = w.moved_to_fund_tx_id ? byId.get(w.moved_to_fund_tx_id) : undefined
+    return bought ? [[bought.transaction_id, Math.min(w.amount_vnd, bought.amount_vnd)]] : []
+  }))
   for (const w of rows) {
     if (w.transaction_type !== 'withdrawal') continue
     // Cash folded into another deposit: that one's amount holds it, and it came from here.
@@ -84,7 +91,7 @@ export function assetChange(rows: ChangeRow[], loans: ChangeLoan[], opening: { d
       folded.set(w.consumed_by_inv_id, (folded.get(w.consumed_by_inv_id) ?? 0) + w.amount_vnd)
     }
     if (!isNew(w.investment_date, w.created_at)) continue
-    if (!w.held_for_merge && !w.consumed_by_inv_id) add(w.investment_date, -w.amount_vnd)
+    if (!w.held_for_merge && !w.consumed_by_inv_id) add(w.investment_date, (movedIn.get(w.moved_to_fund_tx_id ?? '') ?? 0) - w.amount_vnd)
     const parent = w.parent_transaction_id ? byId.get(w.parent_transaction_id) : undefined
     if (parent?.asset_type !== 'bank') continue
     const principal = w.principal_withdrawn ?? 0
@@ -105,7 +112,7 @@ export function assetChange(rows: ChangeRow[], loans: ChangeLoan[], opening: { d
     }
 
     for (const first of steps[0] ?? [live]) {
-      if (isNew(first.investment_date, live.created_at)) add(first.investment_date, first.amount_vnd)
+      if (isNew(first.investment_date, live.created_at)) add(first.investment_date, first.amount_vnd - (movedIn.get(live.transaction_id) ?? 0))
     }
     // Whether the cycle being looked at began after the opening total was taken.
     let began = false

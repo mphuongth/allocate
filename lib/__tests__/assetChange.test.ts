@@ -42,6 +42,18 @@ describe('assetChange', () => {
     expect(c.interest).toBe(0)
   })
 
+  // The link is what says so; two unlinked rows are two flows that cancel out.
+  it('money moved to another tracked asset is neither put in nor taken out', () => {
+    const held = row({ asset_type: 'fund', units: 3 })
+    const sale = out({ asset_type: 'fund', investment_date: '2026-02-01', amount_vnd: 30, moved_to_fund_tx_id: 'g' })
+    const bought = row({ transaction_id: 'g', asset_type: 'gold', units: 1, investment_date: '2026-02-01', amount_vnd: 30 })
+    expect(run([held, sale, bought])).toMatchObject({ moneyIn: 0, countIn: 0, moneyOut: 0, countOut: 0 })
+    // Only what was left over from the sale has gone.
+    expect(run([held, sale, { ...bought, amount_vnd: 20 }])).toMatchObject({ moneyIn: 0, countIn: 0, moneyOut: 10, countOut: 1 })
+    // A purchase already in the opening total still ends the sale it came from there.
+    expect(run([held, { ...sale, investment_date: '2025-12-01' }, { ...bought, investment_date: '2025-12-01' }])).toMatchObject({ moneyIn: 0, moneyOut: 0, lateEntries: 0 })
+  })
+
   const renewed = (over: Partial<ChangeRow> = {}, closed: Partial<ChangeRow> = {}) => [
     row({ amount_vnd: 103_000_000, investment_date: '2026-04-01', created_at: '2025-10-01T05:00:00Z', ...over }),
     row({ transaction_id: 's', renewed_from_transaction_id: 'a', expiry_date: '2026-04-01', interest_earned_vnd: 3_000_000, created_at: '2026-04-01T05:00:00Z', ...closed }),
