@@ -1,5 +1,6 @@
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
-import { txActionLabel, txKind, txPrimaryName, type LedgerTransaction, type TxKind } from '@/features/dashboard/transactionUtils'
+import { loadRenewals } from '@/lib/renewals'
+import { txActionLabel, txDir, txKind, txPrimaryName, type LedgerTransaction, type TxKind } from '@/features/dashboard/transactionUtils'
 
 /** How many transactions the PDF prints. The report says so when there are more. */
 export const REPORT_TRANSACTION_LIMIT = 500
@@ -13,6 +14,8 @@ export interface ReportTransactions {
     id: string
     date: string
     kind: TxKind
+    /** Nothing for money that only moved: a renewal, a parked settlement. */
+    sign: '+' | '−' | ''
     assetType: string | null
     /** What the app calls it: "Mua quỹ", "Tất toán"… */
     label: { vi: string; en: string }
@@ -25,8 +28,8 @@ export interface ReportTransactions {
 }
 
 /**
- * The user's transactions as the app's transaction list shows them: the same rows
- * (no renewal snapshots) under the same names. Null when they cannot be read.
+ * The user's transactions as the app's transaction list shows them: the same rows,
+ * closed deposit cycles included, under the same names. Null when they cannot be read.
  */
 export async function loadReportTransactions(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -34,9 +37,8 @@ export async function loadReportTransactions(
 ): Promise<ReportTransactions | null> {
   const { data, error, count } = await supabase
     .from('investment_transactions')
-    .select('transaction_id, asset_type, transaction_type, parent_transaction_id, investment_date, amount_vnd, notes, held_for_merge, consumed_by_inv_id, principal_withdrawn, funds!fund_id(name)', { count: 'exact' })
+    .select('transaction_id, asset_type, transaction_type, parent_transaction_id, renewed_from_transaction_id, investment_date, amount_vnd, notes, held_for_merge, consumed_by_inv_id, principal_withdrawn, funds!fund_id(name)', { count: 'exact' })
     .eq('user_id', userId)
-    .is('renewed_from_transaction_id', null)
     .order('investment_date', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(REPORT_TRANSACTION_LIMIT)
@@ -58,14 +60,18 @@ export async function loadReportTransactions(
     for (const p of parents ?? []) parentsById.set(p.transaction_id, p)
   }
 
+  const renewals = await loadRenewals(supabase, userId, transactions)
+
   return {
     rows: transactions.map((tx) => {
       const parent = parentsById.get(tx.parent_transaction_id ?? '')
-      const labelled = { ...tx, parentNotes: parent?.notes, parentAmount: parent?.amount_vnd }
+      const renewal = renewals?.get(tx.transaction_id) ?? null
+      const labelled = { ...tx, renewal, parentNotes: parent?.notes, parentAmount: parent?.amount_vnd }
       return {
       id: tx.transaction_id,
       date: tx.investment_date,
       kind: txKind(tx),
+      sign: txDir(labelled).sign,
       assetType: tx.asset_type,
       label: { vi: txActionLabel(labelled, true), en: txActionLabel(labelled, false) },
       name: txPrimaryName(labelled, '') || null,

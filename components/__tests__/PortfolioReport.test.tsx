@@ -529,10 +529,10 @@ describe('PortfolioReport — debts and loans', () => {
 describe('PortfolioReport — transactions', () => {
   afterEach(cleanup)
   const rows: ReportTransactions['rows'] = [
-    { id: '1', date: '2026-12-20', kind: 'investment', assetType: 'fund', label: { vi: 'Mua quỹ', en: 'Fund purchase' }, name: 'VESAF', amount: 5_000_000 },
-    { id: '2', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', label: { vi: 'Rút tiết kiệm', en: 'Savings withdrawal' }, name: 'Sổ ACB', amount: 2_000_000 },
-    { id: '3', date: '2026-11-30', kind: 'held', assetType: 'bank', label: { vi: 'Chờ gộp', en: 'For merge' }, name: null, amount: 3_000_000 },
-    { id: '4', date: '2026-11-01', kind: 'withdrawal', assetType: null, label: { vi: 'Rút tiền', en: 'Withdrawal' }, name: null, amount: 1_000_000 },
+    { id: '1', date: '2026-12-20', kind: 'investment', sign: '+', assetType: 'fund', label: { vi: 'Mua quỹ', en: 'Fund purchase' }, name: 'VESAF', amount: 5_000_000 },
+    { id: '2', date: '2026-12-01', kind: 'withdrawal', sign: '−', assetType: 'bank', label: { vi: 'Rút tiết kiệm', en: 'Savings withdrawal' }, name: 'Sổ ACB', amount: 2_000_000 },
+    { id: '3', date: '2026-11-30', kind: 'held', sign: '', assetType: 'bank', label: { vi: 'Chờ gộp', en: 'For merge' }, name: null, amount: 3_000_000 },
+    { id: '4', date: '2026-11-01', kind: 'withdrawal', sign: '−', assetType: null, label: { vi: 'Rút tiền', en: 'Withdrawal' }, name: null, amount: 1_000_000 },
   ]
   const texts = () => [...document.body.querySelectorAll('span')].map((s) => s.textContent)
 

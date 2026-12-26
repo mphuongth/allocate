@@ -18,6 +18,7 @@
 // off to the existing Sell/Withdraw flow rather than re-implementing the payout
 // (the parent wires `onWithdraw`).
 
+import { apiErrorText } from '@/lib/apiErrors'
 import { Fragment, useState, useEffect, useRef } from 'react'
 import { RefreshCw, Pencil, ArrowDownToLine, AlertTriangle, Check, Building2, X, Plus, PiggyBank, TrendingUp } from 'lucide-react'
 import { fmt, fmtCompact, fmtRate } from '@/lib/formatters'
@@ -114,7 +115,9 @@ export function MaturityResolveBody({
   // Suggest the original term length (open date → maturity), falling back to 12
   // months when we can't derive it (no stored open date).
   const derivedTerm = inv.investmentDate && inv.expiryDate ? monthsBetween(inv.investmentDate, inv.expiryDate) : 0
-  const [mode, setMode] = useState<Mode>('principal_interest')
+  // What the user picked. Until they do, `mode` below is only the suggestion: it is
+  // marked in the list, but nothing is filled in and nothing can be confirmed.
+  const [chosen, setChosen] = useState<Mode | null>(null)
   const [interest, setInterest] = useState(String(estInterest))
   const [term, setTerm] = useState(String(derivedTerm > 0 ? derivedTerm : 12))
   // For a book the rate is the blended average (often a long decimal) — round the
@@ -326,11 +329,11 @@ export function MaturityResolveBody({
   // closed cycle earned (#823).
   const rate = rateOverride ?? (currentRateNum > 0 ? currentRate : storedRate)
   const suggestion = canMoveToFund && currentRateNum > 0 ? suggestMaturityAction(currentRateNum, threshold) : null
-  // Preselect what the suggestion says, each time it changes. Choosing another
-  // option afterwards is the user's call and sticks until the rate is retyped.
-  useEffect(() => {
-    if (suggestion) setMode(suggestion === 'renew' ? 'principal_interest' : 'move')
-  }, [suggestion])
+  // Today's rate speaks first, then money waiting to be folded in.
+  const suggested: Mode = suggestion ? (suggestion === 'renew' ? 'principal_interest' : 'move')
+    : combineLink || (heldSiblings ?? []).length > 0 ? 'combine' : 'principal_interest'
+  const mode = chosen ?? suggested
+  const undecided = chosen === null
   const moveFund = funds.find((f) => f.id === moveFundId) ?? null
   const targetFund = funds.find((f) => f.id === inv.targetFundId) ?? null
   const moveNav = moveNavOverride ?? (moveFund ? String(moveFund.nav) : '')
@@ -370,17 +373,9 @@ export function MaturityResolveBody({
         if (!link) return
         setCombineLink(link)
         setPickedSavingId(link.match?.saving_id ?? null)
-        setMode('combine')
       })
       .catch(() => {})
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Open straight into combine mode when this anchor has pooled holdings waiting —
-  // the whole point of resolving it is to fold them in (mount-only).
-  useEffect(() => {
-    if (pooledHeld.length > 0) setMode('combine')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -457,6 +452,19 @@ export function MaturityResolveBody({
     }
   }
 
+  const showForm = !hasSuccessor && !undecided
+
+  function goalEffectText(): string {
+    const stays = isVi ? 'không đổi, tiền vẫn thuộc mục tiêu này.' : 'unchanged, the money stays in it.'
+    if (mode === 'move' || mode === 'combine' || (mode === 'withdraw' && canHold && holdChoice === 'hold')) return stays
+    const change = Math.round(mode === 'withdraw' ? -payoutNum : newPrincipal - principal - iNum)
+    if (change === 0) return stays
+    const amount = fmt(Math.abs(change))
+    return change < 0
+      ? (isVi ? `giảm ${amount} vì số tiền này ra khỏi sổ.` : `goes down by ${amount}, which leaves the deposit.`)
+      : (isVi ? `tăng ${amount} từ tiền bạn thêm vào.` : `goes up by ${amount}, the money you add.`)
+  }
+
   const POLICIES: { id: Mode; icon: React.ReactNode; label: string; sub: string; danger?: boolean }[] = [
     ...(canCombine ? [{
       id: 'combine' as Mode, icon: <Plus size={16} />, label: t.combineLabel,
@@ -516,7 +524,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không thể để dành' : 'Could not hold'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không thể để dành' : 'Could not hold'))
         setSaving(false)
         return
       }
@@ -583,7 +591,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không gộp được' : 'Could not merge'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không gộp được' : 'Could not merge'))
         // The book moved under the confirmation. Showing the error alone leaves
         // the stale figures in place, so every further press resubmits them and
         // gets the same 409 — read the book again instead.
@@ -616,7 +624,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the fund'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the fund'))
         setSaving(false)
         return
       }
@@ -650,7 +658,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the funds'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the funds'))
         setSaving(false)
         return
       }
@@ -693,7 +701,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không thể tái tục' : 'Could not renew'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không thể tái tục' : 'Could not renew'))
         if (body.code === 'successor_planned') setHandoverBlocked(true)
         setSaving(false)
         return
@@ -895,11 +903,11 @@ export function MaturityResolveBody({
             <div key={heading} role="group" aria-label={heading} style={{ display: 'grid', gap: 8 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', marginTop: 4 }}>{heading}</div>
             {policies.map((p) => {
-            const active = mode === p.id
+            const active = chosen === p.id
             const accent = p.danger ? 'var(--c-neg)' : 'var(--c-navy)'
             const tint = p.danger ? 'var(--c-neg-tint)' : 'var(--c-navy-tint)'
             return (
-              <button key={p.id} type="button" onClick={() => setMode(p.id)} style={{
+              <button key={p.id} type="button" aria-pressed={active} data-testid={`maturity-option-${p.id}`} onClick={() => setChosen(p.id)} style={{
                 width: '100%', textAlign: 'left', padding: '11px 12px',
                 background: active ? tint : 'var(--c-card)',
                 border: `1.5px solid ${active ? accent : 'var(--c-line)'}`,
@@ -910,7 +918,10 @@ export function MaturityResolveBody({
                   {p.icon}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: active ? accent : 'var(--c-ink)' }}>{p.label}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: active ? accent : 'var(--c-ink)' }}>
+                    {p.label}
+                    {suggested === p.id && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{isVi ? 'Gợi ý' : 'Suggested'}</span>}
+                  </div>
                   <div style={{ fontSize: 11.5, color: 'var(--c-muted)', marginTop: 1, lineHeight: 1.4 }}>{p.sub}</div>
                 </div>
                 <div style={{ width: 18, height: 18, borderRadius: 9, border: `1.5px solid ${active ? accent : 'var(--c-line-strong)'}`, background: active ? accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -927,7 +938,7 @@ export function MaturityResolveBody({
       )}
 
       {/* Combine — settle & re-deposit, folding in this month's recurring saving */}
-      {!hasSuccessor && mode === 'combine' && (
+      {showForm && mode === 'combine' && (
         <div data-testid="maturity-combine" style={{ display: 'grid', gap: 12 }}>
           <RecurringRedepositSection
             isVi={isVi}
@@ -988,14 +999,14 @@ export function MaturityResolveBody({
       )}
 
       {/* Inputs per mode */}
-      {!hasSuccessor && mode === 'move' && isMultiMove && (
+      {showForm && mode === 'move' && isMultiMove && (
         <MultiMoveToFundSection
           isVi={isVi} received={moveReceived} setReceived={setMoveReceived} legs={moveLegs} remainder={moveRemainder}
           setLegReceived={(id, v) => setLegReceivedOverride((o) => ({ ...o, [id]: v }))}
           setLegNav={(id, v) => setLegNavOverride((o) => ({ ...o, [id]: v }))}
         />
       )}
-      {!hasSuccessor && mode === 'move' && !isMultiMove && (
+      {showForm && mode === 'move' && !isMultiMove && (
         <MoveToFundSection
           isVi={isVi} funds={funds} fundId={moveFundId} setFundId={(v) => { setMoveFundId(v); setMoveNavOverride(null) }}
           received={moveReceived} setReceived={setMoveReceived}
@@ -1003,7 +1014,7 @@ export function MaturityResolveBody({
         />
       )}
 
-      {!hasSuccessor && mode !== 'withdraw' && mode !== 'combine' && mode !== 'move' && (
+      {showForm && mode !== 'withdraw' && mode !== 'combine' && mode !== 'move' && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {mode === 'change'
@@ -1082,11 +1093,11 @@ export function MaturityResolveBody({
         </div>
       )}
 
-      {!hasSuccessor && mode !== 'withdraw' && mode !== 'move' && (
+      {showForm && mode !== 'withdraw' && mode !== 'move' && (
         <PrincipalChange isVi={isVi} from={principal} interest={mode === 'change' ? 0 : iNum} rolled={mode === 'principal_interest' || mode === 'combine'} to={newPrincipal} />
       )}
 
-      {!hasSuccessor && mode === 'withdraw' && (
+      {showForm && mode === 'withdraw' && (
         <WithdrawSection
           t={{
             holdForkPrompt: t.holdForkPrompt, holdCardTitle: t.holdCardTitle, holdCardSub: t.holdCardSub,
@@ -1099,6 +1110,8 @@ export function MaturityResolveBody({
           payout={payoutValue} setPayout={setPayoutOverride}
         />
       )}
+
+      {showForm && goalId && <GoalEffect isVi={isVi} text={goalEffectText()} />}
 
       {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error}</p>}
       {(handoverBlocked || hasSuccessor) && (
@@ -1128,7 +1141,7 @@ export function MaturityResolveBody({
           reachable only after picking a sibling to merge (#640). A book gets the
           same choice: it was hidden here purely because the collapse RPC took no
           bank, which made a missing argument look like a decision. */}
-      {!hasSuccessor && mode !== 'withdraw' && mode !== 'move' && banks.length > 0 && (
+      {showForm && mode !== 'withdraw' && mode !== 'move' && banks.length > 0 && (
         <DestinationBankField
           banks={banks} value={destBank} onChange={setDestBank}
           label={t.destBankLabel} noneLabel={t.destBankNone}
@@ -1137,7 +1150,7 @@ export function MaturityResolveBody({
       )}
 
       {/* A renewed book: stay a book (the default), or become a term deposit. */}
-      {isBook && !hasSuccessor && mode !== 'withdraw' && mode !== 'move' && (
+      {isBook && showForm && mode !== 'withdraw' && mode !== 'move' && (
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '10px 12px', background: 'var(--c-navy-tint)', borderRadius: 10, fontSize: 12.5, color: 'var(--c-ink)', lineHeight: 1.4, cursor: 'pointer' }}>
           <input data-testid="maturity-keep-book" type="checkbox" checked={keepBook} onChange={(e) => setKeepBook(e.target.checked)} style={{ accentColor: 'var(--c-navy)', width: 16, height: 16, flexShrink: 0, marginTop: 1 }} />
           <span>
@@ -1177,9 +1190,9 @@ export function MaturityResolveBody({
           const canMove = !tooEarlyToRenew && (isMultiMove
             ? legsReady
             : !!moveFund && moveReceivedNum > 0 && moveUnits != null)
-          const disabled = mode === 'move'
+          const disabled = undecided || (mode === 'move'
             ? !canMove
-            : (mode !== 'withdraw' && !canRenew) || (holding && !(holdReceivedNum > 0)) || (mode === 'withdraw' && !holding && !(payoutNum > 0))
+            : (mode !== 'withdraw' && !canRenew) || (holding && !(holdReceivedNum > 0)) || (mode === 'withdraw' && !holding && !(payoutNum > 0)))
           return (
             <PendingButton
               pending={saving}
@@ -1196,16 +1209,25 @@ export function MaturityResolveBody({
                 flex: 2, justifyContent: 'center', gap: 7, padding: '10px 14px', borderRadius: 10, border: 'none',
                 fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
                 cursor: disabled || saving ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, color: '#fff',
-                background: mode === 'withdraw' && !holding ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)',
+                background: !undecided && mode === 'withdraw' && !holding ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)',
                 display: 'flex', alignItems: 'center',
               }}
             >
-              {mode === 'move' ? (isVi ? 'Chuyển sang quỹ đầu tư' : 'Move to fund') : holding ? t.holdConfirm : mode === 'withdraw' ? t.confirmWithdraw : mode === 'combine' ? t.confirmCombine : t.confirmRenew}
+              {undecided ? (isVi ? 'Chọn một cách ở trên' : 'Choose an option above') : mode === 'move' ? (isVi ? 'Chuyển sang quỹ đầu tư' : 'Move to fund') : holding ? t.holdConfirm : mode === 'withdraw' ? t.confirmWithdraw : mode === 'combine' ? t.confirmCombine : t.confirmRenew}
             </PendingButton>
           )
         })()}
       </div>
     </div>
+  )
+}
+
+/** What the choice does to the goal this deposit belongs to. */
+function GoalEffect({ isVi, text }: { isVi: boolean; text: string }) {
+  return (
+    <p data-testid="maturity-goal-effect" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--c-ink)' }}>
+      <span style={{ fontWeight: 600 }}>{isVi ? 'Mục tiêu: ' : 'Goal: '}</span>{text}
+    </p>
   )
 }
 

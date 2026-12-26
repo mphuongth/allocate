@@ -1,8 +1,9 @@
 'use client'
 
+import { apiErrorText } from '@/lib/apiErrors'
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
-import { Plus, ClipboardPaste, SlidersHorizontal, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Plus, ClipboardPaste, SlidersHorizontal, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge, RefreshCw } from 'lucide-react'
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -10,7 +11,7 @@ import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
 import LoadError from './LoadError'
 import ImportForm from './ImportForm'
-import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate } from '@/features/dashboard/transactionUtils'
+import { ASSET_TYPES, type AssetType, type LedgerTransaction, closedCycleLabel, isClosedCycle, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate, renewalLines } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
 import { useDialogMount } from '@/components/ui/useDialogMount'
@@ -293,7 +294,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const seq = ++listSeq.current
     if (!open) { setAnswered(false); return }
     setLoading(true)
-    const params = new URLSearchParams({ page: String(page) })
+    const params = new URLSearchParams({ page: String(page), include_history: 'true' })
     if (filters.asset_type) params.set('asset_type', filters.asset_type)
     if (filters.from_date) params.set('from_date', filters.from_date)
     if (filters.to_date) params.set('to_date', filters.to_date)
@@ -403,7 +404,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     })
     if (!res.ok) {
       const { error } = await res.json()
-      setWdError(error ?? tc('error'))
+      setWdError(apiErrorText(error, locale === 'vi') ?? tc('error'))
     } else {
       setWdTx(null)
       await fetchTransactions()
@@ -463,7 +464,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     })
     if (!res.ok) {
       const { error } = await res.json()
-      setFormError(error ?? tc('error'))
+      setFormError(apiErrorText(error, locale === 'vi') ?? tc('error'))
     } else {
       setFormMode(null)
       await fetchTransactions()
@@ -505,6 +506,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // Held/merged settlements read neutrally — parked cash, not a red "−" spend.
   const dirMeta = (tx: LedgerTransaction) => {
     const label = txActionLabel(tx, locale === 'vi')
+    if (tx.renewal) return { Icon: RefreshCw, color: 'var(--c-muted)', label }
     switch (txKind(tx)) {
       case 'held': return { Icon: PiggyBank, color: 'var(--c-muted)', label }
       case 'consumed': return { Icon: GitMerge, color: 'var(--c-muted)', label }
@@ -526,6 +528,9 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         {/* The label names the asset, except for parked and merged cash. */}
         {tx.asset_type && (txKind(tx) === 'held' || txKind(tx) === 'consumed') && (
           <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: aColor, background: `color-mix(in srgb, ${aColor} 14%, transparent)` }}>{assetLabelOf(tx.asset_type)}</span>
+        )}
+        {isClosedCycle(tx) && (
+          <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: 'var(--c-muted)', background: 'var(--c-card-2)' }}>{closedCycleLabel(locale === 'vi')}</span>
         )}
       </span>
     )
@@ -552,13 +557,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // settlement and a consumed one do not: their cash is a claim on a merge
   // pool that other rows are already measured against.
   const editorOf = (tx: LedgerTransaction) => (
-    txKind(tx) === 'withdrawal' ? () => openWithdrawEdit(tx)
+    isClosedCycle(tx) ? null
+      : txKind(tx) === 'withdrawal' ? () => openWithdrawEdit(tx)
       : isWithdrawal(tx) ? null
       : tx.asset_type === 'stock' ? () => openEdit(tx)
       : () => setEditExisting(tx)
   )
 
-  const rowActions = (tx: LedgerTransaction) => (
+  // A closed cycle is the record of a renewal: the deposit itself is the live row.
+  const rowActions = (tx: LedgerTransaction) => isClosedCycle(tx) ? null : (
     <span style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}>
       {!isWithdrawal(tx) && (
         <button onClick={() => editorOf(tx)?.()} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
@@ -587,6 +594,9 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && fmtUnits(units)],
       [t('colInterest'), tx.interest_rate != null && `${tx.interest_rate.toLocaleString('vi-VN')}%`],
       [t('colExpiry'), !!tx.expiry_date && fmtTxDate(tx.expiry_date, locale)],
+      [t('interestEarned'), isClosedCycle(tx) && tx.interest_earned_vnd != null && fmt(tx.interest_earned_vnd)],
+      [t('previousMaturity'), !!tx.renewal?.fromExpiryDate && fmtTxDate(tx.renewal.fromExpiryDate, locale)],
+      ...(tx.renewal ? renewalLines(tx.renewal, tx.amount_vnd, locale === 'vi') : []),
       // For most rows the note is the name already shown on top.
       [t('colNotes'), tx.notes?.trim() !== txPrimaryName(tx, '') && (tx.notes?.trim() || false)],
     ]
@@ -757,7 +767,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                               </span>
                               <span style={{ flex: 1, minWidth: 0 }}>
                                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(tx)}</span>
-                                <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label} · {tx.savings_goals?.goal_name ?? t('noGoal')}</span>
+                                <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}{isClosedCycle(tx) && ` (${closedCycleLabel(locale === 'vi').toLowerCase()})`} · {tx.savings_goals?.goal_name ?? t('noGoal')}</span>
                               </span>
                               {amountCell(tx)}
                               <ChevronRight size={16} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />
@@ -778,8 +788,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('page')} {page} / {totalPages}</span>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronLeft size={14} /></button>
-                    <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronRight size={14} /></button>
+                    <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} aria-label={t('prevPage')} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronLeft size={14} /></button>
+                    <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label={t('nextPage')} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronRight size={14} /></button>
                   </div>
                 </div>
               )}
@@ -805,12 +815,12 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 </Fragment>
               ))}
             </dl>
-            <div style={{ display: 'flex', gap: 8 }}>
+            {!isClosedCycle(detail) && <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={() => askDelete(detail)} className="cn-btn" style={{ flex: 1, justifyContent: 'center', color: 'var(--c-neg)' }}><Trash size={14} />{tc('delete')}</button>
               {editorOf(detail) && (
                 <button type="button" onClick={() => editorOf(detail)?.()} className="cn-btn primary" style={{ flex: 1, justifyContent: 'center' }}><Edit2 size={14} />{tc('edit')}</button>
               )}
-            </div>
+            </div>}
           </div>
         )}
       </Shell>

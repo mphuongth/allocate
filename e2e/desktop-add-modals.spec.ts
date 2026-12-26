@@ -79,6 +79,7 @@ test.describe('Desktop New Goal modal', () => {
 
   test('live savings calculator appears when amount and date are set', async ({ page }) => {
     await page.getByTestId('desktop-new-goal-btn').click()
+    await page.getByRole('dialog').locator('input[inputmode="numeric"]').first().fill('100000000')
     // Set a target date
     const monthInput = page.locator('input[type="month"]').first()
     await monthInput.fill('2027-06')

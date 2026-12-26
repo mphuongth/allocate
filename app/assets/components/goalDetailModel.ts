@@ -50,11 +50,11 @@ export function describeHistoryRow(
 ): HistoryRowDescriptor {
   const kind = txKind(tx)
   const isWithdraw = kind === 'withdrawal'
-  const neutral = isRenewed || kind === 'held' || kind === 'consumed'
+  const neutral = isRenewed || !!tx.renewal || kind === 'held' || kind === 'consumed'
   const ink = neutral ? 'var(--c-muted)' : isWithdraw ? 'var(--c-neg)' : 'var(--c-pos)'
   const fill = neutral ? 'var(--c-card-2)' : isWithdraw ? 'var(--c-neg-tint)' : 'var(--c-pos-tint)'
-  const Icon = isRenewed ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : isWithdraw ? ArrowDownRight : ArrowUpRight
-  const sign = isWithdraw ? '-' : kind === 'investment' ? '+' : ''
+  const Icon = isRenewed || tx.renewal ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : isWithdraw ? ArrowDownRight : ArrowUpRight
+  const sign = isWithdraw ? '-' : kind === 'investment' && !tx.renewal ? '+' : ''
   // An unnamed row still says what it is — the same asset-type label the
   // ledger falls back to — rather than the bare "Khoản đầu tư".
   const name = fundNameOf(tx)

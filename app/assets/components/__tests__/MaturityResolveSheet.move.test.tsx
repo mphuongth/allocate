@@ -80,17 +80,20 @@ describe('MaturityResolveBody — renew or move to the target fund', () => {
     renderSheet()
     await user.type(rateField(), '8')
     expect(await screen.findByTestId('maturity-suggestion')).toHaveTextContent(/renew principal \+ interest/i)
-    // …and preselects it: the renewal preview is what is on screen.
-    expect(screen.getByTestId('maturity-new-principal')).toBeInTheDocument()
+    // …and marks it, without choosing it for the user.
+    expect(screen.getByTestId('maturity-option-principal_interest')).toHaveTextContent('Suggested')
+    expect(screen.queryByTestId('maturity-new-principal')).not.toBeInTheDocument()
     expect(screen.queryByTestId('move-to-fund')).not.toBeInTheDocument()
   })
 
-  it('suggests moving to the target fund below the threshold, and preselects the move', async () => {
+  it('suggests moving to the target fund below the threshold, and marks the move', async () => {
     const user = userEvent.setup()
     api()
     renderSheet()
     await user.type(rateField(), '7,5')
     expect(await screen.findByTestId('maturity-suggestion')).toHaveTextContent(/move .* to E1VFVN30/i)
+    expect(screen.getByTestId('maturity-option-move')).toHaveTextContent('Suggested')
+    await user.click(screen.getByTestId('maturity-option-move'))
     const move = await screen.findByTestId('move-to-fund')
     await waitFor(() => expect(within(move).getByTestId('move-fund-select')).toHaveValue('f-e1'))
   })
@@ -173,7 +176,7 @@ describe('MaturityResolveBody — renew or move to the target fund', () => {
   it('offers neither the suggestion nor the move for an accumulating book', async () => {
     api()
     renderSheet(deposit({ depositGroupId: 'dep-1' }))
-    await screen.findByRole('button', { name: /confirm renewal|confirm/i })
+    await screen.findByTestId('maturity-confirm')
     expect(screen.queryByRole('textbox', { name: /today's 12-month rate/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /move to fund/i })).not.toBeInTheDocument()
   })

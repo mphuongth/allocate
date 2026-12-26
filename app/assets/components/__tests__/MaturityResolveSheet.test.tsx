@@ -48,6 +48,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     // Default mode is principal + interest: 35,000,000 + (37,030,000 − 35,000,000) = 37,030,000
     expect(screen.getByTestId('maturity-new-principal').textContent).toContain(fmt(37_030_000))
     // New term extends from the OLD maturity date (not today), even when overdue,
@@ -65,6 +66,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
 
     await waitFor(() => expect(writeCalls(fetchMock)).toHaveLength(1))
@@ -96,6 +98,7 @@ describe('MaturityResolveBody', () => {
     const { container } = render(
       <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     const confirm = screen.getByRole('button', { name: /Confirm renewal/i })
     await user.click(confirm)
 
@@ -121,6 +124,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={earlyDeposit} isVi onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
 
     expect(screen.getByTestId('maturity-too-early-hint').textContent).toContain('còn 5 ngày')
     const confirm = screen.getByRole('button', { name: /Xác nhận tái tục|Confirm renewal/i })
@@ -134,6 +138,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={tomorrowDeposit} isVi onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     expect(screen.queryByTestId('maturity-too-early-hint')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Xác nhận tái tục|Confirm renewal/i })).not.toBeDisabled()
   })
@@ -143,6 +148,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     const dateInput = screen.getByTestId('maturity-date-input') as HTMLInputElement
     // Defaults to old maturity + the (12-month fallback) term.
     expect(dateInput.value).toBe(addMonths(maturedDeposit.expiryDate!, 12))
@@ -166,6 +172,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     fireEvent.change(screen.getByTestId('maturity-date-input'), { target: { value: '2027-03-15' } })
     await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
 
@@ -184,6 +191,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     // Equal to the old maturity → zero-length cycle, must be rejected.
     fireEvent.change(screen.getByTestId('maturity-date-input'), { target: { value: maturedDeposit.expiryDate! } })
 
@@ -199,6 +207,7 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={deposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     expect((screen.getByTestId('maturity-term-input') as HTMLInputElement).value).toBe(String(expectedTerm))
   })
 
@@ -482,6 +491,7 @@ describe('MaturityResolveBody', () => {
         <MaturityResolveBody inv={anchorTCB} goalId="goal-1" siblingDeposits={[anchorTCB]}
           isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
 
       const sel = (await screen.findByTestId('dest-bank')) as HTMLSelectElement
       expect(sel.value).toBe('TCB')
@@ -506,6 +516,7 @@ describe('MaturityResolveBody', () => {
         <MaturityResolveBody inv={book} goalId="goal-1" siblingDeposits={[book]}
           isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
 
       const sel = (await screen.findByTestId('dest-bank')) as HTMLSelectElement
       expect(sel.value).toBe('TCB')
@@ -527,6 +538,7 @@ describe('MaturityResolveBody', () => {
         <MaturityResolveBody inv={anchorTCB} goalId="goal-1" siblingDeposits={[anchorTCB]}
           isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
       await screen.findByTestId('dest-bank')
       await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
 
@@ -723,6 +735,7 @@ describe('MaturityResolveBody', () => {
           heldSiblings={[{ id: 'held-w', name: 'VCB 3m', amount: 8_000_000 }]}
           isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-combine'))
       // Opens straight into combine; the pooled holding is listed (preselected).
       const held = await screen.findByTestId('merge-held-held-w')
       expect(held.textContent).toContain('VCB 3m')
@@ -748,6 +761,7 @@ describe('MaturityResolveBody', () => {
           heldSiblings={[{ id: 'held-w', name: 'VCB 3m', amount: 8_000_000 }]}
           isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-combine'))
       await user.click(await screen.findByTestId('merge-held-held-w')) // deselect
       await user.click(screen.getByRole('button', { name: /Save new deposit/i }))
       await waitFor(() => {
@@ -785,6 +799,7 @@ describe('MaturityResolveBody', () => {
       render(
         <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
       expect(fontPx(screen.getByTestId('maturity-term-input'))).toBeGreaterThanOrEqual(16)
       expect(fontPx(screen.getByTestId('maturity-date-input'))).toBeGreaterThanOrEqual(16)
       // The "Change amount" field shares the same moneyInput style.
@@ -839,6 +854,7 @@ describe('MaturityResolveBody', () => {
       render(
         <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
       expectClamped(screen.getByTestId('maturity-date-input'))
     })
 
@@ -873,6 +889,7 @@ describe('MaturityResolveBody', () => {
       render(
         <MaturityResolveBody inv={maturedDeposit} isVi={false} onClose={onClose} onRenewed={onRenewed} onWithdraw={() => {}} />,
       )
+      fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
       await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
 
       // The done confirmation shows first; the parent hasn't been told yet.
@@ -1004,12 +1021,12 @@ describe('MaturityResolveBody', () => {
     render(
       <MaturityResolveBody inv={book} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
-
     fireEvent.click(screen.getByTestId('cancel-handover-btn'))
     await waitFor(() => expect(screen.queryByTestId('cancel-handover-btn')).not.toBeInTheDocument())
     expect(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/tx-bank-1/successor'))).toBe(true)
     // The promise is gone, so the ordinary maturity decisions come back with it.
     expect(screen.queryByTestId('merge-successor-panel')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     expect(screen.getByRole('button', { name: /Confirm renewal/i })).toBeInTheDocument()
   })
 
@@ -1261,6 +1278,7 @@ describe('MaturityResolveBody — a renewed book can stay a book', () => {
     const user = userEvent.setup()
     const fetchMock = stubRecurring()
     render(<MaturityResolveBody inv={book} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />)
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
 
     expect((screen.getByRole('checkbox', { name: /Keep it an accumulating book/i }) as HTMLInputElement).checked).toBe(true)
     await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
@@ -1273,6 +1291,7 @@ describe('MaturityResolveBody — a renewed book can stay a book', () => {
     const user = userEvent.setup()
     const fetchMock = stubRecurring()
     render(<MaturityResolveBody inv={book} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />)
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
 
     await user.click(screen.getByRole('checkbox', { name: /Keep it an accumulating book/i }))
     await user.click(screen.getByRole('button', { name: /Confirm renewal/i }))
@@ -1304,6 +1323,7 @@ describe('MaturityResolveBody — the new-cycle rate follows the rate just enter
     render(
       <MaturityResolveBody inv={{ ...maturedDeposit, interestRate: 6 }} isVi={false} onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />,
     )
+    fireEvent.click(screen.getByTestId('maturity-option-principal_interest'))
     const today = screen.getByRole('textbox', { name: /today's 12-month rate/i })
     const renew = () => user.click(screen.getByRole('button', { name: /renew principal \+ interest/i }))
 
@@ -1330,5 +1350,28 @@ describe('MaturityResolveBody — the new-cycle rate follows the rate just enter
     await waitFor(() => expect(writeCalls(fetchMock)).toHaveLength(1))
     const [, opts] = writeCalls(fetchMock)[0] as [string, { body: string }]
     expect(JSON.parse(opts.body)).toMatchObject({ interest_rate: 5.3 })
+  })
+})
+
+// Confirm used to be live on a preselected option before any of them was read.
+describe('MaturityResolveBody — the user picks how the deposit is settled', () => {
+  it('suggests an option but confirms nothing until one is chosen', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MaturityResolveBody inv={maturedDeposit} goalId="g1" isVi onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />)
+    const confirm = screen.getByTestId('maturity-confirm')
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveTextContent('Chọn một cách ở trên')
+    expect(screen.getByTestId('maturity-option-principal_interest')).toHaveTextContent('Gợi ý')
+    expect(screen.getByTestId('maturity-option-principal_interest')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByTestId('maturity-new-principal')).toBeNull()
+
+    await userEvent.click(screen.getByTestId('maturity-option-principal_interest'))
+    expect(confirm).toBeEnabled()
+    expect(screen.getByTestId('maturity-goal-effect')).toHaveTextContent('không đổi')
+
+    await userEvent.click(screen.getByTestId('maturity-option-principal_only'))
+    expect(screen.getByTestId('maturity-goal-effect')).toHaveTextContent(/giảm 2\.030\.000/)
+    expect(writeCalls(fetchMock)).toHaveLength(0)
   })
 })

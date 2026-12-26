@@ -17,6 +17,7 @@ import { ymOf } from '@/lib/planPeriod'
 import { lastRecording, sameTermMaturity, displayIsoDate, computeFundPricing, computeSellPreview, buildBuyPayload, buildEditPayload, isBankLabel, buildSellPayload, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, BuyGoldFields, SellForm, DepositTargetPicker, NEW_FUND_ID } from './addTransactionForms'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
+import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
 import { FormErrorProvider, type TxField } from './formFieldError'
 import SuccessorBookSheet, { type SuccessorTarget } from './SuccessorBookSheet'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
@@ -630,7 +631,13 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
         toast.error(t('goneReload'))
         return
       }
-      if (!res.ok) { const d = await res.json(); setError(d.error ?? tc('error')); return }
+      if (!res.ok) {
+        const d = await res.json()
+        const text = apiErrorText(d.error, isVI) ?? tc('error')
+        if (isFutureDateError(d.error)) setError(text, 'date')
+        else setError(text)
+        return
+      }
       onClose()
       onSaved?.(summary)
     } catch {

@@ -10,6 +10,7 @@
 // carries the recurring saving, whose month is filed and whose link moves to the
 // new book in the same request.
 
+import { apiErrorText } from '@/lib/apiErrors'
 import { useEffect, useState, type CSSProperties } from 'react'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
@@ -106,7 +107,7 @@ export default function SuccessorBookSheet({
           plan_id: target.planId ?? null,
         }),
       })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(apiErrorText(d.error, isVi) ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
       onDone(); onClose()
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }
@@ -128,7 +129,7 @@ export default function SuccessorBookSheet({
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tops_up_deposit_id: target.bookId, asset_type: 'bank', investment_date: date, amount_vnd: Math.round(amt), interest_rate: rate ? Number(rate) : null }),
           })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(apiErrorText(d.error, isVi) ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
       onDone(); onClose()
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import type { Renewal } from '@/lib/renewals'
 
 // The transaction shape both goal-detail surfaces render. Superset of what each
 // used locally (the mobile sheet also reads fund_code / unit_price); the desktop
@@ -37,6 +38,8 @@ interface InvestmentTx {
   // withdrawal drew from. Attached by the API for withdrawal rows (#713); the
   // history render passes it straight into describeHistoryRow.
   parentNotes?: string | null
+  /** The renewal that opened this cycle, attached by the API. */
+  renewal?: Renewal | null
 }
 
 export interface UseGoalDetailData {

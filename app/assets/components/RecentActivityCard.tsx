@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
-import { Calendar, ArrowUpRight, ArrowDownRight, ArrowRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Calendar, ArrowUpRight, ArrowDownRight, ArrowRight, PiggyBank, GitMerge, RefreshCw } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
 import TransactionLedgerSheet from './TransactionLedgerSheet'
 import {
@@ -12,7 +12,10 @@ import {
   txDir,
   txPrimaryName,
   fmtTxDate,
+  isClosedCycle,
+  closedCycleLabel,
 } from '@/features/dashboard/transactionUtils'
+import { RenewalLines } from './RenewalLines'
 import { TxRowsSkeleton } from './Skeletons'
 import { Skeleton } from '@/components/ui/Skeleton'
 
@@ -55,7 +58,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/v1/investment-transactions?limit=5')
+    fetch('/api/v1/investment-transactions?limit=5&include_history=true')
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
@@ -105,9 +108,9 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
       // Held/merged settlements read neutrally — never the red "−" of a spend.
       const { kind, tone, sign } = txDir(tx)
       const color = tone === 'pos' ? 'var(--c-pos)' : tone === 'neg' ? 'var(--c-neg)' : 'var(--c-muted)'
-      const badgeColor = kind === 'investment' ? (ASSET_BADGE[tx.asset_type as AssetType] ?? 'var(--c-muted)') : color
+      const badgeColor = kind === 'investment' && !tx.renewal ? (ASSET_BADGE[tx.asset_type as AssetType] ?? 'var(--c-muted)') : color
       const badgeText = txActionLabel(tx, locale === 'vi')
-      const DirIcon = kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight
+      const DirIcon = tx.renewal ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight
       const goalName = tx.savings_goals?.goal_name ?? tt('noGoal')
       return (
         <button
@@ -132,8 +135,9 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
               </span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
-              {goalName} · {fmtTxDate(tx.investment_date, locale)}
+              {goalName} · {fmtTxDate(tx.investment_date, locale)}{isClosedCycle(tx) && ` · ${closedCycleLabel(locale === 'vi')}`}
             </div>
+            <RenewalLines tx={tx} isVi={locale === 'vi'} />
           </div>
           <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
             {sign}{fmtCompact(tx.amount_vnd, locale)}

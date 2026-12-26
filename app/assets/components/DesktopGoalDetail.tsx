@@ -18,6 +18,7 @@ import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInfla
 import InflationOutlookCard from './InflationOutlookCard'
 import { MaturityResolveModal } from './MaturityResolveSheet'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
+import { RenewalLines } from './RenewalLines'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
@@ -571,10 +572,11 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
-                        {!isRenewed && kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, locale)}
+                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, locale)}
                       </div>
                       {/* Which book paid for this cycle (#656) — see the mobile
                           sheet for why it takes a line rather than a third pill. */}
+                      <RenewalLines tx={tx} isVi={isVi} />
                       {mergedFromLabel(tx, bookNames, isVi, transactions) && (
                         <div data-testid="history-merged-from" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
                           {mergedFromLabel(tx, bookNames, isVi, transactions)}

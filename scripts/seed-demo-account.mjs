@@ -208,7 +208,7 @@ const COPY = {
       mbDeposit:   'Sổ dự phòng MB 6 tháng',
       acbDeposit:  'Sổ ACB 18 tháng',
       demandCash:  'Tiền mặt gửi không kỳ hạn',
-      goldRings:   'Vàng nhẫn SJC 5 chỉ',
+      goldRings:   'Vàng nhẫn SJC',
     },
   },
   en: {

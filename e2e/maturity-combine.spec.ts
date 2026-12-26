@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // Term-deposit maturity "combine" flow (Tất toán & gửi lại / settle & re-deposit,
 // merging this month's recurring saving). The correctness risk is a DOUBLE-COUNT:
@@ -66,8 +66,10 @@ test.describe('Term-deposit maturity — combine (merge recurring into re-deposi
       await expect(card).toBeVisible({ timeout: 10_000 })
       await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
 
-      // Combine is offered (a recurring is due this month) and pre-selected; its
+      // Combine is offered (a recurring is due this month) and suggested; its
       // inputs (cash-flow recap + re-deposit) are visible.
+      await expect(page.getByTestId('maturity-option-combine')).toContainText(/Suggested|Gợi ý/, { timeout: 10_000 })
+      await chooseMaturity(page, 'combine')
       await expect(page.getByTestId('maturity-combine')).toBeVisible({ timeout: 10_000 })
 
       // Confirm with defaults: interest pre-filled, re-deposit = principal +

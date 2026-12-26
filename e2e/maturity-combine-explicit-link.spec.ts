@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // Explicit deposit↔recurring link. When a goal funds several recurring bank
 // savings, name/sole matching can't tell which one belongs to a maturing
@@ -63,7 +63,9 @@ test.describe('Term-deposit maturity — explicit deposit↔recurring link', () 
       await expect(card).toBeVisible({ timeout: 10_000 })
       await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
 
-      // Combine is offered and (via the explicit link) pre-selected.
+      // Combine is offered and (via the explicit link) suggested.
+      await expect(page.getByTestId('maturity-option-combine')).toContainText(/Suggested|Gợi ý/, { timeout: 10_000 })
+      await chooseMaturity(page, 'combine')
       await expect(page.getByTestId('maturity-combine')).toBeVisible({ timeout: 10_000 })
       await page.getByRole('button', { name: /Save new deposit|Lưu sổ mới/i }).click()
       await expectRenewalCommitted(page)

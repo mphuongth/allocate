@@ -9,6 +9,7 @@ import { readJsonBody } from '@/lib/apiBody'
 import { contentionError } from '@/lib/contention'
 import { archivedGoalError, completedGoalError } from '@/lib/assertOwned'
 import { recurringFoldAmount } from '@/lib/recurringFold'
+import { loadRenewals } from '@/lib/renewals'
 import { createServerTiming } from '@/lib/serverTiming'
 
 const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
@@ -129,6 +130,19 @@ export async function GET(request: NextRequest) {
             }
           : t,
       )
+    }
+  }
+
+  // A list with the closed cycles in it also says, on each cycle a renewal opened,
+  // how that renewal's principal came about: the row's own amount reads as if it
+  // were all new money. Without it the row falls back to a plain deposit.
+  if (includeHistory) {
+    const renewals = await timing.measure('renewals', () => loadRenewals(supabase, user.id, transactions ?? []))
+    if (renewals?.size) {
+      withParentNotes = (withParentNotes ?? []).map((t) => {
+        const renewal = renewals.get(t.transaction_id)
+        return renewal ? { ...t, renewal } : t
+      })
     }
   }
 

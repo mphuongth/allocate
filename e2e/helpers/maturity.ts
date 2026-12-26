@@ -1,5 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 
+/** Nothing is preselected: pick how the deposit is settled before confirming. */
+export async function chooseMaturity(page: Page, option: 'principal_interest' | 'combine' = 'principal_interest') {
+  await page.getByTestId(`maturity-option-${option}`).click()
+}
+
 /**
  * Wait for a renewal driven from the maturity sheet to have landed.
  *

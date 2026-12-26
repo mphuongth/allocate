@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // Desktop viewport (Desktop Chrome default) — all tests run in 1280×800+
 
@@ -246,6 +246,7 @@ test.describe('Desktop goal detail panel', () => {
       // (principal + interest).
       await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
+      await chooseMaturity(page)
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
 
       // The sheet closing proves the PUT landed.
@@ -355,6 +356,7 @@ test.describe('Desktop goal detail panel', () => {
       // Renew through the UI (principal + interest — the default).
       await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
+      await chooseMaturity(page)
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
       await expectRenewalCommitted(page)
 

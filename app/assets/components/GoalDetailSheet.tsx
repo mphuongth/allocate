@@ -25,6 +25,7 @@ import { ASSUMED_MONTHS, computeGoalCalculator, describeHistoryRow, isGoalOverdu
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import InflationOutlookCard from './InflationOutlookCard'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
+import { RenewalLines } from './RenewalLines'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
@@ -739,11 +740,12 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
-                        {!isRenewed && kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, isVI ? 'vi' : 'en')}
+                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, isVI ? 'vi' : 'en')}
                       </div>
                       {/* Which book paid for this cycle (#656). Its own line rather
                           than a pill: the name line is nowrap + ellipsis, so a third
                           chip there would clip the book's own name first. */}
+                      <RenewalLines tx={tx} isVi={isVI} />
                       {mergedFromLabel(tx, bookNames, isVI, transactions) && (
                         <div data-testid="history-merged-from" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
                           {mergedFromLabel(tx, bookNames, isVI, transactions)}

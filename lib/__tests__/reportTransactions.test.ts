@@ -8,7 +8,7 @@ const row = (over: Record<string, unknown>) => ({
 })
 
 type Result = { data: unknown; error: unknown; count?: number }
-const h = { list: {} as Result, parents: {} as Result, calls: [] as unknown[][] }
+const h = { list: {} as Result, parents: {} as Result, cycles: {} as Result, calls: [] as unknown[][] }
 
 // The list read ends at limit(), the parent-name read at in().
 const supabase = {
@@ -16,7 +16,10 @@ const supabase = {
     const chain: Record<string, unknown> = {}
     for (const m of ['select', 'eq', 'is', 'order']) chain[m] = (...args: unknown[]) => { h.calls.push([table, m, ...args]); return chain }
     chain.limit = async (...args: unknown[]) => { h.calls.push([table, 'limit', ...args]); return h.list }
-    chain.in = async (...args: unknown[]) => { h.calls.push([table, 'in', ...args]); return h.parents }
+    chain.in = async (...args: unknown[]) => {
+      h.calls.push([table, 'in', ...args])
+      return args[0] === 'renewed_from_transaction_id' ? h.cycles : args[0] === 'transaction_id' ? h.parents : { data: [], error: null }
+    }
     return chain
   },
 } as unknown as Parameters<typeof loadReportTransactions>[0]
@@ -24,6 +27,7 @@ const supabase = {
 beforeEach(() => {
   h.list = { data: [], error: null, count: 0 }
   h.parents = { data: [], error: null }
+  h.cycles = { data: [], error: null }
   h.calls = []
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -45,21 +49,31 @@ describe('loadReportTransactions', () => {
     expect(result).toEqual({
       total: 4,
       rows: [
-        { id: 'f', date: '2026-12-01', kind: 'investment', assetType: 'fund', label: { vi: 'Mua quỹ', en: 'Fund purchase' }, name: 'VESAF', amount: 1_000_000 },
-        { id: 'w', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', label: { vi: 'Tất toán', en: 'Deposit closed' }, name: 'Sổ ACB', amount: 1_000_000 },
-        { id: 'h', date: '2026-12-01', kind: 'held', assetType: 'bank', label: { vi: 'Chờ gộp', en: 'For merge' }, name: 'Chờ gộp', amount: 1_000_000 },
-        { id: 'g', date: '2026-12-01', kind: 'investment', assetType: 'gold', label: { vi: 'Mua vàng', en: 'Gold purchase' }, name: null, amount: 1_000_000 },
+        { id: 'f', date: '2026-12-01', kind: 'investment', sign: '+', assetType: 'fund', label: { vi: 'Mua quỹ', en: 'Fund purchase' }, name: 'VESAF', amount: 1_000_000 },
+        { id: 'w', date: '2026-12-01', kind: 'withdrawal', sign: '−', assetType: 'bank', label: { vi: 'Tất toán', en: 'Deposit closed' }, name: 'Sổ ACB', amount: 1_000_000 },
+        { id: 'h', date: '2026-12-01', kind: 'held', sign: '', assetType: 'bank', label: { vi: 'Chờ gộp', en: 'For merge' }, name: 'Chờ gộp', amount: 1_000_000 },
+        { id: 'g', date: '2026-12-01', kind: 'investment', sign: '+', assetType: 'gold', label: { vi: 'Mua vàng', en: 'Gold purchase' }, name: null, amount: 1_000_000 },
       ],
     })
   })
 
-  it('reads the caller’s newest rows, without renewal snapshots, up to the limit', async () => {
+  it('reads the caller’s newest rows up to the limit', async () => {
     h.list = { data: [row({})], error: null, count: 900 }
     expect((await loadReportTransactions(supabase, 'user-1'))?.total).toBe(900)
     expect(h.calls).toContainEqual(['investment_transactions', 'eq', 'user_id', 'user-1'])
-    expect(h.calls).toContainEqual(['investment_transactions', 'is', 'renewed_from_transaction_id', null])
     expect(h.calls).toContainEqual(['investment_transactions', 'order', 'investment_date', { ascending: false }])
     expect(h.calls).toContainEqual(['investment_transactions', 'limit', REPORT_TRANSACTION_LIMIT])
+  })
+
+  it('prints a renewal as the same money one cycle on, next to the cycle it closed', async () => {
+    h.list = { data: [row({ transaction_id: 'live', amount_vnd: 7_122_548 }), row({ transaction_id: 'old', amount_vnd: 7_000_000, renewed_from_transaction_id: 'live' })], error: null, count: 2 }
+    h.cycles = { data: [{ transaction_id: 'old', renewed_from_transaction_id: 'live', amount_vnd: 7_000_000, interest_earned_vnd: 122_548, expiry_date: null, created_at: '2026-12-26' }], error: null }
+    h.parents = { data: [{ transaction_id: 'live', amount_vnd: 7_122_548 }], error: null }
+    const result = await loadReportTransactions(supabase, 'user-1')
+    expect(result?.rows).toMatchObject([
+      { id: 'live', sign: '', label: { vi: 'Tái tục tiết kiệm' } },
+      { id: 'old', sign: '+', label: { vi: 'Gửi tiết kiệm' } },
+    ])
   })
 
   it('answers null when the list cannot be read, never an empty history', async () => {

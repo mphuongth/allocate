@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // "Ví chờ gộp" (merge holding pool) — PR4 of "Gộp nhiều nguồn". An earlier-
 // maturing deposit can be settled with "Để dành gộp": it is closed by a held
@@ -116,7 +116,8 @@ test.describe('Term-deposit maturity — "Ví chờ gộp" holding pool', () => 
 
       // ── Consume the holding into A ──
       await openHandleMaturity(page, 'E2E Hold Goal', 'E2E Hold Anchor')
-      // Opens straight into combine; the pooled holding is listed + preselected.
+      // Combine is suggested; the pooled holding is listed + preselected in it.
+      await chooseMaturity(page, 'combine')
       await expect(page.getByTestId(`merge-held-${heldId}`)).toBeVisible({ timeout: 10_000 })
       const [renewReq] = await Promise.all([
         page.waitForRequest((r) => r.url().endsWith(`/${A.transaction_id}/renew`) && r.method() === 'POST'),

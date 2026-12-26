@@ -115,7 +115,7 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
 
   it('repeats the column titles on every page of a long history, and loses no row', async () => {
     const rows = Array.from({ length: 120 }, (_, i) => ({
-      id: `${i}`, date: '2026-12-01', kind: 'investment' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: `Sổ ${i + 1}.`, amount: 1_000_000,
+      id: `${i}`, date: '2026-12-01', kind: 'investment' as const, sign: '+' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: `Sổ ${i + 1}.`, amount: 1_000_000,
     }))
     const pages = await pagesOf({ data: dataWith([]), locale: 'vi', transactions: { rows, total: 120 } })
     expect(pages.length).toBeGreaterThan(2)
@@ -125,7 +125,7 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
 
   it('prints a name with line breaks on one line', async () => {
     const broken = { ...goal('Nhà\n\n\nmới', 0), funds: [fund('Quỹ\n\nA.')] }
-    const rows = [{ id: '1', date: '2026-12-01', kind: 'investment' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: 'Sổ\n\nB.', amount: 1 }]
+    const rows = [{ id: '1', date: '2026-12-01', kind: 'investment' as const, sign: '+' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: 'Sổ\n\nB.', amount: 1 }]
     const text = (await pagesOf({ data: dataWith([broken], [fund('Quỹ\n\nC.')]), locale: 'vi', transactions: { rows, total: 1 } })).join('\n')
     for (const name of ['Nhà mới', 'Quỹ A.', 'Quỹ C.', 'Sổ B.']) expect(text).toContain(name)
   })

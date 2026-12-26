@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // Book-level renewal for accumulating ("Loại 2") deposits: at maturity the whole
 // book COLLAPSES into one fresh lump. This closes the loop on the design call
@@ -74,6 +74,7 @@ test.describe('Accumulating book collapse (Loại 2 book-level renewal)', () => 
       // The lump prefills with the PLAN TOTAL (Σ principal + accrued interest), not
       // bare principal — both in the default roll mode and the editable change mode.
       const PRINCIPAL = 60_000_000 // 50M anchor + 10M top-up
+      await chooseMaturity(page)
       const defaultLump = Number((await page.getByTestId('maturity-new-principal').textContent() ?? '').replace(/[^0-9]/g, ''))
       expect(defaultLump).toBeGreaterThan(PRINCIPAL)
       await page.getByRole('button', { name: /Change amount|Đổi số tiền/i }).click()
@@ -150,6 +151,7 @@ test.describe('Accumulating book collapse (Loại 2 book-level renewal)', () => 
       await card.locator('div').filter({ hasText: 'E2E Card Collapse Book' })
         .getByRole('button', { name: /Handle|Xử lý/i }).first().click()
 
+      await chooseMaturity(page)
       await page.getByTestId('maturity-term-input').fill('12')
       // Opt out of #748's default: this renewal becomes a plain term deposit.
       await page.getByTestId('maturity-keep-book').uncheck()

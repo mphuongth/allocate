@@ -3,6 +3,7 @@
 // chrome, so the icons, colours, deadline math and — most importantly — the
 // investment-row valuation live here to stay in sync.
 
+import { apiErrorText } from '@/lib/apiErrors'
 import { useState, type CSSProperties } from 'react'
 import { TrendingUp, Building, Coins, BarChart2, Target, RefreshCw, Plus } from 'lucide-react'
 import { fmtCompact, fmtRate } from '@/lib/formatters'
@@ -432,7 +433,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tops_up_deposit_id: inv.id, asset_type: 'bank', investment_date: date, amount_vnd: Math.round(amt), interest_rate: rate ? Number(rate) : null }),
       })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(apiErrorText(d.error, isVi) ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
       setOpen(false); setAmount(''); onDone()
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }

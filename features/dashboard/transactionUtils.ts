@@ -1,3 +1,6 @@
+import type { Renewal } from '@/lib/renewals'
+import { fmt } from '@/lib/formatters'
+
 // Shared types + pure helpers for the dashboard Recent activity card and the
 // "View all" transaction ledger. Both render rows from the same
 // /api/v1/investment-transactions shape, so the display logic lives here.
@@ -43,6 +46,12 @@ export interface LedgerTransaction {
   parentNotes?: string | null
   /** What that deposit held when it was opened: taking all of it out closes it. */
   parentAmount?: number | null
+  /** Set on a closed deposit cycle: the deposit that carried on from it. */
+  renewed_from_transaction_id?: string | null
+  /** What a closed cycle earned. */
+  interest_earned_vnd?: number | null
+  /** The renewal that opened this cycle: its money was already in the deposit. */
+  renewal?: Renewal | null
 }
 
 export const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
@@ -89,6 +98,7 @@ export type TxKind = 'investment' | 'withdrawal' | 'held' | 'consumed'
 // the goal-detail history rows satisfy it structurally.
 export interface TxKindFields {
   transaction_type?: string
+  renewal?: Renewal | null
   held_for_merge?: boolean | null
   consumed_by_inv_id?: string | null
 }
@@ -116,6 +126,7 @@ export interface TxDir {
 
 export function txDir(tx: TxKindFields): TxDir {
   const kind = txKind(tx)
+  if (tx.renewal) return { kind, tone: 'muted', sign: '' } // the same money, one cycle on
   if (kind === 'investment') return { kind, tone: 'pos', sign: '+' }
   if (kind === 'withdrawal') return { kind, tone: 'neg', sign: '−' }
   return { kind, tone: 'muted', sign: '' } // held / consumed — neutral, parked cash
@@ -144,7 +155,6 @@ export function txActionLabel(
     asset_type?: string | null
     principal_withdrawn?: number | null
     parentAmount?: number | null
-    renewed_from_transaction_id?: string | null
   },
   isVi: boolean,
 ): string {
@@ -152,7 +162,7 @@ export function txActionLabel(
   const kind = txKind(tx)
   if (kind === 'held') return pick({ vi: 'Chờ gộp', en: 'For merge' })
   if (kind === 'consumed') return pick({ vi: 'Đã gộp', en: 'Merged' })
-  if (tx.renewed_from_transaction_id) return pick({ vi: 'Tái tục', en: 'Renewed' })
+  if (tx.renewal) return pick({ vi: 'Tái tục tiết kiệm', en: 'Savings renewal' })
   const asset = ASSET_TYPES.find((a) => a === tx.asset_type)
   if (kind === 'investment') return pick(asset ? MONEY_IN[asset] : { vi: 'Đầu tư', en: 'Investment' })
   if (asset === 'bank' && tx.parentAmount && (tx.principal_withdrawn ?? 0) >= tx.parentAmount) {
@@ -160,6 +170,29 @@ export function txActionLabel(
   }
   return pick(asset ? MONEY_OUT[asset] : { vi: 'Rút tiền', en: 'Withdrawal' })
 }
+
+/** How a renewal's new principal came about, line by line. */
+export function renewalLines(renewal: Renewal, amount: number, isVi: boolean): [string, string][] {
+  const { carried, interestAdded, interestPaidOut, takenOut, added } = renewal
+  const lines: [string, string, number | null][] = [
+    ['Gốc chuyển tiếp', 'Principal carried over', carried],
+    ['Lãi nhập gốc', 'Interest added to principal', interestAdded || null],
+    ['Lãi nhận về', 'Interest paid out', interestPaidOut || null],
+    ['Gốc rút ra', 'Principal taken out', takenOut || null],
+    // Interest that was never recorded cannot be told from money added on top.
+    ...(interestAdded == null
+      ? [['Lãi và tiền thêm vào', 'Interest and money added', added || null] as [string, string, number | null]]
+      : [['Tiền thêm vào', 'Money added', added || null] as [string, string, number | null]]),
+    ['Gốc kỳ mới', 'New principal', amount],
+  ]
+  return lines.flatMap(([vi, en, value]): [string, string][] => (value == null ? [] : [[isVi ? vi : en, fmt(value)]]))
+}
+
+/** A deposit cycle that was renewed into the next one. */
+export const isClosedCycle = (tx: { renewed_from_transaction_id?: string | null; transaction_type?: string }) =>
+  !!tx.renewed_from_transaction_id && tx.transaction_type !== 'withdrawal'
+
+export const closedCycleLabel = (isVi: boolean) => (isVi ? 'Đã tái tục' : 'Renewed')
 
 // A withdrawal's name once any asset-specific name (a fund) is ruled out: the
 // source it drew from outranks its own free-text note. SellWithdrawSheet never

@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 import { X, Mountain, Home, Shield, ShoppingCart, Target } from 'lucide-react'
 import { toast } from 'sonner'
 import { iconHit } from './iconHit'
-import { fmt } from '@/lib/formatters'
+import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
@@ -27,23 +27,29 @@ interface Props {
 }
 
 const GOAL_ICONS = [
-  { v: 'mountains', Icon: Mountain, label: 'Retirement' },
-  { v: 'home',      Icon: Home,     label: 'House' },
-  { v: 'shield',    Icon: Shield,   label: 'Emergency' },
-  { v: 'cart',      Icon: ShoppingCart, label: 'Purchase' },
-  { v: 'target',    Icon: Target,   label: 'Other' },
+  { v: 'mountains', Icon: Mountain, label: 'iconRetirement' },
+  { v: 'home',      Icon: Home,     label: 'iconHouse' },
+  { v: 'shield',    Icon: Shield,   label: 'iconEmergency' },
+  { v: 'cart',      Icon: ShoppingCart, label: 'iconPurchase' },
+  { v: 'target',    Icon: Target,   label: 'iconOther' },
 ] as const
+
+/** Common targets, one tap each: the field itself starts empty. */
+const TARGET_SUGGESTIONS = [50_000_000, 100_000_000, 500_000_000, 1_000_000_000]
 
 export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }: Props) {
   const tg = useTranslations('goals')
   const tc = useTranslations('common')
 
   const [name, setName] = useState('')
-  const [target, setTarget] = useState('100000000')
+  const [target, setTarget] = useState('')
   const [targetDate, setTargetDate] = useState('')
   const [icon, setIcon] = useState<typeof GOAL_ICONS[number]['v']>('target')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [targetError, setTargetError] = useState(false)
+  const uid = useId()
+  const locale = useLocale()
   const [addToPlan, setAddToPlan] = useState(false)
   // The goal, once saved, while its line in the plan is not (#842).
   const [created, setCreated] = useState<{ goal_id: string; goal_name: string } | null>(null)
@@ -57,11 +63,12 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
   // the way back in is equivalent to the user and doesn't need its own timer.
   useResetOnOpen(open, () => {
     setName('')
-    setTarget('100000000')
+    setTarget('')
     setTargetDate('')
     setIcon('target')
     setSaving(false)
     setError('')
+    setTargetError(false)
     setAddToPlan(false)
     setCreated(null)
   })
@@ -110,6 +117,8 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
 
   async function handleSave() {
     if (!name.trim()) { setError(tg('nameRequired')); return }
+    setError('')
+    if (!(Number(target) > 0)) { setTargetError(true); document.getElementById(`${uid}-target`)?.focus(); return }
     if (targetDate && isPastYm(targetDate)) { setError(tg('targetDatePast')); return }
     setSaving(true)
     setError('')
@@ -119,7 +128,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           goal_name: name.trim(),
-          target_amount: target ? Number(target) : null,
+          target_amount: Number(target),
           target_date: targetDate || null,
           icon,
         }),
@@ -154,10 +163,11 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
 
             {/* Name */}
             <div>
-              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
+              <label htmlFor={`${uid}-name`} style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
                 {tg('nameLabelSheet')}
               </label>
               <input
+                id={`${uid}-name`}
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -175,15 +185,17 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
 
             {/* Target amount */}
             <div>
-              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
+              <label htmlFor={`${uid}-target`} style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
                 {tg('targetLabelSheet')}
               </label>
               <input
                 type="text"
                 inputMode="numeric"
+                id={`${uid}-target`}
                 value={formatIntVN(target)}
-                onChange={(e) => setTarget(parseIntVN(e.target.value))}
-                placeholder="100.000.000"
+                onChange={(e) => { setTarget(parseIntVN(e.target.value)); setTargetError(false) }}
+                placeholder={tg('targetAmountPlaceholder')}
+                {...(targetError ? { 'aria-invalid': true, 'aria-describedby': `${uid}-target-error` } : null)}
                 style={{
                   width: '100%', boxSizing: 'border-box',
                   padding: '10px 12px', fontSize: 16, fontVariantNumeric: 'tabular-nums',
@@ -192,14 +204,24 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
                   outline: 'none',
                 }}
               />
+              {targetError && <p id={`${uid}-target-error`} role="alert" style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-neg)' }}>{tg('targetRequired')}</p>}
+              <div role="group" aria-label={tg('targetSuggestions')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {TARGET_SUGGESTIONS.map((amount) => (
+                  <button key={amount} type="button" className="cn-btn" aria-pressed={Number(target) === amount} onClick={() => { setTarget(String(amount)); setTargetError(false) }}
+                    style={{ padding: '6px 10px', fontSize: 12, minHeight: 32, ...(Number(target) === amount ? { borderColor: 'var(--c-navy)', color: 'var(--c-navy)' } : null) }}>
+                    {fmtCompact(amount, locale)}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Target date */}
             <div>
-              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
+              <label htmlFor={`${uid}-date`} style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
                 {tg('targetDateLabelSheet')}
               </label>
               <DateInput
+                id={`${uid}-date`}
                 type="month"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
@@ -264,7 +286,9 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
                       type="button"
                       data-testid={`goal-icon-btn-${v}`}
                       onClick={() => setIcon(v)}
-                      title={label}
+                      title={tg(label)}
+                      aria-label={tg(label)}
+                      aria-pressed={active}
                       style={{
                         width: 44, height: 44, borderRadius: 10,
                         background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)',

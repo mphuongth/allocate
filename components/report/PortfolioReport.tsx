@@ -314,7 +314,6 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
   const tx = app.transactions
-  const signs: Record<TxKind, string> = { investment: '+', withdrawal: '−', held: '', consumed: '' }
   const printed = transactions?.rows.length ?? 0
   const total = transactions?.total ?? 0
 
@@ -525,7 +524,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                     plainDate(row.date),
                     isVi ? row.label.vi : row.label.en,
                     row.name ?? asset ?? '—',
-                    `${signs[row.kind]}${fmt(row.amount)}`,
+                    `${row.sign}${fmt(row.amount)}`,
                   ],
                 }
               })}

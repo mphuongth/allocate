@@ -128,7 +128,8 @@ describe('txActionLabel', () => {
     [{ asset_type: 'bank' }, 'Gửi tiết kiệm', 'Savings deposit'],
     [{ asset_type: 'bank', transaction_type: W, principal_withdrawn: 4, parentAmount: 10 }, 'Rút tiết kiệm', 'Savings withdrawal'],
     [{ asset_type: 'bank', transaction_type: W, principal_withdrawn: 10, parentAmount: 10 }, 'Tất toán', 'Deposit closed'],
-    [{ asset_type: 'bank', renewed_from_transaction_id: 'x' }, 'Tái tục', 'Renewed'],
+    [{ asset_type: 'bank', renewed_from_transaction_id: 'x' }, 'Gửi tiết kiệm', 'Savings deposit'],
+    [{ asset_type: 'bank', renewal: { fromTransactionId: 'x', fromExpiryDate: null, carried: 1, interestAdded: 0, interestPaidOut: 0, takenOut: 0, added: 0 } }, 'Tái tục tiết kiệm', 'Savings renewal'],
     [{ asset_type: 'bank', transaction_type: W, held_for_merge: true }, 'Chờ gộp', 'For merge'],
     [{ asset_type: 'bank', transaction_type: W, consumed_by_inv_id: 'x' }, 'Đã gộp', 'Merged'],
     // A deposit whose parent could not be read, and a legacy row with no asset.
