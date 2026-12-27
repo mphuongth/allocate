@@ -69,7 +69,7 @@ Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản)
 | Ngưỡng gửi lại | Như trên, mặc định 8 | như trên | trong trang |
 | Đồng bộ giá | Gọi song song NAV và vàng. Trạng thái: đang tải / đã cập nhật / một phần / quá nhiều / thất bại, giữ 3 giây. Không chạy được NAV nào và vàng lỗi = thất bại. Thành công thì xóa cache tổng quan và quỹ. | `POST /api/v1/funds/refresh-nav`, `POST /api/v1/gold-price/refresh`, `GET /api/v1/prices/last-sync` | `publicSettingsSync` |
 | Nguồn giá vàng | Bảng giá công khai của DOJI, lấy giá mua vào của nhẫn tròn trơn 9999 (`lib/scrape-gold.ts`) | — | — |
-| Xuất dữ liệu | Mở sheet tải báo cáo PDF (xem spec tổng quan tài sản) | `GET /api/v1/dashboard/overview`, `/api/v1/report` | — |
+| Xuất dữ liệu | Mở sheet tải báo cáo PDF (xem spec 04) | `GET /api/v1/dashboard/overview`, `POST /api/v1/report` | — |
 | Đổi mật khẩu | Chỉ hiện với tài khoản email. Kiểm tra mật khẩu cũ bằng một client tạm, mật khẩu mới ≥ 8. | Supabase Auth | `publicSettingsPassword`, `publicSettingsPasswordError`, `publicM-SettingsPassword` |
 | Xóa tài khoản | Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "Mất kết nối nên chưa rõ tài khoản đã xóa hay chưa.". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
 | Đăng xuất | Chỉ trình duyệt này (`scope: local`), xóa cache, về login. Lỗi: toast, không xóa. | Supabase Auth | trong trang |
