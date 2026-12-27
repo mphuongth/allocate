@@ -208,7 +208,7 @@ const COPY = {
       mbDeposit:   'Sổ dự phòng MB 6 tháng',
       acbDeposit:  'Sổ ACB 18 tháng',
       demandCash:  'Tiền mặt gửi không kỳ hạn',
-      goldRings:   'Vàng nhẫn SJC 5 chỉ',
+      goldRings:   'Vàng nhẫn SJC',
     },
   },
   en: {
@@ -431,7 +431,8 @@ function valueAsOf(asOf, monthsAgoIndex) {
   // Recurring savings are synthesized straight into goal progress, once per realized
   // plan month they are active in (they have no investment_transactions row at all).
   for (const r of RECURRING_SAVINGS) {
-    const realizedMonths = Math.max(0, PLAN_MONTHS - monthsAgoIndex)
+    // This month is planned but not recorded, so it adds nothing yet.
+    const realizedMonths = Math.max(0, Math.min(PLAN_MONTHS - 1, PLAN_MONTHS - monthsAgoIndex))
     add(r.goal, r.amount_vnd * realizedMonths)
   }
   return { byGoal, unallocated }
@@ -568,8 +569,8 @@ const recurringRows = await insert(
   })),
 )
 
-// Monthly plans, oldest first. Every plan month realizes its recurring savings, which is
-// why PLAN_MONTHS is modelled in valueAsOf above.
+// Monthly plans, oldest first. Every past plan month holds its recurring savings in the opening
+// balance below, which is why PLAN_MONTHS is modelled in valueAsOf above.
 const planRows = await insert(
   'monthly_plans',
   Array.from({ length: PLAN_MONTHS }, (_, i) => {
@@ -581,6 +582,22 @@ const planIdByYm = new Map(
   planRows.map((p) => [`${p.year}-${String(p.month).padStart(2, '0')}`, p.id]),
 )
 const currentPlanId = planIdByYm.get(ym(TODAY))
+
+// The months behind us stand as saved in an opening balance, not as a deposit each; this
+// month is still to record.
+await insert(
+  'recurring_opening_balances',
+  RECURRING_SAVINGS.flatMap((r) =>
+    planRows.filter((p) => p.id !== currentPlanId).map((p) => ({
+      user_id: userId,
+      saving_id: recurringRows.find((x) => x.name === copy.recurring[r.key]).saving_id,
+      goal_id: goalId.get(r.goal),
+      name: copy.recurring[r.key],
+      month: `${p.year}-${String(p.month).padStart(2, '0')}-01`,
+      amount_vnd: r.amount_vnd,
+    })),
+  ),
+)
 
 await insert(
   'plan_other_expenses',

@@ -4,10 +4,11 @@
 // maturity date (anchored to old-maturity + term, with a reset), the mark-recurring-
 // deposited guard, and the new-cycle preview. The sheet owns the state + the derived
 // newPrincipal/newMaturity (from maturityResolveModel) and passes them in.
-import { fmt, fmtCompact } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtRate } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fieldLabel, moneyInput, dateInput } from './maturityResolveFields'
+import DateInput from '@/components/ui/DateInput'
 
 export function CombineNewCycleSection({
   term, setTerm, rate, setRate, newMaturity, newMaturityFmt, baseDate, setMaturityOverride,
@@ -43,14 +44,14 @@ export function CombineNewCycleSection({
             <div>
               <div style={fieldLabel}>{t.newTerm}</div>
               <div style={{ position: 'relative' }}>
-                <input type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
+                <input aria-label={t.newTerm} type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>{t.mo}</span>
               </div>
             </div>
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <DecimalInput rate value={rate} onChange={setRate} style={moneyInput} />
+                <DecimalInput aria-label={t.newRate} rate value={rate} onChange={setRate} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>
@@ -67,7 +68,7 @@ export function CombineNewCycleSection({
                 </button>
               )}
             </div>
-            <input data-testid="maturity-combine-date" type="date" value={newMaturity} min={baseDate} onChange={(e) => setMaturityOverride(e.target.value)} style={dateInput} />
+            <DateInput aria-label={t.newMaturityLabel} data-testid="maturity-combine-date" type="date" value={newMaturity} min={baseDate} onChange={(e) => setMaturityOverride(e.target.value)} style={dateInput} />
             {!maturityValid && <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--c-neg)', lineHeight: 1.4 }}>{t.maturityTooEarly}</p>}
           </div>
 
@@ -85,7 +86,7 @@ export function CombineNewCycleSection({
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-navy)' }}>{t.newCycle}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span data-testid="maturity-new-principal" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>{fmt(newPrincipal)}</span>
-                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{rate}%/{t.perYr}</span>}
+                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{fmtRate(rate, isVi)}</span>}
               </span>
             </div>
             <div style={{ background: 'var(--c-card)', padding: '9px 12px' }}>

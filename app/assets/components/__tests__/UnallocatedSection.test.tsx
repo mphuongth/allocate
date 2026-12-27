@@ -83,10 +83,11 @@ describe('gold quantities in English', () => {
     render(<SellWithdrawSheet item={item} open context="unallocated" onClose={vi.fn()} onSuccess={vi.fn()} />)
     expect(screen.getByTestId('sell-body')).toHaveTextContent('0.5 chỉ')
     fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '0,2' } })
-    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('0.2 chỉ')
-    expect(screen.getByTestId('sell-summary-strip')).toHaveTextContent('0.3 chỉ')
+    fireEvent.click(screen.getByTestId('trade-summary-toggle'))
+    expect(screen.getByTestId('trade-summary')).toHaveTextContent('0.2 chỉ')
+    expect(screen.getByTestId('trade-summary')).toHaveTextContent('0.3 chỉ')
     fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '0,6' } })
-    expect(screen.getByText(/Exceeds quantity held/)).toHaveTextContent('Max 0.5 chỉ')
+    expect(screen.getByTestId('field-error-goldQty')).toBeInTheDocument()
 
     // The goal's holding rows and the Overview allocation go through these two.
     const [row] = buildInvRows([{ transaction_id: 'g1', transaction_type: 'investment', asset_type: 'gold', amount_vnd: 4_000_000, units: 0.5, investment_date: '2026-01-01' } as never], [], 9_200_000, false)

@@ -1,13 +1,13 @@
 import { toast } from 'sonner'
 import { todayIso } from '@/lib/dates'
-import type { GoalItem, GoalRow } from '@/lib/planning'
+import { contributionProgress, type GoalItem, type GoalRow } from '@/lib/planning'
 import type { DepositSummary, EditableTransaction, PrefillTransaction } from '@/app/assets/components/AddTransactionSheet'
 import { fmt } from '@/lib/formatters'
 import type { RecordContext } from '@/app/assets/components/addTransactionModel'
 import { clearOverviewCache } from '@/features/dashboard/overviewData'
 import type { MonthlyPlan, FixedExpense, InsuranceMember, FundInvestment } from '@/features/planning/contracts'
 
-export type OverrideType = 'fe' | 'rec' | 'ins'
+export type OverrideType = 'fe' | 'rec' | 'ins' | 'dca'
 
 // Build the Add-Transaction edit payload for recording a planned DCA buy. Pure —
 // no state, so both views share it and drive their own editor state.
@@ -21,7 +21,8 @@ export function buildBuyEdit(
   return {
     transaction_id: inv.transaction_id,
     asset_type: 'fund',
-    investment_date: inv.investment_date ?? todayIso(),
+    // A waiting purchase carries the first of its month; it is made today.
+    investment_date: (inv.units != null && inv.investment_date) || todayIso(),
     amount_vnd: inv.amount_vnd,
     unit_price: inv.unit_price,
     units: inv.units,
@@ -54,9 +55,9 @@ export function buildContributionPrefill(
 
 // The goal's recurring savings still to record this month. A bank deposit of one
 // of these amounts counts as that saving, so the deposit sheet says so up front.
-export function pendingRecurringOf(entry: { items: ReadonlyArray<Pick<GoalItem, 'name' | 'amount' | 'isRecurring' | 'recorded' | 'skipped'>> }) {
+export function pendingRecurringOf(entry: { items: ReadonlyArray<Pick<GoalItem, 'name' | 'amount' | 'isRecurring' | 'contributed' | 'recorded' | 'skipped'>> }) {
   return entry.items
-    .filter((i) => i.isRecurring && !i.recorded && !i.skipped)
+    .filter((i) => i.isRecurring && !i.recorded && !i.contributed && !i.skipped)
     .map((i) => ({ name: i.name, amount: i.amount }))
 }
 
@@ -76,7 +77,9 @@ export function buildRecordContext(item: GoalItem, month: number, year: number, 
   return {
     savingId: item.recurringId ?? '',
     name: item.name,
-    amount: item.amount,
+    amount: contributionProgress(item.amount, item.contributed ?? 0).remaining,
+    planned: item.amount,
+    contributed: item.contributed ?? 0,
     ym: `${year}-${String(month).padStart(2, '0')}`,
     planId,
     linkedBookId: item.linkedDepositTxId ?? null,
@@ -208,6 +211,14 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
     done(isVI ? `Đã khôi phục ${item.name}` : `Restored ${item.name}`)
   }
 
+  // The month's own DCA amount goes; the fund's monthly amount applies again.
+  async function restoreDcaAmount(item: GoalItem) {
+    if (!plan || !item.fundId) return
+    const res = await fetch(`/api/v1/monthly-plans/${plan.id}/dca-amounts/${item.fundId}`, { method: 'DELETE' }).catch(() => null)
+    if (!res?.ok) return fail()
+    done(isVI ? `Đã khôi phục ${item.name}` : `Restored ${item.name}`)
+  }
+
   // Undo "Gửi tiết kiệm thay": delete the deposit the DCA was parked in. Its
   // skip goes with it (FK cascade) and the next load asks for the DCA again.
   // The server's reason is shown when it refuses — a renewed deposit, say.
@@ -229,10 +240,12 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
       ? { url: `/api/v1/monthly-plans/${plan.id}/fixed-expense-overrides`, body: { fixed_expense_id: input.id, monthly_amount_override_vnd: input.amount } }
       : input.type === 'rec'
         ? { url: `/api/v1/monthly-plans/${plan.id}/recurring-saving-overrides`, body: { recurring_saving_id: input.id, monthly_amount_override_vnd: input.amount } }
-        : { url: `/api/v1/monthly-plans/${plan.id}/insurance-overrides`, body: { member_id: input.id, monthly_amount_override_vnd: input.amount } }
+        : input.type === 'dca'
+          ? { url: `/api/v1/monthly-plans/${plan.id}/dca-amounts`, body: { fund_id: input.id, amount_vnd: input.amount } }
+          : { url: `/api/v1/monthly-plans/${plan.id}/insurance-overrides`, body: { member_id: input.id, monthly_amount_override_vnd: input.amount } }
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     if (!res?.ok) { fail(); return false }
-    done(isVI ? 'Đã ghi đè' : 'Override saved')
+    done(isVI ? `Đã điều chỉnh riêng tháng ${plan.month}/${plan.year}` : `Adjusted for ${plan.month}/${plan.year} only`)
     return true
   }
 
@@ -241,7 +254,7 @@ export function usePlanningActions(ctx: PlanningActionsCtx) {
     skipFixedExpense, restoreFixedExpense,
     skipInsurance, restoreInsurance,
     skipRecurring, restoreRecurring,
-    skipDca, restoreDca, unparkDca,
+    skipDca, restoreDca, restoreDcaAmount, unparkDca,
     saveOverride,
   }
 }

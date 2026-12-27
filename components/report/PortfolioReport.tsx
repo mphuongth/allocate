@@ -4,15 +4,17 @@ import path from 'path'
 import enMessages from '@/messages/en.json'
 import viMessages from '@/messages/vi.json'
 import type { DashboardData, DebtData } from '@/features/dashboard/contracts'
-import { fmt, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtNav, fmtPct } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
+import type { Profit } from '@/lib/profit'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { assetTypeName } from '@/lib/assetTypeName'
 import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
 import type { ReportTransactions } from '@/lib/reportTransactions'
-import type { TxKind } from '@/features/dashboard/transactionUtils'
 import { reportAllocation, type AllocationKind } from '@/lib/reportAllocation'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
 Font.register({
   family: 'Roboto',
@@ -46,6 +48,15 @@ const labels = {
     page: 'Trang',
     scopeNote: 'Báo cáo này chỉ gồm tài sản và nợ, không gồm bảo hiểm và kế hoạch tháng.',
     netWorthSection: 'Tổng quan tài sản',
+    contributed: 'Vốn góp thực tế',
+    goalContributed: 'Vốn đưa vào mục tiêu',
+    withdrawn: 'Đã rút ra ngoài',
+    goalWithdrawn: 'Đã chuyển ra khỏi mục tiêu',
+    costHeld: 'Giá vốn còn nắm giữ',
+    realized: 'Lãi/lỗ đã thực hiện',
+    unrealized: 'Lãi/lỗ chưa thực hiện',
+    totalProfit: 'Tổng lãi/lỗ',
+    profitNote: 'Tỷ lệ = tổng lãi/lỗ chia cho vốn góp, không phải lãi suất theo năm. Bán một khoản để mua khoản khác không tính là vốn mới. Lãi/lỗ của từng tài sản bên dưới chỉ tính trên phần đang giữ.',
     totalInvested: 'Tổng đầu tư',
     currentValue: 'Giá trị hiện tại',
     profitLoss: 'Lãi / Lỗ',
@@ -60,7 +71,7 @@ const labels = {
     deadline: 'Hạn',
     noAssets: 'Chưa có tài sản nào',
     goalsSection: 'Mục tiêu tiết kiệm',
-    invested: 'Đã đầu tư',
+    invested: 'Vốn đã góp',
     target: 'Mục tiêu',
     complete: 'hoàn thành',
     noTarget: 'Không có mục tiêu',
@@ -89,6 +100,15 @@ const labels = {
     page: 'Page',
     scopeNote: 'This report covers assets and debts only. It does not include insurance or the monthly plan.',
     netWorthSection: 'Net Worth Overview',
+    contributed: 'Money put in',
+    goalContributed: 'Money put into this goal',
+    withdrawn: 'Taken out',
+    goalWithdrawn: 'Taken out of this goal',
+    costHeld: 'Cost of what is held',
+    realized: 'Realised gain/loss',
+    unrealized: 'Unrealised gain/loss',
+    totalProfit: 'Total gain/loss',
+    profitNote: 'Percentage = total gain/loss divided by money put in, not a yearly rate. Selling one asset to buy another is not new money. The gain or loss of each asset below is on what is still held.',
     totalInvested: 'Total Invested',
     currentValue: 'Current Value',
     profitLoss: 'Profit / Loss',
@@ -129,35 +149,35 @@ const labels = {
 type Locale = keyof typeof labels
 
 const styles = StyleSheet.create({
-  page: { fontFamily: 'Roboto', fontWeight: 'normal', fontSize: 10, padding: 40, paddingBottom: 56, color: '#1a1a1a' },
+  page: { fontFamily: 'Roboto', fontWeight: 'normal', fontSize: 10, padding: 40, paddingBottom: 56, color: '#202a33' },
   header: { marginBottom: 24 },
   title: { fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
-  subtitle: { fontSize: 10, color: '#6b7280' },
+  subtitle: { fontSize: 10, color: '#59636b' },
   note: { marginTop: 3 },
   section: { marginBottom: 20 },
-  sectionTitle: { fontSize: 12, fontWeight: 'bold', marginBottom: 8, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
+  sectionTitle: { fontSize: 12, fontWeight: 'bold', marginBottom: 8, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#e3e1d9' },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
-  label: { color: '#6b7280' },
+  label: { color: '#59636b' },
   value: { fontWeight: 'bold' },
   allocationLabel: { flex: 1 },
-  allocationPercentage: { width: 60, textAlign: 'right', color: '#6b7280' },
+  allocationPercentage: { width: 60, textAlign: 'right', color: '#59636b' },
   allocationValue: { width: 140, textAlign: 'right', fontWeight: 'bold' },
-  allocationTotal: { borderTopWidth: 1, borderTopColor: '#e5e7eb', paddingTop: 5 },
-  positive: { color: '#16a34a' },
-  negative: { color: '#dc2626' },
-  goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f9fafb', borderRadius: 4 },
+  allocationTotal: { borderTopWidth: 1, borderTopColor: '#e3e1d9', paddingTop: 5 },
+  positive: { color: '#08795b' },
+  negative: { color: '#b42332' },
+  goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f7f6f2', borderRadius: 4 },
   goalName: { fontSize: 11, fontWeight: 'bold', marginBottom: 6 },
   terms: { marginBottom: 5 },
   indent: { paddingLeft: 8 },
   holdingsTitle: { fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
   holding: { marginBottom: 4 },
   holdingName: { flex: 1, paddingRight: 12 },
-  tableHeader: { flexDirection: 'row', paddingBottom: 4, marginBottom: 5, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
+  tableHeader: { flexDirection: 'row', paddingBottom: 4, marginBottom: 5, borderBottomWidth: 1, borderBottomColor: '#e3e1d9' },
   tableRow: { flexDirection: 'row', marginBottom: 5 },
   nameCell: { flex: 1, paddingRight: 12 },
   right: { textAlign: 'right' },
   pageNumber: { textAlign: 'right' },
-  footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', color: '#9ca3af', fontSize: 8 },
+  footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', color: '#59636b', fontSize: 8 },
 })
 
 // Card heights in points, from the styles above. The PDF engine CLIPS a block that
@@ -200,7 +220,7 @@ const plainDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/
 /** "1.000 CCQ · NAV ₫ 30.000,00", or "Lãi suất 6%/năm · Đáo hạn 01/04/2027". */
 function termsText({ fund, deposit }: UnallocatedHolding, locale: Locale) {
   const l = labels[locale]
-  if (fund) return `${fmtUnits(fund.units)} ${l.units} · NAV ${fmtNav(fund.nav)}`
+  if (fund) return `${fmtFundUnits(fund.units, fundUnitRule(fund))} ${l.units} · NAV ${fmtNav(fund.nav)}`
   return [
     deposit?.interestRate != null && `${l.rate} ${localizePct(`${Number(deposit.interestRate.toFixed(2))}%`, locale)}/${l.perYear}`,
     deposit?.expiryDate && `${l.matures} ${plainDate(deposit.expiryDate)}`,
@@ -237,6 +257,25 @@ function LabelRow({ label, value, profitValue }: { label: string; value: string;
         : <Text style={styles.value}>{value}</Text>
       }
     </View>
+  )
+}
+
+const signedVnd = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${fmt(value)}`
+
+/** The total, taken apart: made already, on paper, and on how much money. */
+function ProfitRows({ profit, total, percentage, locale, goal = false }: { profit?: Profit; total: number; percentage: number; locale: Locale; goal?: boolean }) {
+  const l = labels[locale]
+  if (!profit) return <LabelRow label={l.profitLoss} value={profitText(total, percentage, locale)} profitValue={total} />
+  return (
+    <>
+      <LabelRow label={goal ? l.goalContributed : l.contributed} value={fmt(profit.contributed)} />
+      {Math.round(profit.withdrawn) > 0 && <LabelRow label={goal ? l.goalWithdrawn : l.withdrawn} value={fmt(profit.withdrawn)} />}
+      <LabelRow label={l.costHeld} value={fmt(profit.costHeld)} />
+      <LabelRow label={l.realized} value={signedVnd(profit.realized)} profitValue={profit.realized} />
+      <LabelRow label={l.unrealized} value={signedVnd(profit.unrealized)} profitValue={profit.unrealized} />
+      <LabelRow label={l.totalProfit} value={profitText(total, percentage, locale)} profitValue={total} />
+      {!goal && <Text style={styles.note}>{l.profitNote}</Text>}
+    </>
   )
 }
 
@@ -313,8 +352,6 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
   const tx = app.transactions
-  const kindLabels: Record<TxKind, string> = { investment: tx.investment, withdrawal: tx.withdrawal, held: tx.held, consumed: tx.merged }
-  const signs: Record<TxKind, string> = { investment: '+', withdrawal: '−', held: '', consumed: '' }
   const printed = transactions?.rows.length ?? 0
   const total = transactions?.total ?? 0
 
@@ -334,13 +371,9 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{l.netWorthSection}</Text>
-          <LabelRow label={l.totalInvested} value={fmt(netWorth.totalInvested)} />
+          {!netWorth.profit && <LabelRow label={l.totalInvested} value={fmt(netWorth.totalInvested)} />}
           <LabelRow label={l.currentValue} value={fmt(netWorth.currentValue)} />
-          <LabelRow
-            label={l.profitLoss}
-            value={profitText(netWorth.overallProfitLoss, netWorth.overallProfitLossPercentage, loc)}
-            profitValue={netWorth.overallProfitLoss}
-          />
+          <ProfitRows profit={netWorth.profit} total={netWorth.overallProfitLoss} percentage={netWorth.overallProfitLossPercentage} locale={loc} />
           {/* Money lent out is inside the current value (lib/loansGiven) —
               named only when there is some. */}
           {(netWorth.totalLent ?? 0) > 0 && (
@@ -383,8 +416,8 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
               // Every holding under the goal, plus what was spent for it, so the
               // printed figures reconcile with the goal card's value and bar.
               const held = goalHoldingsSummary(goal, isVi)
-              // 8 = the most label rows a goal prints, plus the recurring line.
-              const height = cardHeight(goal.goalName, 8, held.items.map((item) => item.name))
+              // The most label rows a goal prints, plus the recurring line.
+              const height = cardHeight(goal.goalName, goal.profit ? 12 : 8, held.items.map((item) => item.name))
               return (
               <Fragment key={goal.goalId}>
               {i === 0 && <Text style={styles.sectionTitle} minPresenceAhead={Math.min(height, PAGE_ROOM / 2)}>{l.goalsSection}</Text>}
@@ -397,19 +430,15 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                       <LabelRow
                         label={l.target}
                         value={goal.targetAmount != null
-                          ? `${fmt(goal.targetAmount)} — ${l.completed} · ${completion.percentage.toFixed(0)}%`
-                          : `${l.completed} · ${completion.percentage.toFixed(0)}%`}
+                          ? `${fmt(goal.targetAmount)} — ${l.completed} · ${fmtProgressPct(completion.percentage, isVi)}`
+                          : `${l.completed} · ${fmtProgressPct(completion.percentage, isVi)}`}
                       />
                     </>
                   ) : (
                     <>
-                      <LabelRow label={l.invested} value={fmt(goal.totalInvested)} />
+                      {!goal.profit && <LabelRow label={l.invested} value={fmt(goal.totalInvested)} />}
                       <LabelRow label={l.currentValue} value={fmt(goal.currentValue)} />
-                      <LabelRow
-                        label={l.profitLoss}
-                        value={profitText(goal.profitLoss, goal.profitLossPercentage, loc)}
-                        profitValue={goal.profitLoss}
-                      />
+                      <ProfitRows profit={goal.profit} total={goal.profitLoss} percentage={goal.profitLossPercentage} locale={loc} goal />
                       {held.spentForGoal > 0 && (
                         <>
                           <LabelRow label={l.spentForGoal} value={fmt(held.spentForGoal)} />
@@ -417,7 +446,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                         </>
                       )}
                       {goal.targetAmount != null && goal.progressPercentage != null ? (
-                        <LabelRow label={l.target} value={`${fmt(goal.targetAmount)} — ${localizePct(`${goal.progressPercentage.toFixed(1)}%`, loc)} ${l.complete}`} />
+                        <LabelRow label={l.target} value={`${fmt(goal.targetAmount)} — ${fmtProgressPct(goal.progressPercentage, isVi)} ${l.complete}`} />
                       ) : (
                         <LabelRow label={l.target} value={l.noTarget} />
                       )}
@@ -458,7 +487,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                   {termsText(item, loc) !== '' && <Text style={[styles.label, styles.terms]}>{termsText(item, loc)}</Text>}
                   <LabelRow label={l.currentValue} value={fmt(item.currentValue)} />
                   <LabelRow
-                    label={l.profitLoss}
+                    label={l.unrealized}
                     value={profitText(item.profitLoss, item.profitLossPercentage, loc)}
                     profitValue={item.profitLoss}
                   />
@@ -467,10 +496,13 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
             ))}
             <LabelRow label={l.total} value={fmt(unallocated.currentValue)} />
             <LabelRow
-              label={l.profitLoss}
+              label={l.unrealized}
               value={profitText(unallocated.profitLoss, unallocated.profitLossPercentage, loc)}
               profitValue={unallocated.profitLoss}
             />
+            {Math.round(data.unallocated.profit?.realized ?? 0) !== 0 && (
+              <LabelRow label={l.realized} value={signedVnd(data.unallocated.profit!.realized)} profitValue={data.unallocated.profit!.realized} />
+            )}
           </View>
         )}
 
@@ -523,9 +555,9 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                   id: row.id,
                   cells: [
                     plainDate(row.date),
-                    [kindLabels[row.kind], asset].filter(Boolean).join(' · '),
+                    isVi ? row.label.vi : row.label.en,
                     row.name ?? asset ?? '—',
-                    `${signs[row.kind]}${fmt(row.amount)}`,
+                    `${row.sign}${fmt(row.amount)}`,
                   ],
                 }
               })}

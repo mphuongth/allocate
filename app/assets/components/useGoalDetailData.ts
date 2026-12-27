@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import type { Renewal } from '@/lib/renewals'
 
 // The transaction shape both goal-detail surfaces render. Superset of what each
 // used locally (the mobile sheet also reads fund_code / unit_price); the desktop
@@ -23,7 +24,10 @@ interface InvestmentTx {
   units_withdrawn: number | null
   renewed_from_transaction_id?: string | null
   interest_earned_vnd?: number | null
+  plan_month?: string | null
   is_recurring?: boolean
+  /** Its recurring_opening_balances row, which can be taken out. */
+  opening_balance_id?: string | null
   held_for_merge?: boolean | null
   consumed_by_inv_id?: string | null
   top_up_lock_days?: number | null
@@ -37,6 +41,8 @@ interface InvestmentTx {
   // withdrawal drew from. Attached by the API for withdrawal rows (#713); the
   // history render passes it straight into describeHistoryRow.
   parentNotes?: string | null
+  /** The renewal that opened this cycle, attached by the API. */
+  renewal?: Renewal | null
 }
 
 export interface UseGoalDetailData {

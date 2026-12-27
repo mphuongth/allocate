@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
   monthLabel,
-  goalItemSublabel,
-  goalProgress,
   fixedExpenseRow,
   insuranceRow,
   insuranceShortfall,
+  insuranceOutlook,
+  monthInText,
+  savedPercentNote,
   savedPercent,
   planRemaining,
 } from '../planModel'
@@ -50,72 +51,6 @@ describe('monthLabel', () => {
       expect(monthLabel(m, 2026, true)).toMatch(/^Tháng \d{1,2} 2026$/)
       expect(monthLabel(m, 2026, true, { short: true })).toMatch(/^Th\d{1,2} 2026$/)
     }
-  })
-})
-
-describe('goalItemSublabel', () => {
-  it('says where a DCA parked in a deposit went', () => {
-    const parked = item({ type: 'fund', isFundDca: true, parkedIn: { transactionId: 'dep-1', name: 'Sổ VCB', amount: 5_000_000 } })
-    expect(goalItemSublabel(parked, true)).toBe('Gửi tiết kiệm thay · Sổ VCB')
-    expect(goalItemSublabel(parked, false)).toBe('Parked in a deposit · Sổ VCB')
-    const unnamed = item({ type: 'fund', isFundDca: true, parkedIn: { transactionId: 'dep-1', name: null, amount: 5_000_000 } })
-    expect(goalItemSublabel(unnamed, true)).toBe('Gửi tiết kiệm thay')
-  })
-
-  it('reports a skipped item before anything else', () => {
-    const skipped = item({ skipped: true, overridden: true, recorded: true })
-    expect(goalItemSublabel(skipped, false)).toBe('Skipped this month')
-    expect(goalItemSublabel(skipped, true)).toBe('Bỏ qua tháng này')
-  })
-
-  it('reports an override ahead of a recorded contribution', () => {
-    const overridden = item({ overridden: true, recorded: true })
-    expect(goalItemSublabel(overridden, false)).toBe('Overridden this month')
-    expect(goalItemSublabel(overridden, true)).toBe('Đã ghi đè tháng này')
-  })
-
-  it('distinguishes a recorded deposit from a recorded buy', () => {
-    expect(goalItemSublabel(item({ type: 'bank', recorded: true }), false)).toBe('Deposited this month')
-    expect(goalItemSublabel(item({ type: 'bank', recorded: true }), true)).toBe('Đã gửi tháng này')
-    expect(goalItemSublabel(item({ type: 'fund', recorded: true }), false)).toBe('Recorded')
-    expect(goalItemSublabel(item({ type: 'fund', recorded: true }), true)).toBe('Đã mua')
-  })
-
-  it('falls back to the item kind', () => {
-    expect(goalItemSublabel(item({ type: 'fund' }), true)).toBe('Quỹ đầu tư')
-    expect(goalItemSublabel(item({ type: 'fund' }), false)).toBe('Fund')
-    expect(goalItemSublabel(item({ type: 'bank', isRecurring: true }), false)).toBe('Recurring saving')
-    expect(goalItemSublabel(item({ type: 'bank', isRecurring: true }), true)).toBe('Tiết kiệm định kỳ')
-    expect(goalItemSublabel(item({ type: 'bank' }), false)).toBe('Direct saving')
-    expect(goalItemSublabel(item({ type: 'bank' }), true)).toBe('Tiết kiệm')
-  })
-})
-
-describe('goalProgress', () => {
-  it('is the contributed share of what was planned', () => {
-    expect(goalProgress(goalRow({ totalAllocated: 4_000_000, contributed: 1_000_000 })))
-      .toEqual({ pct: 25, met: false })
-  })
-
-  it('caps the bar at 100% but still marks the goal met', () => {
-    expect(goalProgress(goalRow({ totalAllocated: 1_000_000, contributed: 3_000_000 })))
-      .toEqual({ pct: 100, met: true })
-  })
-
-  it('marks an exactly-funded goal met', () => {
-    expect(goalProgress(goalRow({ totalAllocated: 1_000_000, contributed: 1_000_000 })))
-      .toEqual({ pct: 100, met: true })
-  })
-
-  // An unplanned goal that received money is full, not 0/0 — but it isn't "met",
-  // since there was no target to meet.
-  it('shows an unplanned contribution as full and not met', () => {
-    expect(goalProgress(goalRow({ totalAllocated: 0, contributed: 500_000 })))
-      .toEqual({ pct: 100, met: false })
-  })
-
-  it('is empty when nothing is planned and nothing given', () => {
-    expect(goalProgress(goalRow())).toEqual({ pct: 0, met: false })
   })
 })
 
@@ -281,5 +216,31 @@ describe('insuranceShortfall (#846)', () => {
   it('is quiet without a due date, or without a saved amount to judge by', () => {
     expect(insuranceShortfall(member({ payment_date: null }), now)).toBeNull()
     expect(insuranceShortfall(member({ cycle_saved_vnd: undefined }), now)).toBeNull()
+  })
+})
+
+describe('insuranceOutlook', () => {
+  const now = { year: 2026, month: 12 }
+  it('keeps what is missing today apart from what will be missing on the due date', () => {
+    // 3m short today, but the four monthly set-asides up to March cover it.
+    const fine = insuranceOutlook(member({ payment_date: '2027-03-01', cycle_saved_vnd: 9_000_000, cycle_saved_this_month_vnd: 0 }), now)
+    expect(fine).toMatchObject({ fee: 12_000_000, due: '2027-03-01', saved: 9_000_000, missingNow: 3_000_000, shortAtDue: 0, perMonth: 0 })
+    // 3m will be short, spread over December to March.
+    const short = insuranceOutlook(member({ payment_date: '2027-03-01', cycle_saved_vnd: 5_000_000, cycle_saved_this_month_vnd: 0 }), now)
+    expect(short).toMatchObject({ missingNow: 7_000_000, shortAtDue: 3_000_000, perMonth: 750_000 })
+  })
+  it('claims nothing about a member whose savings are not known', () => {
+    expect(insuranceOutlook(member({ payment_date: null }), now)).toMatchObject({ due: null, saved: null, missingNow: null, shortAtDue: 0 })
+  })
+})
+
+describe('words for the month and the savings share', () => {
+  it('names the month on screen, whichever it is', () => {
+    expect(monthInText(1, 2027, true)).toBe('tháng 1/2027')
+    expect(monthInText(1, 2027, false)).toBe('Jan 2027')
+  })
+  it('says that the insurance set-aside is part of the savings share', () => {
+    expect(savedPercentNote({ goals: 18_000_000, insurance: 4_500_000, challenge: 0 }, true)).toMatch(/^\(mục tiêu .+ \+ bảo hiểm .+\) ÷ thu nhập$/)
+    expect(savedPercentNote({ goals: 0, insurance: 0, challenge: 0 }, true)).toBe('(mục tiêu + bảo hiểm + thử thách tiết kiệm) ÷ thu nhập')
   })
 })

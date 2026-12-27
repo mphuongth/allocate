@@ -49,12 +49,12 @@ test.describe('Accumulating bank deposits (Loại 2)', () => {
       await expect(panel).toBeVisible({ timeout: 5_000 })
 
       // (1) Two tranches roll up to ONE holding → one Options button.
-      await expect(panel.getByRole('button', { name: 'Options', exact: true })).toHaveCount(1)
+      await expect(panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ })).toHaveCount(1)
       const valueBefore = digits(await panel.getByTestId('desktop-goal-detail-value').textContent())
       expect(valueBefore).toBeGreaterThan(0)
 
       // (2) Options → two tranches with the top-up history + avg rate.
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await expect(page.getByTestId('tranche-history')).toBeVisible({ timeout: 5_000 })
       await expect(page.getByTestId('tranche-row')).toHaveCount(2)
       await expect(page.getByTestId('bank-info-strip')).toContainText(/Avg rate|Lãi suất TB/i)

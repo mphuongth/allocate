@@ -5,6 +5,7 @@ import TransactionHistorySheet from '../TransactionHistorySheet'
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
+  useTranslations: () => (key: string) => key,
 }))
 
 const baseProps = {
@@ -49,9 +50,10 @@ describe('TransactionHistorySheet', () => {
     expect(screen.getByText('-1.0M ₫')).toBeInTheDocument()
   })
 
-  it('shows Invested stat', () => {
-    render(<TransactionHistorySheet {...baseProps} />)
-    expect(screen.getByText('Invested')).toBeInTheDocument()
+  it('shows what the units held cost, fees included, and what sold ones made', () => {
+    render(<TransactionHistorySheet {...baseProps} costBasis={1_234_000_000} realized={1_450_000} />)
+    expect(screen.getByText('Cost held').parentElement).toHaveTextContent('1.2B')
+    expect(screen.getByTestId('holding-profit')).toHaveTextContent('Realised +1.450.000 ₫')
   })
 
   it('shows Units stat', () => {
@@ -173,5 +175,26 @@ describe('TransactionHistorySheet — zero-percent-has-no-sign (#833)', () => {
   it('shows a return that rounds to zero in a neutral chip', () => {
     render(<TransactionHistorySheet {...baseProps} profitLoss={-90} profitLossPercentage={-0.001} />)
     expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+  })
+})
+
+describe('TransactionHistorySheet — units as finely as the fund trades', () => {
+  const show = (over: object) => render(<TransactionHistorySheet {...baseProps} fund={{ code: 'VESAF' }} {...over} />)
+
+  it('writes every balance with the fund’s decimals, and says which are estimates', () => {
+    show({ quantity: 100.5, purchaseHistory: [{ purchase_date: '2024-01-15', units: 60.2, nav_at_purchase: 20_000, units_estimated: true }] })
+    expect(screen.getByText('100,50')).toBeInTheDocument()
+    expect(screen.getByText(/60,20 units \(estimated\)/)).toBeInTheDocument()
+    expect(screen.queryByTestId('units-check')).toBeNull()
+  })
+
+  it('keeps an older, finer figure whole and marks it to be checked', () => {
+    show({ quantity: 995.7266, purchaseHistory: [
+      { purchase_date: '2024-01-15', units: 900.7266, nav_at_purchase: 20_000 },
+      { purchase_date: '2024-02-15', units: 95, nav_at_purchase: 20_000 },
+    ] })
+    expect(screen.getByText('995,7266')).toBeInTheDocument()
+    expect(screen.getByText(/900,7266 units/)).toHaveTextContent('check')
+    expect(screen.getByText(/95,00 units/)).not.toHaveTextContent('check')
   })
 })

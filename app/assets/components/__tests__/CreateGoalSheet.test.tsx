@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { CreateGoalSheet } from '../CreateGoalSheet'
 import { addMonths, todayIso } from '@/lib/dates'
 
-vi.mock('next-intl', () => ({ useTranslations: () => (k: string) => k }))
+vi.mock('next-intl', () => ({ useTranslations: () => (k: string) => k, useLocale: () => 'vi' }))
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: toastError } }))
 
@@ -21,6 +21,7 @@ describe('CreateGoalSheet — goal-deadline-in-past (#825)', () => {
   async function fill(ym: string) {
     const { container } = render(<CreateGoalSheet open onClose={vi.fn()} onSuccess={vi.fn()} desktop />)
     await userEvent.type(screen.getByPlaceholderText('namePlaceholderSheet'), 'House')
+    await userEvent.type(screen.getByLabelText('targetLabelSheet'), '100000000')
     fireEvent.change(container.querySelector('input[type="month"]')!, { target: { value: ym } })
   }
 
@@ -66,6 +67,7 @@ describe('CreateGoalSheet — the monthly amount as a line of the plan (#842)', 
   async function createWithPlan() {
     const view = render(<CreateGoalSheet open onClose={onClose} onSuccess={onSuccess} desktop />)
     await userEvent.type(screen.getByPlaceholderText('namePlaceholderSheet'), 'House')
+    await userEvent.type(screen.getByLabelText('targetLabelSheet'), '100000000')
     // No deadline yet, so no monthly amount to add either.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     fireEvent.change(view.container.querySelector('input[type="month"]')!, { target: { value: ymFromNow(20) } })
@@ -128,11 +130,61 @@ describe('CreateGoalSheet — the monthly amount as a line of the plan (#842)', 
   })
 })
 
+describe('CreateGoalSheet — the target is the user\'s own number', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('starts empty, refuses to save without one, and takes a suggestion', async () => {
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<CreateGoalSheet open onClose={vi.fn()} onSuccess={vi.fn()} desktop />)
+    const target = screen.getByLabelText('targetLabelSheet')
+    expect(target).toHaveValue('')
+    await userEvent.type(screen.getByLabelText('nameLabelSheet'), 'House')
+    await userEvent.click(screen.getByRole('button', { name: 'createBtn' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('targetRequired')
+    expect(target).toHaveAttribute('aria-invalid', 'true')
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: /^500/ }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'createBtn' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({ target_amount: 500_000_000, target_date: null })
+  })
+
+  it('names each icon in the language of the app', () => {
+    render(<CreateGoalSheet open onClose={vi.fn()} onSuccess={vi.fn()} desktop />)
+    expect(screen.getByRole('button', { name: 'iconRetirement' })).toBeInTheDocument()
+  })
+})
+
 describe('CreateGoalSheet — priority (#853)', () => {
   // Nothing in the app reads a goal's priority: no order, plan or allocation follows it.
   it('goal-priority-effect', () => {
     render(<CreateGoalSheet open onClose={vi.fn()} onSuccess={vi.fn()} desktop />)
     expect(screen.getByText('iconLabel')).toBeInTheDocument()
     expect(screen.queryByText(/priority/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('CreateGoalSheet — leaving with something typed', () => {
+  it.each([['desktop', true], ['mobile', false]])('%s: asks first, and keeps what was typed', async (_, desktop) => {
+    const onClose = vi.fn()
+    render(<CreateGoalSheet open onClose={onClose} onSuccess={vi.fn()} desktop={desktop} />)
+    await userEvent.type(screen.getByPlaceholderText('namePlaceholderSheet'), 'House')
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'keepEditing' }))
+    expect(screen.getByPlaceholderText('namePlaceholderSheet')).toHaveValue('House')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'discard' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes at once when nothing was typed', async () => {
+    const onClose = vi.fn()
+    render(<CreateGoalSheet open onClose={onClose} onSuccess={vi.fn()} />)
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

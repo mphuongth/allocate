@@ -1,11 +1,13 @@
 'use client'
 
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Check, X, TrendingUp, Building2, Coins, ArrowRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale } from 'next-intl'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import LoadError from './LoadError'
+import NoGoalsYet from './NoGoalsYet'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
@@ -16,6 +18,8 @@ interface GoalOption {
   id: string
   name: string
   currentValue: number
+  /** What the bar is filled by; money withdrawn for the goal still counts in it. */
+  progressValue: number
   targetAmount: number | null
   progressPercent: number | null
 }
@@ -33,6 +37,8 @@ interface Props {
   onConfirm: (goalId: string) => Promise<void>
   item?: AssignItem
   desktop?: boolean
+  /** A goal was created from here; whoever lists goals behind this has to reload. */
+  onGoalCreated?: () => void
 }
 
 const TYPE_ICON: Record<string, React.ElementType> = {
@@ -41,13 +47,13 @@ const TYPE_ICON: Record<string, React.ElementType> = {
   gold:  Coins,
 }
 const TYPE_COLOR: Record<string, string> = {
-  fund:  '#2563eb',
-  bank:  '#047857',
+  fund:  'var(--c-accent-fund)',
+  bank:  'var(--c-accent-bank)',
   gold:  'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
 }
 
-export default function AssignGoalSheet({ open, onClose, onConfirm, item, desktop }: Props) {
+export default function AssignGoalSheet({ open, onClose, onConfirm, item, desktop, onGoalCreated }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
   const [goals, setGoals] = useState<GoalOption[]>([])
@@ -66,12 +72,13 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
     setGoalsError(false)
     fetch('/api/v1/savings-goals?stats=true')
       .then((r) => { if (!r.ok) throw new Error('load failed'); return r.json() })
-      .then((res: { goals?: Array<{ goal_id: string; goal_name: string; current_value?: number; target_amount?: number | null; progress_percentage?: number | null }> }) => {
+      .then((res: { goals?: Array<{ goal_id: string; goal_name: string; current_value?: number; progress_value?: number; target_amount?: number | null; progress_percentage?: number | null }> }) => {
         const rows = res.goals ?? []
         setGoals(rows.map((g) => ({
           id: g.goal_id,
           name: g.goal_name,
           currentValue: g.current_value ?? 0,
+          progressValue: g.progress_value ?? g.current_value ?? 0,
           targetAmount: g.target_amount ?? null,
           progressPercent: g.progress_percentage ?? null,
         })))
@@ -187,14 +194,12 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
             <LoadError isVI={isVI} onRetry={loadGoals} retrying={goalsLoading} />
           )}
           {!goalsLoading && !goalsError && goals.length === 0 && (
-            <p style={{ color: 'var(--c-muted)', fontSize: 14, textAlign: 'center', padding: '24px 0', margin: 0 }}>
-              {isVI ? 'Chưa có mục tiêu nào' : 'No goals yet'}
-            </p>
+            <NoGoalsYet isVI={isVI} desktop={desktop} onCreated={(id) => { loadGoals(); setSelected(id); onGoalCreated?.() }} />
           )}
           {!goalsLoading && !goalsError && goals.map((g) => {
             const isSel = selected === g.id
             const isComplete = g.progressPercent != null && g.progressPercent >= 100
-            const remaining = g.targetAmount != null ? Math.max(0, g.targetAmount - g.currentValue) : null
+            const remaining = g.targetAmount != null ? Math.max(0, g.targetAmount - g.progressValue) : null
             return (
               <button
                 key={g.id}
@@ -222,21 +227,21 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
                   </div>
                   {g.progressPercent != null && (
                     <div style={{ fontSize: 12, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', flexShrink: 0 }}>
-                      {Math.round(g.progressPercent)}%
+                      {fmtProgressPct(g.progressPercent, isVI)}
                     </div>
                   )}
                   {isSel && (
                     <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <Check size={12} strokeWidth={2.5} color="#fff" />
+                      <Check size={12} strokeWidth={2.5} color="var(--c-btn-ink)" />
                     </div>
                   )}
                 </div>
                 {g.progressPercent != null && (
-                  <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
+                  <div style={{ height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
                     <div style={{
                       height: '100%', borderRadius: 999,
                       width: `${Math.min(100, Math.max(0, g.progressPercent))}%`,
-                      background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+                      background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
                     }} />
                   </div>
                 )}
@@ -297,7 +302,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-            <button onClick={onClose} aria-label="Close" style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}><X size={18} /></button>
+            <button onClick={onClose} aria-label={isVI ? 'Đóng' : 'Close'} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}><X size={18} /></button>
           </div>
           <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>
             {body}

@@ -1,3 +1,4 @@
+import { fmtFundUnits, fundUnitRule, type FundKind } from './fundUnits'
 import { isZeroPct } from './gainTone'
 
 // A number, its unit and ₫ never split across two lines, so they are joined with
@@ -7,6 +8,9 @@ const DONG = `${NBSP}₫`
 
 // "+ 0" turns the -0 a small negative rounds to into 0.
 export const fmt = (n: number) => (Math.round(n) + 0).toLocaleString('vi-VN') + DONG
+
+/** The size a headline amount fits its card at, whole: shorter figures keep `base`. */
+export const heroSize = (text: string, base: number) => (text.length <= 15 ? base : text.length <= 19 ? base * 0.8 : base * 0.62)
 
 export const fmtNav = (n: number) =>
   n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + DONG
@@ -21,14 +25,26 @@ export const fmtGoldUnits = (units: number, isVi: boolean) => {
   return `${u} chỉ`
 }
 
-/** A holding's quantity: gold in chỉ, a fund in CCQ, a share in CP. */
-export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
+/** A holding's quantity: gold in chỉ, a fund in CCQ as finely as it trades, a share in CP. */
+export const fmtHoldingUnits = (units: number, type: string, isVi: boolean, fund: FundKind = {}) =>
   type === 'gold'
     ? fmtGoldUnits(units, isVi)
-    : `${units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
+    : `${type === 'fund' ? fmtFundUnits(units, fundUnitRule(fund)) : units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
-export const fmtPct = (n: number) => isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`
+export const fmtPct = (n: number, isVi = false) =>
+  decimalMark(isZeroPct(n) ? '0.00%' : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`, isVi)
+
+/** A share of a whole ("39%", "3,6%"): one decimal only where it matters. */
+export const fmtShare = (n: number, isVi: boolean) => decimalMark(`${n.toFixed(n < 10 ? 1 : 0)}%`, isVi)
+
+/** A yearly rate as the user reads it ("4,5%/năm"). */
+export const fmtRate = (rate: number | string, isVi: boolean) =>
+  decimalMark(`${rate}%/${isVi ? 'năm' : 'yr'}`, isVi)
+
+export function decimalMark(text: string, isVi: boolean): string {
+  return isVi ? text.replace('.', ',') : text
+}
 
 /**
  * Coarse "N ago" for the NAV-updated label under the net-worth figure. Reports

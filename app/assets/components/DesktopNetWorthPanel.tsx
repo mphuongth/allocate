@@ -1,22 +1,24 @@
 'use client'
 
 import { ArrowDownToLine } from 'lucide-react'
-import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo } from '@/lib/formatters'
+import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo, fmtShare } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
-import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
-import Sparkline from './Sparkline'
+import { TIME_RANGES, type ChartScope, type TimeRange, type ChartPoint } from './netWorthHistory'
+import NetWorthScope from './NetWorthScope'
+import NetWorthTrend from './NetWorthTrend'
+import ProfitDetails from './ProfitDetails'
 
 // Taller than the mobile card's — the desktop panel has the room for it.
 const SPARKLINE_HEIGHT = 40
 
 const ALLOC_COLORS: Record<string, { color: string; label: string; labelVi: string }> = {
-  fund:  { color: '#2563eb', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
-  bank:  { color: '#047857', label: 'Savings', labelVi: 'Tiết kiệm' },
+  fund:  { color: 'var(--c-accent-fund)', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
+  bank:  { color: 'var(--c-accent-bank)', label: 'Savings', labelVi: 'Tiết kiệm' },
   gold:  { color: 'var(--c-fund-gold)', label: 'Gold',    labelVi: 'Vàng' },
-  stock: { color: '#7c3aed', label: 'Stock',   labelVi: 'Cổ phiếu' },
+  stock: { color: 'var(--c-accent-stock)', label: 'Stock',   labelVi: 'Cổ phiếu' },
   // Named "ETF" in both languages — the listing's own name, and the one the
   // broker app uses. Separate from `fund` (that is the point of the slice) and
   // from `stock`, the retired asset type nothing refreshes.
@@ -38,6 +40,11 @@ interface Props {
   historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
+  /** What the chart draws; the explanation under it follows. */
+  chartScope?: ChartScope
+  onChartScope?: (scope: ChartScope) => void
+  /** Why the total moved over the range (AssetChangeSection). */
+  change?: React.ReactNode
 }
 
 // The panel was drawn for the dashboard's 300px column, where a full amount
@@ -57,7 +64,7 @@ function Amount({ value, locale, signed = false }: { value: number; locale: stri
   )
 }
 
-export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], historyLoading = false, timeRange = '1Y', onRangeChange }: Props) {
+export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change, chartScope, onChartScope }: Props) {
   const { netWorth } = data
   const isPos = netWorth.overallProfitLoss >= 0
   const isVi = locale === 'vi'
@@ -78,7 +85,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         type,
         value,
         pct: total > 0 ? (value / total) * 100 : 0,
-        color: ALLOC_COLORS[type]?.color ?? '#94a3b8',
+        color: ALLOC_COLORS[type]?.color ?? 'var(--c-accent-other)',
         label: isVi ? (ALLOC_COLORS[type]?.labelVi ?? type) : (ALLOC_COLORS[type]?.label ?? type),
       }))
   })() : []
@@ -88,7 +95,9 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
   const liabilities = { l: isVi ? 'Nợ' : 'Liabilities', v: netWorth.totalLiabilities }
   const totalLent = netWorth.totalLent ?? 0
   const kpis = [
-    { l: isVi ? 'Đã đầu tư'       : 'Invested',     v: netWorth.totalInvested },
+    netWorth.profit
+      ? { l: isVi ? 'Vốn góp thực tế' : 'Money put in', v: netWorth.profit.contributed }
+      : { l: isVi ? 'Vốn đã góp' : 'Invested', v: netWorth.totalInvested - totalLent },
     ...(sameValue ? [] : [{ l: isVi ? 'Giá trị hiện tại' : 'Current value', v: netWorth.currentValue }]),
     { l: isVi ? 'Tổng tài sản'     : 'Total Assets',  v: netWorth.totalAssets },
     ...(sameValue ? [] : [liabilities]),
@@ -104,14 +113,14 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
       <div className="cn-card @container" style={{ padding: '22px 20px 18px' }}>
         {/* Label */}
         <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6 }}>
-          {isVi ? 'Tài sản ròng' : 'Net worth'}
+          {isVi ? 'Tài sản ròng đang theo dõi' : 'Tracked net worth'}
         </div>
 
         {/* Value — pulses + shows an XS Cairn while re-fetching (value stays visible).
             The `num-refresh` wrapper is what scopes the `.num` pulse animation. */}
-        <div className={refreshing ? 'num-refresh' : undefined} style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={refreshing ? 'num' : undefined}><Amount locale={locale} value={netWorth.netWorth} /></span>
-          {refreshing && <CairnLoader size={14} variant="muted" />}
+        <div className={refreshing ? 'num-refresh' : undefined} style={{ fontSize: heroSize(fmt(netWorth.netWorth), 28), fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className={refreshing ? 'num' : undefined}>{fmt(netWorth.netWorth)}</span>
+          {refreshing && <CairnLoader label={isVi ? 'Đang tải' : 'Loading'} size={14} variant="muted" />}
         </div>
 
         {/* P&L chip */}
@@ -121,7 +130,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             padding: '3px 7px', borderRadius: 999, fontSize: 11, fontWeight: 600,
             ...gainTone(netWorth.overallProfitLossPercentage),
           }}>
-            {fmtPct(netWorth.overallProfitLossPercentage)}
+            {fmtPct(netWorth.overallProfitLossPercentage, isVi)}
           </span>
           <span style={{ fontSize: 12, color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
             <Amount locale={locale} value={netWorth.overallProfitLoss} signed />
@@ -131,14 +140,8 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           </span>
         </div>
 
-        {/* Sparkline */}
-        <div style={{ marginTop: 16, paddingBottom: 4 }}>
-          {history.length > 1
-            ? <Sparkline data={history} positive={isPos} height={SPARKLINE_HEIGHT} />
-            : <div style={{ height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{historyLoading ? (isVi ? 'Đang tải…' : 'Loading…') : (isVi ? 'Không có dữ liệu' : 'No history yet')}</span>
-              </div>
-          }
+        <div style={{ marginTop: 16 }}>
+          <NetWorthTrend history={history} loading={historyLoading} totalAssets={netWorth.totalAssets} totalLiabilities={netWorth.totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
         </div>
 
         {/* Range pills */}
@@ -163,6 +166,8 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           ))}
         </div>
 
+        {change}
+
         {/* KPI grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 16, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
           {kpis.map((k, i) => (
@@ -179,12 +184,14 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           ))}
         </div>
 
+        {netWorth.profit && <ProfitDetails profit={netWorth.profit} isVi={isVi} unknownInterest={netWorth.unknownInterestCycles} />}
+
         {/* Allocation bar + breakdown */}
         {segments.length > 0 && (
           <div style={{ marginTop: 16 }}>
             <div
               data-testid="allocation-bar"
-              style={{ display: 'flex', height: 7, borderRadius: 999, overflow: 'hidden', gap: 1.5, background: 'var(--c-card-2)' }}
+              style={{ display: 'flex', height: 7, borderRadius: 999, overflow: 'hidden', gap: 1.5, background: 'var(--c-track-soft)' }}
             >
               {segments.map((seg, i) => (
                 <div
@@ -226,7 +233,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
                     )}
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', minWidth: 32, textAlign: 'right' }}>
-                    {seg.pct.toFixed(seg.pct < 10 ? 1 : 0)}%
+                    {fmtShare(seg.pct, isVi)}
                   </span>
                   <span data-testid={`allocation-value-${seg.type}`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
                     <Amount locale={locale} value={seg.value} />
@@ -236,6 +243,10 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
             </div>
           </div>
         )}
+        <NetWorthScope
+          totalAssets={netWorth.totalAssets} totalLiabilities={netWorth.totalLiabilities} totalLent={totalLent} isVi={isVi}
+          breakdownTotal={segments.reduce((sum, seg) => sum + seg.value, 0)}
+        />
       </div>
 
       {/* Download report */}

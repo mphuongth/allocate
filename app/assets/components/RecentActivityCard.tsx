@@ -1,26 +1,31 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { displayYm, otherPlanYm } from '@/lib/planPeriod'
 import { useTranslations } from 'next-intl'
-import { Calendar, ArrowUpRight, ArrowDownRight, ArrowRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Calendar, ArrowUpRight, ArrowDownRight, ArrowRight, PiggyBank, GitMerge, RefreshCw } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
 import TransactionLedgerSheet from './TransactionLedgerSheet'
 import {
   type LedgerTransaction,
   type AssetType,
+  txActionLabel,
   txDir,
   txPrimaryName,
   fmtTxDate,
+  isClosedCycle,
+  closedCycleLabel,
 } from '@/features/dashboard/transactionUtils'
+import { RenewalLines } from './RenewalLines'
 import { TxRowsSkeleton } from './Skeletons'
 import { Skeleton } from '@/components/ui/Skeleton'
 
 // Asset-type badge colors for investment rows. Withdrawals use the negative
 // color regardless of asset.
 const ASSET_BADGE: Record<AssetType, string> = {
-  fund: '#2563eb',
-  bank: '#047857',
-  stock: '#7c3aed',
+  fund: 'var(--c-accent-fund)',
+  bank: 'var(--c-accent-bank)',
+  stock: 'var(--c-accent-stock)',
   gold: 'var(--c-fund-gold)',
 }
 
@@ -54,7 +59,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/v1/investment-transactions?limit=5')
+    fetch('/api/v1/investment-transactions?limit=5&include_history=true')
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
@@ -101,12 +106,13 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
     </div>
   ) : (
     txs.map((tx, i) => {
-      // Held/merged settlements read neutrally — never the red "−" of a spend.
+      // The arrow, the word and the sign give the direction; red and green are kept
+      // for loss and gain. Held/merged settlements are muted.
       const { kind, tone, sign } = txDir(tx)
-      const color = tone === 'pos' ? 'var(--c-pos)' : tone === 'neg' ? 'var(--c-neg)' : 'var(--c-muted)'
-      const badgeColor = kind === 'investment' ? (ASSET_BADGE[tx.asset_type as AssetType] ?? 'var(--c-muted)') : color
-      const badgeText = kind === 'held' ? tt('held') : kind === 'consumed' ? tt('merged') : kind === 'withdrawal' ? tt('withdrawal') : assetLabel(tx)
-      const DirIcon = kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight
+      const color = tone === 'muted' ? 'var(--c-muted)' : 'var(--c-flow)'
+      const badgeColor = kind === 'investment' && !tx.renewal ? (ASSET_BADGE[tx.asset_type as AssetType] ?? 'var(--c-muted)') : color
+      const badgeText = txActionLabel(tx, locale === 'vi')
+      const DirIcon = tx.renewal ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight
       const goalName = tx.savings_goals?.goal_name ?? tt('noGoal')
       return (
         <button
@@ -131,8 +137,9 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
               </span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
-              {goalName} · {fmtTxDate(tx.investment_date, locale)}
+              {goalName} · {fmtTxDate(tx.investment_date, locale)}{otherPlanYm(tx) && ` · ${tt('planMonthShort', { month: displayYm(otherPlanYm(tx)) })}`}{isClosedCycle(tx) && ` · ${closedCycleLabel(locale === 'vi')}`}
             </div>
+            <RenewalLines tx={tx} isVi={locale === 'vi'} />
           </div>
           <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
             {sign}{fmtCompact(tx.amount_vnd, locale)}

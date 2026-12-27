@@ -155,7 +155,7 @@ test.describe('Desktop assign-to-goal two-step modal (PR #199)', () => {
     const sheet = page.getByTestId('action-sheet')
     await expect(sheet.locator('h3').filter({ hasText: /options|tùy chọn/i })).toBeVisible({ timeout: 5_000 })
 
-    await sheet.getByRole('button', { name: /close/i }).click()
+    await sheet.getByRole('button', { name: /close|đóng/i }).click()
 
     await expect(sheet).not.toBeVisible({ timeout: 3_000 })
   })

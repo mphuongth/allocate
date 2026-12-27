@@ -15,10 +15,14 @@ const FROM_OVERVIEW = 'goalFromOverview'
  * those load nothing from the server.
  */
 export function useGoalUrl() {
-  const goalId = useSearchParams().get('goal')
+  const params = useSearchParams()
+  const goalId = params.get('goal')
+  // Asked for again while it is open, the tab has to come back to the front.
+  const [asked, setAsked] = useState(0)
 
-  const openGoal = useCallback((id: string) => {
-    const url = `/dashboard?goal=${encodeURIComponent(id)}`
+  const openGoal = useCallback((id: string, tab?: 'forecast') => {
+    const url = `/dashboard?goal=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`
+    if (tab) setAsked((n) => n + 1)
     // Going from one goal to another replaces it: Back leads to the Overview. Read
     // off the address, which a double click has already changed.
     if (new URLSearchParams(window.location.search).has('goal')) {
@@ -48,5 +52,7 @@ export function useGoalUrl() {
     setSheet({ urlGoalId: goalId, goalId: goalId ?? sheet.goalId, opening: sheet.opening + (goalId ? 1 : 0) })
   }
 
-  return { goalId, openGoal, closeGoal, sheetGoalId: sheet.goalId, sheetKey: sheet.opening }
+  /** The tab to open on, and a key that changes each time it is asked for. */
+  const goalTab = params.get('tab') === 'forecast' ? 'calculator' as const : undefined
+  return { goalId, goalTab, goalTabKey: goalTab ? asked : 0, openGoal, closeGoal, sheetGoalId: sheet.goalId, sheetKey: sheet.opening }
 }

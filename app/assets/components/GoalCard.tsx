@@ -3,10 +3,13 @@
 import { useTranslations } from 'next-intl'
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
-import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalExcessNote, OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalOutlookBadge } from './GoalStatusBadge'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
+import type { PlannedLine } from '@/lib/goalForecast'
+import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 
 interface Props {
   goalName: string
@@ -19,6 +22,7 @@ interface Props {
   profitLossPercentage: number
   progressPercentage: number | null
   transactionCount: number
+  plannedLines?: PlannedLine[]
   // The completion snapshot (#650) — spread in from GoalData by the dashboard.
   completedAt?: string | null
   completionValue?: number | null
@@ -28,7 +32,7 @@ interface Props {
 
 export default function GoalCard({
   goalName, targetAmount, targetDate, currentValue, progressValue, locale,
-  profitLoss, profitLossPercentage, progressPercentage, transactionCount,
+  profitLoss, profitLossPercentage, progressPercentage, transactionCount, plannedLines,
   completedAt, completionValue, completionPercentage,
   onClick,
 }: Props) {
@@ -38,6 +42,7 @@ export default function GoalCard({
   // deriving the bar from them would show a completed goal at 0%.
   const completion = goalCompletion({ completedAt, completionValue, completionPercentage })
   const progress = Math.min(completion ? completion.percentage : (progressPercentage ?? 0), 100)
+  const excess = goalExcess(completion ? completion.value : (progressValue ?? currentValue), targetAmount)
   const isComplete = completion !== null || (progressPercentage !== null && progressPercentage >= 100)
 
   return (
@@ -83,7 +88,7 @@ export default function GoalCard({
             flexShrink: 0,
             fontVariantNumeric: 'tabular-nums',
           }}>
-            {completion ? `${locale === 'vi' ? 'Hoàn thành' : 'Completed'} · ` : ''}{Math.round(progress)}%
+            {completion ? `${locale === 'vi' ? 'Hoàn thành' : 'Completed'} · ` : ''}{fmtProgressPct(progress, locale === 'vi')}
           </span>
         )}
       </div>
@@ -102,15 +107,17 @@ export default function GoalCard({
         <div style={{ marginTop: 10 }}>
           <div style={{
             width: '100%', height: 6,
-            background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden',
+            background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden',
           }}>
             <div style={{
               height: '100%', borderRadius: 999,
               width: `${progress}%`,
-              background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+              background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
               transition: 'width 400ms ease',
             }} />
           </div>
+          <GoalOutlookBadge goal={{ targetAmount, targetDate: targetDate ?? null, currentValue, progressValue, progressPercentage, completedAt, plannedLines }} isVi={locale === 'vi'} style={{ marginTop: 8 }} />
+          <GoalExcessNote amount={excess} isVi={locale === 'vi'} style={{ marginTop: 6 }} />
           {targetAmount != null && creditedWithdrawn > 0 && (
             <ProgressCreditNote amount={creditedWithdrawn} isVi={locale === 'vi'} style={{ marginTop: 6 }} />
           )}
@@ -131,7 +138,7 @@ export default function GoalCard({
           color: gainTone(profitLossPercentage).color,
           fontWeight: 500, fontVariantNumeric: 'tabular-nums',
         }}>
-          {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss, locale)} · {fmtPct(profitLossPercentage)}
+          {profitLoss >= 0 ? '+' : ''}{fmtCompact(profitLoss, locale)} · {fmtPct(profitLossPercentage, locale === 'vi')}
         </span>
         <span>{t('transactions', { count: transactionCount })}</span>
       </div>

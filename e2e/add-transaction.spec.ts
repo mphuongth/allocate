@@ -26,7 +26,7 @@ test('clicking the add button opens Add transaction sheet', { tag: '@smoke' }, a
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: /add transaction/i }).click()
-  await expect(page.locator('text=Add transaction').first()).toBeVisible({ timeout: 5_000 })
+  await expect(page.getByRole('dialog', { name: /record a fund purchase/i })).toBeVisible({ timeout: 5_000 })
 })
 
 test('Add transaction sheet — title sits outside the scrollable body (structurally pinned)', async ({ page }) => {
@@ -34,7 +34,7 @@ test('Add transaction sheet — title sits outside the scrollable body (structur
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: /add transaction/i }).click()
 
-  const title = page.getByRole('heading', { name: /add transaction/i })
+  const title = page.getByRole('heading', { name: /record a fund purchase/i })
   await expect(title).toBeVisible({ timeout: 5_000 })
 
   // Structural assertion: no ancestor of the title is an overflow:auto/scroll
@@ -43,7 +43,7 @@ test('Add transaction sheet — title sits outside the scrollable body (structur
   // overflow:auto on the way up).
   const isOutsideScroll = await page.evaluate(() => {
     const heading = Array.from(document.querySelectorAll('h3')).find((h) =>
-      /add transaction/i.test(h.textContent ?? '')
+      /record a fund purchase/i.test(h.textContent ?? '')
     )
     if (!heading) return null
     let el: HTMLElement | null = heading.parentElement

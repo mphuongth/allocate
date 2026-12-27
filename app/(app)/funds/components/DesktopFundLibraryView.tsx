@@ -65,6 +65,7 @@ const FundIcon = ({ code, type, size = 32 }: { code: string; type: FundType; siz
 function DModal({ open, onClose, title, width = 460, dismissOnBackdrop = true, children }: {
   open: boolean; onClose: () => void; title: string; width?: number; dismissOnBackdrop?: boolean; children: ReactNode
 }) {
+  const tc = useTranslations('common')
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open, onClose)
   if (!open) return null
@@ -86,7 +87,7 @@ function DModal({ open, onClose, title, width = 460, dismissOnBackdrop = true, c
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span data-testid="fund-modal-title" style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
-          <button onClick={onClose} aria-label="Close" className="cn-btn ghost" style={{ padding: 6 }}>
+          <button onClick={onClose} aria-label={tc('close')} className="cn-btn ghost" style={{ padding: 6 }}>
             <X size={16} />
           </button>
         </div>
@@ -122,7 +123,7 @@ function DeleteModal({ open, onClose, fundCode, onConfirm, deleting }: {
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{t('deleteModal', { name: fundCode })}</span>
-          <button onClick={onClose} aria-label="Close" className="cn-btn ghost" style={{ padding: 6 }}>
+          <button onClick={onClose} aria-label={tc('close')} className="cn-btn ghost" style={{ padding: 6 }}>
             <X size={16} />
           </button>
         </div>
@@ -215,7 +216,7 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
         <span style={{
           position: 'absolute', top: 2,
           left: fund.is_dca ? 17 : 2, width: 15, height: 15, borderRadius: 999,
-          background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+          background: fund.is_dca ? 'var(--c-btn-ink)' : '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
           transition: 'left 180ms',
         }} />
       </button>
@@ -278,10 +279,10 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
           style={{
             fontSize: 11, fontWeight: 500, padding: '3px 20px 3px 6px', width: '100%', minWidth: 0,
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            border: '1px solid var(--c-line)', borderRadius: 6,
+            border: '1px solid var(--c-field-line)', borderRadius: 6,
             // --c-ink-2 (not --c-muted): the select holds a real chosen goal, so
             // it needs readable contrast, not faint placeholder-grey.
-            background: 'var(--c-card)', color: 'var(--c-ink-2)',
+            background: 'var(--c-field)', color: 'var(--c-ink-2)',
             fontFamily: 'inherit', cursor: 'pointer', appearance: 'none', outline: 'none',
           }}
         >
@@ -314,7 +315,7 @@ function FormField({ label, children }: { label: string; children: ReactNode }) 
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function DesktopFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds }: FundsData & FundsBusy) {
+export default function DesktopFundLibraryView({ funds, setFunds, goals, loading, error, reload, togglingIds: busyIds, setTogglingIds, onFundAdded, holdings }: FundsData & FundsBusy & { onFundAdded?: (fund: Fund) => void; holdings?: React.ReactNode }) {
   const t = useTranslations('funds')
   const tc = useTranslations('common')
   const locale = useLocale()
@@ -322,6 +323,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
   // funds / goals / loading / error / reload come from FundLibraryClient (#10).
 
   // Table state
+  // The prototype has no live price feed and says so instead of naming a source.
+  const priceNote = t(process.env.NEXT_PUBLIC_SAMPLE_PRICES ? 'priceNoteSample' : 'priceNote')
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [sortKey, setSortKey] = useState<SortKey>('code')
@@ -442,7 +445,9 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       if (!res.ok) { setFormError(t(fundSaveErrorKey(res.status, data.code), { code: formCode.trim() })); return }
       closeModal()
       await reload()
-      addToast(modalMode === 'edit' ? t('toastUpdated') : t('toastAdded'))
+      // A new fund is only a name in the library; the page asks what comes next.
+      if (modalMode !== 'edit' && onFundAdded && data?.id) onFundAdded(data)
+      else addToast(modalMode === 'edit' ? t('toastUpdated') : t('toastAdded'))
     } catch {
       setFormError(t('error'))
     } finally {
@@ -539,19 +544,23 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       {/* ─── Main panel ─────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, padding: '20px 24px 40px', minWidth: 0, overflowY: 'auto' }}>
 
+        {holdings && <div style={{ marginBottom: 20 }}>{holdings}</div>}
+        {holdings && <h2 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: 'var(--c-ink)' }}>{t('libraryTitle')}</h2>}
+
         {/* Toolbar */}
         <div data-testid="desktop-funds-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
           {/* Search */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10, flex: '1 1 200px', minWidth: 160 }}>
+          <div data-field style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10, flex: '1 1 200px', minWidth: 160 }}>
             <Search size={15} color="var(--c-muted)" />
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
+              aria-label={t('searchPlaceholder')}
               placeholder={t('searchPlaceholder')}
               style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 13, color: 'var(--c-ink)', fontFamily: 'inherit' }}
             />
             {query && (
-              <button onClick={() => setQuery('')} className="cn-btn ghost" style={{ padding: 3 }}>
+              <button aria-label={t('clearSearch')} onClick={() => setQuery('')} className="cn-btn ghost" style={{ padding: 3 }}>
                 <X size={13} />
               </button>
             )}
@@ -609,6 +618,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
           <span>{loading ? <Skeleton width={44} height={12} /> : !error && t('fundsCount', { count: displayFunds.length })}</span>
           <TermHints terms={['dca', 'nav', 'ccq']} />
         </div>
+        {!loading && !error && funds.length > 0 && <p style={{ margin: '0 0 10px', fontSize: 11.5, lineHeight: 1.5, color: 'var(--c-muted)' }}>{priceNote}</p>}
 
         {/* Table or states */}
         {loading ? (
@@ -681,8 +691,8 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                         <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                           {fmtNav(fund.nav)}
                         </span>
-                        {fund.nav_auto_sync && priceUpdatedAt(fund) && (
-                          <FundNavAge isoStr={priceUpdatedAt(fund)} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }} />
+                        {priceUpdatedAt(fund) && (
+                          <FundNavAge isoStr={priceUpdatedAt(fund)} auto={fund.nav_auto_sync} style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }} />
                         )}
                       </td>
 
@@ -747,7 +757,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
 
         {/* NAV info banner */}
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-navy-tint)', border: '1px solid var(--c-line)', borderRadius: 10, marginTop: 16 }}>
-          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund, #2563eb)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
+          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund)', color: 'var(--c-btn-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
             <span style={{ fontWeight: 600, color: 'var(--c-navy)' }}>{t('navInfoTitle')}: </span>
             {t('navInfoDesc')}
@@ -778,13 +788,14 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                 className="cn-input"
                 labelStyle={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
                 onPick={f => {
-                  if (!formName.trim() || formName === formCode) setFormName(f.code)
+                  if (!formName.trim() || formName === formCode) setFormName(f.name ?? f.code)
                   setFormCode(f.code); setFormNav(String(f.nav)); setFormAutoSync(true)
+                  if (f.type) setFormType(f.type)
                 }}
               />
             )}
             <FormField label={t('nameLabel')}>
-              <input
+              <input aria-label={t('nameLabel')}
                 value={formName}
                 onChange={e => setFormName(e.target.value)}
                 className="cn-input"
@@ -795,7 +806,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
             </FormField>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <FormField label={t('codeLabel')}>
-                <input
+                <input aria-label={t('codeLabel')}
                   value={formCode}
                   onChange={e => setFormCode(e.target.value.toUpperCase())}
                   className="cn-input"
@@ -805,7 +816,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
                 />
               </FormField>
               <FormField label={t('typeLabel')}>
-                <select
+                <select aria-label={t('typeLabel')}
                   value={formType}
                   onChange={e => setFormType(e.target.value as FundType)}
                   className="cn-input"
@@ -817,7 +828,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               </FormField>
             </div>
             <FormField label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}>
-              <DecimalInput
+              <DecimalInput aria-label={t(pricesAtMarket ? 'marketPriceLabel' : 'navLabel')}
                 value={formNav}
                 onChange={setFormNav}
                 className="cn-input"

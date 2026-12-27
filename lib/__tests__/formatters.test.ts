@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fmt, fmtCompact, fmtNav, fmtUnits, fmtPct, fmtTimeAgo, fmtGoldUnits } from '../formatters'
+import {fmt, fmtCompact, fmtNav, fmtUnits, fmtPct, fmtTimeAgo, fmtGoldUnits, fmtShare, fmtRate} from '../formatters'
 
 describe('fmt', () => {
   it('formats whole VND amounts with vi-VN thousands separator', () => {
@@ -173,5 +173,17 @@ describe('money in the interface', () => {
     for (const text of [fmt(1_000_000), fmt(-5), fmtNav(12_345.6), fmtCompact(1, 'vi'), fmtCompact(1, 'en')]) {
       expect(text).toMatch(/^-?[\d.,]+\u00a0₫$/)
     }
+  })
+})
+
+describe('percentages in the reader\'s own notation', () => {
+  it('uses a decimal comma in Vietnamese only', () => {
+    expect(fmtPct(6.72, true)).toBe('+6,72%')
+    expect(fmtPct(6.72)).toBe('+6.72%')
+    expect(fmtPct(-0.001, true)).toBe('0,00%')
+    expect(fmtShare(3.61, true)).toBe('3,6%')
+    expect(fmtShare(39.4, true)).toBe('39%')
+    expect(fmtRate(4.5, true)).toBe('4,5%/năm')
+    expect(fmtRate('4.5', false)).toBe('4.5%/yr')
   })
 })

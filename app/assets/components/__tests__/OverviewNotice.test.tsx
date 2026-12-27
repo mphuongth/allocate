@@ -27,10 +27,13 @@ describe('OverviewNotice (#900)', () => {
 })
 
 describe('FirstInvestmentCard (#900)', () => {
-  it('leads to adding the first investment', () => {
+  it('asks what the first one is, then leads to adding it', () => {
     const onAdd = vi.fn()
     render(<FirstInvestmentCard onAdd={onAdd} />)
     fireEvent.click(screen.getByRole('button', { name: 'firstInvestmentBtn' }))
-    expect(onAdd).toHaveBeenCalledTimes(1)
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(screen.getAllByTestId(/^first-investment-/)).toHaveLength(3)
+    fireEvent.click(screen.getByTestId('first-investment-gold'))
+    expect(onAdd.mock.calls).toEqual([['gold']])
   })
 })

@@ -1,3 +1,4 @@
+import { fundUnitRule, roundUnits, type UnitRule } from './fundUnits'
 import { isFutureInvestmentDate } from './dates'
 import { validateDate } from './validation'
 
@@ -25,11 +26,13 @@ export const IMPORT_FIELDS: Record<ImportKind, ImportField[]> = {
   bank: ['date', 'amount', 'rate', 'maturity', 'note'],
   gold: ['date', 'amount', 'price', 'units', 'note'],
 }
-const REQUIRED_FIELDS: Record<ImportKind, ImportField[]> = {
-  fund: ['date', 'amount', 'price', 'units'],
-  bank: ['date', 'amount'],
-  gold: ['date', 'amount', 'price', 'units'],
-}
+/** A purchase's three numbers. Any two give the third. */
+const PURCHASE_FIELDS = ['amount', 'price', 'units'] as const
+type PurchaseField = typeof PURCHASE_FIELDS[number]
+
+/** Whether these fields are enough to record a row of this kind. */
+const isEnough = (kind: ImportKind, has: (f: ImportField) => boolean) =>
+  has('date') && (kind === 'bank' ? has('amount') : PURCHASE_FIELDS.filter(has).length >= 2)
 
 export interface ParsedRow {
   investment_date: string
@@ -40,6 +43,8 @@ export interface ParsedRow {
   interest_rate: number | null
   expiry_date: string | null
   notes: string | null
+  /** The number the row left out, worked out from the other two. */
+  computed?: PurchaseField
   /** The row as pasted, to show wherever a value above could not be read. */
   cells: string[]
   error?: ImportRowError
@@ -120,6 +125,27 @@ function resolveNumbers(cells: Readings[], others: Readings[]): number[] | null 
   return matching.length === 0 ? styled : null
 }
 
+/**
+ * Settles the two numbers a row has and works out the one it lacks. With no third
+ * number to check against, only the row's own style decides between two readings.
+ */
+function completeNumbers(cells: Readings[], missing: number, others: Readings[], rule: UnitRule): number[] | null {
+  const given = cells.filter((_, i) => i !== missing)
+  const styles = new Set([...given, ...others].flatMap((c) => {
+    if (c.vi === undefined || c.en === undefined) return c.vi === c.en ? [] : [c.vi === undefined ? 'en' as const : 'vi' as const]
+    // "500.000" as an amount can only group thousands: a đồng has no fraction.
+    if (c === cells[0] && missing !== 0 && c.vi !== c.en) return [c.vi > c.en ? 'vi' as const : 'en' as const]
+    return []
+  }))
+  const [style] = styles
+  const read = (c: Readings) => (isAmbiguous(c) ? (styles.size === 1 ? c[style] : undefined) : distinct(c)[0])
+  const [amount, price, units] = cells.map(read)
+  const round = (n: number, step: number) => Math.round(n * step) / step
+  if (missing === 0) return price === undefined || units === undefined ? null : [Math.round(price * units), price, units]
+  if (missing === 1) return amount === undefined || units === undefined ? null : [amount, units > 0 ? round(amount / units, 100) : 0, units]
+  return amount === undefined || price === undefined ? null : [amount, price, price > 0 ? roundUnits(amount / price, rule) : 0]
+}
+
 /** Day/month/year or month/year → ISO, or '' unless it is a real calendar date. */
 function parseDate(cell: string): string {
   const [, d, m, y] = /^(?:(\d{1,2})\/)?(\d{1,2})\/(\d{4})$/.exec(cell) ?? []
@@ -165,7 +191,7 @@ export function guessMapping(raw: string, kind: ImportKind): ColumnMapping {
     taken.add(field)
     return field
   })
-  if (REQUIRED_FIELDS[kind].every((f) => taken.has(f))) return named
+  if (isEnough(kind, (f) => taken.has(f))) return named
 
   // Five fund columns are the layout this import began with: the third is the
   // matched amount, which is not recorded.
@@ -175,10 +201,13 @@ export function guessMapping(raw: string, kind: ImportKind): ColumnMapping {
 
 const EMPTY_ROW = { investment_date: '', amount_vnd: NaN, unit_price: null, units: null, interest_rate: null, expiry_date: null, notes: null }
 
-function parsePurchase(date: string, numbers: string[], others: string[]): Omit<ParsedRow, 'cells' | 'notes'> {
+function parsePurchase(date: string, numbers: string[], others: string[], rule: UnitRule): Omit<ParsedRow, 'cells' | 'notes'> {
   const cells = numbers.map(readNumber)
-  const unreadable = cells.some((c) => distinct(c).length === 0)
-  const resolved = unreadable ? null : resolveNumbers(cells, others.map(readNumber))
+  const missing = numbers.filter((n) => n === '').length === 1 ? numbers.indexOf('') : -1
+  const unreadable = cells.some((c, i) => i !== missing && distinct(c).length === 0)
+  const resolved = unreadable ? null
+    : missing < 0 ? resolveNumbers(cells, others.map(readNumber))
+      : completeNumbers(cells, missing, others.map(readNumber), rule)
   // An undecided cell stays NaN: showing either reading would be the guess.
   const [amount_vnd, unit_price, units] =
     resolved ?? cells.map((c) => (isAmbiguous(c) ? NaN : (distinct(c)[0] ?? NaN)))
@@ -190,7 +219,10 @@ function parsePurchase(date: string, numbers: string[], others: string[]): Omit<
   else if (!resolved) error = 'ambiguousNumber'
   else if (resolved.some((n) => n <= 0)) error = 'notPositive'
   else if (!unitsMatch(amount_vnd, unit_price, units)) error = 'mismatch'
-  return { investment_date: date, amount_vnd, unit_price, units, interest_rate: null, expiry_date: null, error }
+  return {
+    investment_date: date, amount_vnd, unit_price, units, interest_rate: null, expiry_date: null, error,
+    ...(resolved && missing >= 0 && { computed: PURCHASE_FIELDS[missing] }),
+  }
 }
 
 function parseDeposit(date: string, amount: string, rate: string, maturity: string): Omit<ParsedRow, 'cells' | 'notes'> {
@@ -215,10 +247,10 @@ function parseDeposit(date: string, amount: string, rate: string, maturity: stri
   return { investment_date: date, amount_vnd: readable ? amount_vnd : NaN, unit_price: null, units: null, interest_rate, expiry_date, error }
 }
 
-function parseRow(cols: string[], index: number, kind: ImportKind, mapping: ColumnMapping): ParsedRow {
+function parseRow(cols: string[], index: number, kind: ImportKind, mapping: ColumnMapping, rule: UnitRule): ParsedRow {
   const at = (field: ImportField) => mapping.indexOf(field)
   const cell = (field: ImportField) => cols[at(field)] ?? ''
-  if (REQUIRED_FIELDS[kind].some((f) => at(f) < 0 || at(f) >= cols.length)) {
+  if (!isEnough(kind, (f) => at(f) >= 0 && at(f) < cols.length)) {
     return { ...EMPTY_ROW, cells: cols, error: 'tooFewColumns' }
   }
 
@@ -229,11 +261,16 @@ function parseRow(cols: string[], index: number, kind: ImportKind, mapping: Colu
   }
   const row = kind === 'bank'
     ? parseDeposit(date, cell('amount'), cell('rate'), cell('maturity'))
-    : parsePurchase(date, numbers, cols.filter((_, i) => !mapping[i]))
+    : parsePurchase(date, numbers, cols.filter((_, i) => !mapping[i]), rule)
   return { ...row, notes: cell('note') || null, cells: cols }
 }
 
-/** One result per non-blank line, so a row that can't be imported is never dropped unseen. */
-export function parseExcelPaste(raw: string, kind: ImportKind = 'fund', mapping = guessMapping(raw, kind)): ParsedRow[] {
-  return splitRows(raw).map((cols, i) => parseRow(cols, i, kind, mapping))
+/**
+ * One result per non-blank line, so a row that can't be imported is never dropped unseen.
+ * `rule` is the fund's own, for units the file leaves out; stated units stay as they are.
+ */
+export function parseExcelPaste(
+  raw: string, kind: ImportKind = 'fund', mapping = guessMapping(raw, kind), rule: UnitRule = fundUnitRule({}),
+): ParsedRow[] {
+  return splitRows(raw).map((cols, i) => parseRow(cols, i, kind, mapping, rule))
 }

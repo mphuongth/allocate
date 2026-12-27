@@ -1,3 +1,6 @@
+import type { Renewal } from '@/lib/renewals'
+import { fmt } from '@/lib/formatters'
+
 // Shared types + pure helpers for the dashboard Recent activity card and the
 // "View all" transaction ledger. Both render rows from the same
 // /api/v1/investment-transactions shape, so the display logic lives here.
@@ -8,6 +11,8 @@ export interface LedgerTransaction {
   asset_type: string | null
   transaction_type?: string
   investment_date: string
+  /** The plan month a contribution counts for; null for a row that is none. */
+  plan_month?: string | null
   amount_vnd: number
   unit_price: number | null
   units: number | null
@@ -21,6 +26,14 @@ export interface LedgerTransaction {
   deposit_group_id?: string | null
   top_up_lock_days?: number | null
   notes: string | null
+  /** Off the confirmation: inside a purchase's amount, already taken off a sale's. */
+  fee_vnd?: number | null
+  tax_vnd?: number | null
+  gold_kind?: string | null
+  /** Worked out from a reference NAV; the matched one is still to come. */
+  units_estimated?: boolean | null
+  /** On a withdrawal: the purchase of another tracked asset its money paid for. */
+  moved_to_fund_tx_id?: string | null
   principal_withdrawn?: number | null
   units_withdrawn?: number | null
   // A withdrawal's "count toward goal progress" flag; null/absent reads as on.
@@ -41,6 +54,14 @@ export interface LedgerTransaction {
   // 20260904000001), so this is the name the source had at withdrawal time, not
   // necessarily the live deposit's name today.
   parentNotes?: string | null
+  /** What that deposit held when it was opened: taking all of it out closes it. */
+  parentAmount?: number | null
+  /** Set on a closed deposit cycle: the deposit that carried on from it. */
+  renewed_from_transaction_id?: string | null
+  /** What a closed cycle earned. */
+  interest_earned_vnd?: number | null
+  /** The renewal that opened this cycle: its money was already in the deposit. */
+  renewal?: Renewal | null
 }
 
 export const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
@@ -87,6 +108,7 @@ export type TxKind = 'investment' | 'withdrawal' | 'held' | 'consumed'
 // the goal-detail history rows satisfy it structurally.
 export interface TxKindFields {
   transaction_type?: string
+  renewal?: Renewal | null
   held_for_merge?: boolean | null
   consumed_by_inv_id?: string | null
 }
@@ -114,11 +136,73 @@ export interface TxDir {
 
 export function txDir(tx: TxKindFields): TxDir {
   const kind = txKind(tx)
+  if (tx.renewal) return { kind, tone: 'muted', sign: '' } // the same money, one cycle on
   if (kind === 'investment') return { kind, tone: 'pos', sign: '+' }
   if (kind === 'withdrawal') return { kind, tone: 'neg', sign: '−' }
   return { kind, tone: 'muted', sign: '' } // held / consumed — neutral, parked cash
 }
 
+
+type LabelPair = { vi: string; en: string }
+const MONEY_IN: Record<AssetType, LabelPair> = {
+  fund: { vi: 'Mua quỹ', en: 'Fund purchase' },
+  bank: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' },
+  stock: { vi: 'Mua cổ phiếu', en: 'Stock purchase' },
+  gold: { vi: 'Mua vàng', en: 'Gold purchase' },
+}
+const MONEY_OUT: Record<AssetType, LabelPair> = {
+  fund: { vi: 'Bán quỹ', en: 'Fund sale' },
+  bank: { vi: 'Rút tiết kiệm', en: 'Savings withdrawal' },
+  stock: { vi: 'Bán cổ phiếu', en: 'Stock sale' },
+  gold: { vi: 'Bán vàng', en: 'Gold sale' },
+}
+
+/** What a row is called on every surface: recent activity, the ledger, a goal's
+ *  history and the PDF report. Presentation only — the stored type stays
+ *  'investment' / 'withdrawal'. */
+export function txActionLabel(
+  tx: TxKindFields & {
+    asset_type?: string | null
+    principal_withdrawn?: number | null
+    parentAmount?: number | null
+  },
+  isVi: boolean,
+): string {
+  const pick = (l: LabelPair) => (isVi ? l.vi : l.en)
+  const kind = txKind(tx)
+  if (kind === 'held') return pick({ vi: 'Chờ gộp', en: 'For merge' })
+  if (kind === 'consumed') return pick({ vi: 'Đã gộp', en: 'Merged' })
+  if (tx.renewal) return pick({ vi: 'Tái tục tiết kiệm', en: 'Savings renewal' })
+  const asset = ASSET_TYPES.find((a) => a === tx.asset_type)
+  if (kind === 'investment') return pick(asset ? MONEY_IN[asset] : { vi: 'Đầu tư', en: 'Investment' })
+  if (asset === 'bank' && tx.parentAmount && (tx.principal_withdrawn ?? 0) >= tx.parentAmount) {
+    return pick({ vi: 'Tất toán', en: 'Deposit closed' })
+  }
+  return pick(asset ? MONEY_OUT[asset] : { vi: 'Rút tiền', en: 'Withdrawal' })
+}
+
+/** How a renewal's new principal came about, line by line. */
+export function renewalLines(renewal: Renewal, amount: number, isVi: boolean): [string, string][] {
+  const { carried, interestAdded, interestPaidOut, takenOut, added } = renewal
+  const lines: [string, string, number | null][] = [
+    ['Gốc chuyển tiếp', 'Principal carried over', carried],
+    ['Lãi nhập gốc', 'Interest added to principal', interestAdded || null],
+    ['Lãi nhận về', 'Interest paid out', interestPaidOut || null],
+    ['Gốc rút ra', 'Principal taken out', takenOut || null],
+    // Interest that was never recorded cannot be told from money added on top.
+    ...(interestAdded == null
+      ? [['Lãi và tiền thêm vào', 'Interest and money added', added || null] as [string, string, number | null]]
+      : [['Tiền thêm vào', 'Money added', added || null] as [string, string, number | null]]),
+    ['Gốc kỳ mới', 'New principal', amount],
+  ]
+  return lines.flatMap(([vi, en, value]): [string, string][] => (value == null ? [] : [[isVi ? vi : en, fmt(value)]]))
+}
+
+/** A deposit cycle that was renewed into the next one. */
+export const isClosedCycle = (tx: { renewed_from_transaction_id?: string | null; transaction_type?: string }) =>
+  !!tx.renewed_from_transaction_id && tx.transaction_type !== 'withdrawal'
+
+export const closedCycleLabel = (isVi: boolean) => (isVi ? 'Đã tái tục' : 'Renewed')
 
 // A withdrawal's name once any asset-specific name (a fund) is ruled out: the
 // source it drew from outranks its own free-text note. SellWithdrawSheet never
@@ -162,7 +246,8 @@ export function txPrimaryName(tx: LedgerTransaction, assetLabel: string): string
 
 export function fmtTxDate(d: string, locale: string): string {
   if (!d) return '—'
-  return new Date(d + 'T00:00:00').toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-GB', {
+  if (locale === 'vi') return d.slice(0, 10).split('-').reverse().join('/')
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
   })
 }

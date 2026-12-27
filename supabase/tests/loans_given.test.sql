@@ -1,4 +1,4 @@
--- Loans given and their receipts (20261213000001).
+-- Loans given and their receipts (20261213000001, 20261229000002).
 --
 -- What the database has to hold, because the route can't for rows that exist:
 --
@@ -115,6 +115,19 @@ begin
   exception when foreign_key_violation then v_failed := true;
   end;
   if not v_failed then raise exception 'a receipt on a loan that does not exist must be refused'; end if;
+
+  -- The principal part is fixed with the receipt and can't exceed it (20261229000002).
+  v_failed := false;
+  begin
+    insert into public.loan_receipts (loan_id, received_date, amount_vnd, principal_vnd) values (v_loan, '2027-01-11', 1000, 1001);
+  exception when check_violation then v_failed := true;
+  end;
+  if not v_failed then raise exception 'principal above the receipt must be refused'; end if;
+  update public.loan_receipts set principal_vnd = 10000000 where loan_id = v_loan;
+  update public.loans_given set term_months = 13, total_due_vnd = 110750000 where loan_id = v_loan;
+  if (select principal_vnd from public.loan_receipts where loan_id = v_loan) <> 10000000 then
+    raise exception 'extending a loan must leave the recorded split alone';
+  end if;
 
   -- ── Each user sees and writes only their own ───────────────────────────────
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner::text)::text, true);

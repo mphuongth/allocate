@@ -14,6 +14,7 @@ import { useLocale } from 'next-intl'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { fmt, fmtGoldUnits } from '@/lib/formatters'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import PendingButton from '@/components/ui/PendingButton'
@@ -178,9 +179,8 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
   const blocked = (blockers?.length ?? 0) > 0
   // The archive says 100% whatever the goal really reached (#650), so a goal
   // short of its target states the real figure and asks once more (#826).
-  // Capped at 99: 99.7% must not read "only 100%".
   const belowTarget = progressPercentage !== null && progressPercentage < 100
-  const reachedPct = Math.min(99, Math.round(progressPercentage ?? 0))
+  const reachedPct = fmtProgressPct(progressPercentage, isVI)
 
   async function handleConfirm() {
     if (!complete || blocked || saving) return
@@ -240,8 +240,8 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
       ? 'Mục tiêu này không còn khoản nào — tất toán chỉ lưu trữ mục tiêu.'
       : 'This goal holds nothing left — finishing only archives it.',
     below: isVI
-      ? `Mục tiêu mới đạt ${reachedPct}% số tiền đặt ra.`
-      : `This goal has reached only ${reachedPct}% of its target.`,
+      ? `Mục tiêu mới đạt ${reachedPct} số tiền đặt ra.`
+      : `This goal has reached only ${reachedPct} of its target.`,
     belowAsk: isVI ? 'Vẫn tất toán và lưu trữ mục tiêu?' : 'Finish and archive it anyway?',
     belowSubmit: isVI ? 'Vẫn tất toán' : 'Finish anyway',
     back: isVI ? 'Quay lại' : 'Back',
@@ -288,7 +288,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{t.title}</h3>
             <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{goalName}</div>
           </div>
-          <button onClick={handleClose} aria-label="Close" style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}>
+          <button onClick={handleClose} aria-label={isVI ? 'Đóng' : 'Close'} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}>
             <X size={18} />
           </button>
         </div>
@@ -307,7 +307,7 @@ export function FinishGoalSheet({ open, goalId, goalName, progressPercentage, ro
             // No answer from the prerequisite check yet — running, or failed.
             // Neither state may show a form whose submit would be a guess.
             checking ? (
-              <div style={{ padding: '40px 0', display: 'flex', justifyContent: 'center' }}><CairnLoader /></div>
+              <div style={{ padding: '40px 0', display: 'flex', justifyContent: 'center' }}><CairnLoader label={isVI ? 'Đang tải' : 'Loading'} /></div>
             ) : (
               <div data-testid="finish-goal-check-failed" style={{ display: 'grid', gap: 12, paddingTop: 20, textAlign: 'center' }}>
                 <div style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>
@@ -454,9 +454,9 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
         <span style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           {byUnit ? labels.unitPrice : labels.received}
         </span>
-        <div style={{
+        <div data-field style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px',
-          border: `1.5px solid ${realized == null ? 'var(--c-neg)' : 'var(--c-line)'}`,
+          border: `1.5px solid ${realized == null ? 'var(--c-neg)' : 'var(--c-field-line)'}`,
           borderRadius: 10, background: 'var(--c-card)',
         }}>
           <input

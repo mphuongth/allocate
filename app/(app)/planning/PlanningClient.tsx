@@ -6,12 +6,14 @@ import { toast } from 'sonner'
 import { useTranslations, useLocale } from 'next-intl'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import MobilePlanningView from './components/MobilePlanningView'
+import { CreateGoalSheet } from '@/app/assets/components/CreateGoalSheet'
 import DesktopPlanningView from './components/DesktopPlanningView'
 import { useAdoptCacheOnce } from '@/lib/useHydrated'
 import { businessYearMonth } from '@/lib/dates'
 import { MONTH_SETTLE_MS, READ_RETRY_DELAYS_MS, READ_RETRY_WINDOW_MS } from '@/lib/readPacing'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
+import { planDataFrom, type PlanData } from '@/features/planning/planData'
 import { bustPlanCaches, planCacheKey } from '@/features/planning/planCache'
 import { clearOverviewCache, onOverviewChanged } from '@/features/dashboard/overviewData'
 // The plan's data shapes live in a layer-neutral contract module (#603) so the
@@ -19,25 +21,10 @@ import { clearOverviewCache, onOverviewChanged } from '@/features/dashboard/over
 // this `'use client'` component.
 import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense, InsuranceMember,
-  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
+  OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, DcaPlanLine, Fund, Goal, DebtInstallment,
 } from '@/features/planning/contracts'
 
 const PLAN_CACHE_TTL = 2 * 60 * 1000
-type PlanData = {
-  plan: MonthlyPlan | null
-  investments: FundInvestment[]
-  savings: DirectSaving[]
-  fixedExpenses: FixedExpense[]
-  debtInstallments: DebtInstallment[]
-  insuranceMembers: InsuranceMember[]
-  otherExpenses: OtherExpense[]
-  goals: Goal[]
-  funds: Fund[]
-  recurringSavings: RecurringSaving[]
-  recurringSavingOverrides: RecurringSavingOverride[]
-  dcaSkips: DcaSkip[]
-  recurringFulfillments: RecurringFulfillment[]
-}
 function getPlanCache(month: number, year: number): Partial<PlanData> | null {
   try {
     const raw = localStorage.getItem(planCacheKey(month, year))
@@ -59,6 +46,9 @@ export default function PlanningClient() {
   const locale = useLocale()
   const isVI = locale === 'vi'
   const { setMobileTopBar } = useNavigation()
+  const [creatingGoal, setCreatingGoal] = useState(false)
+  const [goalFormDesktop, setGoalFormDesktop] = useState(false)
+  const openGoalForm = (desktop: boolean) => { setGoalFormDesktop(desktop); setCreatingGoal(true) }
   const MONTHS = t('months').split(',')
   // The plan opens on the *business* month (see lib/dates) — deriving it from the
   // browser's local zone put a user abroad, or one loading the page between 00:00
@@ -80,6 +70,7 @@ export default function PlanningClient() {
   const [recurringSavings, setRecurringSavings] = useState<RecurringSaving[]>([])
   const [recurringSavingOverrides, setRecurringSavingOverrides] = useState<RecurringSavingOverride[]>([])
   const [dcaSkips, setDcaSkips] = useState<DcaSkip[]>([])
+  const [dcaPlans, setDcaPlans] = useState<DcaPlanLine[]>([])
   const [recurringFulfillments, setRecurringFulfillments] = useState<RecurringFulfillment[]>([])
   const [funds, setFunds] = useState<Fund[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
@@ -87,9 +78,10 @@ export default function PlanningClient() {
   // The last income entered before an empty month, offered when that month gets
   // its own (#817). Kept with the month it answers for: changing month leaves
   // the old answer in place until the next one lands.
-  const [previousIncome, setPreviousIncome] = useState<{ month: number; year: number; salary: number | null } | null>(null)
-  const suggestedIncome =
-    previousIncome?.month === month && previousIncome.year === year ? previousIncome.salary : null
+  const [previousIncome, setPreviousIncome] = useState<{ month: number; year: number; salary: number | null; from: string | null } | null>(null)
+  const previous = previousIncome?.month === month && previousIncome.year === year ? previousIncome : null
+  const suggestedIncome = previous?.salary ?? null
+  const suggestedIncomeFrom = previous?.from ?? null
 
   /** Put one month's data on screen; anything it leaves out is cleared. */
   const showPlanData = useCallback((data: Partial<PlanData>) => {
@@ -103,6 +95,7 @@ export default function PlanningClient() {
     setRecurringSavings(data.recurringSavings ?? [])
     setRecurringSavingOverrides(data.recurringSavingOverrides ?? [])
     setDcaSkips(data.dcaSkips ?? [])
+    setDcaPlans(data.dcaPlans ?? [])
     setRecurringFulfillments(data.recurringFulfillments ?? [])
     setFunds(data.funds ?? [])
     setGoals(data.goals ?? [])
@@ -197,44 +190,7 @@ export default function PlanningClient() {
     if (res.ok) {
       setLoadError(false)
 
-      const overrideMap = new Map(
-        (p.fixed_expense_overrides as Array<{ fixed_expense_id: string; monthly_amount_override_vnd: number }>)
-          .map((o) => [o.fixed_expense_id, o.monthly_amount_override_vnd])
-      )
-      const fixedExpenses = (p.fixed_expenses as Array<{ expense_id: string; expense_name: string; amount_vnd: number }>).map((e) => ({
-        ...e,
-        override: overrideMap.get(e.expense_id),
-      }))
-
-      const excludedSet = new Set(
-        (p.excluded_insurance as Array<{ member_id: string }>).map((e) => e.member_id)
-      )
-      const insOverrideMap = new Map(
-        (p.insurance_overrides as Array<{ member_id: string; monthly_amount_override_vnd: number }>)
-          .map((o) => [o.member_id, o.monthly_amount_override_vnd])
-      )
-      const insuranceMembers = (p.insurance_members as InsuranceMember[]).map((m) => ({
-        ...m,
-        excluded: excludedSet.has(m.member_id),
-        monthlyOverride: insOverrideMap.get(m.member_id),
-      }))
-
-      const plan = { id: p.id, month: p.month, year: p.year, salary_vnd: p.salary_vnd }
-      const fresh = {
-        plan,
-        investments: p.fund_investments ?? [],
-        savings: p.direct_savings ?? [],
-        fixedExpenses,
-        debtInstallments: (p.debt_installments ?? []) as DebtInstallment[],
-        insuranceMembers,
-        otherExpenses: p.other_expenses ?? [],
-        goals: p.goals ?? [],
-        funds: p.funds ?? [],
-        recurringSavings: p.recurring_savings ?? [],
-        recurringSavingOverrides: p.recurring_saving_overrides ?? [],
-        dcaSkips: p.dca_skips ?? [],
-        recurringFulfillments: p.recurring_fulfillments ?? [],
-      }
+      const fresh = planDataFrom(p)
       setPlanCache(month, year, fresh)
       showPlanData(fresh)
     } else if (res.status === 404) {
@@ -243,7 +199,7 @@ export default function PlanningClient() {
       bustPlanCaches()
       const body = await res.json().catch(() => null)
       if (stale()) return
-      setPreviousIncome({ month, year, salary: body?.previous_salary_vnd ?? null })
+      setPreviousIncome({ month, year, salary: body?.previous_salary_vnd ?? null, from: body?.previous_salary_month ?? null })
       showPlanData({})
       // Still load fixed expenses and insurance even without a plan
       try {
@@ -330,43 +286,31 @@ export default function PlanningClient() {
       title: isVI ? 'Kế hoạch Tháng' : 'Monthly Plan',
       subtitle: isVI ? 'Kế hoạch' : 'Planning',
       trailing: (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {!(month === initialMonth && year === initialYear) && (
-          <button
-            onClick={navigateToday}
-            data-testid="mobile-today"
-            aria-label={isVI ? 'Về tháng hiện tại' : 'Jump to current month'}
-            style={{ minWidth: 36, minHeight: 36, border: '1px solid var(--c-line)', background: 'var(--c-card)', cursor: 'pointer', borderRadius: 8, color: 'var(--c-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          >
-            <RotateCcw size={15} />
-          </button>
-        )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: 3, background: 'var(--c-card-2)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 0, padding: 3, background: 'var(--c-card-2)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
           <button
             onClick={navigatePrev}
             data-testid="mobile-prev-month"
-            aria-label="Previous month"
-            style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
+            aria-label={isVI ? 'Tháng trước' : 'Previous month'}
+            style={{ minWidth: 32, minHeight: 40, justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
           >
             <ChevronLeft size={16} color="var(--c-ink)" />
           </button>
-          <span style={{ padding: '4px 10px', minWidth: 78, textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 7 }}>
+          <span style={{ padding: '4px 6px', minWidth: 72, whiteSpace: 'nowrap', textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 7 }}>
             {shortLabel}
           </span>
           <button
             onClick={navigateNext}
             data-testid="mobile-next-month"
-            aria-label="Next month"
-            style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
+            aria-label={isVI ? 'Tháng sau' : 'Next month'}
+            style={{ minWidth: 32, minHeight: 40, justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, display: 'flex', alignItems: 'center' }}
           >
             <ChevronRight size={16} color="var(--c-ink)" />
           </button>
         </div>
-        </div>
       ),
     })
     return () => setMobileTopBar({ title: '' })
-  }, [month, year, isVI, initialMonth, initialYear, navigatePrev, navigateNext, navigateToday, setMobileTopBar])
+  }, [month, year, isVI, navigatePrev, navigateNext, setMobileTopBar])
 
   function handlePlanCreated(p: MonthlyPlan) {
     clearOverviewCache()
@@ -414,12 +358,29 @@ export default function PlanningClient() {
 
   return (
     <>
+      {/* Its own line on a phone: beside the month it squeezed the page title onto two. */}
+      {!(month === initialMonth && year === initialYear) && (
+        <div className="md:hidden" style={{ textAlign: 'right', margin: '-12px 0 4px' }}>
+        <button
+          type="button"
+          onClick={navigateToday}
+          data-testid="mobile-today"
+          className="cn-btn ghost"
+          style={{ minHeight: 44, padding: '0 4px', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--c-navy)' }}
+        >
+          <RotateCcw size={14} />
+          {isVI ? 'Về tháng hiện tại' : 'Jump to current month'}
+        </button>
+        </div>
+      )}
+
       {/* Mobile view — replaces the desktop layout on small screens */}
       <MobilePlanningView
         month={month}
         year={year}
         plan={plan}
         suggestedIncome={suggestedIncome}
+        suggestedIncomeFrom={suggestedIncomeFrom}
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
@@ -430,6 +391,7 @@ export default function PlanningClient() {
         recurringSavingOverrides={recurringSavingOverrides}
         recurringFulfillments={recurringFulfillments}
         dcaSkips={dcaSkips}
+        dcaPlans={dcaPlans}
         funds={funds}
         goals={goals}
         loading={loading}
@@ -441,6 +403,7 @@ export default function PlanningClient() {
         onOtherExpenseSaved={handleOtherExpenseSaved}
         onOtherExpenseDeleted={handleOtherExpenseDeleted}
         onRefresh={refetch}
+        onCreateGoal={() => openGoalForm(false)}
         onToast={showToast}
         challenge={challenge}
       />
@@ -451,6 +414,7 @@ export default function PlanningClient() {
         year={year}
         plan={plan}
         suggestedIncome={suggestedIncome}
+        suggestedIncomeFrom={suggestedIncomeFrom}
         investments={investments}
         savings={savings}
         fixedExpenses={fixedExpenses}
@@ -461,6 +425,7 @@ export default function PlanningClient() {
         recurringSavingOverrides={recurringSavingOverrides}
         recurringFulfillments={recurringFulfillments}
         dcaSkips={dcaSkips}
+        dcaPlans={dcaPlans}
         funds={funds}
         goals={goals}
         loading={loading}
@@ -475,8 +440,18 @@ export default function PlanningClient() {
         onOtherExpenseSaved={handleOtherExpenseSaved}
         onOtherExpenseDeleted={handleOtherExpenseDeleted}
         onRefresh={refetch}
+        onCreateGoal={() => openGoalForm(true)}
         onToast={showToast}
         challenge={challenge}
+      />
+
+      {/* Once for both layouts: a goal made here lands in this month's plan, with
+          everything already entered still on screen. */}
+      <CreateGoalSheet
+        open={creatingGoal}
+        desktop={goalFormDesktop}
+        onClose={() => setCreatingGoal(false)}
+        onSuccess={() => { clearOverviewCache(); void fetchPlan({ force: true, quiet: true }) }}
       />
     </>
   )

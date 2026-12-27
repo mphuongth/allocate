@@ -1,3 +1,4 @@
+import type { FundKind } from '@/lib/fundUnits'
 import type { DashboardData, FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { assetTypeName } from '@/lib/assetTypeName'
 
@@ -10,7 +11,7 @@ export interface UnallocatedHolding {
   profitLoss: number
   profitLossPercentage: number
   /** A fund position's size and price. */
-  fund?: { units: number; nav: number }
+  fund?: { units: number; nav: number } & FundKind
   /** A bank deposit's terms, as far as the user entered them. */
   deposit?: { interestRate: number | null; expiryDate: string | null }
 }
@@ -38,7 +39,7 @@ export function fundHolding(f: FundBreakdownItem): UnallocatedHolding {
     currentValue: f.currentValue,
     profitLoss,
     profitLossPercentage: pct(profitLoss, f.costBasis),
-    fund: { units: f.quantity, nav: f.currentNAV },
+    fund: { units: f.quantity, nav: f.currentNAV, code: f.fundCode, type: f.fundType },
   }
 }
 

@@ -10,6 +10,7 @@ import DecimalInput from '@/components/ui/DecimalInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { DebtDialog, Field } from './debtShared'
 import { loanBody, loanErrorMessage } from './loanGivenShared'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   /** The loan to edit; absent to create one. */
@@ -120,7 +121,7 @@ export default function LoanGivenFormDialog({ loan, desktop, onClose, onSaved }:
           </div>
         </Field>
         <Field id={id('lent')} label={t('lentDate')}>
-          <input id={id('lent')} type="date" className="cn-input" value={lentDate} max={todayIso()} onChange={(e) => setLentDate(e.target.value)} />
+          <DateInput id={id('lent')} type="date" className="cn-input" value={lentDate} max={todayIso()} onChange={(e) => setLentDate(e.target.value)} />
         </Field>
         <Field id={id('note')} label={t('note')}>
           <input id={id('note')} className="cn-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />

@@ -10,8 +10,7 @@ let mockLocale = 'en'
 vi.mock('next-intl', () => ({
   useLocale: () => mockLocale,
   useTranslations: () => (key: string, vars?: Record<string, unknown>) =>
-    vars && 'year' in vars ? `${key}:${vars.year}`
-      : vars && 'date' in vars ? `${key}:${vars.date}` : key,
+    vars && 'date' in vars ? `${key}:${vars.date}` : key,
 }))
 
 const baseProps = {
@@ -44,9 +43,9 @@ describe('InsuranceCard — paid-for-the-year badge (issue #227)', () => {
     vi.setSystemTime(new Date(2026, 4, 28))
   })
 
-  it('shows the "Paid for <year>" badge when the last payment is in the current year', () => {
-    render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2026-05-28" />)
-    expect(screen.getByText('statusPaidForYear:2026')).toBeInTheDocument()
+  it('shows the "Paid for <period>" badge when the last payment is in the current year', () => {
+    render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2026-05-28" paidPeriod="2026-06-15" />)
+    expect(screen.getByText('Paid for 15/06/2026')).toBeInTheDocument()
     // on_track maps to statusNotDue; the paid badge replaces it.
     expect(screen.queryByText('statusNotDue')).not.toBeInTheDocument()
   })
@@ -54,7 +53,7 @@ describe('InsuranceCard — paid-for-the-year badge (issue #227)', () => {
   it('falls back to the computed status when not paid this year', () => {
     render(<InsuranceCard {...baseProps} status="on_track" lastPaymentDate="2025-05-28" />)
     expect(screen.getByText('statusNotDue')).toBeInTheDocument()
-    expect(screen.queryByText(/statusPaidForYear/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Paid for/)).not.toBeInTheDocument()
   })
 })
 
@@ -95,7 +94,7 @@ describe('insurance views — Vietnamese', () => {
     const noop = () => {}
     for (const view of [
       <InsuranceCard key="card" {...baseProps} />,
-      <DesktopInsuranceList key="list" insurance={[ins]} locale="vi" goalCount={1} onOpen={noop} onAdd={noop} />,
+      <DesktopInsuranceList key="list" insurance={[ins]} locale="vi" onOpen={noop} onAdd={noop} />,
       <DesktopInsuranceDetail key="detail" ins={ins} locale="vi" onClose={noop} />,
       <LogInsurancePaymentModal key="form" open ins={ins} locale="vi" onClose={noop} />,
     ]) {
@@ -104,5 +103,30 @@ describe('insurance views — Vietnamese', () => {
       expect(container).not.toHaveTextContent(/Self|\/yr/)
       unmount()
     }
+  })
+})
+
+describe('Insurance rows — due today, and what is still missing', () => {
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-05-28T03:00:00Z'))
+  })
+
+  it('names the day itself instead of "due soon"', () => {
+    render(<InsuranceCard {...baseProps} status="upcoming" dueDate="2026-05-28" />)
+    expect(screen.getByText('statusDueToday')).toBeInTheDocument()
+  })
+
+  it('stays "due soon" the day before', () => {
+    render(<InsuranceCard {...baseProps} status="upcoming" dueDate="2026-05-29" />)
+    expect(screen.queryByText('statusDueToday')).not.toBeInTheDocument()
+  })
+
+  it('shows a shortfall until the premium is all set aside', () => {
+    const { rerender } = render(<InsuranceCard {...baseProps} />)
+    expect(screen.getByTestId('insurance-short')).toBeInTheDocument()
+    rerender(<InsuranceCard {...baseProps} amountSaved={12_000_000} />)
+    expect(screen.queryByTestId('insurance-short')).not.toBeInTheDocument()
   })
 })

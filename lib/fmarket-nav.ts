@@ -50,7 +50,7 @@ export function normalizeFundCode(raw: unknown): string {
 
 export type NavIndex = Map<string, number>
 
-type FmarketRow = { shortName?: unknown; code?: unknown; nav?: unknown }
+type FmarketRow = { shortName?: unknown; code?: unknown; name?: unknown; nav?: unknown; dataFundAssetType?: unknown }
 
 // Builds the lookup from BOTH identifiers each row carries — `shortName` is the
 // hyphenated form ("VCBF-BCF") and `code` the compact one ("VCBFBCF") — because
@@ -74,11 +74,27 @@ export function buildNavIndex(rows: unknown): NavIndex {
   return index
 }
 
-/** A fund a user can pick, by the code it is written with and its price today. */
-export interface SupportedFund { code: string; nav: number }
+/** A fund a user can pick: its code, its price today, and its full name and type when the feed states them. */
+export interface SupportedFund { code: string; nav: number; name?: string; type?: 'equity' | 'debt' | 'balanced' }
+
+// The feed's own three kinds, by the code its filter takes and by the name it prints.
+// Anything else (a money-market fund, a kind added later) is left out, and the user
+// is asked: a wrong type would put the fund in the wrong part of the allocation.
+const FEED_TYPES: Record<string, SupportedFund['type']> = {
+  STOCK: 'equity', 'QUỸ CỔ PHIẾU': 'equity',
+  BOND: 'debt', 'QUỸ TRÁI PHIẾU': 'debt',
+  BALANCED: 'balanced', 'QUỸ CÂN BẰNG': 'balanced',
+}
+function feedType(raw: unknown): SupportedFund['type'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const { code, name } = raw as { code?: unknown; name?: unknown }
+  const said = [code, name].flatMap((v) => (typeof v === 'string' && FEED_TYPES[v.normalize('NFC').trim().toUpperCase()]) || [])
+  return said.every((t) => t === said[0]) ? said[0] : undefined
+}
 
 // The same rows as a list to choose from. Only the fields the index reads are
-// relied on: nothing here has checked what else the feed calls a name or a type.
+// relied on; `name` is shown when it is there and is not a repeat of the code, and
+// the type only where the feed names one this app has.
 export function buildSupportedFunds(rows: unknown): SupportedFund[] {
   if (!Array.isArray(rows)) return []
   const byCode = new Map<string, SupportedFund>()
@@ -86,7 +102,13 @@ export function buildSupportedFunds(rows: unknown): SupportedFund[] {
     const code = [row?.shortName, row?.code].find((id): id is string => typeof id === 'string' && id.trim() !== '')?.trim()
     const nav = row?.nav
     if (!code || typeof nav !== 'number' || !isFinite(nav) || nav <= 0) continue
-    byCode.set(normalizeFundCode(code), { code: code.toUpperCase(), nav })
+    const name = typeof row?.name === 'string' ? row.name.trim() : ''
+    const type = feedType(row?.dataFundAssetType)
+    byCode.set(normalizeFundCode(code), {
+      code: code.toUpperCase(), nav,
+      ...(type ? { type } : {}),
+      ...(name && normalizeFundCode(name) !== normalizeFundCode(code) ? { name } : {}),
+    })
   }
   return [...byCode.values()].sort((a, b) => a.code.localeCompare(b.code))
 }

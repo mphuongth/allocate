@@ -1,6 +1,6 @@
 export default function OfflinePage() {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
       <div className="text-center max-w-md">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -10,16 +10,16 @@ export default function OfflinePage() {
           height={64}
           className="mx-auto mb-6 h-16 w-16 rounded-2xl"
         />
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+        <h1 className="text-2xl font-bold text-[var(--c-ink)] mb-2">
           You&apos;re offline
         </h1>
-        <p className="text-gray-500 dark:text-gray-400 mb-8">
+        <p className="text-[var(--c-muted)] mb-8">
           This page isn&apos;t available offline. Pages you&apos;ve already visited can still be
           viewed — go back or wait until you&apos;re connected.
         </p>
         <a
           href="/dashboard"
-          className="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors"
+          className="inline-flex items-center px-5 py-2.5 bg-[var(--c-btn-primary)] hover:bg-[var(--c-btn-primary-hover)] text-[var(--c-btn-ink)] text-sm font-medium rounded-lg transition-colors"
         >
           Go back
         </a>

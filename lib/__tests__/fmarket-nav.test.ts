@@ -299,3 +299,31 @@ describe('buildSupportedFunds (#843)', () => {
     ])
   })
 })
+
+describe('buildSupportedFunds — the fund name', () => {
+  it('carries a name the feed gives, and leaves out a missing one or a repeat of the code', () => {
+    const list = buildSupportedFunds([
+      { shortName: 'AAA', code: 'AAA', nav: 1000, name: ' Quỹ A ' },
+      { shortName: 'BBB', code: 'BBB', nav: 1000, name: 'BBB' },
+      { shortName: 'CCC', code: 'CCC', nav: 1000, name: 7 },
+    ])
+    expect(list.map((f) => f.name)).toEqual(['Quỹ A', undefined, undefined])
+  })
+})
+
+describe('the fund type in the list to pick from', () => {
+  const typeOf = (dataFundAssetType: unknown) =>
+    buildSupportedFunds([{ shortName: 'DCDS', nav: 1, dataFundAssetType }])[0].type
+
+  it('is taken from the feed only when it names a type the app has', () => {
+    expect(typeOf({ code: 'STOCK' })).toBe('equity')
+    expect(typeOf({ name: 'Quỹ trái phiếu' })).toBe('debt')
+    expect(typeOf({ code: 'BALANCED', name: 'Quỹ cân bằng' })).toBe('balanced')
+  })
+
+  it('is left for the user to choose otherwise, never guessed', () => {
+    for (const raw of [undefined, null, 'STOCK', {}, { name: 'Quỹ thị trường tiền tệ' }, { code: 'STOCK', name: 'Quỹ trái phiếu' }]) {
+      expect(typeOf(raw)).toBeUndefined()
+    }
+  })
+})

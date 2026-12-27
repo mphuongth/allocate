@@ -32,6 +32,8 @@ test('add an insurance member; its coverage round-trips to the detail panel', as
   await modal.locator('input.cn-input').first().fill('E2E Dash Insurance')
   await modal.getByRole('button', { name: /^(Parent|Cha\/Mẹ)$/ }).click()   // a non-default coverage
   await modal.locator('input[inputmode="numeric"]').fill('12000000')
+  // Nothing is assumed about the policy: the due date has to be given too.
+  await modal.locator('input[type="date"]').fill('2099-01-15')
 
   await Promise.all([
     page.waitForResponse(

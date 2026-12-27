@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cloneElement } from 'react'
+import { inflateSync } from 'node:zlib'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { PortfolioReport } from '../PortfolioReport'
 import type { DashboardData, FundBreakdownItem, GoalData } from '@/features/dashboard/contracts'
@@ -21,6 +22,19 @@ async function pagesOf(props: Parameters<typeof PortfolioReport>[0]): Promise<st
   } as object)
   await renderToBuffer(document)
   return layout.children!.map(textOf)
+}
+
+/** Every fill colour the finished PDF paints with, as #rrggbb. */
+async function inksOf(props: Parameters<typeof PortfolioReport>[0]): Promise<Set<string>> {
+  const pdf = (await renderToBuffer(PortfolioReport(props))).toString('latin1')
+  const inks = new Set<string>()
+  for (const [, body] of pdf.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let text: string
+    try { text = inflateSync(Buffer.from(body, 'latin1')).toString('latin1') } catch { continue }
+    for (const [, r, g, b] of text.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:scn|rg)\b/g))
+      inks.add('#' + [r, g, b].map(v => Math.round(Number(v) * 255).toString(16).padStart(2, '0')).join(''))
+  }
+  return inks
 }
 
 const fund = (name: string): FundBreakdownItem => ({
@@ -70,6 +84,16 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     expect(en[0]).toContain('Page 1/1')
   })
 
+  it('pdf-loss-is-red: a loss prints in the loss colour, a gain in the gain colour', async () => {
+    const withGain = (overallProfitLoss: number) => {
+      const data = dataWith([])
+      return { ...data, netWorth: { ...data.netWorth, overallProfitLoss, overallProfitLossPercentage: Math.sign(overallProfitLoss) * 5 } }
+    }
+    const loss = await inksOf({ data: withGain(-50_000), locale: 'vi' })
+    expect(loss).toContain('#b42332')
+    expect(await inksOf({ data: withGain(50_000), locale: 'vi' })).toContain('#08795b')
+  })
+
   /** The pages that carry any of a holding's or goal's text. */
   const pagesWith = (pages: string[], text: string) => pages.flatMap((page, i) => (page.includes(text) ? [i] : []))
 
@@ -93,7 +117,7 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     for (const f of loose) {
       const [at] = pagesWith(pages, f.fundName)
       const card = pages[at].split(f.fundName)[1]
-      expect(card, f.fundName).toMatch(/^\s*10 CCQ · NAV 12\.000,00\s₫\s+Giá trị hiện tại\s+120\.000\s₫\s+Lãi \/ Lỗ\s+\+20\.000\s₫/)
+      expect(card, f.fundName).toMatch(/^\s*10,00 CCQ · NAV 12\.000,00\s₫\s+Giá trị hiện tại\s+120\.000\s₫\s+Lãi\/lỗ chưa thực hiện\s+\+20\.000\s₫/)
     }
     // No heading is left alone at the foot of a page.
     for (const title of ['Mục tiêu tiết kiệm', 'Đầu tư chưa phân bổ']) {
@@ -109,13 +133,13 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
       const at = pagesWith(pages, f.fundName)
       expect(at, f.fundName).toHaveLength(1)
       // The name and its figures stay together even here.
-      expect(pages[at[0]].split(f.fundName)[1], f.fundName).toMatch(/^\s*120\.000\s₫\s+10 CCQ · NAV 12\.000,00\s₫\s+\+20\.000\s₫/)
+      expect(pages[at[0]].split(f.fundName)[1], f.fundName).toMatch(/^\s*120\.000\s₫\s+10,00 CCQ · NAV 12\.000,00\s₫\s+\+20\.000\s₫/)
     }
   })
 
   it('repeats the column titles on every page of a long history, and loses no row', async () => {
     const rows = Array.from({ length: 120 }, (_, i) => ({
-      id: `${i}`, date: '2026-12-01', kind: 'investment' as const, assetType: 'bank', name: `Sổ ${i + 1}.`, amount: 1_000_000,
+      id: `${i}`, date: '2026-12-01', kind: 'investment' as const, sign: '+' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: `Sổ ${i + 1}.`, amount: 1_000_000,
     }))
     const pages = await pagesOf({ data: dataWith([]), locale: 'vi', transactions: { rows, total: 120 } })
     expect(pages.length).toBeGreaterThan(2)
@@ -123,9 +147,15 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     for (const row of rows) expect(pagesWith(pages, row.name), row.name).toHaveLength(1)
   })
 
+  it('prints a profit of nothing without a sign', async () => {
+    const profit = { contributed: 100_000, withdrawn: 0, costHeld: 100_000, realized: 0, unrealized: 20_000, total: 20_000, percentage: 20 }
+    const text = (await pagesOf({ data: dataWith([{ ...goal('Nhà', 1), profit }]), locale: 'vi' })).join('\n')
+    expect(text).toMatch(/Lãi\/lỗ đã thực hiện\s+0\s₫/)
+  })
+
   it('prints a name with line breaks on one line', async () => {
     const broken = { ...goal('Nhà\n\n\nmới', 0), funds: [fund('Quỹ\n\nA.')] }
-    const rows = [{ id: '1', date: '2026-12-01', kind: 'investment' as const, assetType: 'bank', name: 'Sổ\n\nB.', amount: 1 }]
+    const rows = [{ id: '1', date: '2026-12-01', kind: 'investment' as const, sign: '+' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: 'Sổ\n\nB.', amount: 1 }]
     const text = (await pagesOf({ data: dataWith([broken], [fund('Quỹ\n\nC.')]), locale: 'vi', transactions: { rows, total: 1 } })).join('\n')
     for (const name of ['Nhà mới', 'Quỹ A.', 'Quỹ C.', 'Sổ B.']) expect(text).toContain(name)
   })

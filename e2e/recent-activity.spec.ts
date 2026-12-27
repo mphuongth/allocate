@@ -82,6 +82,7 @@ test.describe('Recent activity — mobile', () => {
 
       const ledger = page.getByTestId('tx-ledger')
       await expect(ledger).toBeVisible({ timeout: 5_000 })
+      await ledger.getByTestId('tx-ledger-filters').click()
       // The filter row (gated on having transactions) renders both date inputs…
       const dateInputs = ledger.locator('input[type="date"]')
       await expect(dateInputs).toHaveCount(2)
@@ -90,9 +91,9 @@ test.describe('Recent activity — mobile', () => {
       await expect(ledger.getByText('To', { exact: true })).toBeVisible()
       // …and an overlaid placeholder fills the otherwise-blank iOS empty state.
       // Both fields start empty → two placeholders; pick one and it disappears.
-      await expect(ledger.getByText('dd/mm/yyyy')).toHaveCount(2)
+      await expect(ledger.locator('[data-date-text="dd/mm/yyyy"]')).toHaveCount(2)
       await dateInputs.first().fill('2026-06-19')
-      await expect(ledger.getByText('dd/mm/yyyy')).toHaveCount(1)
+      await expect(ledger.locator('[data-date-text="dd/mm/yyyy"]')).toHaveCount(1)
       // …and nothing in the sheet overflows to the right.
       //
       // Widened past the two date fields on purpose. The regression this caught clipped
@@ -255,7 +256,7 @@ test.describe('Transaction modals — iPad date fields', () => {
     await expectDateFieldsFit(ledger)
 
     await ledger.getByTestId('tx-ledger-add').click()
-    const addSheet = page.getByRole('dialog').filter({ hasText: /add transaction/i }).last()
+    const addSheet = page.getByRole('dialog').filter({ hasText: /record a fund purchase|ghi nhận mua quỹ/i }).last()
     await expectDateFieldsFit(addSheet)
     await page.keyboard.press('Escape')
 

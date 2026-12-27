@@ -95,16 +95,18 @@ export default function PercentSettingCard({
 
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Icon size={15} />
         </div>
-        <label htmlFor={inputId} style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>
+        <label htmlFor={inputId} style={{ flex: '1 1 60px', fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>
           {label}
         </label>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <input
             id={inputId}
+            // Both layouts are in the page, so the id alone can point at the hidden one.
+            aria-label={label}
             type="text"
             inputMode="decimal"
             value={draft}
@@ -116,8 +118,8 @@ export default function PercentSettingCard({
               // the viewport on a focused field below 16px and never zooms back
               // out (#265). The width grows with it so the value still fits.
               width: 76, padding: '7px 10px', textAlign: 'right',
-              background: 'var(--c-card-2)', color: 'var(--c-ink)',
-              border: `1px solid ${invalid ? 'var(--c-neg)' : 'var(--c-line)'}`,
+              background: 'var(--c-field)', color: 'var(--c-ink)',
+              border: `1px solid ${invalid ? 'var(--c-neg)' : 'var(--c-field-line)'}`,
               borderRadius: 8, fontSize: 16, fontWeight: 600,
               fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', outline: 'none',
             }}
@@ -131,10 +133,10 @@ export default function PercentSettingCard({
           // assumption): "Save" alone leaves a screen reader without a way to tell them
           // apart. The visible label stays short.
           aria-label={saveLabel}
-          style={{
+          style={{ marginLeft: 'auto',
             padding: '7px 14px', fontSize: 12, fontWeight: 600,
             background: 'var(--c-btn-primary)', border: 'none', borderRadius: 8,
-            color: '#fff', cursor: invalid || saving ? 'not-allowed' : 'pointer',
+            color: 'var(--c-btn-ink)', cursor: invalid || saving ? 'not-allowed' : 'pointer',
             fontFamily: 'inherit', opacity: invalid || saving ? 0.6 : 1, transition: 'opacity 150ms',
           }}
         >

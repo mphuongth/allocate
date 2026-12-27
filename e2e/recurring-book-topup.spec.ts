@@ -48,7 +48,7 @@ test.describe('Recurring auto-top-up into an accumulating book', () => {
     const saving = await api.createRecurringSaving({ name: 'E2E Topup Recurring', goal_id: goal.goal_id, amount_vnd: RECURRING, linked_deposit_tx_id: anchor.transaction_id })
     try {
       await gotoFreshDashboard(page)
-      // Before: the recurring is synthesized into the goal for this realized month.
+      // Before: the book alone. The planned recurring adds nothing until it is recorded.
       const before = await goalProgressValue(page, goal.goal_id)
 
       // Record the recurring as a book top-up (what the prefilled "Saved" sheet POSTs).
@@ -66,12 +66,12 @@ test.describe('Recurring auto-top-up into an accumulating book', () => {
       expect(topup?.amount_vnd).toBe(RECURRING)
       expect(topup?.interest_rate).toBe(3.5)
 
-      // (2) No double-count: the synthesized recurring is now suppressed (fulfilled)
-      // and replaced by the real tranche — progress must NOT have jumped by an extra
-      // full recurring amount on top.
+      // (2) No double-count: the month counts through the real tranche and nowhere
+      // else — progress grows by the recurring amount exactly once.
       await gotoFreshDashboard(page)
       const after = await goalProgressValue(page, goal.goal_id)
-      expect(after).toBeLessThan(before + RECURRING / 2)
+      expect(after).toBeGreaterThan(before + RECURRING / 2)
+      expect(after).toBeLessThan(before + RECURRING * 1.5)
     } finally {
       await api.deleteRecurringSaving(saving.saving_id) // cascades the fulfillment row
       await api.deleteDepositGroup(anchor.transaction_id)

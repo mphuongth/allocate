@@ -62,7 +62,7 @@ export function buildInvRows(
   bookNames: Record<string, string> = {},
   // The overview's entries for the same goal, which know how much of a renewed
   // deposit's principal is interest it earned earlier (#855).
-  nonFunds: Pick<NonFundUnallocatedItem, 'transactionId' | 'rolledInterest'>[] = [],
+  nonFunds: Pick<NonFundUnallocatedItem, 'transactionId' | 'rolledInterest' | 'realized'>[] = [],
 ): InvRow[] {
   // Aggregate withdrawals onto their parent holding. Bank/gold withdrawals are
   // stored as separate `withdrawal` rows linked via parent_transaction_id, so
@@ -111,6 +111,7 @@ export function buildInvRows(
     }
   })
   const rolledById = new Map(nonFunds.map((n) => [n.transactionId, n.rolledInterest ?? 0]))
+  const realizedById = new Map(nonFunds.map((n) => [n.transactionId, n.realized ?? 0]))
   const fundMap = new Map(funds.map((f) => [f.fundId, f]))
 
   const singleRows = Array.from(deduped.values()).map((tx): InvRow | null => {
@@ -158,7 +159,8 @@ export function buildInvRows(
       }
     }
 
-    return { id: tx.transaction_id, name, type: tx.asset_type, value, gainPct, units, principal, interestRate: tx.interest_rate ?? null, expiryDate: tx.expiry_date ?? null, investmentDate: fund ? null : (tx.investment_date ?? null), fund: fund ?? null, depositGroupId: null, bankCode: tx.asset_type === 'bank' ? (tx.bank_code ?? null) : null, currency: tx.currency ?? null, isPledged: tx.is_pledged ?? false, topUpLockDays: tx.top_up_lock_days ?? null, targetFundId: tx.asset_type === 'bank' ? (tx.target_fund_id ?? null) : null }
+    const gain = fund ? fund.profitLoss : gainPct == null ? null : value - (principal! - (rolledById.get(tx.transaction_id) ?? 0))
+    return { id: tx.transaction_id, name, type: tx.asset_type, value, gainPct, gain, realized: fund ? fund.realized : realizedById.get(tx.transaction_id), units, principal, interestRate: tx.interest_rate ?? null, expiryDate: tx.expiry_date ?? null, investmentDate: fund ? null : (tx.investment_date ?? null), fund: fund ?? null, depositGroupId: null, bankCode: tx.asset_type === 'bank' ? (tx.bank_code ?? null) : null, currency: tx.currency ?? null, isPledged: tx.is_pledged ?? false, topUpLockDays: tx.top_up_lock_days ?? null, targetFundId: tx.asset_type === 'bank' ? (tx.target_fund_id ?? null) : null }
   }).filter((row): row is InvRow => row !== null)
 
   // One InvRow per accumulating book: value each tranche on its own locked rate
@@ -183,12 +185,15 @@ export function buildInvRows(
     const principal = tranches.reduce((s, t) => s + t.amount, 0)
     const value = tranches.reduce((s, t) => s + t.value, 0)
     const anchor = rows.find((r) => r.transaction_id === groupId) ?? rows[0]
+    const rolled = tranches.reduce((s, t) => s + (rolledById.get(t.id) ?? 0), 0)
     return {
       id: groupId,
       name: anchor.notes ?? (isVi ? 'Tiền gửi' : 'Bank deposit'),
       type: 'bank',
       value,
-      gainPct: nonFundGainPct({ amount: principal, rolledInterest: tranches.reduce((s, t) => s + (rolledById.get(t.id) ?? 0), 0), currentValue: value }),
+      gainPct: nonFundGainPct({ amount: principal, rolledInterest: rolled, currentValue: value }),
+      gain: value - (principal - rolled),
+      realized: rows.reduce((s, r) => s + (realizedById.get(r.transaction_id) ?? 0), 0),
       units: null,
       principal,
       interestRate: blendedRate(tranches),

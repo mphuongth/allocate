@@ -520,21 +520,21 @@ describe('computeGoalCalculator', () => {
 // amount sign and display name. Was byte-identical inline in GoalDetailSheet and
 // DesktopGoalDetail; both now call this so the two surfaces can't drift.
 describe('describeHistoryRow', () => {
-  it('an investment reads positive (green, up-arrow, +)', () => {
+  it('an investment reads as money in (up-arrow, +), not as a gain', () => {
     const d = describeHistoryRow({ transaction_type: 'investment', funds: { name: 'VESAF' } }, false, false)
     expect(d.kind).toBe('investment')
-    expect(d.ink).toBe('var(--c-pos)')
-    expect(d.fill).toBe('var(--c-pos-tint)')
+    expect(d.ink).toBe('var(--c-flow)')
+    expect(d.fill).toBe('var(--c-flow-tint)')
     expect(d.Icon).toBe(ArrowUpRight)
     expect(d.sign).toBe('+')
     expect(d.name).toBe('VESAF')
   })
 
-  it('a real withdrawal reads negative (red, down-arrow, -)', () => {
+  it('a real withdrawal reads as money out (down-arrow, -), not as a loss', () => {
     const d = describeHistoryRow({ transaction_type: 'withdrawal', notes: 'Sell' }, false, false)
     expect(d.kind).toBe('withdrawal')
-    expect(d.ink).toBe('var(--c-neg)')
-    expect(d.fill).toBe('var(--c-neg-tint)')
+    expect(d.ink).toBe('var(--c-flow)')
+    expect(d.fill).toBe('var(--c-flow-tint)')
     expect(d.Icon).toBe(ArrowDownRight)
     expect(d.sign).toBe('-')
     expect(d.name).toBe('Sell')

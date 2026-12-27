@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
-import { isPlanMonthRealized, realizedRecurringContributions } from '@/lib/finance'
+import { isPlanMonthRealized, realizedRecurringContributions, type RealizedRecurringContribution } from '@/lib/finance'
+import { OPENING_BALANCE_COLUMNS, openingContributions } from '@/lib/openingBalances'
+import { tableMissing } from '@/lib/recurringPeriods'
 
-// Recurring savings are plan definitions, not logged transactions, so they never
-// appear in investment_transactions. This endpoint synthesizes read-only history
-// rows for a goal's recurring savings in months that have arrived (real-saved
-// model) — the same data the dashboard adds to goal progress. Rows are shaped like the investment-transactions response so the goal
+// Months of a goal's recurring savings that counted before they had to be recorded
+// have no investment_transactions row. This endpoint gives them as read-only
+// history rows — the same data the dashboard adds to goal progress. Rows are shaped like the investment-transactions response so the goal
 // detail History tab can merge them directly.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -23,10 +24,22 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const openingRes = await supabase
+    .from('recurring_opening_balances')
+    .select(OPENING_BALANCE_COLUMNS)
+    .eq('user_id', user.id)
+    .eq('goal_id', goalId)
+    .is('removed_at', null)
+  if (!openingRes.error) return answer(openingContributions(openingRes.data ?? []))
+  if (!tableMissing(openingRes.error)) {
+    return NextResponse.json({ error: 'Failed to fetch recurring contributions' }, { status: 500 })
+  }
+
+  // The table is on its way: work the months out from the plan, as before it.
   const [savingsRes, plansRes] = await Promise.all([
     supabase
       .from('recurring_savings')
-      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to')
+      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to, auto_counted_through')
       .eq('user_id', user.id)
       .eq('goal_id', goalId),
     supabase
@@ -128,7 +141,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     fulfillmentsRes.data ?? [],
   )
 
-  // Shape as read-only history rows mirroring the investment-transactions response.
+  return answer(contributions)
+}
+
+/** Shaped as read-only history rows mirroring the investment-transactions response. */
+function answer(contributions: RealizedRecurringContribution[]) {
   const rows = contributions.map((c) => ({
     transaction_id: `recurring:${c.savingId}:${c.date}`,
     transaction_type: 'investment',
@@ -147,6 +164,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     principal_withdrawn: null,
     units_withdrawn: null,
     is_recurring: true,
+    opening_balance_id: c.balanceId ?? null,
   }))
 
   return NextResponse.json({ contributions: rows })

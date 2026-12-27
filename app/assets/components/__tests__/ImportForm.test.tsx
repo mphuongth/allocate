@@ -65,3 +65,26 @@ it('excel-template-and-mapping', async () => {
     unmount()
   }
 })
+
+it('works out missing units by the picked fund\'s rule, on screen and when saved', async () => {
+  const posted: { transactions: { units?: number }[] }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') posted.push(JSON.parse(init.body as string))
+    return { ok: true, json: async () => ({ transactions: [], total: 0, errors: [] }) }
+  }))
+  const t = viMessages.transactions
+  const funds = [{ id: 'f1', code: 'SSISCA', name: 'SSI-SCA', nav: 36_130, fund_type: 'equity' }] as unknown as Parameters<typeof ImportForm>[0]['funds']
+  render(
+    <NextIntlClientProvider locale="vi" messages={viMessages}>
+      <ImportForm funds={funds} goals={[]} locale="vi" onCancel={() => {}} onImported={() => {}} />
+    </NextIntlClientProvider>,
+  )
+  fireEvent.change(screen.getByLabelText(t.pasteFromExcel), { target: { value: '15/01/2026\t10.000.000\t\t36.130,00\t' } })
+  fireEvent.change(screen.getByLabelText(t.assetFund), { target: { value: 'f1' } })
+  expect(await screen.findByText(/276,77/)).toBeInTheDocument()
+  const button = await screen.findByRole('button', { name: 'Nhập 1 giao dịch' })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
+  await waitFor(() => expect(posted).toHaveLength(1))
+  expect(posted[0].transactions[0].units).toBe(276.77)
+})

@@ -235,8 +235,10 @@ describe('DesktopGoalDetail — bank withdrawal links to the goal (issue #261)',
     await userEvent.click(screen.getByText('Withdraw'))
 
     // Fill the full balance, then confirm the withdrawal.
-    await userEvent.click(await screen.findByRole('button', { name: 'All' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Confirm withdrawal/i }))
+    await userEvent.click(await screen.findByTestId('sell-all-btn'))
+    await userEvent.type(screen.getByTestId('sell-interest-input'), '0')
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
 
     await waitFor(() => expect(postBody).not.toBeNull())
     expect(postBody!.transaction_type).toBe('withdrawal')
@@ -256,8 +258,10 @@ describe('DesktopGoalDetail — bank withdrawal links to the goal (issue #261)',
 
     // Switch off "Count toward goal progress", then withdraw the full balance.
     await userEvent.click(await screen.findByTestId('affects-progress-switch'))
-    await userEvent.click(await screen.findByRole('button', { name: 'All' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Confirm withdrawal/i }))
+    await userEvent.click(await screen.findByTestId('sell-all-btn'))
+    await userEvent.type(screen.getByTestId('sell-interest-input'), '0')
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
+    await userEvent.click(screen.getByTestId('sell-confirm-btn'))
 
     await waitFor(() => expect(postBody).not.toBeNull())
     expect(postBody!.affects_progress).toBe(false)
@@ -302,7 +306,7 @@ describe('DesktopGoalDetail — History date matches Recent activity (issue #300
     // not the browser-default "1/1/2026" the History tab used to print. The raw
     // `new Date('2026-01-01')` also parsed as UTC midnight, shifting the day in
     // negative-offset timezones — fmtTxDate pins it to local midnight.
-    await waitFor(() => expect(screen.getByText('01 Jan 2026')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/01 Jan 2026$/)).toBeInTheDocument())
     expect(screen.queryByText('1/1/2026')).not.toBeInTheDocument()
   })
 })
@@ -449,16 +453,16 @@ describe('DesktopGoalDetail — calculator reconciles its shortfall against net 
 
   it('explains why the calculator shows a shortfall while the bar reads complete', async () => {
     render(<DesktopGoalDetail {...baseProps} goal={creditedGoal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     await waitFor(() => expect(screen.getByTestId('progress-gather-note')).toHaveTextContent('31.0M ₫'))
   })
 
   it('omits the gather note when progress equals net worth', async () => {
     render(<DesktopGoalDetail {...baseProps} goal={{ ...creditedGoal, progressValue: 90_900_000, progressPercentage: 76 }} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
-    await waitFor(() => expect(screen.getByText('Still needed')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Still needed today')).toBeInTheDocument())
     expect(screen.queryByTestId('progress-gather-note')).not.toBeInTheDocument()
   })
 })
@@ -469,7 +473,7 @@ describe('DesktopGoalDetail — calculator in current or future prices (#854)', 
     // 60M due in a year: 62.4M at the default 4%.
     const goal = { ...mockGoal, currentValue: 0, targetAmount: 60_000_000, targetDate: addMonths(todayIso(), 12).slice(0, 7) }
     render(<DesktopGoalDetail {...baseProps} goal={goal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     const amount = screen.getByPlaceholderText('0')
     const min = screen.getByRole('button', { name: 'Min' })
 
@@ -481,14 +485,14 @@ describe('DesktopGoalDetail — calculator in current or future prices (#854)', 
     await userEvent.click(min)
     expect(amount).toHaveValue('5.200.000')
     // Paying that minimum lands on the deadline, and the goal itself is unchanged.
-    expect(screen.getByText('In 12 months · 0 months early')).toBeInTheDocument()
+    expect(screen.getByText('In 12 months · on time')).toBeInTheDocument()
     expect(screen.getByText(/^Target 60/)).toBeInTheDocument()
   })
 
   it('offers no choice without a deadline: there is no future price to use', async () => {
     global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ transactions: [] }) })) as unknown as typeof fetch
     render(<DesktopGoalDetail {...baseProps} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 })
@@ -515,7 +519,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
 
   it('says "In 1 month" (not "1 months") when the projection is a single month', async () => {
     render(<DesktopGoalDetail {...baseProps} goal={nearGoal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
 
     // Contributing the full remaining amount finishes in exactly one month.
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
@@ -527,7 +531,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
   it('says "1 month early" (not "1 months early") when finishing one month ahead', async () => {
     // Deadline two months out; finishing in one month is one month early.
     render(<DesktopGoalDetail {...baseProps} goal={{ ...nearGoal, targetDate: monthsFromNow(2) }} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
 
     await waitFor(() => expect(screen.getByText(/1 month early/)).toBeInTheDocument())
@@ -719,7 +723,7 @@ describe('DesktopGoalDetail — purchasing power', () => {
   it('stays silent for a goal with no target amount at all', async () => {
     render(<DesktopGoalDetail {...baseProps} goal={{ ...mockGoal, targetAmount: null, targetDate: null }} />)
     // Wait for the surface to be past its load before asserting an ABSENCE.
-    await screen.findByRole('button', { name: /calculator/i })
+    await screen.findByRole('button', { name: 'Forecast' })
     expect(screen.queryByTestId('inflation-outlook')).toBeNull()
   })
 
@@ -747,7 +751,7 @@ describe('DesktopGoalDetail — purchasing power', () => {
 
   it('does not repeat itself inside the calculator tab', async () => {
     render(<DesktopGoalDetail {...baseProps} goal={{ ...mockGoal, targetDate: futureYm }} />)
-    await userEvent.click(await screen.findByRole('button', { name: /calculator/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Forecast' }))
     expect(screen.getAllByTestId('inflation-outlook')).toHaveLength(1)
   })
 })
@@ -804,7 +808,7 @@ describe('DesktopGoalDetail — the Min button (#816)', () => {
       targetDate: `${year + 1}-${String(month).padStart(2, '0')}`,
     }
     render(<DesktopGoalDetail {...baseProps} goal={goal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.click(screen.getByRole('button', { name: 'Min' }))
 
     expect(screen.getByPlaceholderText('0')).toHaveValue('3.554.000')
@@ -870,7 +874,7 @@ describe('DesktopGoalDetail — what deleting a goal does to its assets (#828)',
     for (const locale of ['vi', 'en'] as const) {
       localeRef.current = locale
       const desktop = render(<DesktopGoalDetail {...baseProps} locale={locale} />)
-      await userEvent.click(screen.getByRole('button', { name: 'Goal options' }))
+      await userEvent.click(screen.getByRole('button', { name: /^(Goal options|Tùy chọn mục tiêu)$/ }))
       await userEvent.click(await screen.findByTestId('goal-delete-action'))
       expect(await screen.findByText(copy[locale])).toBeInTheDocument()
       expect(screen.queryByText(/liên kết đầu tư|linked investments/)).not.toBeInTheDocument()

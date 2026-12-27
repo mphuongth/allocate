@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // Term-deposit maturity "combine" flow (Tất toán & gửi lại / settle & re-deposit,
 // merging this month's recurring saving). The correctness risk is a DOUBLE-COUNT:
@@ -57,16 +57,19 @@ test.describe('Term-deposit maturity — combine (merge recurring into re-deposi
     })
     try {
       await gotoFreshDashboard(page)
-      // Before: deposit (≈12.7M w/ interest) + the synthesized recurring (2M).
+      // Before: the deposit alone (≈12.7M w/ interest). A planned recurring adds
+      // nothing until it is recorded.
       const before = await goalProgressValue(page, goal.goal_id)
 
       // Open the resolve modal from the Needs attention card.
       const card = page.getByTestId('maturity-action-card')
       await expect(card).toBeVisible({ timeout: 10_000 })
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
+      await card.getByRole('button', { name: /^(Handle|Xử lý): E2E Combine Deposit/ }).click()
 
-      // Combine is offered (a recurring is due this month) and pre-selected; its
+      // Combine is offered (a recurring is due this month) and suggested; its
       // inputs (cash-flow recap + re-deposit) are visible.
+      await expect(page.getByTestId('maturity-option-combine')).toContainText(/Suggested|Gợi ý/, { timeout: 10_000 })
+      await chooseMaturity(page, 'combine')
       await expect(page.getByTestId('maturity-combine')).toBeVisible({ timeout: 10_000 })
 
       // Confirm with defaults: interest pre-filled, re-deposit = principal +
@@ -74,11 +77,11 @@ test.describe('Term-deposit maturity — combine (merge recurring into re-deposi
       await page.getByRole('button', { name: /Save new deposit|Lưu sổ mới/i }).click()
       await expectRenewalCommitted(page)
 
-      // After: the recurring now lives inside the deposit principal and is
-      // suppressed as a standalone contribution — progress must NOT have jumped by
-      // the full recurring amount on top of the folded-in deposit.
+      // After: the recurring now lives inside the deposit principal, and only there —
+      // progress grows by it exactly once.
       const after = await goalProgressValue(page, goal.goal_id)
-      expect(after).toBeLessThan(before + RECURRING / 2)
+      expect(after).toBeGreaterThan(before + RECURRING / 2)
+      expect(after).toBeLessThan(before + RECURRING * 1.5)
     } finally {
       await api.deleteRecurringSaving(saving.saving_id) // cascades the fulfillment row
       await api.deleteTransactionCascade(deposit.transaction_id)

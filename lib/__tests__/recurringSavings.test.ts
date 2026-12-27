@@ -13,7 +13,7 @@ const saving = (over: Partial<Parameters<typeof realizedRecurringContributions>[
   name: 'VCB Savings',
   amount_vnd: 5_000_000,
   effective_from: null,
-  effective_to: null,
+  effective_to: null, auto_counted_through: '2999-12-01',
   ...over,
 })
 
@@ -48,7 +48,7 @@ describe('realizedRecurringContributions', () => {
   it('respects the effective_from / effective_to window at month granularity', () => {
     freezeJun2026()
     const rows = realizedRecurringContributions(
-      [saving({ effective_from: '2026-05-01', effective_to: '2026-05-01' })],
+      [saving({ effective_from: '2026-05-01', effective_to: '2026-05-01', auto_counted_through: '2999-12-01' })],
       [plan('p-apr', 2026, 4), plan('p-may', 2026, 5), plan('p-jun', 2026, 6)],
       [],
     )
@@ -95,11 +95,10 @@ describe('realizedRecurringContributions', () => {
     expect(realizedRecurringContributions([saving()], [], [])).toEqual([])
   })
 
-  it('carries the originating savingId and planId for traceability', () => {
+  it('carries the originating savingId for traceability', () => {
     freezeJun2026()
     const rows = realizedRecurringContributions([saving()], [plan('p-may', 2026, 5)], [])
     expect(rows[0].savingId).toBe('s1')
-    expect(rows[0].planId).toBe('p-may')
   })
 
   // ── Explicit fulfillments (maturity "combine" flow) ─────────────────────────

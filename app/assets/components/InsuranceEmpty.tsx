@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Shield, Plus, AlertTriangle } from 'lucide-react'
 
 interface Props {
-  goalCount: number
   locale: string
   onAdd: () => void
 }
@@ -17,7 +16,7 @@ const DISMISS_KEY = 'cairn.insuranceCoachDismissed'
  * a quiet placeholder (persisted) so the section never disappears — there is
  * always a path to add a member.
  */
-export default function InsuranceEmpty({ goalCount, locale, onAdd }: Props) {
+export default function InsuranceEmpty({ locale, onAdd }: Props) {
   const isVi = locale === 'vi'
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try { return localStorage.getItem(DISMISS_KEY) === '1' } catch { return false }
@@ -59,12 +58,12 @@ export default function InsuranceEmpty({ goalCount, locale, onAdd }: Props) {
       <div style={{
         padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8,
         background: 'var(--c-warn-tint)', color: 'var(--c-warn)',
-        borderBottom: '1px solid rgba(180, 83, 9, 0.12)',
+        borderBottom: '1px solid color-mix(in srgb, var(--c-warn) 22%, transparent)',
         fontSize: 11, fontWeight: 600, letterSpacing: '0.03em',
       }}>
         <AlertTriangle size={13} strokeWidth={2.2} />
         <span style={{ flex: 1 }}>
-          {isVi ? `${goalCount} mục tiêu chưa được bảo vệ` : `${goalCount} goals are unprotected`}
+          {isVi ? 'Chưa theo dõi hợp đồng bảo hiểm nào' : 'No insurance tracked yet'}
         </span>
       </div>
 

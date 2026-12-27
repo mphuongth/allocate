@@ -10,6 +10,7 @@ import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { DebtDialog, Field } from './debtShared'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   /** The debt to edit; absent to create one. */
@@ -131,7 +132,7 @@ export default function DebtFormDialog({ debt, desktop, onClose, onSaved }: Prop
           </div>
         </Field>
         <Field id={id('due')} label={t('firstDue')}>
-          <input id={id('due')} type="date" className="cn-input" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
+          <DateInput id={id('due')} type="date" className="cn-input" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
         </Field>
         {error && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>

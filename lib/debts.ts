@@ -17,7 +17,7 @@
 // Interest falls due on each installment date that passes; a payment settles
 // interest due first and the rest goes to principal. Money is whole VND.
 
-import { addDaysIso, addMonths, daysUntilIso } from './dates'
+import { addDaysIso, addMonths, daysUntilIso, todayIso } from './dates'
 import type { DebtData } from '@/features/dashboard/contracts'
 import type { DebtInstallment } from '@/features/planning/contracts'
 import { ValidationError, validateAmount, validateDate, validateEnum, validateInteger, validateText } from './validation'
@@ -225,6 +225,50 @@ export function debtStatus(terms: DebtTerms, payments: readonly DebtPaymentInput
   return { outstanding, unpaidInterest, principalPaid, interestPaid, paidCount, nextDueDate, daysUntilDue, status, progressPct }
 }
 
+export interface PaymentPreview {
+  /** What this payment settles; 0 when one is taken out. */
+  interest: number
+  principal: number
+  owedBefore: number
+  owedAfter: number
+  nextDueDate: string | null
+  /** Beyond what is owed: the route refuses it. */
+  excess: number
+}
+
+/**
+ * What recording a payment would leave, by the same replay the server stores it
+ * with. `replaces` names the payment being corrected; without `next` it is taken out.
+ */
+export function previewPayment(
+  debt: DebtData, today: string, next: { paidDate: string; amount: number } | null, replaces?: string,
+): PaymentPreview {
+  const terms: DebtTerms = {
+    principal: debt.principal, method: debt.interestMethod, annualRatePct: debt.annualRatePct,
+    termMonths: debt.termMonths, monthlyPayment: debt.monthlyPayment, firstDueDate: debt.firstDueDate,
+  }
+  // Listed newest first, already in replay order: the place in the list stands in
+  // for the time of recording, which a correction keeps.
+  const all = [...debt.payments].reverse().map((p, i) => ({
+    id: p.paymentId, paidDate: p.paidDate, amount: p.amount, createdAt: String(i).padStart(6, '0'),
+  }))
+  const payments = all
+    .filter((p) => next || p.id !== replaces)
+    .map((p) => (next && p.id === replaces ? { ...p, ...next } : p))
+  const id = replaces ?? 'new'
+  if (next && !replaces) payments.push({ id, ...next, createdAt: '\uffff' })
+  const split = replayPayments(terms, payments, today).splits.find((s) => s.id === id)
+  const after = debtStatus(terms, payments, today)
+  return {
+    interest: split?.interest ?? 0,
+    principal: split?.principal ?? 0,
+    owedBefore: debtStatus(terms, all, today).outstanding,
+    owedAfter: after.outstanding,
+    nextDueDate: after.nextDueDate,
+    excess: ledgerExcess(terms, payments, today),
+  }
+}
+
 // ── the dashboard's view of the debts ────────────────────────────────────────
 
 /** A debts row as read from the database, with its payments embedded. */
@@ -293,6 +337,34 @@ export function buildDebtsOverview(rows: readonly DebtRow[], today: string): Deb
     if ((a.nextDueDate === null) !== (b.nextDueDate === null)) return a.nextDueDate === null ? 1 : -1
     return (a.nextDueDate ?? '').localeCompare(b.nextDueDate ?? '')
   })
+}
+
+export interface DebtChange {
+  /** Owed at the end of the opening day. */
+  owed: number
+  /** Principal of the debts begun since. */
+  borrowed: number
+  /** Principal repaid since. Interest is what is left of the difference to today. */
+  repaid: number
+}
+
+/**
+ * What was owed on an opening day and what moved it since. A debt has no start
+ * date of its own: it began a month before its first installment, or when it was
+ * recorded if that was earlier. One written down late was owed all the same.
+ */
+export function debtChange(rows: readonly (DebtRow & { created_at: string })[], openingDate: string): DebtChange {
+  const out: DebtChange = { owed: 0, borrowed: 0, repaid: 0 }
+  for (const row of rows) {
+    const terms = debtTermsOf(row)
+    const payments = debtPaymentsOf(row)
+    const began = addMonths(terms.firstDueDate, -1) <= openingDate || todayIso(new Date(row.created_at)) <= openingDate
+    if (began) out.owed += replayPayments(terms, payments.filter((p) => p.paidDate <= openingDate), openingDate).outstanding
+    else out.borrowed += terms.principal
+    const { splits } = replayPayments(terms, payments, openingDate)
+    out.repaid += splits.filter((s) => !began || s.paidDate > openingDate).reduce((sum, s) => sum + s.principal, 0)
+  }
+  return out
 }
 
 // ── the monthly plan's view of the debts ─────────────────────────────────────

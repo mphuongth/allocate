@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownRight, Target, CalendarDays, RefreshCw, PiggyBank, Plus, CheckCircle2, RotateCcw } from 'lucide-react'
+import ProfitDetails, { HoldingProfit } from './ProfitDetails'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
 import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
@@ -9,31 +10,38 @@ import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
-import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, OverdueBadge, ProgressCreditNote, ProgressGatherNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
+import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, OverdueBadge, GoalExcessNote, ProgressCreditNote, type InvRow, type GoalDetailTx } from './goalDetailShared'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
-import { computeGoalCalculator, deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
+import { displayYm, otherPlanYm } from '@/lib/planPeriod'
+import { RemoveOpeningBalance } from './OpeningBalance'
+import { deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
+import GoalForecast from './GoalForecast'
+import { GoalOutlookBadge } from './GoalStatusBadge'
 import InflationOutlookCard from './InflationOutlookCard'
 import { MaturityResolveModal } from './MaturityResolveSheet'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
+import { RenewalLines } from './RenewalLines'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useGoalDetailData } from './useGoalDetailData'
 import { deleteGoal, reopenGoal, unholdTransaction, unassignInvestment, updateGoal } from './goalActions'
 import { FinishGoalSheet } from './FinishGoalSheet'
 import GoalRecurringSaving from './GoalRecurringSaving'
-import GoalPriceBasis, { calculatorGoal, type PriceBasis } from './GoalPriceBasis'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtIsoDate } from './debtShared'
+import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { invToSellItem } from './invToSellItem'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useResetOnOpen, useResetOnChange } from '@/components/ui/useDialogMount'
 import { isPastYm, monthsUntilYm } from '@/lib/dates'
 import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   goal: GoalData
@@ -58,14 +66,17 @@ interface Props {
    *  contribution is logged straight to it (the goal detail was otherwise a
    *  dead end — no way to add money from here). */
   onAddToGoal?: () => void
+  /** The tab it opens on; holdings when not said. `tabKey` changes each time it is asked for. */
+  initialTab?: 'calculator'
+  tabKey?: number
   /** Opens the edit form of a holding's own transaction (#858). */
   onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal, onEditHolding }: Props) {
+export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal, initialTab, tabKey = 0, onEditHolding }: Props) {
   const isVi = locale === 'vi'
   const td = useTranslations('deleteTransaction')
-  const [tab, setTab] = useState<'investments' | 'calculator' | 'history'>('investments')
+  const [tab, setTab] = useState<'investments' | 'calculator' | 'history'>(initialTab ?? 'investments')
   // Bumped by the retry button to re-run the transactions fetch.
   const [txReload, setTxReload] = useState(0)
   const [actionsOpen, setActionsOpen] = useState(false)
@@ -73,8 +84,6 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [finishOpen, setFinishOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [calcAmount, setCalcAmount] = useState('')
-  const [priceBasis, setPriceBasis] = useState<PriceBasis>('today')
 
   // Investment options state
   const [actionInv, setActionInv] = useState<InvRow | null>(null)
@@ -100,7 +109,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
 
   // Reset the tab when the selected goal changes. During render, so switching
   // goals never paints the previous goal's tab for a frame.
-  useResetOnChange(goal.goalId, () => setTab('investments'))
+  useResetOnChange(`${goal.goalId}:${tabKey}`, () => setTab(initialTab ?? 'investments'))
 
   async function handleDelete() {
     setIsDeleting(true)
@@ -157,9 +166,6 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   const segs = buildCompositionSegments(invRows, heldCompValue, isVi)
   const segsTotal = segs.reduce((a, x) => a + x.value, 0)
 
-  // Calculator (shared projection math — #467). `calcInput` is parsed here (plain
-  // number on this surface) and drives the shared derivation.
-  const calcInput = Math.max(0, Number(calcAmount) || 0)
   const isOverdue = isGoalOverdue(goal)
 
   // The purchasing-power commentary (see InflationOutlookCard). Derived from the
@@ -167,7 +173,6 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
   // whenever there is no target, no deadline, or the deadline has arrived.
   const inflationRate = resolveInflationRate(goal.inflationRatePct, userInflationRatePct)
   const inflation = goalInflationOutlook(goal, inflationRate)
-  const { remaining, monthsLeft, neededPerMonth, minPerMonth, monthsToGoal, projectedDate, isOnTrack, gap } = computeGoalCalculator(calculatorGoal(goal, inflation, priceBasis), calcInput)
   // Without a deadline the card drops to a ladder of horizons rather than
   // assuming a date — see InflationOutlookCard. Computed unconditionally; the
   // card prefers `inflation` whenever it exists.
@@ -221,7 +226,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 3 }}>
                 {isVi ? 'Mục tiêu' : 'Goal'}
               </div>
-              <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>
                 {goal.goalName}
               </div>
             </div>
@@ -233,14 +238,14 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   background: isComplete ? 'var(--c-pos-tint)' : 'var(--c-navy-tint)',
                   color: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
                 }}>
-                  {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{Math.round(progress)}%
+                  {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{fmtProgressPct(completion ? completion.percentage : goal.progressPercentage, isVi)}
                 </span>
               )}
               <button
                 onClick={() => setActionsOpen(true)}
                 className="cn-btn ghost"
                 style={{ ...iconHit }}
-                aria-label="Goal options"
+                aria-label={isVi ? 'Tùy chọn mục tiêu' : 'Goal options'}
               >
                 <MoreHorizontal size={15} color="var(--c-muted)" />
               </button>
@@ -250,24 +255,26 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           <div data-testid="desktop-goal-detail-value" style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.025em', lineHeight: 1, overflowWrap: 'break-word', wordBreak: 'break-word' }}>
             {fmt(completion ? completion.value : goal.currentValue)}
           </div>
+          <GoalOutlookBadge goal={goal} isVi={isVi} style={{ marginTop: 8 }} />
 
           {goal.targetAmount && (
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
               {isVi ? 'Mục tiêu' : 'Target'} {fmtCompact(goal.targetAmount, locale)}
-              {goal.targetDate && ` · ${isVi ? 'Hạn' : 'Due'} ${goal.targetDate}`}
+              {goal.targetDate && ` · ${isVi ? 'Hạn' : 'Due'} ${fmtIsoDate(goal.targetDate)}`}
             </div>
           )}
 
           {goal.progressPercentage !== null && (
-            <div style={{ height: 6, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden', marginTop: 12 }}>
+            <div style={{ height: 6, borderRadius: 999, background: 'var(--c-track)', overflow: 'hidden', marginTop: 12 }}>
               <div style={{
                 height: '100%', borderRadius: 999, width: `${progress}%`,
-                background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+                background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
                 transition: 'width 400ms ease',
               }} />
             </div>
           )}
 
+          <GoalExcessNote amount={goalExcess(completion ? completion.value : (goal.progressValue ?? goal.currentValue), goal.targetAmount)} isVi={isVi} style={{ marginTop: 8 }} />
           {goal.progressPercentage !== null && creditedWithdrawn > 0 && (
             <ProgressCreditNote amount={creditedWithdrawn} isVi={isVi} style={{ marginTop: 8 }} />
           )}
@@ -277,9 +284,9 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {!completion && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
             {[
-              { l: isVi ? 'Đã đầu tư' : 'Invested', v: fmtCompact(goal.totalInvested, locale), c: 'var(--c-ink)' },
-              { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
-              { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage), c: gainTone(goal.profitLossPercentage).color },
+              { l: isVi ? 'Vốn đưa vào' : 'Put in', v: fmtCompact(goal.profit?.contributed ?? goal.totalInvested, locale), c: 'var(--c-ink)' },
+              { l: isVi ? 'Tổng lãi/lỗ' : 'Total P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
+              { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage, isVi), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
@@ -288,6 +295,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             ))}
           </div>
           )}
+          {!completion && goal.profit && <ProfitDetails profit={goal.profit} isVi={isVi} goal />}
         </div>
 
         {/* Add to this goal — turns the detail panel from a dead end into a place
@@ -310,51 +318,12 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
         )}
         {!completion && <GoalRecurringSaving goalId={goal.goalId} goalName={goal.goalName} isVi={isVi} onSaved={onRenewed ?? onDataChanged} />}
 
-        {/* Composition */}
-        {segs.length > 0 && (
-          <div data-testid="goal-composition" className="cn-card" style={{ padding: '14px 16px' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 10 }}>
-              {isVi ? 'Cơ cấu' : 'Composition'}
-            </div>
-            <div style={{ display: 'flex', height: 6, borderRadius: 999, overflow: 'hidden', gap: 1 }}>
-              {segs.map((s) => (
-                <div key={s.label} style={{ width: `${segsTotal > 0 ? (s.value / segsTotal) * 100 : 0}%`, background: s.color }} />
-              ))}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: '5px 10px', marginTop: 10 }}>
-              {segs.map((s) => (
-                <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: 2, background: s.color, flexShrink: 0 }} />
-                  <span style={{ fontSize: 11, color: 'var(--c-muted)', textTransform: 'capitalize', flex: 1 }}>{s.label}</span>
-                  <span style={{ fontSize: 11, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-                    {segsTotal > 0 ? ((s.value / segsTotal) * 100).toFixed(0) : 0}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Purchasing power. Out here with the progress bar rather than
-          behind the Calculator tab: the tab is somewhere a user goes on
-          purpose to try a monthly amount, and what the target will actually
-          cost is something they have to see without going looking. It also
-          does not depend on the calculator's input — only on the deadline. */}
-        <InflationOutlookCard
-          outlook={inflation}
-          ladder={inflationLadder}
-          realReturn={inflationReal}
-          targetAmount={goal.targetAmount ?? 0}
-          currentValue={goal.currentValue}
-          targetDate={goal.targetDate}
-          isVi={isVi}
-        />
         {/* Tabs card */}
         <div className="cn-card" style={{ overflow: 'hidden' }}>
           <div style={{ display: 'flex', borderBottom: '1px solid var(--c-line)', padding: '0 16px' }}>
             {([
-              { id: 'investments', label: isVi ? 'Khoản đầu tư' : 'Investments' },
-              { id: 'calculator',  label: isVi ? 'Tính toán' : 'Calculator' },
+              { id: 'investments', label: isVi ? 'Tài sản' : 'Assets' },
+              { id: 'calculator',  label: isVi ? 'Dự báo' : 'Forecast' },
               { id: 'history',     label: isVi ? 'Lịch sử' : 'History' },
             ] as const).map((t) => (
               <button key={t.id} onClick={() => setTab(t.id)} style={{
@@ -413,7 +382,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, color: 'var(--c-ink)' }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{inv.name}</span>
                       {inv.isRecurring && (
                         <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', flexShrink: 0 }}>
                           {isVi ? 'Định kỳ' : 'Recurring'}
@@ -422,9 +391,9 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                       {inv.units != null
-                        ? fmtHoldingUnits(inv.units, inv.type, isVi)
+                        ? fmtHoldingUnits(inv.units, inv.type, isVi, { code: inv.fund?.fundCode, type: inv.fund?.fundType })
                         : inv.isRecurring
-                          ? (isVi ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
+                          ? (isVi ? 'Số dư đầu kỳ · từng tháng ở mục Lịch sử' : 'Opening balance · each month is in History')
                           : inv.principal != null
                             ? `${isVi ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal, locale)}`
                             : ''}
@@ -437,7 +406,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(inv.value, locale)}</div>
                     {inv.gainPct != null && (
                       <div style={{ fontSize: 11, color: gainTone(inv.gainPct).color, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
-                        {fmtPct(inv.gainPct)}
+                        {fmtPct(inv.gainPct, isVi)}
                       </div>
                     )}
                   </div>
@@ -448,7 +417,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       onClick={() => { setActionInv(inv); setShowInvOptions(true) }}
                       className="cn-btn ghost"
                       style={{ ...iconHit, flexShrink: 0 }}
-                      aria-label="Options"
+                      aria-label={isVi ? 'Tùy chọn' : 'Options'}
                     >
                       <MoreHorizontal size={14} color="var(--c-muted)" />
                     </button>
@@ -460,102 +429,8 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
 
           {/* Calculator tab */}
           {tab === 'calculator' && (
-            <div style={{ padding: '14px 16px', display: 'grid', gap: 12 }}>
-              <GoalPriceBasis targetAmount={goal.targetAmount} outlook={inflation} value={priceBasis} onChange={setPriceBasis} isVi={isVi} />
-              <div>
-                <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                  {isVi ? 'Nếu tôi đóng góp mỗi tháng' : 'If I contribute per month'}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-canvas,#faf9f7)', border: '2px solid var(--c-navy)', borderRadius: 10, overflow: 'hidden', minWidth: 0 }}>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatIntVN(calcAmount)}
-                      onChange={(e) => setCalcAmount(parseIntVN(e.target.value))}
-                      placeholder="0"
-                      style={{ width: '100%', minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums' }}
-                    />
-                    <span style={{ fontSize: 14, color: 'var(--c-muted)', flexShrink: 0 }}>₫</span>
-                  </div>
-                  {neededPerMonth > 0 && (
-                    <button
-                      onClick={() => setCalcAmount(String(minPerMonth))}
-                      style={{ padding: '8px 10px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}
-                    >
-                      {isVi ? 'Tối thiểu' : 'Min'}
-                    </button>
-                  )}
-                </div>
-                {neededPerMonth > 0 && (
-                  <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                    {[0.5, 1, 1.5, 2].map((mul) => {
-                      const preset = Math.round(neededPerMonth * mul / 100000) * 100000 || Math.round(neededPerMonth * mul)
-                      return (
-                        <button key={mul} onClick={() => setCalcAmount(String(preset))} style={{
-                          padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 500,
-                          background: Number(calcAmount) === preset ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                          color: Number(calcAmount) === preset ? '#fff' : 'var(--c-muted)',
-                          border: '1px solid var(--c-line)', cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
-                        }}>{fmtCompact(preset, locale)}</button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {calcInput > 0 && projectedDate && goal.targetAmount && (
-                <div style={{
-                  padding: 14,
-                  background: isOnTrack ? 'var(--c-pos-tint)' : 'var(--c-warn-tint)',
-                  border: `1px solid ${isOnTrack ? 'rgba(4,120,87,0.15)' : 'rgba(180,83,9,0.15)'}`,
-                  borderRadius: 12,
-                }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginBottom: 4 }}>
-                    {isVi ? 'Dự kiến hoàn thành' : 'Projected completion'}
-                  </div>
-                  <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.025em', color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', fontVariantNumeric: 'tabular-nums' }}>
-                    {projectedDate.toLocaleDateString(isVi ? 'vi-VN' : 'en-GB', { month: 'long', year: 'numeric' })}
-                  </div>
-                  <div style={{ fontSize: 11, color: isOnTrack ? 'var(--c-pos)' : 'var(--c-warn)', marginTop: 4, opacity: 0.85 }}>
-                    {isVi ? `Sau ${monthsToGoal} tháng` : `In ${monthsToGoal} ${monthsToGoal === 1 ? 'month' : 'months'}`}
-                    {goal.targetDate && !isOverdue && monthsToGoal != null && (isOnTrack
-                      ? (isVi ? ` · ${monthsLeft - monthsToGoal} tháng sớm hơn` : ` · ${monthsLeft - monthsToGoal} ${monthsLeft - monthsToGoal === 1 ? 'month' : 'months'} early`)
-                      : (isVi ? ` · ${monthsToGoal - monthsLeft} tháng trễ hạn` : ` · ${monthsToGoal - monthsLeft} ${monthsToGoal - monthsLeft === 1 ? 'month' : 'months'} late`)
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {calcInput > 0 && goal.targetAmount && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 1, background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden' }}>
-                  {[
-                    { l: isVi ? 'Còn thiếu' : 'Still needed', v: fmtCompact(remaining, locale), c: 'var(--c-ink)' },
-                    { l: isVi ? 'Tháng còn lại' : 'Months left', v: String(isOverdue ? 0 : monthsLeft), c: 'var(--c-ink)' },
-                    { l: isVi ? 'Tối thiểu/tháng' : 'Min/month', v: minPerMonth > 0 ? fmtCompact(minPerMonth, locale) : '—', c: 'var(--c-muted)' },
-                    { l: isOnTrack ? (isVi ? 'Dư/tháng' : 'Surplus/mo') : (isVi ? 'Thiếu/tháng' : 'Gap/month'), v: fmtCompact(gap, locale), c: isOnTrack ? 'var(--c-pos)' : 'var(--c-neg)' },
-                  ].map((k, i) => (
-                    <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
-                      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{k.l}</div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: k.c, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{k.v}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {calcInput > 0 && goal.targetAmount && creditedWithdrawn > 0 && remaining > 0 && (
-                <ProgressGatherNote amount={creditedWithdrawn} isVi={isVi} />
-              )}
-
-
-              {calcInput <= 0 && (
-                <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--c-muted)' }}>
-                  <Target size={28} color="var(--c-line-strong)" />
-                  <p style={{ margin: '8px 0 0', fontSize: 12 }}>
-                    {isVi ? 'Nhập số tiền để xem dự báo' : 'Enter an amount to see your projection'}
-                  </p>
-                </div>
-              )}
+            <div style={{ padding: '14px 16px' }}>
+              <GoalForecast key={goal.goalId} goal={goal} inflation={inflation} isVi={isVi} />
             </div>
           )}
 
@@ -573,7 +448,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
               )}
               {!txLoading && transactions.map((tx, i) => {
                 const isRenewed = !!tx.renewed_from_transaction_id
-                const { kind, ink, fill, Icon, sign, name } = describeHistoryRow(tx, isRenewed, isVi)
+                const { kind, ink, fill, Icon, sign, name, label } = describeHistoryRow(tx, isRenewed, isVi)
                 return (
                   <div key={tx.transaction_id} data-testid={isRenewed ? 'history-renewed-row' : undefined} style={{
                     display: 'flex', alignItems: 'center', gap: 10,
@@ -590,7 +465,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{name}</span>
                         {isRenewed && (
                           <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)' }}>
                             {isVi ? 'Đã tái tục' : 'Renewed'}
@@ -603,10 +478,12 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
-                        {fmtTxDate(tx.investment_date, locale)}
+                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, locale)}{otherPlanYm(tx) && ` · ${isVi ? 'Kế hoạch' : 'Plan'} ${displayYm(otherPlanYm(tx))}`}
                       </div>
                       {/* Which book paid for this cycle (#656) — see the mobile
                           sheet for why it takes a line rather than a third pill. */}
+                      <RenewalLines tx={tx} isVi={isVi} />
+                      {tx.opening_balance_id && <RemoveOpeningBalance id={tx.opening_balance_id} amount={tx.amount_vnd} onChanged={onRenewed ?? onDataChanged} />}
                       {mergedFromLabel(tx, bookNames, isVi, transactions) && (
                         <div data-testid="history-merged-from" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
                           {mergedFromLabel(tx, bookNames, isVi, transactions)}
@@ -622,6 +499,46 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             </>
           )}
         </div>
+
+        {/* Composition */}
+        {segs.length > 0 && (
+          <div data-testid="goal-composition" className="cn-card" style={{ padding: '14px 16px' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 10 }}>
+              {isVi ? 'Cơ cấu' : 'Composition'}
+            </div>
+            <div style={{ display: 'flex', height: 6, borderRadius: 999, overflow: 'hidden', gap: 1 }}>
+              {segs.map((s) => (
+                <div key={s.label} style={{ width: `${segsTotal > 0 ? (s.value / segsTotal) * 100 : 0}%`, background: s.color }} />
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: '5px 10px', marginTop: 10 }}>
+              {segs.map((s) => (
+                <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: s.color, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--c-muted)', textTransform: 'capitalize', flex: 1 }}>{s.label}</span>
+                  <span style={{ fontSize: 11, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
+                    {segsTotal > 0 ? ((s.value / segsTotal) * 100).toFixed(0) : 0}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Purchasing power. Out here with the progress bar rather than
+          behind the Calculator tab: the tab is somewhere a user goes on
+          purpose to try a monthly amount, and what the target will actually
+          cost is something they have to see without going looking. It also
+          does not depend on the calculator's input — only on the deadline. */}
+        <InflationOutlookCard
+          outlook={inflation}
+          ladder={inflationLadder}
+          realReturn={inflationReal}
+          targetAmount={goal.targetAmount ?? 0}
+          currentValue={goal.currentValue}
+          targetDate={goal.targetDate}
+          isVi={isVi}
+        />
       </div>
 
       {/* Goal options modal */}
@@ -751,8 +668,8 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
 
   const actions = [
     ...(needsMaturity ? [{
-      icon: <RefreshCw size={18} color="var(--c-warn,#b45309)" />,
-      bg: 'var(--c-warn-tint,#fef3c7)',
+      icon: <RefreshCw size={18} color="var(--c-warn)" />,
+      bg: 'var(--c-warn-tint)',
       label: isVi ? 'Xử lý đáo hạn' : 'Handle maturity',
       sub: inv.depositGroupId
         ? (isVi ? 'Tất toán cả sổ & gửi lại' : 'Settle the book & re-deposit')
@@ -776,8 +693,8 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
     // A book withdraws as a FULL close (the sell sheet routes it through the book
     // endpoint); a single holding withdraws/sells normally.
     {
-      icon: <ArrowDownRight size={18} color="var(--c-neg)" />,
-      bg: 'var(--c-neg-tint)',
+      icon: <ArrowDownRight size={18} color="var(--c-flow)" />,
+      bg: 'var(--c-flow-tint)',
       label: isBank ? (isVi ? 'Rút tiền' : 'Withdraw') : (isVi ? 'Bán' : 'Sell'),
       sub: inv.depositGroupId
         ? (isVi ? 'Tất toán toàn bộ sổ' : 'Close the whole book')
@@ -787,8 +704,8 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
       onClick: onSell,
     },
     {
-      icon: <UnlinkSvg size={18} color="var(--c-warn,#b45309)" />,
-      bg: 'var(--c-warn-tint,#fef3c7)',
+      icon: <UnlinkSvg size={18} color="var(--c-warn)" />,
+      bg: 'var(--c-warn-tint)',
       label: isVi ? 'Bỏ gán mục tiêu' : 'Unassign from goal',
       sub: isVi ? 'Chuyển khoản đầu tư sang trạng thái chưa gán' : 'Move this investment to unassigned',
       onClick: onUnassign,
@@ -812,10 +729,11 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
                   fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999,
                   ...gainTone(inv.gainPct),
                 }}>
-                  {fmtPct(inv.gainPct)}
+                  {fmtPct(inv.gainPct, isVi)}
                 </span>
               )}
             </div>
+            <HoldingProfit gain={inv.gain ?? null} realized={inv.realized} isVi={isVi} style={{ marginTop: 4 }} />
           </div>
         </div>
 
@@ -863,7 +781,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
     <DModal onClose={onCancel} busy={unassigning} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 10 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-warn-tint,#fef3c7)', color: 'var(--c-warn,#b45309)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-warn-tint)', color: 'var(--c-warn)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <TypeIcon type={inv.type} size={15} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -905,6 +823,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
 function DModal({ onClose, busy = false, title, width = 380, children }: {
   onClose: () => void; busy?: boolean; title: string; width?: number; children: React.ReactNode
 }) {
+  const isVi = useLocale() === 'vi'
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, true, () => { if (!busy) onClose() })
   return (
@@ -934,7 +853,7 @@ function DModal({ onClose, busy = false, title, width = 380, children }: {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-          <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label="Close"><X size={18} /></button>
+          <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label={isVi ? 'Đóng' : 'Close'}><X size={18} /></button>
         </div>
         <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>{children}</div>
       </div>
@@ -1043,22 +962,22 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
         {error && <p style={{ margin: 0, color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Tên mục tiêu' : 'Goal name'}</label>
-          <input autoFocus type="text" value={name} onChange={(e) => setName(e.target.value)}
+          <input aria-label={isVi ? 'Tên mục tiêu' : 'Goal name'} autoFocus type="text" value={name} onChange={(e) => setName(e.target.value)}
             style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1.5px solid var(--c-navy)', borderRadius: 10, background: 'var(--c-card)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Số tiền mục tiêu (₫)' : 'Target amount (₫)'}</label>
-          <input
+          <input aria-label={isVi ? 'Số tiền mục tiêu (₫)' : 'Target amount (₫)'}
             type="text"
             inputMode="numeric"
             value={formatIntVN(target)}
             onChange={(e) => setTarget(parseIntVN(e.target.value))}
-            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
+            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-field-line)', borderRadius: 10, background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
         </div>
         <div>
-          <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành' : 'Target date'}</label>
-          <input type="month" value={date} onChange={(e) => setDate(e.target.value)}
-            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
+          <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'}</label>
+          <DateInput aria-label={isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'} type="month" value={date} onChange={(e) => setDate(e.target.value)}
+            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-field-line)', borderRadius: 10, background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>
         {perMonth > 0 && (
           <div style={{ background: 'var(--c-navy-tint)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

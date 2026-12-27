@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Shield, X } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
-import { todayIso } from '@/lib/dates'
+import { addMonths, todayIso } from '@/lib/dates'
 import { splitAtPayment } from '@/lib/finance'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
-import { relationshipLabel } from './insuranceShared'
+import { formatInsuranceDueDate, insuranceShort, relationshipLabel } from './insuranceShared'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   open: boolean
@@ -56,7 +57,13 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
   // Settle confirms the premium transfer (no amount to enter); logging requires
   // a positive contribution amount.
   const canSubmit = settle ? !submitting : amountNum > 0 && !submitting
-  const settleYear = Number(date.slice(0, 4))
+  // The period being paid is the one now due, whatever day it is paid on.
+  const paidPeriod = ins.dueDate ?? ins.nextPaymentDate ?? null
+  const periods: [string, string][] = paidPeriod ? [
+    [isVi ? 'Kỳ được thanh toán' : 'Period being paid', formatInsuranceDueDate(paidPeriod)],
+    [isVi ? 'Ngày thanh toán' : 'Payment date', formatInsuranceDueDate(date || todayIso())],
+    [isVi ? 'Kỳ tiếp theo' : 'Next period', formatInsuranceDueDate(addMonths(paidPeriod, 12))],
+  ] : []
 
   const t = isVi
     ? { title: settle ? 'Đã đóng phí năm' : 'Để dành thêm', amount: 'Số tiền (₫)', date: 'Ngày thanh toán',
@@ -66,9 +73,14 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
 
   // An emptied date field settles on the business day, like the route.
   const split = contributions ? splitAtPayment(contributions, date || todayIso()) : null
+  // What the premium needs beyond the reserve. It says nothing about the payment
+  // itself: the money may have come from anywhere.
+  const notReserved = split ? insuranceShort(ins.annualPremium, split.settled) : null
   const carryover: [string, number | null][] = [
-    [isVi ? 'Đã tích lũy' : 'Saved so far', split ? split.settled + split.carried : ins.amountSaved],
-    [isVi ? 'Tính cho kỳ này' : 'Counted for this cycle', split?.settled ?? null],
+    [isVi ? 'Phí cần đóng kỳ này' : 'Premium due this cycle', ins.annualPremium],
+    [isVi ? 'Dự phòng hiện có' : 'Reserve available', split ? split.settled + split.carried : ins.amountSaved],
+    [isVi ? 'Dự phòng tính cho kỳ này' : 'Reserve counted for this cycle', split?.settled ?? null],
+    [isVi ? 'Chưa dự phòng' : 'Not reserved', notReserved],
     [isVi ? 'Chuyển sang kỳ sau' : 'Carried to the next cycle', split?.carried ?? null],
   ]
 
@@ -190,14 +202,20 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               {settle && (
                 <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
                   {isVi
-                    ? `Xác nhận đã chuyển phí ${settleYear} cho công ty bảo hiểm. Kỳ gia hạn sẽ chuyển sang năm sau.`
-                    : `Confirm you've transferred the ${settleYear} premium to the insurer. The renewal will move to next year.`}
+                    ? 'Xác nhận đã chuyển phí cho công ty bảo hiểm.'
+                    : "Confirm you've transferred the premium to the insurer."}
                 </p>
               )}
 
               {settle && (
                 <div style={{ padding: '10px 14px', border: '1px solid var(--c-line)', borderRadius: 10, display: 'grid', gap: 6 }}>
                   <dl data-testid="insurance-carryover" style={{ margin: 0, display: 'grid', gap: 6, fontSize: 12 }}>
+                    {periods.map(([label, value], i) => (
+                      <div key={label} data-testid={['settle-period', 'settle-date', 'settle-next'][i]} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+                        <dd style={{ margin: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
+                      </div>
+                    ))}
                     {carryover.map(([label, value]) => (
                       <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                         <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
@@ -205,6 +223,13 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
                       </div>
                     ))}
                   </dl>
+                  {split && notReserved! > 0 && (
+                    <p data-testid="insurance-not-reserved" style={{ margin: 0, padding: '8px 10px', borderRadius: 8, fontSize: 12, lineHeight: 1.5, color: 'var(--c-warn)', background: 'var(--c-warn-tint)' }}>
+                      {isVi
+                        ? `${split.settled > 0 ? `Bạn mới ghi nhận dự phòng ${fmt(split.settled)} cho kỳ này.` : 'Bạn chưa ghi nhận dự phòng cho kỳ này.'} Nếu đã thanh toán đủ bằng nguồn tiền khác, bạn vẫn có thể xác nhận đã đóng phí.`
+                        : `${split.settled > 0 ? `You have recorded ${fmt(split.settled)} toward this cycle.` : 'You have recorded nothing toward this cycle.'} If you paid the rest from other money, you can still confirm the premium as paid.`}
+                    </p>
+                  )}
                   <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>
                     {isVi
                       ? 'Chỉ khoản để dành sau ngày thanh toán mới chuyển sang kỳ sau.'
@@ -216,10 +241,10 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               {!settle && (
               <FormField label={t.amount}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
-                  <div style={{
+                  <div data-field style={{
                     display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '10px 12px', background: 'var(--c-card)',
-                    border: '1.5px solid var(--c-btn-primary)', borderRadius: 10,
+                    padding: '10px 12px', background: 'var(--c-field)',
+                    border: '1px solid var(--c-field-line)', borderRadius: 10,
                   }}>
                     <input
                       type="text"
@@ -254,7 +279,7 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               )}
 
               <FormField label={t.date}>
-                <input
+                <DateInput aria-label={t.date}
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}

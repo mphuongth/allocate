@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useNetWorthHistory } from '../useNetWorthHistory'
 import type { TimeRange } from '../netWorthHistory'
 
-const POINTS = [{ label: 'a', value: 1 }, { label: 'b', value: 2 }]
+const POINTS = [{ date: 'a', value: 1 }, { date: 'b', value: 2 }]
 
 /** Every request waits until the test answers it, in order. */
 function pendingFetch() {

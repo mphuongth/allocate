@@ -12,79 +12,111 @@
      - app/layout.tsx (viewport.themeColor)
      - app/manifest.ts (theme_color / background_color)
      - scripts/generate-icons.mjs (COLORS constant) */
-  --brand: #0F2A4A;            /* navy — wordmark, primary brand text */
-  --brand-light: #ecfdf5;      /* emerald-50 — soft accent bg / hover surface */
-  --brand-dark: #10B981;       /* emerald — active state / strong accent */
+  --brand: #122b45;            /* navy — wordmark, primary brand text */
+  --brand-light: #eaf4ef;      /* soft green — accent bg / hover surface */
+  --brand-dark: #08795b;       /* green — active state / strong accent */
 
-  /* Cairn design system tokens (mobile redesign) */
-  --c-canvas: #faf8f4;
+  /* Surfaces: ivory page → white card → beige group row. Expanded detail rows go
+     back to white, so there are never two beiges on top of each other. */
+  --c-canvas: #f7f6f2;
   --c-card: #ffffff;
-  --c-card-2: #f5f2ec;
-  --c-line: #e9e5dc;
-  --c-line-strong: #d8d3c5;
-  --c-ink: #18181b;
-  --c-ink-2: #3f3f46;
-  --c-muted: #68625d;
-  --c-muted-2: #6e6862;
-  --c-navy: #0F2A4A;
-  --c-navy-2: #1e3a63;
-  --c-navy-tint: #eef2f8;
-  --c-pos: #047857;
-  --c-pos-tint: #ecfdf5;
-  --c-neg: #b91c1c;
-  --c-neg-tint: #fef2f2;
+  --c-card-2: #f0eee7;
+  --c-line: #e3e1d9;
+  --c-line-strong: #cbc8bc;
+  /* Form fields: a light fill and an edge that reads at 3:1 on every surface. */
+  --c-field: #fcfbf9;
+  --c-field-line: #87857a;
+  --c-disabled: #e6e4dd;
+  --c-disabled-ink: #59636b;
+  --c-ink: #202a33;
+  --c-ink-2: #3a4650;
+  --c-muted: #59636b;
+  --c-muted-2: #5f6971;
+
+  /* Signals — one meaning each, always beside a sign, an icon or a word:
+     navy = main action / chosen; pos = gain, done; warn = needs attention;
+     neg = loss, shortfall, overdue, error, delete; muted = neutral, not done.
+     flow = the direction of a transaction (buy, sell, deposit, withdraw). A sale
+     is not a loss and a purchase is not a gain, so neither is red or green. */
+  --c-navy: #122b45;
+  --c-navy-2: #24476b;
+  --c-navy-tint: #edf1f6;
+  --c-pos: #08795b;
+  --c-pos-tint: #eaf4ef;
+  --c-neg: #b42332;
+  --c-neg-tint: #fbeeee;
+  --c-warn: #946015;
+  --c-warn-tint: #fbf4e4;
+  --c-flow: #44546a;
+  --c-flow-tint: #edf0f3;
   /* Solid fills under white text — the same in both modes, unlike the text
      colours above, which lighten on dark surfaces. */
-  --c-pos-fill: #047857;
-  --c-neg-fill: #b91c1c;
-  --c-warn-fill: #b45309;
-  --c-warn: #b45309;
-  --c-warn-tint: #fef7e6;
-  --c-accent-fund: #2563eb;
-  --c-accent-savings: #047857;
-  --c-accent-fixed: #b45309;
-  --c-accent-insurance: #7c3aed;
-  --c-accent-other: #475569;
+  --c-pos-fill: #08795b;
+  --c-neg-fill: #b42332;
+  --c-warn-fill: #946015;
+
+  /* Asset identity — icons, labels and chart marks only, never a whole card, and
+     never one of the signal colours above. */
+  --c-accent-fund: #2f5f9e;
+  --c-accent-bank: #176b73;
+  --c-accent-stock: #4a5585;
+  --c-accent-insurance: #5d4391;
+  --c-accent-debt: #8f4a26;
+  --c-accent-fixed: #7a6652;
+  --c-accent-other: #626c74;
   /* Fund-type palette (equity/debt/balanced/gold). Each pairs an accent text
      colour with a tinted surface; both flip in dark mode (see .dark) so the
      chips/icon tiles adapt to the dark canvas instead of staying pastel.
-     Equity/debt/balanced keep clear of the asset-type hues the Overview uses
-     (Quỹ blue, Tiết kiệm green, Cổ phiếu violet), so a colour means one thing
-     across tabs (#762). Gold and ETF match their asset slices on purpose. */
-  --c-fund-equity: #be185d;   --c-fund-equity-bg: #fdf2f8;
-  --c-fund-debt: #475569;     --c-fund-debt-bg: #f1f5f9;
-  --c-fund-balanced: #4d7c0f; --c-fund-balanced-bg: #f7fee7;
-  --c-fund-gold: #b45309;     --c-fund-gold-bg: #fef7e6;
-  --c-fund-etf: #0891b2;      --c-fund-etf-bg: #ecfeff;
+     Equity/debt/balanced keep clear of the asset-type hues the Overview uses, so
+     a colour means one thing across tabs (#762). Gold and ETF match their asset
+     slices on purpose. */
+  --c-fund-equity: #7a4676;   --c-fund-equity-bg: #f5eef4;
+  --c-fund-debt: #4f5d6b;     --c-fund-debt-bg: #eef1f4;
+  --c-fund-balanced: #55692a; --c-fund-balanced-bg: #f2f5e8;
+  --c-fund-gold: #786618;     --c-fund-gold-bg: #f7f2de;
+  --c-fund-etf: #3a6a85;      --c-fund-etf-bg: #ebf2f6;
   /* Primary button fill — stays dark navy in both modes so white text is always legible */
-  --c-btn-primary: #0F2A4A;
-  --c-btn-primary-hover: #1e3a63;
+  --c-btn-primary: #122b45;
+  --c-btn-primary-hover: #24476b;
+  --c-btn-ink: #ffffff;        /* text and icons on a main button */
+  --c-panel: #122b45;          /* the navy card; stays navy in dark mode */
+  --c-progress: #122b45;       /* the part done of a progress or share bar */
+  --c-track: #e3e1d9;          /* the rest of the bar */
+  --c-track-soft: #f0eee7;
+  /* On that navy (allocation card): the same meanings, light enough to see. */
+  --c-on-navy-muted: #b7c1cc;
+  --c-on-navy-pos: #8fd3b6;
+  --c-on-navy-neg: #f3b0aa;
+  --c-on-navy-fund: #8fb4e3;
+  --c-on-navy-fixed: #d3b48e;
+  --c-on-navy-insurance: #b7a4dd;
+  --c-on-navy-other: #94a1ae;
   /* Tab bar frosted-glass background */
   --c-tab-bg: rgba(255, 255, 255, 0.92);
   /* Skeleton shimmer — mid-stop of the sweeping gradient over --c-card-2 */
-  --c-skeleton-mid: #ece8df;
+  --c-skeleton-mid: #e7e4db;
   --r-card: 16px;
   --r-control: 10px;
-  --shadow-card: 0 1px 0 rgba(15, 42, 74, 0.04), 0 1px 2px rgba(15, 42, 74, 0.05);
-  --shadow-pop: 0 8px 24px rgba(15, 42, 74, 0.12);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --shadow-card: 0 1px 0 rgba(18, 43, 69, 0.04), 0 1px 2px rgba(18, 43, 69, 0.05);
+  --shadow-pop: 0 6px 20px rgba(18, 43, 69, 0.10);
+  --background: var(--c-canvas);
+  --foreground: var(--c-ink);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: var(--c-ink);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: var(--c-ink);
+  --primary: var(--c-btn-primary);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --secondary: var(--c-card-2);
+  --secondary-foreground: var(--c-ink);
+  --muted: var(--c-card-2);
+  --muted-foreground: var(--c-muted);
+  --accent: var(--c-card-2);
+  --accent-foreground: var(--c-ink);
+  --destructive: var(--c-neg);
+  --border: var(--c-line);
+  --input: var(--c-field-line);
+  --ring: var(--c-navy);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -170,10 +202,29 @@
   --c-ink-2: #d4d4d4;
   --c-muted: #a3a3a3;
   --c-muted-2: #949494;
-  --c-navy: #f8fafc;
+  --c-navy: #8ab4e8;           /* links, selection, focus: a soft blue */
+  --c-btn-primary: #8ab4e8;
+  --c-btn-primary-hover: #a6c6ee;
+  --c-btn-ink: #0b1a2b;        /* dark text: white on this blue is only 2.1:1 */
+  --c-progress: #7ed9b8;
+  --c-track: #404040;
+  --c-track-soft: #404040;
   --c-navy-tint: #1a2540;
+  --c-field: #1c1c1c;
+  --c-field-line: #757575;
+  --c-disabled: #2c2c2c;
+  --c-disabled-ink: #a3a3a3;
+  --c-flow: #b6c2d1;
+  --c-flow-tint: rgba(148, 163, 184, 0.16);
+  --c-accent-fund: #8fb4e3;
+  --c-accent-bank: #74c2c9;
+  --c-accent-stock: #a9b3de;
+  --c-accent-insurance: #b7a4dd;
+  --c-accent-debt: #dba07e;
+  --c-accent-fixed: #d3b48e;
+  --c-accent-other: #a3adb6;
   /* Fund-type palette — lightened accents on translucent tints for dark mode */
-  --c-fund-equity: #f472b6;   --c-fund-equity-bg: rgba(190, 24, 93, 0.2);
+  --c-fund-equity: #d8a3d4;   --c-fund-equity-bg: rgba(122, 70, 118, 0.28);
   --c-fund-debt: #94a3b8;     --c-fund-debt-bg: rgba(71, 85, 105, 0.28);
   --c-fund-balanced: #a3e635; --c-fund-balanced-bg: rgba(77, 124, 15, 0.22);
   --c-fund-gold: #fbbf24;     --c-fund-gold-bg: rgba(180, 83, 9, 0.22);
@@ -192,8 +243,8 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  --primary: var(--c-btn-primary);
+  --primary-foreground: var(--c-btn-ink);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -203,7 +254,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: var(--c-navy);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -224,7 +275,7 @@ html:has(.lp-root) { color-scheme: light; }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -316,8 +367,8 @@ html:has(.lp-root) { color-scheme: light; }
   white-space: nowrap;
 }
 .cn-btn:hover { background: var(--c-card-2); }
-.cn-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.cn-btn.primary { background: var(--c-btn-primary); color: #fff; border-color: var(--c-btn-primary); }
+.cn-btn:disabled { color: var(--c-disabled-ink); cursor: not-allowed; }
+.cn-btn.primary { background: var(--c-btn-primary); color: var(--c-btn-ink); border-color: var(--c-btn-primary); }
 .cn-btn.primary:hover { background: var(--c-btn-primary-hover); border-color: var(--c-btn-primary-hover); }
 .cn-btn.ghost { border: none; background: transparent; }
 .cn-btn.ghost:hover { background: var(--c-card-2); }
@@ -341,8 +392,8 @@ html:has(.lp-root) { color-scheme: light; }
   display: block; width: 100%;
   padding: 9px 12px;
   font-family: inherit; font-size: 13px;
-  background: var(--c-canvas);
-  border: 1px solid var(--c-line);
+  background: var(--c-field);
+  border: 1px solid var(--c-field-line);
   border-radius: var(--r-control);
   color: var(--c-ink);
   outline: none;
@@ -350,6 +401,37 @@ html:has(.lp-root) { color-scheme: light; }
   transition: border-color 120ms;
 }
 .cn-input:focus { border-color: var(--c-navy); }
+
+/* Field states, in one place because most fields carry inline styles: a clear
+   ring on focus, a placeholder that reads but is lighter than a typed value. */
+:is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]):focus-visible {
+  outline: 2px solid var(--c-navy) !important;
+  outline-offset: 1px;
+}
+/* A field drawn as a box around a bare input: the box takes the ring. */
+[data-field]:focus-within { outline: 2px solid var(--c-navy); outline-offset: 1px; }
+[data-field] :is(input, select):focus-visible { outline: none !important; }
+:is([type="checkbox"], [type="radio"], [type="range"], progress) { accent-color: var(--c-btn-primary); }
+::placeholder { color: var(--c-muted); opacity: 1; }
+:is(input, select, textarea):disabled { background: var(--c-disabled) !important; color: var(--c-disabled-ink) !important; opacity: 1 !important; }
+
+/* A main button that cannot be pressed goes flat grey instead of a faded navy
+   that still looks pressable. While it is working (aria-busy) it stays navy. */
+button:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], [role="switch"]):is(.primary, [style*="--c-btn-primary"], [style*="-fill)"]) {
+  background: var(--c-disabled) !important;
+  border-color: var(--c-disabled) !important;
+  color: var(--c-disabled-ink) !important;
+  opacity: 1 !important;
+}
+
+/* Toasts (sonner richColors) in the app's own palette. */
+html [data-sonner-toaster] {
+  --normal-bg: var(--c-card); --normal-border: var(--c-line-strong); --normal-text: var(--c-ink);
+  --success-bg: var(--c-pos-tint); --success-border: color-mix(in srgb, var(--c-pos) 30%, transparent); --success-text: var(--c-pos);
+  --info-bg: var(--c-navy-tint); --info-border: color-mix(in srgb, var(--c-navy) 25%, transparent); --info-text: var(--c-navy);
+  --warning-bg: var(--c-warn-tint); --warning-border: color-mix(in srgb, var(--c-warn) 30%, transparent); --warning-text: var(--c-warn);
+  --error-bg: var(--c-neg-tint); --error-border: color-mix(in srgb, var(--c-neg) 30%, transparent); --error-text: var(--c-neg);
+}
 /* iOS Safari zooms on focus when a native field is < 16px and never resets the
    zoom. Keep .cn-input — and, as a floor, every native form control — at >= 16px
    on mobile. The bare element selector is only a floor: higher-specificity sizes
@@ -377,10 +459,21 @@ html:has(.lp-root) { color-scheme: light; }
   }
 }
 
-/* Empty <input type=date>: iOS shows nothing, Chrome shows a native "mm/dd/yyyy".
-   We overlay our own placeholder (#362), so blank Chrome's native text on the
-   empty state to avoid stacking two placeholders. Cleared once a value is set. */
-.cn-date-empty::-webkit-datetime-edit { color: transparent; }
+/* components/ui/DateInput: the native field prints a date in the browser's own
+   language, so its text is hidden and ours is laid over it, in the same box. */
+input.cn-date-covered { color: transparent !important; }
+.cn-date-covered::-webkit-datetime-edit { opacity: 0; }
+.cn-date-text {
+  display: flex !important;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  background: none !important;
+  border-color: transparent !important;
+}
+.cn-date-text::before { content: attr(data-date-text); }
 
 /* ── Loading vocabulary (issue #235) ───────────────────────────────────────
    One indicator language across the app: the brand cairn-stone loader for
@@ -467,7 +560,7 @@ html:has(.lp-root) { color-scheme: light; }
   color: var(--c-navy);
   border-radius: 999px;
   font-size: 12px; font-weight: 500;
-  border: 1px solid rgba(15, 42, 74, 0.08);
+  border: 1px solid rgba(18, 43, 69, 0.08);
   box-shadow: var(--shadow-pop);
 }
 /* Centered, floats just below the top edge; slides in. */

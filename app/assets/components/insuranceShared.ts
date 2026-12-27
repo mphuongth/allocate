@@ -4,7 +4,8 @@
 // "paid this year → completed" rule and the desktop status labels live here to
 // stay in sync.
 
-import { insurancePaidYear } from '@/lib/finance'
+import { isPremiumPaid } from '@/lib/finance'
+import { daysUntilIso } from '@/lib/dates'
 
 // Relationship / coverage options for the add & edit member forms — the single
 // source of truth so both stay in sync. "Spouse" covers husband/wife (the old
@@ -35,26 +36,47 @@ export const STATUS_COLOR: Record<string, string> = {
   ready:     'var(--c-navy)',
 }
 
-// Progress-bar colour. The compact list/card paint a "ready" member amber to
+// Progress-bar colour. Saving up on time is plain navy progress, not a warning;
+// amber starts when the due date is near. The compact list/card paint a "ready" member amber to
 // nudge action; the detail view paints it navy to match its richer
 // "ready to pay" note (BAR_COLOR_DETAIL overrides only the ready key).
 export const BAR_COLOR: Record<string, string> = {
-  on_track:  'var(--c-warn)',
+  on_track:  'var(--c-progress)',
   upcoming:  'var(--c-warn)',
   overdue:   'var(--c-neg)',
   completed: 'var(--c-pos)',
   ready:     'var(--c-warn)',
 }
 
-export const BAR_COLOR_DETAIL: Record<string, string> = { ...BAR_COLOR, ready: 'var(--c-navy)' }
+export const BAR_COLOR_DETAIL: Record<string, string> = { ...BAR_COLOR, ready: 'var(--c-progress)' }
 
-// Once the current year's premium is settled the member presents as "completed"
-// (paid) regardless of the recomputed due-date status, and we surface the paid
-// year for "Paid for {year}" framing.
-export function insurancePaidState(status: string, lastPaymentDate?: string | null) {
-  const paidYear = insurancePaidYear(lastPaymentDate ?? null)
-  const effectiveStatus = paidYear !== null ? 'completed' : status
-  return { paidYear, effectiveStatus }
+// What a card says about the last payment. The status is about the NEXT due date,
+// so "paid" stands in for it only while that date is not near.
+export function insurancePaidState(ins: {
+  status: string
+  lastPaymentDate?: string | null
+  paidPeriod?: string | null
+}) {
+  const paidPeriod = ins.paidPeriod ?? null
+  const paid = isPremiumPaid(ins.lastPaymentDate ?? null, paidPeriod)
+  const showsPaid = paid && (ins.status === 'on_track' || ins.status === 'completed')
+  return { paid, showsPaid, paidPeriod, effectiveStatus: showsPaid ? 'completed' : ins.status }
+}
+
+/** "Đã đóng kỳ 15/04/2027" — the period by its due date, never the year it was paid in. */
+export function insurancePaidLabel(paidPeriod: string | null, isVi: boolean): string {
+  if (!paidPeriod) return isVi ? 'Đã đóng phí' : 'Paid'
+  return isVi ? `Đã đóng kỳ ${formatInsuranceDueDate(paidPeriod)}` : `Paid for ${formatInsuranceDueDate(paidPeriod)}`
+}
+
+/** The premium falls due today and is not paid. Its own status: "due soon" hid it. */
+export function insuranceDueToday(status: string, due: string | null | undefined): boolean {
+  return !!due && (status === 'upcoming' || status === 'ready') && daysUntilIso(due.slice(0, 10)) === 0
+}
+
+/** Premium money still to set aside; 0 once it is all there. */
+export function insuranceShort(annualPremium: number, amountSaved: number): number {
+  return Math.max(0, Math.round(annualPremium - amountSaved))
 }
 
 // A YYYY-MM-DD (or timestamptz) due date as dd/mm/yyyy — the card's "Hạn đóng"

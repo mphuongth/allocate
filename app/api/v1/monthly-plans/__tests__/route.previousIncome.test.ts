@@ -38,10 +38,10 @@ beforeEach(() => {
 
 describe('GET /api/v1/monthly-plans — the last income before an empty month (#817)', () => {
   it('names the nearest earlier income, across a year boundary', async () => {
-    h.previous = { data: { salary_vnd: 45_000_000 }, error: null }
+    h.previous = { data: { salary_vnd: 45_000_000, month: 12, year: 2026 }, error: null }
     const res = await get('month=1&year=2027&full=true')
     expect(res.status).toBe(404)
-    expect((await res.json()).previous_salary_vnd).toBe(45_000_000)
+    expect(await res.json()).toMatchObject({ previous_salary_vnd: 45_000_000, previous_salary_month: '2026-12' })
     // Only months before this one, newest first, and only this user's.
     expect(h.calls).toContainEqual(['or', 'year.lt.2027,and(year.eq.2027,month.lt.1)'])
     expect(h.calls.slice(-3)).toEqual([

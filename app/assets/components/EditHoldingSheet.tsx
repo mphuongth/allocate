@@ -100,7 +100,7 @@ export default function EditHoldingSheet({ target, onClose, onSaved, desktop }: 
           dismissOnClickAway
           gap={8}
         >
-          {!rows && <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><CairnLoader size={24} variant="muted" /></div>}
+          {!rows && <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><CairnLoader label={isVi ? 'Đang tải' : 'Loading'} size={24} variant="muted" /></div>}
           {rows?.map((row) => (
             <button
               key={row.transaction_id}

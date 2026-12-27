@@ -4,6 +4,8 @@ import { NextIntlClientProvider } from 'next-intl'
 import { LandingAppMockup } from '../LandingAppMockup'
 import { LandingPlanMockup } from '../LandingPlanMockup'
 import { LandingPhoneMockup } from '../LandingPhoneMockup'
+import { fmtCompact } from '@/lib/formatters'
+import { GAIN, GOALS, KPI_VALUES, NET_WORTH, PLAN } from '../landingSample'
 import viMessages from '../../../messages/vi.json'
 
 // The landing mockups used to be hardcoded English markup ("Overview", "Hi, Minh",
@@ -34,9 +36,9 @@ describe('LandingAppMockup — mirrors the real dashboard shell', () => {
   it('uses the real Overview copy, in the page locale', () => {
     renderVi(<LandingAppMockup />)
     expect(screen.getByText('Xin chào, Minh')).toBeInTheDocument()
-    expect(screen.getByText('Tài sản Ròng')).toBeInTheDocument()
+    expect(screen.getByText('Tài sản ròng đang theo dõi')).toBeInTheDocument()
     // The 2×2 KPI grid the real DesktopNetWorthPanel renders.
-    for (const kpi of ['Đã đầu tư', 'Giá trị hiện tại', 'Tổng tài sản', 'Nợ']) {
+    for (const kpi of ['Vốn đã góp', 'Giá trị hiện tại', 'Tổng tài sản', 'Nợ']) {
       expect(screen.getByText(kpi)).toBeInTheDocument()
     }
   })
@@ -71,6 +73,33 @@ describe('LandingPlanMockup — mirrors the real Monthly plan screen', () => {
   })
 })
 
+describe('the sample figures add up', () => {
+  const amount = (n: number) => fmtCompact(n, 'vi').replace(/\s/g, ' ')
+
+  it('plan: every đồng of the salary is in a row, and the total is the sum of the rows', () => {
+    const { container } = renderVi(<LandingPlanMockup />)
+    expect(PLAN.goals.reduce((sum, g) => sum + g.amount, 0) + PLAN.fixedExpenses + PLAN.insurance).toBe(32_800_000)
+    expect(PLAN).toMatchObject({ salary: 45_000_000, allocated: 32_800_000, remaining: 12_200_000 })
+    for (const shown of ['Chi phí Cố định', 'Bảo hiểm', '45.000.000', amount(32_800_000), amount(12_200_000), amount(PLAN.fixedExpenses), amount(PLAN.insurance)]) {
+      expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
+    }
+    expect(container).toHaveTextContent('Số liệu mẫu')
+  })
+
+  it('overview: net worth, gain and goal percentages follow from the parts', () => {
+    expect(NET_WORTH).toBe(KPI_VALUES.assets - KPI_VALUES.liabilities)
+    expect(GAIN).toBe(KPI_VALUES.current - KPI_VALUES.invested)
+    expect(GOALS.reduce((sum, g) => sum + g.value, 0)).toBeLessThanOrEqual(KPI_VALUES.assets)
+    for (const mockup of [<LandingAppMockup key="d" />, <LandingPhoneMockup key="m" />]) {
+      const { container, unmount } = renderVi(mockup)
+      for (const shown of ['+9,3%', amount(41_300_000), amount(487_500_000), '29%', '85%', 'Số liệu mẫu']) {
+        expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
+      }
+      unmount()
+    }
+  })
+})
+
 describe('the mockups on a phone (#910)', () => {
   /** The size of every piece of text, from the element or the closest one that sets it. */
   function textSizes(root: HTMLElement) {
@@ -94,7 +123,7 @@ describe('the mockups on a phone (#910)', () => {
 
     // The phone's own layout: the same Overview, without the desktop sidebar and frame.
     renderVi(<LandingPhoneMockup />)
-    expect(screen.getByText('Tài sản Ròng')).toBeInTheDocument()
+    expect(screen.getByText('Tài sản ròng đang theo dõi')).toBeInTheDocument()
     expect(screen.getByText('Hưu trí')).toBeInTheDocument()
     expect(screen.queryByText('Cài đặt')).not.toBeInTheDocument()
     expect(screen.queryByText('cairn-money.vercel.app/dashboard')).not.toBeInTheDocument()

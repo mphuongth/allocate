@@ -182,7 +182,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
 
               {/* Export error */}
               {error && (
-                <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg, #dc2626)', textAlign: 'center' }}>{error}</p>
+                <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', textAlign: 'center' }}>{error}</p>
               )}
 
               {/* The last refresh failed, so the export stays locked: say why and
@@ -226,7 +226,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
                     flex: 2, padding: '11px 0', fontSize: 13, fontWeight: 600,
                     minHeight: 44,
                     background: 'var(--c-btn-primary)', border: 'none',
-                    borderRadius: 10, color: '#fff',
+                    borderRadius: 10, color: 'var(--c-btn-ink)',
                     cursor: exporting || refreshing || stale ? 'default' : 'pointer',
                     opacity: stale && !refreshing ? 0.6 : 1,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

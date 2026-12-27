@@ -1,5 +1,6 @@
 'use client'
 
+import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import type { ReactNode } from 'react'
 import { Check, Clock } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
@@ -47,10 +48,7 @@ function Row({ testId, recorded, title, note, amount, children }: {
 
 /** Money the user recorded. `children` is the row's own action, if it has one. */
 export function RecordedRow({ entry, isVi, children }: { entry: HistoryEntry; isVi: boolean; children?: ReactNode }) {
-  // Parse the plain date as a local date so it never shifts across timezones.
-  const [yy, mm, dd] = entry.date.split('-').map(Number)
-  const title = new Date(yy, (mm ?? 1) - 1, dd ?? 1)
-    .toLocaleDateString(isVi ? 'vi-VN' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  const title = fmtTxDate(entry.date, isVi ? 'vi' : 'en')
   return <Row recorded title={title} note={isVi ? 'Đã ghi nhận' : 'Logged payment'} amount={entry.amount}>{children}</Row>
 }
 

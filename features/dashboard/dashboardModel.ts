@@ -123,21 +123,9 @@ export function tagNonFunds(data: DashboardData | null): TaggedTranche<NonFundUn
 }
 
 /**
- * How many deposits need a renew/withdraw decision. Term deposits count one
- * each; an accumulating book counts ONCE, grouped globally across goal buckets.
- *
- * The nav badge and the "needs attention" card both derive from this, so they
- * cannot disagree — the failure mode when they each tallied per-bucket was a
- * book mid-cascade being double-counted by one and missed by the other.
- */
-export function maturingCount(tagged: TaggedTranche<NonFundUnallocatedItem>[]): number {
-  return tagged.filter(({ it }) => isActionableTermDeposit(it)).length
-    + actionableBooks(tagged, false).length
-}
-
-/**
- * The rows the "needs attention" card shows — same tally as `maturingCount`,
- * with the context each row needs to act. A book's `raw` is its anchor tranche:
+ * The deposits that need a renew/withdraw decision, with the context each needs to
+ * act. Term deposits count one each; an accumulating book counts ONCE, grouped
+ * globally across goal buckets, so one mid-cascade is not counted twice. A book's `raw` is its anchor tranche:
  * context only, since withdraw isn't offered per-tranche for a book.
  */
 export function maturingDeposits(
@@ -253,6 +241,7 @@ export function nonFundToSellItem(item: NonFundUnallocatedItem, isVi: boolean): 
     transactionId: item.transactionId, // for a book this is the anchor (= deposit_group_id)
     purchasePrice: item.amount,
     depositGroupId: item.depositGroupId ?? null,
+    expiryDate: item.expiryDate, investmentDate: item.investmentDate, goldKind: item.goldKind,
   }
 }
 
@@ -270,6 +259,7 @@ export function sellItemForFund(fund: FundBreakdownItem): SellItem {
     // Not purchasePrice: a sale draws on the REMAINING basis, net of prior
     // sells, and the sheet refuses to take out more than that (#587).
     costBasis: fund.costBasis,
+    fundCode: fund.fundCode, fundType: fund.fundType, navUpdatedAt: fund.navUpdatedAt,
   }
 }
 
@@ -289,6 +279,7 @@ export function sellItemForMaturingDeposit(dep: MaturingDep, isVi: boolean): Sel
     purchasePrice: dep.inv.principal ?? dep.inv.value,
     depositGroupId: dep.inv.depositGroupId,
     interestRate: dep.inv.interestRate ?? undefined,
+    expiryDate: dep.inv.expiryDate, investmentDate: dep.inv.investmentDate,
   }
 }
 
@@ -300,7 +291,7 @@ export function sellItemForMaturingDeposit(dep: MaturingDep, isVi: boolean): Sel
 export function estimateToEditable(p: EstimatedPurchase) {
   return {
     transaction_id: p.transactionId, asset_type: 'fund', fund_id: p.fundId, goal_id: p.goalId,
-    investment_date: p.investmentDate, amount_vnd: p.amount, units: p.units, unit_price: p.unitPrice,
+    investment_date: p.investmentDate, amount_vnd: p.amount, units: p.units, unit_price: p.unitPrice, units_estimated: true,
     interest_rate: null, expiry_date: null, notes: null,
   }
 }

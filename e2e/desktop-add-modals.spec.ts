@@ -10,9 +10,9 @@ test.describe('Desktop Add Transaction modal', () => {
 
   test('clicking Transaction button opens centered modal', async ({ page }) => {
     await page.getByTestId('desktop-add-tx-btn').click()
-    await expect(page.locator('[aria-label="Close"]').first()).toBeVisible({ timeout: 5_000 })
+    await expect(page.locator('[aria-label="Close"], [aria-label="Đóng"]').first()).toBeVisible({ timeout: 5_000 })
     // Modal should be centered (not a bottom sheet)
-    const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
+    const modal = page.getByRole('dialog').getByRole('heading', { name: /record a fund purchase|ghi nhận mua quỹ/i })
     await expect(modal).toBeVisible({ timeout: 5_000 })
   })
 
@@ -31,15 +31,15 @@ test.describe('Desktop Add Transaction modal', () => {
 
   test('closing modal via X button dismisses it', async ({ page }) => {
     await page.getByTestId('desktop-add-tx-btn').click()
-    const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
+    const modal = page.getByRole('dialog').getByRole('heading', { name: /record a fund purchase|ghi nhận mua quỹ/i })
     await expect(modal).toBeVisible({ timeout: 5_000 })
-    await page.locator('[aria-label="Close"]').first().click()
+    await page.locator('[aria-label="Close"], [aria-label="Đóng"]').first().click()
     await expect(modal).not.toBeVisible({ timeout: 3_000 })
   })
 
   test('closing modal via backdrop click dismisses it', async ({ page }) => {
     await page.getByTestId('desktop-add-tx-btn').click()
-    const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
+    const modal = page.getByRole('dialog').getByRole('heading', { name: /record a fund purchase|ghi nhận mua quỹ/i })
     await expect(modal).toBeVisible({ timeout: 5_000 })
     // Click outside the modal card (top-left corner of overlay)
     await page.mouse.click(10, 10)
@@ -73,12 +73,13 @@ test.describe('Desktop New Goal modal', () => {
     await page.getByTestId('desktop-new-goal-btn').click()
     const modal = page.locator('h3').filter({ hasText: /goal|mục tiêu/i }).first()
     await expect(modal).toBeVisible({ timeout: 5_000 })
-    await page.locator('[aria-label="Close"]').first().click()
+    await page.locator('[aria-label="Close"], [aria-label="Đóng"]').first().click()
     await expect(modal).not.toBeVisible({ timeout: 3_000 })
   })
 
   test('live savings calculator appears when amount and date are set', async ({ page }) => {
     await page.getByTestId('desktop-new-goal-btn').click()
+    await page.getByRole('dialog').locator('input[inputmode="numeric"]').first().fill('100000000')
     // Set a target date
     const monthInput = page.locator('input[type="month"]').first()
     await monthInput.fill('2027-06')

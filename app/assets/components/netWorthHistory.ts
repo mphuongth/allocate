@@ -11,7 +11,9 @@ export const RANGE_PARAM: Record<TimeRange, string> = {
   '1M': '1m', '3M': '3m', '6M': '6m', '1Y': '1y', 'All': 'all',
 }
 
-export interface ChartPoint { label: string; value: number }
+/** One recorded day: total assets, and what was left after debts when those are known. */
+export interface ChartPoint { date: string; value: number; netWorth?: number }
+export type ChartScope = 'net' | 'assets'
 
 /** Fetch the net-worth history series for a range. Resolves to [] on any failure. */
 export async function fetchNetWorthHistory(
@@ -21,7 +23,8 @@ export async function fetchNetWorthHistory(
   try {
     const res = await fetchFn(`/api/v1/dashboard/history?range=${RANGE_PARAM[range]}`, { cache: 'no-store' })
     if (!res.ok) return []
-    return (await res.json()) as ChartPoint[]
+    const points: unknown = await res.json()
+    return Array.isArray(points) ? points as ChartPoint[] : []
   } catch {
     return []
   }

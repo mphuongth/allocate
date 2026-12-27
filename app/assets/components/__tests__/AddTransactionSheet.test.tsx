@@ -55,7 +55,7 @@ describe('AddTransactionSheet — background scroll lock (issue #219)', () => {
 
   it('renders inputs at 16px so focusing a field does not trigger iOS auto-zoom', () => {
     const { container } = render(<AddTransactionSheet open onClose={vi.fn()} />)
-    const fields = container.querySelectorAll<HTMLElement>('input, select, textarea')
+    const fields = container.querySelectorAll<HTMLElement>('input:not([type="checkbox"]):not([type="radio"]), select, textarea')
     expect(fields.length).toBeGreaterThan(0)
     for (const field of fields) {
       expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16)
@@ -118,7 +118,7 @@ describe('AddTransactionSheet — the holding picker while loading, and its figu
     expect(screen.queryByText(/noHoldings/)).not.toBeInTheDocument()
 
     answer({ goals: [], unallocated: { funds: [], nonFunds: [{ transactionId: 't1', type: 'bank', amount: 12_000_000, currentValue: 12_360_986.301, interestRate: 6, units: null, notes: 'Techcombank' }] } })
-    expect(await screen.findByRole('option', { name: /12\.360\.986\s₫/ })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /Techcombank/ })).toBeInTheDocument()
     expect(screen.queryByText('loading')).not.toBeInTheDocument()
     expect(document.body.textContent).not.toContain('986,301')
     unmount()
@@ -129,7 +129,6 @@ describe('AddTransactionSheet — the holding picker while loading, and its figu
     fireEvent.click(screen.getByText('withdraw'))
     answer({})
     expect(await screen.findByText('noHoldingsBank')).toBeInTheDocument()
-    expect(screen.getByText('switchToDeposit')).toBeInTheDocument()
     expect(screen.queryByText('noHoldings')).not.toBeInTheDocument()
   })
 })
@@ -147,20 +146,8 @@ describe('AddTransactionSheet — holdings in Vietnamese (#834)', () => {
     fireEvent.click(screen.getByText('Ngân hàng'))
     fireEvent.click(screen.getByText('withdraw'))
 
-    expect(await screen.findByRole('option', { name: /^Tiền gửi · .* · Chưa phân bổ$/ })).toBeInTheDocument()
-    expect(screen.getByText('6%/năm')).toBeInTheDocument()
-  })
-
-  it('names the fund type in Vietnamese', async () => {
-    mockLocale = 'vi'
-    vi.stubGlobal('fetch', vi.fn((url: string, _init?: RequestInit) => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve(String(url).includes('/api/funds')
-        ? { funds: [{ id: 'f1', name: 'Quỹ A', code: 'AAA', nav: 10_000, fund_type: 'equity' }] }
-        : []),
-    })))
-    render(<AddTransactionSheet open onClose={vi.fn()} />)
-    expect(await screen.findByText('Cổ phiếu')).toBeInTheDocument()
+    const option = await screen.findByRole('option')
+    for (const text of ['Tiền gửi', 'pickNoGoal', '6%/năm']) expect(option).toHaveTextContent(text)
   })
 })
 
@@ -198,14 +185,16 @@ describe('AddTransactionSheet — sell flow (issue #232)', () => {
     render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} />)
 
     fireEvent.click(screen.getByText('sell'))   // direction = sell → lazy-loads holdings
-    await screen.findAllByText(/VESAF/)          // holding picker + summary populated
-    // By testid, not by placeholder: a fund sale now also has a "cash received"
-    // field, and both are empty-with-a-zero-placeholder.
+    // The only holding there is, and still not chosen for the user.
+    expect(await screen.findByTestId('sell-holding-option')).toHaveTextContent('Goal A')
+    expect(screen.queryByTestId('sell-amount-input')).toBeNull()
+    fireEvent.click(screen.getByTestId('sell-holding-option'))
     fireEvent.change(screen.getByTestId('sell-amount-input'), { target: { value: '1000000' } })
     expect(screen.getByText('cashNotTracked')).toBeInTheDocument()
     // The same gain the holding's own sell form shows: cash received less basis (#824).
-    expect(screen.getByText('estGainLoss').parentElement).toHaveTextContent('+99.000 ₫')
-    fireEvent.click(screen.getByText('confirmSale'))
+    fireEvent.click(screen.getByTestId('trade-summary-toggle'))
+    expect(screen.getByTestId('trade-summary-rows')).toHaveTextContent('+99.000')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions'))
@@ -221,6 +210,28 @@ describe('AddTransactionSheet — sell flow (issue #232)', () => {
       // it to Unallocated, which the server now refuses outright (#587).
       expect(body.goal_id).toBe('g-a')
     })
+  })
+})
+
+describe('AddTransactionSheet — buying more of what is held', () => {
+  it('takes the goal of the holding picked, and leaves it behind for another kind of asset', async () => {
+    const held = (quantity: number) => ({ fundId: 'f1', fundName: 'VESAF', quantity, currentNAV: 20000, currentValue: quantity * 20000, purchasePrice: 18000, costBasis: 1, profitLossPercentage: 0 })
+    vi.stubGlobal('fetch', vi.fn((url: string, _init?: RequestInit) => Promise.resolve({ ok: true, json: () => Promise.resolve(
+      String(url).includes('/dashboard/overview') ? { goals: [{ goalId: 'g-a', goalName: 'Goal A', funds: [held(100)], nonFunds: [] }], unallocated: { funds: [held(7)], nonFunds: [] } }
+        : String(url).includes('/savings-goals') ? { goals: [{ goal_id: 'g-a', goal_name: 'Goal A' }, { goal_id: 'g-b', goal_name: 'Goal B' }] }
+          : String(url).includes('/api/funds') ? { funds: [{ id: 'f1', name: 'VESAF', code: 'VESAF', nav: 20000 }] } : []) })))
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    const row = () => screen.getAllByTestId('buy-fund-option').find((o) => o.textContent?.includes('Goal A'))
+    await waitFor(() => expect(row()).toBeDefined())
+    fireEvent.click(row()!)
+    const goal = () => screen.getByTestId('addtx-goal-select')
+    expect(goal()).toHaveValue('g-a')
+    fireEvent.click(screen.getByText('Gold'))
+    expect(goal()).toHaveValue('')
+    // A goal the user chose stays.
+    fireEvent.change(goal(), { target: { value: 'g-b' } })
+    fireEvent.click(screen.getByText('Fund'))
+    expect(goal()).toHaveValue('g-b')
   })
 })
 
@@ -240,9 +251,9 @@ describe('AddTransactionSheet — fund sell units field (two-way linked)', () =>
     render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} />)
 
     fireEvent.click(screen.getByText('sell'))
-    await screen.findAllByText(/VESAF/)
-    fireEvent.change(screen.getByTestId('sell-fund-units-input'), { target: { value: '50' } })  // 50 units
-    fireEvent.click(screen.getByText('confirmSale'))
+    fireEvent.click(await screen.findByTestId('sell-holding-option'))
+    fireEvent.change(screen.getByTestId('sell-units-input'), { target: { value: '50' } })  // 50 units
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions'))
@@ -257,7 +268,7 @@ describe('AddTransactionSheet — fund sell units field (two-way linked)', () =>
 })
 
 describe('AddTransactionSheet — bank withdraw (received + principal portion)', () => {
-  it('defaults received to current value and posts received + principal portion', async () => {
+  it('posts the cash received and the principal it took out', async () => {
     const overview = {
       goals: [{ goalName: 'Goal A', funds: [], nonFunds: [{ transactionId: 't1', type: 'bank', amount: 5_000_000, currentValue: 5_200_000, interestRate: 6, units: null, notes: 'Techcombank' }] }],
       unallocated: { funds: [], nonFunds: [] },
@@ -273,9 +284,13 @@ describe('AddTransactionSheet — bank withdraw (received + principal portion)',
 
     fireEvent.click(screen.getByText('Bank'))
     fireEvent.click(screen.getByText('withdraw'))
-    await screen.findAllByText(/Techcombank/)
-    fireEvent.click(screen.getByText('all'))   // amount = 5,200,000 → received defaults to 5,200,000
-    fireEvent.click(screen.getByText('confirmWithdrawal'))
+    fireEvent.click(await screen.findByTestId('sell-holding-option'))
+    fireEvent.click(screen.getByTestId('sell-all-btn'))
+    fireEvent.change(screen.getByTestId('sell-interest-input'), { target: { value: '200000' } })
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    // Taking everything out is asked once more.
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('confirmAllWithdraw')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       // The POST — a bank buy also GETs the goal's books on the way.
@@ -329,9 +344,10 @@ describe('AddTransactionSheet — gold sell (quantity × price) (issue #232)', (
 
     fireEvent.click(screen.getByText('Gold'))    // asset type = gold
     fireEvent.click(screen.getByText('sell'))    // direction = sell
-    await screen.findAllByText(/PNJ/)             // gold holding loaded (price prefills to 9,200,000)
-    fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '1' } })  // 1 chỉ
-    fireEvent.click(screen.getByText('confirmSale'))
+    fireEvent.click(await screen.findByTestId('sell-holding-option'))   // price prefills to 9,200,000
+    fireEvent.change(screen.getByTestId('sell-gold-qty-input'), { target: { value: '1' } })  // 1 chỉ
+    fireEvent.click(screen.getByTestId('addtx-submit'))   // all of it: asked once more
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions'))
@@ -365,13 +381,15 @@ describe('AddTransactionSheet — editable NAV on a fund buy', () => {
 
     render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} />)
 
+    // No fund is chosen for the user.
+    fireEvent.click(await screen.findByRole('option', { name: /VESAF/ }))
     // NAV field is present and prefilled with the fund's current NAV (20,000).
     const navInput = await screen.findByTestId('buy-fund-nav-input') as HTMLInputElement
     await waitFor(() => expect(navInput.value).toBe('20.000'))
 
     // Enter amount; units derive from amount ÷ NAV.
     fireEvent.change(screen.getByPlaceholderText('5.000.000'), { target: { value: '1000000' } })
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions') && (c[1] as RequestInit)?.method === 'POST')
@@ -390,12 +408,13 @@ describe('AddTransactionSheet — editable NAV on a fund buy', () => {
 
     render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} />)
 
+    fireEvent.click(await screen.findByRole('option', { name: /VESAF/ }))
     const navInput = await screen.findByTestId('buy-fund-nav-input') as HTMLInputElement
     await waitFor(() => expect(navInput.value).toBe('20.000'))
 
     fireEvent.change(screen.getByPlaceholderText('5.000.000'), { target: { value: '1000000' } })
     fireEvent.change(navInput, { target: { value: '25000' } })   // override NAV
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions') && (c[1] as RequestInit)?.method === 'POST')
@@ -425,13 +444,10 @@ describe('AddTransactionSheet — a transaction that lost its fund (#820)', () =
         }} />,
     )
 
-    const option = await screen.findByRole('option', { name: 'DCDS' })
-    const select = option.closest('select')!
-    expect(select).toHaveDisplayValue('fundNone')
-
-    fireEvent.change(select, { target: { value: 'f1' } })
-    expect(select).toHaveDisplayValue('DCDS')
-    expect(screen.queryByRole('option', { name: 'fundNone' })).not.toBeInTheDocument()
+    const option = await screen.findByRole('option', { name: /DCDS/ })
+    expect(option).toHaveAttribute('aria-selected', 'false')
+    fireEvent.click(option)
+    expect(screen.getByTestId('buy-fund-picked')).toHaveTextContent('DCDS')
 
     fireEvent.click(screen.getByText('saveChanges'))
     await waitFor(() => {
@@ -497,9 +513,11 @@ describe('AddTransactionSheet — gold unit (issue #232)', () => {
 
     fireEvent.click(screen.getByText('Gold'))          // asset type
     fireEvent.click(screen.getByText('unitLuong'))      // unit = lượng
-    fireEvent.change(screen.getByPlaceholderText('1'), { target: { value: '1' } })           // 1 lượng
-    fireEvent.change(screen.getByPlaceholderText('9.200.000'), { target: { value: '92000000' } }) // ₫/lượng
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByRole('button', { name: 'PNJ' }))
+    fireEvent.click(screen.getByRole('button', { name: 'goldKindBar' }))
+    fireEvent.change(screen.getByTestId('buy-gold-qty-input'), { target: { value: '1' } })           // 1 lượng
+    fireEvent.change(screen.getByTestId('buy-gold-price-input'), { target: { value: '92000000' } }) // ₫/lượng
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions'))
@@ -558,7 +576,7 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
     fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'MB' } })
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '10000000' } })
     fillTerm('6', '2099-01-01')
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions') && (c[1] as RequestInit)?.method === 'POST')
@@ -615,8 +633,9 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
     fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'MB' } })
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '7000000' } })
     fillTerm('5.5', '2099-01-01')
+    fireEvent.click(screen.getByTestId('note-open'))
     fireEvent.change(screen.getByPlaceholderText('notePlaceholder'), { target: { value: 'Tiền thưởng Tết của mẹ' } })
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions') && (c[1] as RequestInit)?.method === 'POST')
@@ -658,7 +677,8 @@ describe('AddTransactionSheet — structured bank (bank_code)', () => {
         }} />,
     )
     await screen.findByRole('option', { name: 'MB Bank' })
-    expect(screen.getByPlaceholderText('notePlaceholder')).toHaveValue('')
+    expect(screen.queryByPlaceholderText('notePlaceholder')).toBeNull()
+    expect(screen.getByTestId('note-open')).toBeInTheDocument()
     fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'MB' } })
     fireEvent.click(screen.getByText('saveChanges'))
     await waitFor(() => {
@@ -764,13 +784,13 @@ describe('AddTransactionSheet — a refused save points at the field (#880)', ()
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<AddTransactionSheet open onClose={vi.fn()} />)
-    await screen.findByRole('option', { name: /Fund One/ })
+    const fund = await screen.findByRole('option', { name: /Fund One/ })
 
     const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
     const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
     // The message is read out with the field it is about, and the field has the focus.
     const refusedAt = (label: string, message: string) => {
-      const field = screen.getByLabelText(label)
+      const field = screen.queryByRole('combobox', { name: label }) ?? screen.getByLabelText(label)
       expect(field).toHaveFocus()
       expect(field).toBeInvalid()
       expect(field).toHaveAccessibleDescription(message)
@@ -778,9 +798,13 @@ describe('AddTransactionSheet — a refused save points at the field (#880)', ()
       return field
     }
 
-    // Fund buy.
+    // Fund buy: which fund, then for how much.
+    expect(screen.getByTestId('trade-missing')).toHaveTextContent('fundRequired')
     save()
-    type(refusedAt('amount', 'amountRequired'), '1000000')
+    refusedAt('pickFund', 'fundRequired')
+    fireEvent.click(fund)
+    save()
+    type(refusedAt('purchaseAmount', 'amountRequired'), '1000000')
     expect(screen.queryByText('amountRequired')).not.toBeInTheDocument()
 
     // A bank deposit: field by field, in the order they are on screen.
@@ -797,12 +821,19 @@ describe('AddTransactionSheet — a refused save points at the field (#880)', ()
     save()
     refusedAt('maturity', 'maturityNotAfterDeposit')
 
-    // Gold: which of the two is missing.
+    // Gold: which of them is missing.
     fireEvent.click(screen.getByText('Gold'))
+    save()
+    refusedAt('provider', 'goldProviderRequired')
+    fireEvent.click(screen.getByRole('button', { name: 'SJC' }))
+    // The brand does not say what it is.
+    save()
+    refusedAt('goldKind', 'goldKindRequired')
+    fireEvent.click(screen.getByRole('button', { name: 'goldKindRing' }))
     save()
     type(refusedAt('qty', 'goldQtyRequired'), '1')
     save()
-    type(refusedAt('pricePerChi', 'goldPriceRequired'), '9000000')
+    type(refusedAt('sumPrice / unitChi (₫)', 'goldPriceRequired'), '9000000')
     const day = (screen.getByLabelText('date') as HTMLInputElement).value
     type(screen.getByLabelText('date'), '')
     save()
@@ -814,24 +845,25 @@ describe('AddTransactionSheet — a refused save points at the field (#880)', ()
 
     // Selling: the button answers instead of staying silent.
     fireEvent.click(screen.getByText('sell'))
-    await screen.findByLabelText('quantityToSell')
+    fireEvent.click(await screen.findByRole('option', { name: /PNJ/ }))
     save()
-    refusedAt('quantityToSell', 'goldQtyRequired')
+    expect(screen.getByTestId('sell-gold-qty-input')).toHaveFocus()
+    expect(screen.getByTestId('sell-gold-qty-input')).toHaveAccessibleDescription(/goldQtyRequired/)
+    // Another asset is still a sale, of something not chosen yet.
     fireEvent.click(screen.getByText('Fund'))
-    fireEvent.click(screen.getByText('sell'))
     save()
-    type(refusedAt('amountToSell', 'amountRequired'), '9000000')
+    refusedAt('pickSell', 'holdingRequired')
+    fireEvent.click(screen.getByRole('option', { name: /Fund One/ }))
+    // Over what is held: said while typing, without a save.
+    type(screen.getByTestId('sell-units-input'), '101')
+    expect(screen.getByTestId('sell-units-input')).toBeInvalid()
     save()
-    expect(screen.getByLabelText('amountToSell')).toHaveFocus()
-    expect(screen.getByLabelText('amountToSell')).toHaveAccessibleDescription(/exceedsBalance/)
+    expect(screen.getByTestId('sell-units-input')).toHaveFocus()
     fireEvent.click(screen.getByText('Bank'))
-    fireEvent.click(screen.getByText('withdraw'))
-    type(screen.getByLabelText('principalToWithdraw'), '1000000')
-    type(screen.getByLabelText('amountReceived'), '')
+    fireEvent.click(screen.getByRole('option', { name: /Book/ }))
+    type(screen.getByTestId('sell-amount-input'), '1000000')
     save()
-    const received = screen.getByLabelText('amountReceived')
-    expect(received).toHaveFocus()
-    expect(received).toHaveAccessibleDescription('amountRequired')
+    expect(screen.getByTestId('sell-interest-input')).toHaveFocus()
 
     expect(fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1)
   })
@@ -841,12 +873,10 @@ describe('AddTransactionSheet — Save stays in reach on a phone (#908)', () => 
   it('transaction-form-mobile-footer', async () => {
     const { container } = render(<AddTransactionSheet open onClose={vi.fn()} />)
     const scroller = Array.from(container.querySelectorAll<HTMLElement>('div')).find((el) => el.style.overflowY === 'auto')!
-    expect(scroller).toContainElement(screen.getByLabelText('amount'))
+    expect(scroller).toContainElement(screen.getByTestId('buy-amount-input'))
     expect(scroller).not.toContainElement(screen.getByTestId('addtx-submit'))
     expect(scroller).not.toContainElement(screen.getByText('cancel'))
     expect(screen.getByRole('dialog')).toContainElement(screen.getByTestId('addtx-submit'))
-    // The amount has a row to itself; NAV and units share the next one.
-    expect(screen.getByLabelText('amount').parentElement!.style.gridColumn).toBe('1 / -1')
   })
 
   it('shrinks to the screen left above the on-screen keyboard', () => {
@@ -927,7 +957,7 @@ describe('AddTransactionSheet — prefill create mode (plan contribution)', () =
     // The goal has no book, so once its books load the sheet opens a new deposit.
     await screen.findByTestId('bank-select')
     fireEvent.click(screen.getByTestId('deposit-type-flex'))
-    fireEvent.click(await screen.findByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find((c) => String(c[0]).includes('/investment-transactions') && (c[1] as RequestInit)?.method === 'POST')
@@ -974,7 +1004,7 @@ describe('AddTransactionSheet — asset type / direction matrix', () => {
   it('renders the Cancel and Save actions', () => {
     render(<AddTransactionSheet open onClose={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'cancel' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'save' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'saveBuy' })).toBeInTheDocument()
   })
 
   it('closes when Cancel is clicked', () => {
@@ -1207,7 +1237,7 @@ describe('AddTransactionSheet — a term deposit\'s target fund', () => {
     // A term deposit: a rate and a maturity, without which there is no "at maturity".
     fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'VCB' } })
     fillTerm('6', '2027-04-01')
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(sent(fetchMock, 'POST')?.target_fund_id).toBe('f-e1'))
   })
 
@@ -1224,7 +1254,7 @@ describe('AddTransactionSheet — a term deposit\'s target fund', () => {
     fireEvent.change(sel, { target: { value: '' } })
     fireEvent.change(screen.getByTestId('bank-select'), { target: { value: 'VCB' } })
     fillTerm('6', '2027-04-01')
-    fireEvent.click(screen.getByText('save'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(sent(fetchMock, 'POST')).toBeTruthy())
     expect(sent(fetchMock, 'POST').target_fund_id).toBeNull()
   })
@@ -1375,6 +1405,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   })
   const prefill = { asset_type: 'bank' as const, goal_id: 'g1', amount_vnd: 3_000_000, investment_date: '2026-11-04', plan_id: 'plan-1' }
   const record = { savingId: 's1', name: 'PVcomBank', amount: 3_000_000, ym: '2026-11', planId: 'plan-1', linkedBookId: 'b1' }
+  const planLine = { name: 'PVcomBank', planned: 3_000_000, contributed: 0 }
   const postTo = (m: ReturnType<typeof fetchWith>) => {
     const c = m.mock.calls.find((x) => (x[1] as RequestInit)?.method === 'POST')
     return c ? { url: String(c[0]), body: JSON.parse(String((c[1] as RequestInit).body)) } : undefined
@@ -1385,12 +1416,12 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     const m = fetchWith([anchor('b2'), anchor('b1')])
     vi.stubGlobal('fetch', m)
     const onSaved = vi.fn()
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={onSaved} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={onSaved} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     expect(screen.getByRole('dialog', { name: 'recordTitle' })).toBeInTheDocument()
     expect(screen.getByTestId('record-context')).toBeInTheDocument()
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
-    expect(screen.getByTestId('record-counts')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full')
 
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
@@ -1405,27 +1436,28 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   // a fund, gold or another goal could only file the month in the wrong place.
   it('asks neither the asset type nor the goal when recording a recurring', async () => {
     vi.stubGlobal('fetch', fetchWith([anchor('b1')]))
-    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
     expect(screen.queryByText('Gold')).not.toBeInTheDocument()
     expect(screen.queryByTestId('addtx-goal-select')).not.toBeInTheDocument()
   })
 
-  it('records into another book as an ordinary top-up, and warns when the amount means the line will not count', async () => {
+  it('records into another book as an ordinary top-up, and says what the line still misses', async () => {
     const m = fetchWith([anchor('b2'), anchor('b1')])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
     fireEvent.click(choice(/Book b2/))
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '2500000' } })
-    expect(screen.getByTestId('record-wont-count')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'partial')
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('500.000')
     expect(screen.queryByTestId('recurring-match')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
     expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')
-    expect(postTo(m)!.body).toMatchObject({ tops_up_deposit_id: 'b2', amount_vnd: 2_500_000 })
+    expect(postTo(m)!.body).toMatchObject({ tops_up_deposit_id: 'b2', amount_vnd: 2_500_000, recurring_saving_id: 's1' })
   })
 
   // Follow-up to #342: a new deposit holding this month's saving on top of other
@@ -1433,12 +1465,12 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('folds the month into a new deposit larger than the planned amount', async () => {
     const m = fetchWith([])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} planLine={planLine} />)
 
     await waitFor(() => expect(screen.getByPlaceholderText('10.000.000')).toBeInTheDocument())
     fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '103000000' } })
     expect(screen.getByTestId('record-folds')).toBeInTheDocument()
-    expect(screen.queryByTestId('record-wont-count')).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full')
 
     fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
@@ -1450,15 +1482,41 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('records the planned amount into a new deposit the usual way, tied to the plan', async () => {
     const m = fetchWith([])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} planLine={planLine} />)
 
-    await waitFor(() => expect(screen.getByTestId('record-counts')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full'))
     expect(screen.queryByTestId('record-folds')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('deposit-type-flex'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
-    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1' })
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1', recurring_saving_id: 's1' })
     expect(postTo(m)!.body).not.toHaveProperty('folds_recurring_saving_id')
+  })
+
+  it('counts a larger deposit whole when the user says so', async () => {
+    const m = fetchWith([])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: null }} planLine={planLine} />)
+    await waitFor(() => expect(screen.getByPlaceholderText('10.000.000')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '4000000' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'recordWhole' }))
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'over')
+    fireEvent.click(screen.getByTestId('deposit-type-flex'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 4_000_000, plan_id: 'plan-1', recurring_saving_id: 's1' })
+  })
+
+  it('tops up a month that already has money in, without folding', async () => {
+    const m = fetchWith([])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={{ ...prefill, amount_vnd: 1_000_000 }} depositOnly
+      record={{ ...record, linkedBookId: null, amount: 1_000_000, planned: 3_000_000, contributed: 2_000_000 }} planLine={{ ...planLine, contributed: 2_000_000 }} />)
+    expect(screen.getByRole('dialog', { name: 'recordMoreTitle' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'full'))
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '5000000' } })
+    expect(screen.queryByTestId('record-folds')).not.toBeInTheDocument()
+    expect(screen.getByTestId('plan-line-preview')).toHaveAttribute('data-status', 'over')
   })
 
   it('recurring-saving-remembers-bank', async () => {
@@ -1485,6 +1543,26 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     })
   })
 
+  it('moves the prefilled maturity with the deposit date, and leaves one typed by hand', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }]) })
+      : fetchWith([
+        anchor('last', { deposit_group_id: null, amount_vnd: 3_000_000, bank_code: 'VCB', interest_rate: 5.2, investment_date: '2025-10-04', expiry_date: '2026-10-04' }),
+      ])(url, init)))
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, name: 'VCB', linkedBookId: null }} />)
+    await screen.findByTestId('record-prefilled')
+    const [maturity, date] = [...document.querySelectorAll<HTMLInputElement>('input[type="date"]')]
+    await waitFor(() => expect(maturity).toHaveValue('2027-11-04'))
+    expect(screen.getByTestId('actual-term')).toBeInTheDocument()
+    fireEvent.change(date, { target: { value: '2026-11-20' } })
+    await waitFor(() => expect(maturity).toHaveValue('2027-11-20'))
+    fireEvent.change(date, { target: { value: '2026-11-22' } })
+    await waitFor(() => expect(maturity).toHaveValue('2027-11-22'))
+    fireEvent.change(maturity, { target: { value: '2027-05-01' } })
+    fireEvent.change(date, { target: { value: '2026-11-10' } })
+    expect(maturity).toHaveValue('2027-05-01')
+  })
+
   // A flexible deposit can carry a rate (#870), so only its maturity tells it apart.
   it('repeats a flexible deposit as flexible, with its rate', async () => {
     const m = vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')
@@ -1505,7 +1583,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
   it('will not file a tranche without its rate', async () => {
     const m = fetchWith([anchor('b1', { interest_rate: null })])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
     fireEvent.click(screen.getByTestId('addtx-submit'))
@@ -1513,10 +1591,51 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     expect(postTo(m)).toBeUndefined()
   })
 
+  // Case A: the book already has a bank, a term and a rate.
+  it('asks only the amount and the date for a top-up, and shows the book\'s rate as something to change', async () => {
+    const m = fetchWith([anchor('b1')])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
+    await waitFor(() => expect(choice(/Book b1/)).toBeChecked())
+    expect(screen.queryByTestId('bank-select')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('deposit-type-term')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('5,5')).not.toBeInTheDocument()
+    expect(screen.getByTestId('book-rate')).toHaveTextContent('bookRateUsed')
+
+    fireEvent.click(screen.getByRole('button', { name: 'changeRate' }))
+    fireEvent.change(screen.getByPlaceholderText('5,5'), { target: { value: '4,8' } })
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.body).toMatchObject({ interest_rate: 4.8 })
+  })
+
+  // Case C: a term deposit takes no money before it matures.
+  it('says where the money waits when the recurring belongs to a term deposit', async () => {
+    const m = fetchWith([anchor('t1', { deposit_group_id: null, notes: 'Techcombank', expiry_date: '2027-06-15' })])
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: 't1' }} planLine={planLine} />)
+    expect(await screen.findByTestId('record-waits')).toHaveTextContent('recordWaits')
+    // Money that waits has no term of its own unless the user gives it one.
+    await waitFor(() => expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(postTo(m)).toBeTruthy())
+    expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')
+    expect(postTo(m)!.body).toMatchObject({ amount_vnd: 3_000_000, plan_id: 'plan-1', recurring_saving_id: 's1' })
+  })
+
+  it('shows what the month comes to beside Save, not in the middle of the form', async () => {
+    vi.stubGlobal('fetch', fetchWith([anchor('b1')]))
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
+    const preview = await screen.findByTestId('plan-line-preview')
+    const date = document.querySelector('input[type="date"]')!
+    expect(date.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('addtx-footer')).toHaveTextContent('sumPlan')
+  })
+
   it('leaves the choice open when the linked book refuses today, and its successor takes the month along', async () => {
     const m = fetchWith([anchor('b1', { expiry_date: '2026-11-20', top_up_lock_days: 30 }), anchor('b2')])
     vi.stubGlobal('fetch', m)
-    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} />)
+    render(<AddTransactionSheet open onClose={vi.fn()} prefill={prefill} depositOnly record={record} planLine={planLine} />)
 
     await waitFor(() => expect(choice(/Book b1/)).toBeDisabled())
     expect(choice(/Book b2/)).not.toBeChecked()
@@ -1530,5 +1649,166 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     await waitFor(() => expect(postTo(m)).toBeTruthy())
     expect(postTo(m)!.url).toBe('/api/v1/investment-transactions/b1/successor')
     expect(postTo(m)!.body).toMatchObject({ saving_id: 's1', ym: '2026-11', plan_id: 'plan-1', amount_vnd: 3_000_000 })
+  })
+})
+
+describe('AddTransactionSheet — gold unit switched after typing', () => {
+  it('converts the quantity and the price together, and back to what was typed', () => {
+    render(<AddTransactionSheet open onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('Gold'))
+    const qty = screen.getByPlaceholderText<HTMLInputElement>('1')
+    const price = screen.getByPlaceholderText<HTMLInputElement>('9.200.000')
+    fireEvent.change(qty, { target: { value: '1' } })
+    fireEvent.change(price, { target: { value: '9200003' } })
+
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByText('unitLuong'))
+      expect(qty.value).toBe('0,1')
+      expect(price.value).toBe('92.000.030')
+      fireEvent.click(screen.getByText('unitChi'))
+      expect(qty.value).toBe('1')
+      expect(price.value).toBe('9.200.003')
+    }
+  })
+})
+
+describe('AddTransactionSheet — recording a planned DCA buy', () => {
+  // The plan's row exists before the buy does, and carries no units.
+  const planned = {
+    transaction_id: 't1', asset_type: 'fund', investment_date: '2026-12-01', amount_vnd: 2_000_000,
+    unit_price: null, units: null, interest_rate: null, expiry_date: null, notes: null, fund_id: 'f1', goal_id: null,
+  }
+  let puts = 0
+  let answer: () => void = () => {}
+  beforeEach(() => {
+    puts = 0
+    vi.stubGlobal('fetch', vi.fn((url?: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') { puts += 1; return new Promise((r) => { answer = () => r({ ok: true, json: async () => ({}) }) }) }
+      if (String(url).includes('/api/funds')) return Promise.resolve({ ok: true, json: async () => ({ funds: [{ id: 'f1', name: 'Fund One', code: 'F1', nav: 20_000 }] }) })
+      return Promise.resolve({ ok: true, json: async () => [] })
+    }))
+  })
+
+  it('says it records a purchase, and saves nothing when closed', async () => {
+    const onSaved = vi.fn()
+    render(<AddTransactionSheet open existing={planned} onClose={vi.fn()} onSaved={onSaved} />)
+    expect(await screen.findByText('recordBuyTitle')).toBeInTheDocument()
+    expect(screen.getByTestId('record-buy-hint')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('cancel'))
+    expect(puts).toBe(0)
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('a second tap while saving records nothing more', async () => {
+    const onSaved = vi.fn()
+    render(<AddTransactionSheet open existing={planned} onClose={vi.fn()} onSaved={onSaved} />)
+    await screen.findAllByText(/F1/)
+    const confirm = screen.getByText('recordBuyConfirm')
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+    await waitFor(() => expect(puts).toBe(1))
+    answer()
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(puts).toBe(1)
+  })
+
+  it('a purchase already recorded is still an edit', async () => {
+    render(<AddTransactionSheet open existing={{ ...planned, units: 100, unit_price: 20_000 }} onClose={vi.fn()} />)
+    await screen.findAllByText(/F1/)
+    expect(screen.queryByText('recordBuyTitle')).not.toBeInTheDocument()
+  })
+})
+
+describe('AddTransactionSheet — leaving with something typed', () => {
+  it('asks first, and keeps what was typed when told to', () => {
+    const onClose = vi.fn()
+    render(<AddTransactionSheet open onClose={onClose} />)
+    const amount = document.querySelector<HTMLInputElement>('input[inputmode=numeric]')!
+    fireEvent.input(amount, { target: { value: '5000000' } })
+    fireEvent.click(screen.getByLabelText('Close'))
+    expect(screen.getByTestId('addtx-discard')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('keepEditing'))
+    expect(amount.value).toContain('5')
+    fireEvent.click(screen.getByLabelText('Close'))
+    fireEvent.click(screen.getByText('discard'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes at once when nothing was typed', () => {
+    const onClose = vi.fn()
+    render(<AddTransactionSheet open onClose={onClose} />)
+    fireEvent.click(screen.getByLabelText('Close'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AddTransactionSheet — the month a contribution counts for', () => {
+  const fetchMock = () => vi.fn((url: string, _init?: RequestInit) => {
+    const u = String(url)
+    if (u.includes('/api/funds')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ funds: [{ id: 'f1', name: 'VESAF', code: 'VESAF', nav: 20_000 }] }) })
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
+  })
+  const line = { name: 'VESAF', ym: '2026-12', planned: 3_000_000, contributed: 2_000_000, fundId: 'f1', goalId: null }
+  const waiting = {
+    transaction_id: 'tx1', asset_type: 'fund', investment_date: '2026-12-26', amount_vnd: 100_000, unit_price: null, units: null,
+    interest_rate: null, expiry_date: null, notes: null, fund_id: 'f1', goal_id: null,
+  }
+  const dateField = () => document.querySelector<HTMLInputElement>('input[type=date]')!
+  const saved = (m: ReturnType<typeof fetchMock>, method: string) => {
+    const c = m.mock.calls.find((x) => (x[1] as RequestInit)?.method === method)
+    return c && JSON.parse(String((c[1] as RequestInit).body))
+  }
+
+  it('asks nothing while the day is in the plan\'s month, and names that month', async () => {
+    vi.stubGlobal('fetch', fetchMock())
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={waiting} planLine={line} planYm="2026-12" />)
+    await screen.findAllByText(/VESAF/)
+    expect(screen.queryByTestId('plan-month-choice')).toBeNull()
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('12/2026')
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('2.100.000')
+  })
+
+  it('counts for the month of the day, says so, and leaves the plan\'s line as it was', async () => {
+    const m = fetchMock()
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={waiting} planLine={line} planYm="2026-12" />)
+    await screen.findAllByText(/VESAF/)
+    fireEvent.change(dateField(), { target: { value: '2026-11-26' } })
+
+    const radios = within(screen.getByTestId('plan-month-choice')).getAllByRole('radio')
+    expect(radios[0]).toBeChecked()
+    const preview = screen.getByTestId('plan-line-other-month')
+    expect(preview).toHaveTextContent('11/2026')
+    expect(preview).toHaveTextContent('2.000.000')
+    expect(screen.queryByTestId('plan-line-preview')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(saved(m, 'PUT')).toMatchObject({ investment_date: '2026-11-26', plan_month: '2026-11' }))
+  })
+
+  it('counts for the plan once the user says so', async () => {
+    const m = fetchMock()
+    vi.stubGlobal('fetch', m)
+    render(<AddTransactionSheet open onClose={vi.fn()} depositOnly planLine={line} planYm="2026-12"
+      prefill={{ asset_type: 'fund', fund_id: 'f1', amount_vnd: 100_000, plan_id: 'p12', investment_date: '2026-11-26' }} />)
+    await screen.findAllByText(/VESAF/)
+    fireEvent.click(within(screen.getByTestId('plan-month-choice')).getAllByRole('radio')[1])
+    expect(screen.getByTestId('plan-line-preview')).toHaveTextContent('2.100.000')
+    fireEvent.click(screen.getByTestId('addtx-submit'))
+    await waitFor(() => expect(saved(m, 'POST')).toMatchObject({ investment_date: '2026-11-26', plan_month: '2026-12', plan_id: 'p12' }))
+  })
+
+  it('opens an edit on the month it is filed under, and asks when the day leaves it', async () => {
+    vi.stubGlobal('fetch', fetchMock())
+    const bought = { ...waiting, units: 5, unit_price: 20_000 }
+    const { unmount } = render(<AddTransactionSheet open onClose={vi.fn()} existing={{ ...bought, investment_date: '2026-11-26', plan_month: '2026-12-01' }} />)
+    expect(within(await screen.findByTestId('plan-month-choice')).getAllByRole('radio')[1]).toBeChecked()
+    unmount()
+    // One no plan counts is asked nothing, whatever its day.
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={{ ...bought, plan_month: null }} />)
+    fireEvent.change(dateField(), { target: { value: '2026-11-02' } })
+    expect(screen.queryByTestId('plan-month-choice')).toBeNull()
   })
 })

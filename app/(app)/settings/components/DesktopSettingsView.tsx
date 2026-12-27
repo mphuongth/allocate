@@ -26,6 +26,7 @@ function DModal({ open, onClose, title, dismissOnBackdrop = true, children }: {
   dismissOnBackdrop?: boolean
   children: React.ReactNode
 }) {
+  const locale = useLocale()
   const dialogRef = useRef<HTMLDivElement>(null)
   // Esc-to-close, focus-trap and focus-restore — same hook the Plan page modals use.
   useDialogA11y(dialogRef, open, onClose)
@@ -62,7 +63,7 @@ function DModal({ open, onClose, title, dismissOnBackdrop = true, children }: {
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
-          <button onClick={onClose} className="cn-btn ghost" style={{ padding: 6 }} aria-label="Close">
+          <button onClick={onClose} className="cn-btn ghost" style={{ padding: 6 }} aria-label={locale === 'vi' ? 'Đóng' : 'Close'}>
             <X size={16} />
           </button>
         </div>
@@ -175,7 +176,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
               <div data-testid="desktop-profile-card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{
                   width: 52, height: 52, borderRadius: 26,
-                  background: 'var(--c-btn-primary)', color: '#fff',
+                  background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 16, fontWeight: 700, letterSpacing: '0.02em', flexShrink: 0,
                 }}>
@@ -213,7 +214,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                       style={{
                         padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 500,
                         background: locale === o.value ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                        color: locale === o.value ? '#fff' : 'var(--c-muted)',
+                        color: locale === o.value ? 'var(--c-btn-ink)' : 'var(--c-muted)',
                         border: `1px solid ${locale === o.value ? 'var(--c-btn-primary)' : 'var(--c-line)'}`,
                         cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
                       }}
@@ -312,7 +313,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                   style={{
                     padding: '7px 14px', fontSize: 12, fontWeight: 600,
                     background: 'var(--c-btn-primary)', border: 'none', borderRadius: 8,
-                    color: '#fff', cursor: isSyncing ? 'default' : 'pointer',
+                    color: 'var(--c-btn-ink)', cursor: isSyncing ? 'default' : 'pointer',
                     fontFamily: 'inherit', transition: 'opacity 150ms',
                     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                   }}
@@ -390,12 +391,12 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                 autoFocus
                 style={{
                   width: '100%', padding: '9px 12px', fontSize: 13,
-                  background: 'var(--c-canvas)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 'var(--r-control)', color: 'var(--c-ink)',
                   fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                 }}
                 onFocus={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--c-navy)' }}
-                onBlur={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--c-line)' }}
+                onBlur={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--c-field-line)' }}
               />
             </div>
             <div>
@@ -409,7 +410,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                 readOnly
                 style={{
                   width: '100%', padding: '9px 12px', fontSize: 13,
-                  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 'var(--r-control)', color: 'var(--c-muted)',
                   fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                 }}

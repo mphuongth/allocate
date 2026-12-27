@@ -15,6 +15,7 @@ import { planRemaining } from '@/features/planning/planModel'
 export function DModal({ onClose, title, width = 400, children }: {
   onClose: () => void; title: string; width?: number; children: React.ReactNode
 }) {
+  const isVI = useLocale() === 'vi'
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, true, onClose)
   return (
@@ -35,7 +36,7 @@ export function DModal({ onClose, title, width = 400, children }: {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{title}</h3>
-          <button onClick={onClose} aria-label="Close" style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+          <button onClick={onClose} aria-label={isVI ? 'Đóng' : 'Close'} style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
             <X size={18} />
           </button>
         </div>
@@ -47,15 +48,18 @@ export function DModal({ onClose, title, width = 400, children }: {
 
 // ─── PlanTable — collapsible section ─────────────────────────────────────────
 
-export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, action, children }: {
+export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, action, rows, testId, children }: {
   icon: React.ReactNode; iconColor: string; title: string; total: number
   defaultOpen?: boolean; action?: React.ReactNode; children: React.ReactNode
+  /** The children lay themselves out: no table around them. */
+  rows?: boolean
+  testId?: string
 }) {
   const locale = useLocale()
   const [open, setOpen] = useState(defaultOpen)
   const toggle = () => setOpen(o => !o)
   return (
-    <div style={{ background: 'var(--c-card)', borderRadius: 16, border: '1px solid var(--c-line)', boxShadow: 'var(--shadow-card)', overflow: 'hidden', marginBottom: 12 }}>
+    <div data-testid={testId} style={{ background: 'var(--c-card)', borderRadius: 16, border: '1px solid var(--c-line)', boxShadow: 'var(--shadow-card)', overflow: 'hidden', marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', borderBottom: open ? '1px solid var(--c-line)' : 'none' }}>
         <button
           onClick={toggle}
@@ -69,11 +73,11 @@ export function PlanTable({ icon, iconColor, title, total, defaultOpen = true, a
           <span data-testid="budget-section-total" style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtCompact(total, locale)}</span>
         </button>
         {action}
-        <button onClick={toggle} aria-label="Toggle section" style={{ border: 'none', cursor: 'pointer', background: 'transparent', display: 'flex', color: 'var(--c-muted)', padding: 0 }}>
+        <button onClick={toggle} aria-expanded={open} aria-label={locale === 'vi' ? 'Thu gọn hoặc mở rộng' : 'Toggle section'} style={{ border: 'none', cursor: 'pointer', background: 'transparent', display: 'flex', color: 'var(--c-muted)', padding: 0 }}>
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
       </div>
-      {open && (
+      {open && (rows ? children :
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           {children}
         </table>
@@ -112,7 +116,9 @@ function StackedBar({ segments, total }: { segments: { color: string; value: num
 
 // ─── Allocation card (navy sidebar) ──────────────────────────────────────────
 
-export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, otherTotal, contributedTotal, challengeSaved = 0, isVI }: {
+export function AllocationCard({ month, salary, totalGoalAmount, fixedTotal, insTotal, otherTotal, contributedTotal, challengeSaved = 0, isVI }: {
+  /** The month on screen, by its own name. */
+  month: string
   salary: number; totalGoalAmount: number; fixedTotal: number; insTotal: number; otherTotal: number; contributedTotal: number
   // Set aside in this month's savings challenge — off "Còn lại", as on the strip.
   challengeSaved?: number
@@ -124,44 +130,44 @@ export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, 
   const pct = (v: number) => salary > 0 ? `${Math.round(v / salary * 100)}%` : '—'
 
   const rows = [
-    { l: isVI ? 'Đầu tư & tiết kiệm' : 'Invest & save', v: totalGoalAmount, c: 'var(--c-accent-fund,#2563eb)' },
-    ...(fixedTotal > 0 ? [{ l: isVI ? 'Chi phí cố định' : 'Fixed expenses', v: fixedTotal, c: 'var(--c-accent-fixed,#b45309)' }] : []),
-    ...(insTotal > 0   ? [{ l: isVI ? 'Bảo hiểm' : 'Insurance',      v: insTotal,  c: 'var(--c-accent-insurance,#7c3aed)' }] : []),
-    ...(otherTotal > 0 ? [{ l: isVI ? 'Khoản khác' : 'Other',         v: otherTotal,c: 'var(--c-accent-other,#475569)' }] : []),
+    { l: isVI ? 'Đầu tư & tiết kiệm' : 'Invest & save', v: totalGoalAmount, c: 'var(--c-on-navy-fund)' },
+    ...(fixedTotal > 0 ? [{ l: isVI ? 'Chi phí cố định' : 'Fixed expenses', v: fixedTotal, c: 'var(--c-on-navy-fixed)' }] : []),
+    ...(insTotal > 0   ? [{ l: isVI ? 'Bảo hiểm' : 'Insurance',      v: insTotal,  c: 'var(--c-on-navy-insurance)' }] : []),
+    ...(otherTotal > 0 ? [{ l: isVI ? 'Khoản khác' : 'Other',         v: otherTotal,c: 'var(--c-on-navy-other)' }] : []),
   ]
 
   return (
-    <div data-testid="planning-alloc-card" style={{ padding: '18px 20px', background: 'var(--c-btn-primary)', color: '#fff', borderRadius: 16, boxShadow: 'var(--shadow-card)' }}>
-      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
-        {isVI ? 'Phân bổ tháng này' : "This month's allocation"}
+    <div data-testid="planning-alloc-card" style={{ padding: '18px 20px', background: 'var(--c-panel)', color: '#fff', borderRadius: 16, boxShadow: 'var(--shadow-card)' }}>
+      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-on-navy-muted)', marginBottom: 4 }}>
+        {isVI ? `Phân bổ ${month}` : `${month} allocation`}
       </div>
       <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
         {fmtCompact(totalAllocated, locale)}
       </div>
       {/* Over budget, say how much over rather than a rounded share (#767). */}
-      <div data-testid="planning-alloc-headline" style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
+      <div data-testid="planning-alloc-headline" style={{ fontSize: 11, color: 'var(--c-on-navy-muted)', marginTop: 2 }}>
         {remaining < 0
-          ? <span style={{ color: '#fca5a5' }}>⚠ {isVI ? 'Vượt ngân sách' : 'Over budget by'} {fmtCompact(-remaining, locale)}</span>
+          ? <span style={{ color: 'var(--c-on-navy-neg)' }}>⚠ {isVI ? 'Vượt thu nhập' : 'Over budget by'} {fmtCompact(-remaining, locale)}</span>
           : <>{pct(totalAllocated)} {isVI ? 'thu nhập' : 'of income'}</>}
       </div>
       <div style={{ marginTop: 14, padding: 2, background: 'rgba(255,255,255,0.08)', borderRadius: 999 }}>
         <StackedBar segments={rows.map(r => ({ color: r.c, value: r.v }))} total={salary} />
       </div>
-      <div style={{ marginTop: 14, display: 'grid', gap: 7 }}>
+      <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 7 }}>
         {rows.map((r, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: r.c, flexShrink: 0 }} />
-            <span style={{ flex: 1, fontSize: 12, color: 'rgba(255,255,255,0.7)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.l}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 1.35, color: 'var(--c-on-navy-muted)' }}>{r.l}</span>
             <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtCompact(r.v, locale)}</span>
-            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', minWidth: 30, textAlign: 'right', flexShrink: 0, whiteSpace: 'nowrap' }}>{pct(r.v)}</span>
+            <span style={{ fontSize: 11, color: 'var(--c-on-navy-muted)', minWidth: 26, textAlign: 'right', flexShrink: 0, whiteSpace: 'nowrap' }}>{pct(r.v)}</span>
           </div>
         ))}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.12)', marginTop: 2 }}>
-          <span style={{ width: 8, height: 8, borderRadius: 2, background: remaining >= 0 ? 'rgba(255,255,255,0.25)' : '#fca5a5', flexShrink: 0 }} />
-          <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: remaining >= 0 ? 'rgba(255,255,255,0.8)' : '#fca5a5' }}>
-            {isVI ? 'Còn lại' : 'Remaining'}
+          <span style={{ width: 8, height: 8, borderRadius: 2, background: remaining >= 0 ? 'var(--c-on-navy-muted)' : 'var(--c-on-navy-neg)', flexShrink: 0 }} />
+          <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: remaining >= 0 ? 'var(--c-on-navy-muted)' : 'var(--c-on-navy-neg)' }}>
+            {isVI ? 'Còn lại chưa phân bổ' : 'Remaining'}
           </span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: remaining >= 0 ? '#86efac' : '#fca5a5', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: remaining >= 0 ? 'var(--c-on-navy-pos)' : 'var(--c-on-navy-neg)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {remaining >= 0 ? '+' : ''}{fmtCompact(remaining, locale)}
           </span>
         </div>
@@ -170,13 +176,13 @@ export function AllocationCard({ salary, totalGoalAmount, fixedTotal, insTotal, 
       {totalGoalAmount > 0 && (
         <div data-testid="planning-contributed" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{isVI ? 'Đã góp tháng này' : 'Contributed this month'}</span>
+            <span style={{ fontSize: 11, color: 'var(--c-on-navy-muted)' }}>{isVI ? 'Đã góp cho mục tiêu' : 'Contributed to goals'}</span>
             <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              {fmtCompact(contributedTotal, locale)} <span style={{ color: 'rgba(255,255,255,0.45)' }}>/ {fmtCompact(totalGoalAmount, locale)}</span>
+              {fmtCompact(contributedTotal, locale)} <span style={{ color: 'var(--c-on-navy-muted)' }}>/ {fmtCompact(totalGoalAmount, locale)}</span>
             </span>
           </div>
           <div style={{ marginTop: 8, height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${Math.min(100, totalGoalAmount > 0 ? Math.round(contributedTotal / totalGoalAmount * 100) : 0)}%`, background: '#86efac', borderRadius: 999, transition: 'width 200ms' }} />
+            <div style={{ height: '100%', width: `${Math.min(100, totalGoalAmount > 0 ? Math.round(contributedTotal / totalGoalAmount * 100) : 0)}%`, background: 'var(--c-on-navy-pos)', borderRadius: 999, transition: 'width 200ms' }} />
           </div>
         </div>
       )}

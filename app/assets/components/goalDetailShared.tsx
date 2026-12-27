@@ -3,9 +3,11 @@
 // chrome, so the icons, colours, deadline math and — most importantly — the
 // investment-row valuation live here to stay in sync.
 
+import { apiErrorText } from '@/lib/apiErrors'
 import { useState, type CSSProperties } from 'react'
 import { TrendingUp, Building, Coins, BarChart2, Target, RefreshCw, Plus } from 'lucide-react'
-import { fmtCompact } from '@/lib/formatters'
+import { fmtCompact, fmtRate } from '@/lib/formatters'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { todayIso } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import DialogShell from '@/components/ui/DialogShell'
@@ -16,13 +18,14 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { fmtMaturity, type Maturity } from './goalDetailMaturity'
 import type { InvRow } from '@/features/dashboard/contracts'
+import DateInput from '@/components/ui/DateInput'
 export type { InvRow, InvTranche } from '@/features/dashboard/contracts'
 
 export const GD_COLORS: Record<string, string> = {
-  fund: '#2563eb',
-  bank: '#047857',
+  fund: 'var(--c-accent-fund)',
+  bank: 'var(--c-accent-bank)',
   gold: 'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
 }
 
 export interface CompositionSeg { label: string; value: number; color: string }
@@ -59,12 +62,12 @@ function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       onClick={() => onChange(!checked)}
       style={{
         width: w, height: h, flexShrink: 0, padding: 2, border: 'none', borderRadius: 999,
-        background: checked ? 'var(--c-btn-primary)' : 'var(--c-line-strong, #cbd5e1)',
+        background: checked ? 'var(--c-btn-primary)' : 'var(--c-line-strong)',
         cursor: 'pointer', display: 'inline-flex', alignItems: 'center', transition: 'background 180ms ease',
       }}
     >
       <span style={{
-        width: knob, height: knob, borderRadius: 999, background: '#fff',
+        width: knob, height: knob, borderRadius: 999, background: checked ? 'var(--c-btn-ink)' : '#fff',
         boxShadow: '0 1px 3px rgba(15,23,42,0.3)',
         transform: checked ? `translateX(${w - knob - 4}px)` : 'translateX(0)',
         transition: 'transform 180ms cubic-bezier(0.2,0.8,0.2,1)',
@@ -135,7 +138,7 @@ export function AffectsProgressControl({
       {/* OFF + re-depositing into the same goal counts the money twice (#342):
           the add-back keeps the old holding on the bar, the new one adds it again. */}
       {!checked && (
-        <div data-testid="affects-progress-warning" style={{ borderTop: '1px solid var(--c-line)', padding: '9px 14px', fontSize: 11, lineHeight: 1.45, color: 'var(--c-warn, #d97706)', background: 'var(--c-warn-tint, #fffbeb)' }}>
+        <div data-testid="affects-progress-warning" style={{ borderTop: '1px solid var(--c-line)', padding: '9px 14px', fontSize: 11, lineHeight: 1.45, color: 'var(--c-warn)', background: 'var(--c-warn-tint)' }}>
           {t.redeposit}
         </div>
       )}
@@ -146,10 +149,10 @@ export function AffectsProgressControl({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>{t.title}</span>
             <span style={{ fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ color: 'var(--c-ink)' }}>{Math.round(curPct)}%</span>
+              <span style={{ color: 'var(--c-ink)' }}>{fmtProgressPct(curPct, isVi)}</span>
               {willDrop && (<>
                 <span style={{ color: 'var(--c-muted)' }}>→</span>
-                <span style={{ color: afterPct >= 100 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{Math.round(afterPct)}%</span>
+                <span style={{ color: afterPct >= 100 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{fmtProgressPct(afterPct, isVi)}</span>
               </>)}
               {!checked && <span style={{ color: 'var(--c-muted)', fontWeight: 500 }}>· {t.unchanged}</span>}
             </span>
@@ -158,7 +161,7 @@ export function AffectsProgressControl({
             {/* Faded slice being relinquished, shown only when progress drops */}
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${curPct}%`, background: willDrop ? 'var(--c-neg-tint)' : 'transparent' }} />
             {/* Solid resulting progress */}
-            <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fillPct}%`, background: fillPct >= 100 ? 'var(--c-pos)' : 'var(--c-navy)', borderRadius: 999, transition: 'width 320ms ease' }} />
+            <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fillPct}%`, background: fillPct >= 100 ? 'var(--c-pos)' : 'var(--c-progress)', borderRadius: 999, transition: 'width 320ms ease' }} />
           </div>
           {willDrop && (
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 6 }}>−{fmtCompact(drop, locale)} {t.offGoalValue}</div>
@@ -201,6 +204,17 @@ export function ProgressCreditNote({ amount, isVi, style }: { amount: number; is
   return (
     <p data-testid="progress-credit-note" style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4, margin: 0, ...style }}>
       {text}
+    </p>
+  )
+}
+
+/** A goal past its target: the bar stops at 100%, this says by how much it went over. */
+export function GoalExcessNote({ amount, isVi, style }: { amount: number; isVi: boolean; style?: CSSProperties }) {
+  if (!(amount > 0)) return null
+  const money = fmtCompact(amount, isVi ? 'vi' : 'en')
+  return (
+    <p data-testid="goal-excess" style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-pos)', lineHeight: 1.4, margin: 0, ...style }}>
+      {isVi ? `Vượt mục tiêu ${money}` : `${money} over target`}
     </p>
   )
 }
@@ -266,7 +280,10 @@ export interface GoalDetailTx {
   // goal's recurring savings. They have no investment_transactions row behind
   // them — `transaction_id` is a `recurring:<savingId>:<date>` label, not an id
   // anything may be posted against (#640).
+  plan_month?: string | null
   is_recurring?: boolean
+  /** Its recurring_opening_balances row, which can be taken out. */
+  opening_balance_id?: string | null
   // The name of the row parent_transaction_id points at — the deposit a
   // withdrawal drew from. Attached by the API for withdrawal rows (#713).
   parentNotes?: string | null
@@ -298,7 +315,7 @@ export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
   const cells: { l: string; v: string; tone?: Maturity['tone'] }[] = []
   if (inv.interestRate != null) {
     const rate = Math.round(inv.interestRate * 10) / 10
-    cells.push({ l: acc ? (isVi ? 'Lãi suất TB' : 'Avg rate') : (isVi ? 'Lãi suất' : 'Interest rate'), v: `${rate}%/${isVi ? 'năm' : 'yr'}` })
+    cells.push({ l: acc ? (isVi ? 'Lãi suất TB' : 'Avg rate') : (isVi ? 'Lãi suất' : 'Interest rate'), v: fmtRate(rate, isVi) })
   }
   if (m) {
     cells.push({ l: isVi ? 'Ngày đáo hạn' : 'Maturity', v: m.formatted })
@@ -342,7 +359,7 @@ export function BankInfoStrip({ inv, isVi }: { inv: InvRow; isVi: boolean }) {
                 </span>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{fmtCompact(tr.amount, locale)}</span>
-                  {tr.rate != null && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{tr.rate}%/{isVi ? 'năm' : 'yr'}</span>}
+                  {tr.rate != null && <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{fmtRate(tr.rate, isVi)}</span>}
                 </span>
               </div>
             ))}
@@ -377,7 +394,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
     // is the failure the link exists to prevent — so the promise has to be
     // withdrawable on purpose, or the deposit could never be closed at all.
     return (
-      <div data-testid="successor-planned" style={{ margin: '0 0 4px', padding: '9px 10px', borderRadius: 10, background: 'var(--c-canvas,#faf9f7)', border: '1px solid var(--c-line)', color: 'var(--c-muted)', fontSize: 12, lineHeight: 1.45 }}>
+      <div data-testid="successor-planned" style={{ margin: '0 0 4px', padding: '9px 10px', borderRadius: 10, background: 'var(--c-canvas)', border: '1px solid var(--c-line)', color: 'var(--c-muted)', fontSize: 12, lineHeight: 1.45 }}>
         {inv.successorName
           ? (isVi ? `Sẽ gộp vào “${inv.successorName}” khi đáo hạn.` : `Will merge into “${inv.successorName}” at maturity.`)
           : (isVi ? 'Sẽ gộp vào sổ kế nhiệm khi đáo hạn.' : 'Will merge into its successor book at maturity.')}
@@ -419,17 +436,17 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tops_up_deposit_id: inv.id, asset_type: 'bank', investment_date: date, amount_vnd: Math.round(amt), interest_rate: rate ? Number(rate) : null }),
       })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(apiErrorText(d.error, isVi) ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
       setOpen(false); setAmount(''); onDone()
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }
 
-  const field: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600, background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)', borderRadius: 10, color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums' }
+  const field: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600, background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10, color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums' }
   const lbl: CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6, display: 'block' }
 
   return (
     <>
-      <button type="button" data-testid="top-up-btn" onClick={() => setOpen(true)}
+      <button type="button" data-testid="top-up-btn" onClick={() => { setDate(todayIso()); setOpen(true) }}
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid var(--c-line)', background: 'var(--c-card)', color: 'var(--c-navy)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 4 }}>
         <Plus size={14} strokeWidth={2.4} />{isVi ? 'Nạp thêm' : 'Top up'}
       </button>
@@ -445,16 +462,16 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
             <div id={TOP_UP_TITLE_ID} style={{ fontSize: 15, fontWeight: 700 }}>{isVi ? 'Nạp thêm vào sổ' : 'Top up deposit'}</div>
             <div>
               <label style={lbl}>{isVi ? 'Số tiền nạp (₫)' : 'Top-up amount (₫)'}</label>
-              <input data-testid="top-up-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} placeholder="2.000.000" style={field} />
+              <input aria-label={isVi ? 'Số tiền nạp (₫)' : 'Top-up amount (₫)'} data-testid="top-up-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} placeholder="2.000.000" style={field} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <div>
                 <label style={lbl}>{isVi ? 'Lãi suất lần này' : 'Rate this top-up'}</label>
-                <DecimalInput data-testid="top-up-rate" rate value={rate} onChange={setRate} placeholder="3,5" style={field} />
+                <DecimalInput aria-label={isVi ? 'Lãi suất lần này' : 'Rate this top-up'} data-testid="top-up-rate" rate value={rate} onChange={setRate} placeholder="3,5" style={field} />
               </div>
               <div>
                 <label style={lbl}>{isVi ? 'Ngày nạp' : 'Date'}</label>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+                <DateInput aria-label={isVi ? 'Ngày nạp' : 'Date'} type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
               </div>
             </div>
             {lockMessage && <p data-testid="top-up-locked" style={{ margin: 0, padding: '9px 10px', borderRadius: 10, background: 'var(--c-warn-tint)', color: 'var(--c-warn)', fontSize: 12, lineHeight: 1.45 }}>{lockMessage}</p>}
@@ -467,7 +484,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
               {eligibility.status !== 'allowed' ? (
                 <button type="button" data-testid="open-successor-btn" disabled={!(amt > 0)}
                   onClick={() => setSuccessor({ bookId: inv.id, bookName: inv.name, amount: Math.round(amt), date, rate: inv.interestRate ?? null, lockDays: inv.topUpLockDays ?? null, sourceExpiry: inv.expiryDate ?? null })}
-                  style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: amt > 0 ? 1 : 0.6 }}>
+                  style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: amt > 0 ? 1 : 0.6 }}>
                   {isVi ? 'Mở sổ kế nhiệm' : 'Open successor book'}
                 </button>
               ) : (
@@ -479,7 +496,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
                 data-testid="top-up-submit"
                 onClick={submit}
                 disabled={!(amt > 0) || eligibility.status !== 'allowed'}
-                style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || eligibility.status !== 'allowed' ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || eligibility.status !== 'allowed' ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
               >
                 {isVi ? 'Nạp thêm' : 'Top up'}
               </PendingButton>

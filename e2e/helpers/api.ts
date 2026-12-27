@@ -90,6 +90,23 @@ export async function deleteRecurringFulfillments(savingId: string) {
   await supabase.from('recurring_saving_fulfillments').delete().eq('recurring_saving_id', savingId)
 }
 
+// A past month that counts as saved without a deposit. Only the migration writes
+// these for real; users can only take one out, hence the service role here.
+export async function createOpeningBalance(data: { saving_id: string; goal_id: string; name: string; month: string; amount_vnd: number }) {
+  const userId = await getTestUserId()
+  const { data: row, error } = await supabase
+    .from('recurring_opening_balances')
+    .insert({ user_id: userId, ...data })
+    .select()
+    .single()
+  if (error) throw error
+  return row
+}
+
+export async function deleteOpeningBalance(id: string) {
+  await supabase.from('recurring_opening_balances').delete().eq('id', id)
+}
+
 // Invoke the collapse RPC directly (service role). Lets a spec drive it with a
 // deliberately stale tranche set to exercise the mid-flight-change guard.
 export async function rpcCollapseBook(args: Record<string, unknown>) {
