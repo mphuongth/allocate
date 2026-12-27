@@ -54,7 +54,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   if (!fund.is_dca && from) {
     const { error: startError } = await supabase.rpc('set_recurring_off', { ...item, p_kind: 'not_started', p_from: null, p_to: `${from}-01` })
-    if (startError) return failed()
+    if (startError) {
+      // Running without a first month it would be owed in every earlier plan.
+      await supabase.from('funds').update({ is_dca: false, dca_monthly_amount_vnd: null, dca_goal_id: null }).eq('id', fundId).eq('user_id', user.id)
+      return failed()
+    }
   }
   if ('to_month' in body) {
     const { data: ended, error: readError } = await supabase

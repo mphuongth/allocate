@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   user: { id: 'user-1' } as { id: string } | null,
   updateResult: { data: { id: 'f1' }, error: null } as { data: unknown; error: unknown },
   rpcResult: { data: { id: 'f1' }, error: null } as { data: unknown; error: unknown },
+  startError: null as { message: string } | null,
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   // The fund as stored, read before the write so the fund-code check can tell a
   // real pricing change from a DCA edit that merely echoes the current flag.
@@ -33,7 +34,7 @@ vi.mock('@/lib/supabase-server', () => {
       from: () => chain,
       rpc: (fn: string, args: Record<string, unknown>) => {
         h.rpcCalls.push({ fn, args })
-        return { single: async () => h.rpcResult }
+        return { single: async () => h.rpcResult, error: h.startError }
       },
     }),
   }
@@ -62,6 +63,7 @@ beforeEach(() => {
   h.updateResult = { data: { id: 'f1' }, error: null }
   h.rpcResult = { data: { id: 'f1' }, error: null }
   h.rpcCalls = []
+  h.startError = null
   h.previous = { code: 'VFMVF1', nav_auto_sync: false }
   h.priceable = true
 })
@@ -135,6 +137,13 @@ describe('PUT /api/funds/[id] — DCA fields use partial-update semantics (sibli
     expect(h.captured!.dca_monthly_amount_vnd).toBe(2_000_000)
     expect(h.captured!.dca_goal_id).toBe(goal)
     expect(h.rpcCalls).toEqual([{ fn: 'set_recurring_off', args: expect.objectContaining({ p_fund_id: 'f1', p_kind: 'not_started', p_from: null }) }])
+  })
+
+  it('turns the DCA off again and says it failed when its first month cannot be saved', async () => {
+    h.startError = { message: 'function not found' }
+    const res = await PUT(makeReq({ ...baseBody, is_dca: true, dca_monthly_amount_vnd: 2_000_000 }), ctx)
+    expect(res.status).toBe(500)
+    expect(h.captured).toEqual({ is_dca: false, dca_monthly_amount_vnd: null, dca_goal_id: null })
   })
 
   it('keeps the months before when the amount of a running DCA changes', async () => {

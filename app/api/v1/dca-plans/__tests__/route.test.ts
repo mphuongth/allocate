@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   recorded: [] as unknown[],
   calls: [] as unknown[],
+  rpcError: null as { message: string } | null,
 }))
 
 vi.mock('@/lib/supabase-server', () => ({
@@ -16,7 +17,7 @@ vi.mock('@/lib/supabase-server', () => ({
     rpc: async (name: string, args?: Record<string, unknown>) => {
       if (name === 'last_recorded_months') return { data: h.recorded, error: null }
       h.calls.push([name, args])
-      return { data: null, error: null }
+      return { data: null, error: h.rpcError }
     },
     from: (table: string) => {
       const chain: Record<string, unknown> = {
@@ -41,7 +42,7 @@ const put = (body: unknown) => PUT(
 )
 
 beforeEach(() => {
-  Object.assign(h, { user: { id: 'user-1' }, ended: null, tables: {}, recorded: [], calls: [], fund: { is_dca: true, dca_monthly_amount_vnd: 3_000_000, dca_goal_id: GOAL } })
+  Object.assign(h, { user: { id: 'user-1' }, ended: null, tables: {}, recorded: [], calls: [], rpcError: null, fund: { is_dca: true, dca_monthly_amount_vnd: 3_000_000, dca_goal_id: GOAL } })
 })
 
 describe('the DCA plans', () => {
@@ -67,6 +68,13 @@ describe('the DCA plans', () => {
       ['keep_amount_before', { p_saving_id: null, p_fund_id: ID, p_month: '2026-12-01', p_new_amount: 4_000_000 }],
       ['funds', { is_dca: true, dca_monthly_amount_vnd: 4_000_000, dca_goal_id: GOAL }],
     ])
+  })
+
+  it('turns the DCA off again when its first month cannot be saved', async () => {
+    h.fund = { is_dca: false, dca_monthly_amount_vnd: null, dca_goal_id: null }
+    h.rpcError = { message: 'function not found' }
+    expect((await put({ amount_vnd: 4_000_000, goal_id: null, from_month: '2026-12' })).status).toBe(500)
+    expect(h.calls.at(-1)).toEqual(['funds', { is_dca: false, dca_monthly_amount_vnd: null, dca_goal_id: null }])
   })
 
   it('leaves the amounts alone when only the goal changes', async () => {
