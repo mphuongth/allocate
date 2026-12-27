@@ -59,7 +59,7 @@ export interface DebtPaymentInput {
   closesPeriod?: boolean
 }
 
-export interface PaymentSplit extends DebtPaymentInput {
+interface PaymentSplit extends DebtPaymentInput {
   interest: number
   principal: number
   balanceAfter: number

@@ -100,9 +100,10 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           whatever button the page had there. The empty third grid cell is as wide as
           the +, so it covers no tab either. Two tabs on the left get the
           same total width as three on the right, so the + is mid-screen; the
-          three share theirs by label length, so "Quỹ đầu tư" stays on one line.
-          The columns keep every tab 44px wide from 360px up; below that the row uses
-          its own, and the labels shrink a little so that neighbours never touch.
+          three share theirs by label length, so "Quỹ đầu tư" stays on one line from
+          375px up. Below that the rows use their own columns and it takes two. Every
+          tab is at least 44px wide, and labels sit a little tighter under 410px so
+          that neighbours never touch.
           px-2 and .tab-bar-lift keep the outer labels out of an iPhone's rounded
           corners, which cut the end off "Cài đặt". */}
       <button
@@ -121,8 +122,8 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
       </button>
       <div
         data-testid="nav-tab-row"
-        className="grid items-start py-1.5 min-[360px]:px-1 min-[375px]:px-2 max-[359px]:![grid-template-columns:68px_68px_48px_46px_46px_44px] max-[409px]:[&_[data-label]]:!text-[10.5px] max-[389px]:[&_[data-label]]:!text-[10px]"
-        style={{ gridTemplateColumns: '3fr 3fr 48px 1.97fr 2.28fr 1.75fr' }}
+        className="grid items-start py-1.5 min-[360px]:px-1 min-[375px]:px-2 max-[374px]:![grid-template-columns:76px_76px_48px_58px_48px_46px] max-[359px]:![grid-template-columns:68px_68px_48px_46px_46px_44px] max-[409px]:[&_[data-label]]:tracking-[-0.03em]"
+        style={{ gridTemplateColumns: '3fr 3fr 48px 1.98fr 2.32fr 1.7fr' }}
       >
         {TABS.slice(0, 1).map(renderTab)}
         <button

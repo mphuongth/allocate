@@ -215,7 +215,8 @@ describe('GET /api/v1/monthly-plans — debt installments', () => {
     const sel = h.selects.find((s) => s.startsWith('debts:'))
     expect(sel).toMatch(/monthly_payment_vnd/)
     expect(sel).toMatch(/first_due_date/)
-    expect(sel).toMatch(/debt_payments\([^)]*paid_date[^)]*amount_vnd/)
+    // Every column, so the read survives the minutes before a new one exists (#829).
+    expect(sel).toMatch(/debt_payments\(\*\)/)
   })
 })
 

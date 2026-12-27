@@ -15,7 +15,7 @@ import { todayIso } from '@/lib/dates'
 import { fmt, fmtPct } from '@/lib/formatters'
 import type { Profit } from '@/lib/profit'
 import { editOf, legUnits, moveEverything, planSale, priceFor, receivedFor, saleImpact, type SaleContext, type SaleEdit } from '@/lib/saleEdit'
-import { DebtDialog, Field } from './debtShared'
+import { DebtDialog, Field, dialogFooter } from './debtShared'
 import { AffectsProgressControl } from './goalDetailShared'
 import LoadError from './LoadError'
 
@@ -287,7 +287,7 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
       )}
 
       {/* Down to the very edge, over the padding of the scrolling body. */}
-      <div style={{ display: 'grid', gap: 8, position: 'sticky', bottom: desktop ? -18 : -32, marginBottom: desktop ? -18 : -32, background: 'var(--c-card)', padding: `10px 0 ${desktop ? '16px' : 'calc(12px + env(safe-area-inset-bottom, 0px))'}`, borderTop: '1px solid var(--c-line)' }}>
+      <div style={{ display: 'grid', gap: 8, ...dialogFooter(desktop) }}>
         {(error || problem) && <p role={error ? 'alert' : undefined} data-testid="sale-problem" style={{ ...small, fontSize: 13, color: error ? 'var(--c-neg)' : 'var(--c-muted)' }}>{error || problem}</p>}
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" onClick={onCancel} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44 }}>{tc('cancel')}</button>

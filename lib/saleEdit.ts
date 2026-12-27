@@ -59,7 +59,7 @@ export interface SaleContext {
   legs: SaleLeg[]
 }
 
-export type Difference = 'withdrawn' | 'added'
+type Difference = 'withdrawn' | 'added'
 
 export interface SaleEdit {
   date: string
@@ -76,7 +76,7 @@ export interface SaleEdit {
   difference: Difference | null
 }
 
-export type SaleEditError =
+type SaleEditError =
   | 'amount' | 'units' | 'price' | 'mismatch' | 'date' | 'maturity'
   | 'locked' | 'legAmount' | 'legMismatch' | 'unexplainedLeft' | 'unexplainedExtra'
 
