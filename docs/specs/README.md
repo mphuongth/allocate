@@ -16,7 +16,7 @@ Spec mô tả app **hoạt động thế nào**, đọc từ code. Đây không 
 
 ## Giới hạn của bản này
 
-- Spec mô tả code trên `main` sau khi merge PR #956 (commit `f4c91b3`), cộng với cách hiện lãi/lỗ dưới tài sản ròng của PR #957 (chưa merge khi viết dòng này).
+- Spec mô tả code trên `main` sau khi merge PR #956 (commit `b6426cb`, gồm PR #957).
 - Spec không tự cập nhật khi code đổi. Bản này được đối chiếu bằng cách đọc code, chưa kiểm lại từng dòng trên app.
 - Prototype dùng cùng code đó (gồm cả PR #957).
 - Bộ E2E đầy đủ (239 test) đã đạt trên code của PR #956, trước vài chỉnh sửa hiển thị nhỏ cuối cùng. Sau các chỉnh sửa đó đã chạy lại unit test và nhóm E2E smoke (20 test).
