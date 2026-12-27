@@ -17,6 +17,7 @@ import { ymOf } from '@/lib/planPeriod'
 import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, leavesPlanLine, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, DepositTargetPicker, NEW_FUND_ID, buySummary } from './addTransactionForms'
 import LoadError from './LoadError'
+import EditSaleSheet from './EditSaleSheet'
 import AssetPicker, { type AssetOption } from './AssetPicker'
 import { collectHoldings, fundTitle, holdingOption, type Holding } from './holdings'
 import { MoneyDestination, SaleFields, saleMessage, saleSummary, useSale } from './SaleForm'
@@ -143,6 +144,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const t = useTranslations('addTx')
   const tFunds = useTranslations('funds')
   const tc = useTranslations('common')
+  const ts = useTranslations('saleEdit')
   const isVI = useLocale() === 'vi'
 
   const [mounted, setMounted] = useState(open)
@@ -291,6 +293,23 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // A purchase another asset's sale paid for is half of a move: its amount and day
+  // are changed there, on both sides at once. Only a hint, so a failed look-up
+  // changes nothing; the route refuses such an edit itself.
+  const [paidFor, setPaidFor] = useState<string | null>(null)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const existingId = open ? existing?.transaction_id : undefined
+  const paidBy = existingId && paidFor === existingId ? existingId : null
+  useEffect(() => {
+    if (!existingId) return
+    let stale = false
+    fetch(`/api/v1/investment-transactions?paid_for=${existingId}&limit=1`)
+      .then((r) => r.json())
+      .then((d) => { if (!stale) setPaidFor(d.transactions?.[0]?.moved_to_fund_tx_id === existingId ? existingId : null) })
+      .catch(() => {})
+    return () => { stale = true }
+  }, [existingId])
 
   // Edit mode: prefill the form from the existing investment. Only fund / bank
   // / gold are editable here (the asset types this sheet supports); the ledger
@@ -590,7 +609,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       }
       if (!res.ok) {
         const d = await res.json()
-        const text = d.code === 'transfer_refused' ? t('transferRefused') : apiErrorText(d.error, isVI) ?? tc('error')
+        const text = d.code === 'transfer_refused' ? t('transferRefused') : d.code === 'part_of_sale' ? ts('linkedNote') : apiErrorText(d.error, isVI) ?? tc('error')
         if (isFutureDateError(d.error)) setError(text, 'date')
         else setError(text)
         return
@@ -795,6 +814,13 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   )
 
   const formBody = (
+        <>
+        {paidBy && (
+          <div data-testid="linked-purchase" style={{ display: 'grid', gap: 10, marginBottom: 16, background: 'var(--c-navy-tint)', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5 }}>
+            <span>{ts('linkedNote')}</span>
+            <button type="button" className="cn-btn" style={{ justifyContent: 'center', minHeight: 44 }} onClick={() => setMoveOpen(true)}>{ts('linkedOpen')}</button>
+          </div>
+        )}
         <FormErrorProvider value={{ idPrefix, field: fieldError?.field ?? null, message: fieldError?.message ?? '' }}>
         {/* Any edit answers the complaint; the next save checks again. */}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }} onChange={() => { if (error) setError('') }} onInputCapture={() => setConfirmingAll(false)} onClickCapture={() => setConfirmingAll(false)}>
@@ -969,6 +995,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           />
         </div>
         </FormErrorProvider>
+        <EditSaleSheet saleId={moveOpen ? paidBy : null} desktop={!!desktop} onClose={() => setMoveOpen(false)} onSaved={() => { setMoveOpen(false); onClose(); onSaved?.() }} />
+        </>
   )
 
   // Outside the scrolling body, so Save is in reach however long the form is (#908).

@@ -180,11 +180,33 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // fields to the edited row together. Non-book holdings use the generic path below.
   const { data: existing } = await supabase
     .from('investment_transactions')
-    .select('deposit_group_id, asset_type, transaction_type, investment_date, expiry_date, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id, goal_id, fund_id, is_dca_seeded, recurring_saving_id, units, plan_month')
+    .select('deposit_group_id, asset_type, transaction_type, investment_date, expiry_date, renewed_from_transaction_id, held_for_merge, consumed_by_inv_id, goal_id, fund_id, is_dca_seeded, recurring_saving_id, units, plan_month, amount_vnd, units_withdrawn, moved_to_fund_tx_id')
     .eq('transaction_id', txId)
     .eq('user_id', user.id)
     .single()
   if (!existing) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
+
+  // A sale's amount follows from its quantity and price, and money that moved into
+  // another asset is one figure on two rows. Either is put right as a whole, in
+  // PATCH …/sale: changed here alone, the rest would no longer agree with it.
+  const movesMoney = (cleanAmount !== undefined && cleanAmount !== existing.amount_vnd)
+    || (cleanInvestmentDate !== undefined && cleanInvestmentDate !== existing.investment_date)
+    || (cleanAssetType !== undefined && cleanAssetType !== existing.asset_type)
+  if (movesMoney) {
+    let partOfSale = existing.transaction_type === 'withdrawal' && Boolean(existing.moved_to_fund_tx_id || (Number(existing.units_withdrawn) > 0 && cleanAmount !== undefined && cleanAmount !== existing.amount_vnd))
+    if (existing.transaction_type !== 'withdrawal') {
+      const { data: paidBy, error: paidErr } = await supabase
+        .from('investment_transactions')
+        .select('transaction_id')
+        .eq('moved_to_fund_tx_id', txId)
+        .eq('user_id', user.id)
+      if (paidErr) return NextResponse.json({ error: 'Failed to update transaction' }, { status: 500 })
+      partOfSale = (paidBy ?? []).length > 0
+    }
+    if (partOfSale) {
+      return NextResponse.json({ error: 'This amount belongs to a sale or an internal move. Edit the whole move instead.', code: 'part_of_sale' }, { status: 409 })
+    }
+  }
 
   // "Count toward goal progress" is a withdrawal's flag, and the user's to
   // correct (#342): OFF keeps the money on the goal bar, which is right when it

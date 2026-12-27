@@ -9,6 +9,7 @@ import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
+import EditSaleSheet from './EditSaleSheet'
 import LoadError from './LoadError'
 import ImportForm from './ImportForm'
 import { displayYm, otherPlanYm, ymOf } from '@/lib/planPeriod'
@@ -198,9 +199,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // are the claim the DB invariants measure against that holding, so editing them
   // here would offer a change the table refuses.
   const [wdTx, setWdTx] = useState<LedgerTransaction | null>(null)
+  const [saleId, setSaleId] = useState<string | null>(null)
   // affects_progress is the one flag beyond the cash the user may correct (#342):
   // OFF then re-depositing into the same goal counted the money twice on the bar.
-  const [wdForm, setWdForm] = useState({ amount_vnd: '', fee_vnd: '', tax_vnd: '', investment_date: '', notes: '', affects_progress: true })
+  const [wdForm, setWdForm] = useState({ amount_vnd: '', investment_date: '', notes: '', affects_progress: true })
   const [wdError, setWdError] = useState('')
   const [wdSaving, setWdSaving] = useState(false)
   // Where a transaction can be MOVED to, which is not the same list as the one
@@ -390,21 +392,16 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }
 
   function openWithdrawEdit(tx: LedgerTransaction) {
+    // Sold by quantity, or paid for another asset: more than one figure to keep in step.
+    if (tx.moved_to_fund_tx_id || Number(tx.units_withdrawn) > 0) { setSaleId(tx.transaction_id); return }
     setWdForm({
       amount_vnd: String(tx.amount_vnd),
-      fee_vnd: tx.fee_vnd != null ? String(tx.fee_vnd) : '',
-      tax_vnd: tx.tax_vnd != null ? String(tx.tax_vnd) : '',
       investment_date: tx.investment_date,
       notes: tx.notes ?? '',
       affects_progress: tx.affects_progress !== false,
     })
     setWdError('')
     setWdTx(tx)
-  }
-
-  // The value sold stays: what the fee or the tax takes more, arrives less.
-  function setSaleCost(key: 'fee_vnd' | 'tax_vnd', raw: string) {
-    setWdForm((f) => ({ ...f, [key]: raw, amount_vnd: String(Math.max(0, Number(f.amount_vnd) + Number(f[key]) - Number(raw))) }))
   }
 
   async function handleWithdrawSave() {
@@ -425,7 +422,6 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         amount_vnd: Number(wdForm.amount_vnd),
         investment_date: wdForm.investment_date,
         notes: wdForm.notes || null,
-        ...(wdTx.asset_type === 'fund' ? { fee_vnd: Number(wdForm.fee_vnd) || null, tax_vnd: Number(wdForm.tax_vnd) || null } : {}),
         ...(wdTx.goal_id ? { affects_progress: wdForm.affects_progress } : {}),
       }),
     })
@@ -968,17 +964,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <Field label={t('receivedAmount')}>
             <AmountInput aria-label={t('receivedAmount')} data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
           </Field>
-          {wdTx?.asset_type === 'fund' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
-              <Field label={t('fee')}>
-                <AmountInput aria-label={t('fee')} data-testid="withdraw-fee-input" value={wdForm.fee_vnd} onChange={(raw) => setSaleCost('fee_vnd', raw)} placeholder="0" className="cn-input tabular" />
-              </Field>
-              <Field label={t('tax')}>
-                <AmountInput aria-label={t('tax')} data-testid="withdraw-tax-input" value={wdForm.tax_vnd} onChange={(raw) => setSaleCost('tax_vnd', raw)} placeholder="0" className="cn-input tabular" />
-              </Field>
-            </div>
-          )}
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t(wdTx?.asset_type === 'fund' ? 'editSaleHint' : 'editWithdrawHint')}</p>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('editWithdrawHint')}</p>
           <Field label={t('colDate')}>
             <DateInput aria-label={t('colDate')} type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
           </Field>
@@ -1003,6 +989,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           </div>
         </form>
       </Shell>
+
+      <EditSaleSheet
+        saleId={saleId} desktop={!!desktop} onClose={() => setSaleId(null)}
+        onSaved={() => { setSaleId(null); onDetailClose(); fetchTransactions(); notifyChanged() }}
+      />
 
       {/* Import from Excel */}
       <Shell open={showImport} onClose={() => setShowImport(false)} title={t('importModalTitle')} desktop={desktop} width={640}>

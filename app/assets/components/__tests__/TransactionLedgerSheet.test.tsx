@@ -8,6 +8,7 @@ import viMessages from '../../../../messages/vi.json'
 // whole job is to name something (the savings a delete would unlink, #655) is
 // untestable if the mock throws the params away.
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: () => (k: string, params?: Record<string, unknown>) =>
     params ? `${k}:${JSON.stringify(params)}` : k,
 }))
@@ -494,7 +495,7 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     })
   })
 
-  it('a fund sale: a fee or tax put right changes what was received, not what was sold', async () => {
+  it('a fund sale can be read whole against its confirmation', async () => {
     mockTxs([{ ...withdrawTx, asset_type: 'fund', funds: { id: 'f1', name: 'VESAF', nav: 30_000 }, amount_vnd: 9_990_000, tax_vnd: 10_000, fee_vnd: null, principal_withdrawn: 9_000_000, unit_price: 31_240, units_estimated: true }])
     render(<TransactionLedgerSheet {...props} />)
     // All of it can be read against the confirmation, on a wide screen too.
@@ -502,13 +503,17 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     const detail = await screen.findByTestId('tx-detail')
     for (const text of ['navAtSale31.240', 'lblStatusestimated', 'tax10.000', 'principalOut9.000.000', 'gainOut+990.000']) expect(detail).toHaveTextContent(text)
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(await screen.findByTestId('tx-ledger-withdraw-edit'))
-    fireEvent.change(await screen.findByTestId('withdraw-fee-input'), { target: { value: '15.000' } })
-    fireEvent.change(screen.getByTestId('withdraw-tax-input'), { target: { value: '9.000' } })
-    expect(screen.getByTestId('withdraw-received-input')).toHaveValue('9.976.000')
-    screen.getByTestId('withdraw-edit-save').click()
-    await vi.waitFor(() => expect(putCalls).toHaveLength(1))
-    expect(putCalls[0].body).toMatchObject({ amount_vnd: 9_976_000, fee_vnd: 15_000, tax_vnd: 9_000 })
+  })
+
+  it('a sale by quantity, or one that paid for another asset, opens the form that keeps every figure in step', async () => {
+    for (const extra of [{ units_withdrawn: 1, asset_type: 'gold' }, { moved_to_fund_tx_id: 'p1' }]) {
+      mockTxs([{ ...withdrawTx, ...extra }])
+      const { unmount } = render(<TransactionLedgerSheet {...props} />)
+      fireEvent.click(await screen.findByTestId('tx-ledger-withdraw-edit'))
+      await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/v1/investment-transactions/w1/sale'))
+      expect(screen.queryByTestId('withdraw-received-input')).toBeNull()
+      unmount()
+    }
   })
 
   it('money moved inside: deleting either half says both go, and deletes the purchase', async () => {
