@@ -1,21 +1,23 @@
 'use client'
 
+import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { TrendingUp, TrendingDown } from 'lucide-react'
-import { fmt, fmtCompact, fmtGoldUnits, fmtPct } from '@/lib/formatters'
+import { ChevronDown, TrendingUp, TrendingDown } from 'lucide-react'
+import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtShare } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
+import NetWorthScope from './NetWorthScope'
 import Sparkline from './Sparkline'
 
 // Shorter than the desktop panel's — this card sits in a denser mobile stack.
 const SPARKLINE_HEIGHT = 36
 
 const ALLOC_COLORS = {
-  fund:  '#2563eb',
-  bank:  '#047857',
+  fund:  'var(--c-accent-fund)',
+  bank:  'var(--c-accent-bank)',
   gold:  'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
   etf:   'var(--c-fund-etf)',
 } as const
 
@@ -44,7 +46,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
   return (
     <div data-testid="allocation-bar" style={{ marginTop: 14 }}>
       {/* Bar */}
-      <div style={{ height: 8, borderRadius: 999, overflow: 'hidden', display: 'flex', gap: 1, background: 'var(--c-card-2)' }}>
+      <div style={{ height: 8, borderRadius: 999, overflow: 'hidden', display: 'flex', gap: 1, background: 'var(--c-track-soft)' }}>
         {segments.map((s, i) => (
           <div
             key={s.key}
@@ -83,7 +85,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
                 )}
               </span>
               <span style={{ fontSize: 12, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums', minWidth: 36, textAlign: 'right' }}>
-                {pct.toFixed(pct < 10 ? 1 : 0)}%
+                {fmtShare(pct, isVi)}
               </span>
               <span data-testid={`allocation-value-${s.key}`} style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', fontVariantNumeric: 'tabular-nums', minWidth: 64, textAlign: 'right' }}>
                 {fmtCompact(s.value, locale)}
@@ -116,21 +118,27 @@ interface Props {
   historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
+  /** Why the total moved over the range (AssetChangeSection). */
+  change?: React.ReactNode
 }
 
 export default function NetWorthCard({
   totalAssets, totalLiabilities, totalLent = 0, netWorth, totalInvested, currentValue,
   overallProfitLoss, overallProfitLossPercentage, allocationBar, refreshing,
-  history = [], historyLoading = false, timeRange = '1Y', onRangeChange,
+  history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change,
 }: Props) {
   const locale = useLocale()
   const t = useTranslations('dashboard')
+  const isVi = locale === 'vi'
   const plPositive = overallProfitLoss >= 0
+  // The figure, the trend and one tap for the rest: on a phone the full breakdown
+  // pushed what needs doing below the fold.
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   // The API reports one figure under both names, so the grid says it once (#852).
   const sameValue = Math.round(currentValue) === Math.round(totalAssets)
   const kpis = [
-    { label: t('invested'),     value: totalInvested },
+    { label: t('invested'),     value: totalInvested - totalLent },
     ...(sameValue ? [] : [{ label: t('currentValue'), value: currentValue }]),
     { label: t('totalAssets'),  value: totalAssets },
     ...(sameValue ? [] : [{ label: t('liabilities'), value: totalLiabilities }]),
@@ -171,7 +179,7 @@ export default function NetWorthCard({
         >
           {fmt(netWorth)}
         </span>
-        {refreshing && <CairnLoader size={14} variant="muted" />}
+        {refreshing && <CairnLoader label={locale === 'vi' ? 'Đang tải' : 'Loading'} size={14} variant="muted" />}
       </div>
 
       {/* P&L row */}
@@ -185,7 +193,7 @@ export default function NetWorthCard({
             ? <TrendingUp size={12} strokeWidth={2.2} />
             : <TrendingDown size={12} strokeWidth={2.2} />}
           <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {fmtPct(overallProfitLossPercentage)}
+            {fmtPct(overallProfitLossPercentage, isVi)}
           </span>
         </span>
         <span style={{
@@ -230,10 +238,27 @@ export default function NetWorthCard({
         ))}
       </div>
 
+      {change}
+
+      <button
+        type="button"
+        data-testid="net-worth-details-toggle"
+        aria-expanded={detailsOpen}
+        onClick={() => setDetailsOpen((o) => !o)}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', minHeight: 44, marginTop: 8, marginBottom: detailsOpen ? 0 : -10,
+          border: 'none', background: 'transparent', color: 'var(--c-navy)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+        }}
+      >
+        {t(detailsOpen ? 'netWorthLess' : 'netWorthMore')}
+        <ChevronDown size={16} style={{ transform: detailsOpen ? 'rotate(180deg)' : undefined, transition: 'transform 150ms' }} />
+      </button>
+
+      {detailsOpen && <>
       {/* KPI grid */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
-        gap: 1, marginTop: 16,
+        gap: 1, marginTop: 4,
         background: 'var(--c-line)', borderRadius: 10, overflow: 'hidden',
       }}>
         {kpis.map((k) => (
@@ -257,6 +282,11 @@ export default function NetWorthCard({
 
       {/* Allocation bar */}
       {allocationBar && <AllocationBar {...allocationBar} locale={locale} />}
+      <NetWorthScope
+        totalAssets={totalAssets} totalLiabilities={totalLiabilities} totalLent={totalLent} isVi={isVi}
+        breakdownTotal={allocationBar ? allocationBar.fund + allocationBar.bank + allocationBar.gold + allocationBar.stock + (allocationBar.etf ?? 0) : 0}
+      />
+      </>}
     </div>
   )
 }

@@ -5,20 +5,23 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { Download } from 'lucide-react'
 import PendingButton from '@/components/ui/PendingButton'
-import { fmtNav, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtNav, fmtUnits } from '@/lib/formatters'
 import { guessMapping, IMPORT_FIELDS, parseExcelPaste, type ColumnMapping, type ImportField, type ImportKind, type ParsedRow } from '@/lib/parseExcelPaste'
 import { downloadTemplate, templateText } from '@/lib/importTemplate'
 import { findDuplicates } from '@/lib/importDuplicates'
 import LoadError from './LoadError'
 import type { LedgerTransaction } from '@/features/dashboard/transactionUtils'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
+import UnitsCheck from './UnitsCheck'
 
 interface Props {
-  funds: { id: string; name: string; code: string }[]
+  funds: { id: string; name: string; code: string; fund_type?: string }[]
   /** Active goals only: a finished one takes no new money. */
   goals: { goal_id: string; goal_name: string }[]
   locale: string
   onCancel: () => void
-  onImported: () => void
+  /** The transactions it created, so the caller can offer to take them back. */
+  onImported: (ids: string[]) => void
 }
 
 const KINDS = ['fund', 'bank', 'gold'] as const
@@ -60,7 +63,10 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
   // The columns as the user set them; null while the guess stands.
   const [ownMapping, setOwnMapping] = useState<ColumnMapping | null>(null)
   const mapping = ownMapping ?? guessMapping(raw, kind)
-  const rows = parseExcelPaste(raw, kind, mapping)
+  const picked = funds.find((f) => f.id === fundId)
+  const fundKind = { code: picked?.code, type: picked?.fund_type }
+  const unitRule = fundUnitRule(kind === 'fund' ? fundKind : {})
+  const rows = parseExcelPaste(raw, kind, mapping, unitRule)
   // Only the rows the user decided on; the rest follow the duplicate check.
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [importing, setImporting] = useState(false)
@@ -122,7 +128,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
       date: row.investment_date,
       amount: isNaN(row.amount_vnd) ? '' : Math.round(row.amount_vnd).toLocaleString('vi-VN'),
       price: row.unit_price == null || isNaN(row.unit_price) ? '' : fmtNav(row.unit_price),
-      units: row.units == null || isNaN(row.units) ? '' : fmtUnits(row.units),
+      units: row.units == null || isNaN(row.units) ? '' : kind === 'fund' ? fmtFundUnits(row.units, unitRule) : fmtUnits(row.units),
       rate: row.interest_rate == null ? '' : `${row.interest_rate.toLocaleString('vi-VN')}%`,
       maturity: row.expiry_date ?? '',
       note: row.notes ?? '',
@@ -154,7 +160,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     if (res?.ok) {
       const refused = answer?.errors?.length ?? 0
       if (refused > 0) toast.error(t('importRefused', { count: refused }))
-      onImported()
+      onImported(answer?.ids ?? [])
       return
     }
     setError(t(answer?.code === 'goal_completed' ? 'importGoalFinished' : 'importFailed'))
@@ -169,7 +175,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     const { error: reason } = rows[i]
     if (reason) return <div style={{ color: reason === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11, whiteSpace: 'normal' }}>{t(`importError_${reason}`)}</div>
     if (duplicates[i]) return <div style={{ color: 'var(--c-warn)', fontSize: 11, whiteSpace: 'normal' }}>{t(`importDuplicate_${duplicates[i]}`)}</div>
-    return <span style={{ color: 'var(--c-pos)', marginLeft: 6 }}>✓</span>
+    return <><span style={{ color: 'var(--c-pos)', marginLeft: 6 }}>✓</span>{kind === 'fund' && <> <UnitsCheck units={rows[i].units} fund={fundKind} brief /></>}</>
   }
   const cell = { padding: '7px 10px', textAlign: 'right' } as const
 
@@ -193,7 +199,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
         </select>
       </Field>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }}>
-        <div style={{ flex: '1 1 220px', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>{t('importHint', { columns: header.join(', ') })}</div>
+        <div style={{ flex: '1 1 220px', fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)' }}>{t('importHint', { columns: header.join(', ') })}{kind !== 'bank' && ` ${t('importTwoOfThree')}`}</div>
         <button type="button" onClick={() => downloadTemplate(kind, header)} className="cn-btn" style={{ fontSize: 12 }}>
           <Download size={14} />{t('importTemplate')}
         </button>
@@ -223,7 +229,8 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
       {rows.length > 0 && (
         <div>
           <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--c-muted)', marginBottom: 6 }}>
-            {t('importPreview', { valid: rows.filter((r) => !r.error).length, total: rows.length })}
+            <span>{t('importPreview', { valid: rows.filter((r) => !r.error).length, total: rows.length })}</span>
+            {toImport.length > 0 && <> · <span data-testid="import-total" className="tabular">{t('importTotal', { count: toImport.length, amount: fmt(toImport.reduce((sum, r) => sum + r.amount_vnd, 0)) })}</span></>}
           </div>
           {duplicateCount > 0 && (
             <div data-testid="import-duplicates" style={{ fontSize: 12, lineHeight: 1.5, padding: '8px 10px', borderRadius: 8, marginBottom: 8, background: 'var(--c-warn-tint)', color: 'var(--c-warn)' }}>
@@ -260,7 +267,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
                       <td colSpan={header.length} style={{ padding: '7px 10px', color: 'var(--c-muted)', overflowWrap: 'anywhere' }}>{r.cells.filter(Boolean).join(' | ')}{verdict(i)}</td>
                     ) : (
                       IMPORT_FIELDS[kind].map((f) => (
-                        <td key={f} className="tabular" style={{ ...cell, textAlign: f === 'date' ? 'left' : 'right', whiteSpace: 'nowrap' }}>{shown(r, f)}{f === 'date' && verdict(i)}</td>
+                        <td key={f} className="tabular" style={{ ...cell, textAlign: f === 'date' ? 'left' : 'right', whiteSpace: 'nowrap' }}>{shown(r, f)}{r.computed === f && <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('importComputed')}</div>}{f === 'date' && verdict(i)}</td>
                       ))
                     )}
                   </tr>

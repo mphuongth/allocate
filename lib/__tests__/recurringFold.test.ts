@@ -66,15 +66,15 @@ describe('recurringFoldAmount', () => {
 // takes the synthesized month off the goal, and the Plan counts the folded
 // amount once — not the whole deposit (the deposit carries no plan_id).
 describe('a folded month is counted once', () => {
-  const savingDef = { saving_id: 's1', name: 'Thuế thầu', goal_id: GOAL, amount_vnd: 3_500_000, effective_from: null, effective_to: null }
+  const savingDef = { saving_id: 's1', name: 'Thuế thầu', goal_id: GOAL, amount_vnd: 3_500_000, effective_from: null, effective_to: null, auto_counted_through: null }
   const plans = [{ id: 'plan-dec', year: 2026, month: 12 }]
 
   it('drops the synthesized contribution for the folded month', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-12T03:00:00Z'))
     try {
-      expect(realizedRecurringContributions([savingDef], plans, [])).toHaveLength(1)
-      expect(realizedRecurringContributions([savingDef], plans, [], [], [{ recurring_saving_id: 's1', ym: '2026-12' }])).toHaveLength(0)
+      expect(realizedRecurringContributions([{ ...savingDef, auto_counted_through: '2999-12-01' }], plans, [])).toHaveLength(1)
+      expect(realizedRecurringContributions([{ ...savingDef, auto_counted_through: '2999-12-01' }], plans, [], [], [{ recurring_saving_id: 's1', ym: '2026-12' }])).toHaveLength(0)
     } finally {
       vi.useRealTimers()
     }

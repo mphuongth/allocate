@@ -3,7 +3,7 @@
 // shared UI file stays presentational and this pure logic can be tested/reused on
 // its own.
 import { RefreshCw, PiggyBank, GitMerge, ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react'
-import { txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from '@/features/dashboard/transactionUtils'
+import { txActionLabel, txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from '@/features/dashboard/transactionUtils'
 import { isPastYm, monthsUntilYm, businessYearMonth } from '@/lib/dates'
 
 export interface HistoryRowDescriptor {
@@ -13,6 +13,8 @@ export interface HistoryRowDescriptor {
   Icon: LucideIcon
   sign: string
   name: string
+  /** "Mua quỹ", "Tất toán"… — the same words the ledger uses. */
+  label: string
 }
 
 // Mirrors messages' assetFund/assetBank/assetStock/assetGold, which the ledger
@@ -40,24 +42,26 @@ export function describeHistoryRow(
     // The name of the row `parent_transaction_id` points at — the deposit a
     // withdrawal drew from. See withdrawalSourceName's doc.
     parentNotes?: string | null
+    parentAmount?: number | null
+    principal_withdrawn?: number | null
   },
   isRenewed: boolean,
   isVi: boolean,
 ): HistoryRowDescriptor {
   const kind = txKind(tx)
   const isWithdraw = kind === 'withdrawal'
-  const neutral = isRenewed || kind === 'held' || kind === 'consumed'
-  const ink = neutral ? 'var(--c-muted)' : isWithdraw ? 'var(--c-neg)' : 'var(--c-pos)'
-  const fill = neutral ? 'var(--c-card-2)' : isWithdraw ? 'var(--c-neg-tint)' : 'var(--c-pos-tint)'
-  const Icon = isRenewed ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : isWithdraw ? ArrowDownRight : ArrowUpRight
-  const sign = isWithdraw ? '-' : kind === 'investment' ? '+' : ''
+  const neutral = isRenewed || !!tx.renewal || kind === 'held' || kind === 'consumed'
+  const ink = neutral ? 'var(--c-muted)' : 'var(--c-flow)'
+  const fill = neutral ? 'var(--c-card-2)' : 'var(--c-flow-tint)'
+  const Icon = isRenewed || tx.renewal ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : isWithdraw ? ArrowDownRight : ArrowUpRight
+  const sign = isWithdraw ? '-' : kind === 'investment' && !tx.renewal ? '+' : ''
   // An unnamed row still says what it is — the same asset-type label the
   // ledger falls back to — rather than the bare "Khoản đầu tư".
   const name = fundNameOf(tx)
     || (isWithdraw ? withdrawalSourceName(tx.notes, tx.parentNotes) : tx.notes?.trim())
     || (tx.asset_type ? ASSET_LABELS[tx.asset_type]?.[isVi ? 'vi' : 'en'] : null)
     || (isVi ? 'Khoản đầu tư' : 'Investment')
-  return { kind, ink, fill, Icon, sign, name }
+  return { kind, ink, fill, Icon, sign, name, label: txActionLabel(tx, isVi) }
 }
 
 /**
@@ -94,8 +98,12 @@ export function mergedFromLabel(
   return isVi ? `Gộp từ ${name}` : `Merged from ${name}`
 }
 
-export function calcDeadlineMonths(targetDate: string | null): number {
-  if (!targetDate) return 12
+/** What the calculator assumes for a goal with no deadline. Shown as an
+ *  assumption the user can change on the spot; it is never saved to the goal. */
+export const ASSUMED_MONTHS = 12
+
+export function calcDeadlineMonths(targetDate: string | null, assumedMonths = ASSUMED_MONTHS): number {
+  if (!targetDate) return assumedMonths
   return monthsUntilYm(targetDate)
 }
 
@@ -137,9 +145,10 @@ export interface GoalCalculator {
 export function computeGoalCalculator(
   goal: { targetAmount?: number | null; targetDate?: string | null; currentValue: number },
   monthlyInput: number,
+  assumedMonths = ASSUMED_MONTHS,
 ): GoalCalculator {
   const remaining = Math.max(0, (goal.targetAmount ?? 0) - goal.currentValue)
-  const monthsLeft = calcDeadlineMonths(goal.targetDate ?? null)
+  const monthsLeft = calcDeadlineMonths(goal.targetDate ?? null, assumedMonths)
   const neededPerMonth = remaining > 0 ? remaining / monthsLeft : 0
   // The amount offered as "minimum", rounded UP to 1,000₫. Rounding to the nearest
   // đồng could land just short of the target after the last month, so paying

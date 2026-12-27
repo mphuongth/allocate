@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('investment_transactions')
-    .select('transaction_id, fund_id, goal_id, amount_vnd, units, unit_price, investment_date, created_at, is_dca_seeded, funds!fund_id(id, name, nav), savings_goals(goal_name)')
+    .select('transaction_id, fund_id, goal_id, amount_vnd, units, units_estimated, unit_price, investment_date, created_at, is_dca_seeded, funds!fund_id(id, name, nav), savings_goals(goal_name)')
     .eq('user_id', user.id)
     .eq('asset_type', 'fund')
     .or('is_dca_seeded.eq.false,units.not.is.null')
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     goal_id: row.goal_id,
     amount_vnd: row.amount_vnd,
     units_purchased: row.units,
+    units_estimated: row.units_estimated,
     nav_at_purchase: row.unit_price,
     investment_date: row.investment_date,
     created_at: row.created_at,

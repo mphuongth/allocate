@@ -33,7 +33,7 @@ beforeEach(() => {
 })
 
 const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
-const amount = () => screen.getByLabelText('amount')
+const amount = () => screen.getByTestId('buy-amount-input')
 
 describe('AddTransactionSheet — the first purchase of a fund not added yet (#843)', () => {
   it('pick-fund-from-supported-list', async () => {
@@ -47,7 +47,7 @@ describe('AddTransactionSheet — the first purchase of a fund not added yet (#8
     fireEvent.change(amount(), { target: { value: '5000000' } })
 
     // Its price is filled in; its type is the user's to say.
-    expect(screen.getByLabelText('nav')).toHaveValue('100.000')
+    expect(screen.getByTestId('buy-fund-nav-input')).toHaveValue('100.000')
     save()
     expect(screen.getByTestId('field-error-fundType')).toBeInTheDocument()
     expect(posts).toEqual([])
@@ -79,7 +79,7 @@ describe('AddTransactionSheet — the first purchase of a fund not added yet (#8
     save()
     // Nothing knows its price, so the user has to say it.
     expect(screen.getByTestId('field-error-nav')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('nav'), { target: { value: '20000' } })
+    fireEvent.change(screen.getByTestId('buy-fund-nav-input'), { target: { value: '20000' } })
     save()
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(posts[0].body).toEqual({ name: 'ABC', code: 'ABC', fund_type: 'debt', nav: 20_000, nav_auto_sync: false })
@@ -91,10 +91,10 @@ describe('AddTransactionSheet — the first purchase of a fund not added yet (#8
     render(<AddTransactionSheet open desktop onClose={() => {}} />)
     await screen.findByRole('option', { name: /Mine/ })
     expect(screen.queryByLabelText('newFundCode')).toBeNull()
-    fireEvent.change(screen.getByLabelText('fund'), { target: { value: 'new' } })
+    fireEvent.click(screen.getByRole('option', { name: 'fundAdd' }))
     expect(await screen.findByLabelText('newFundCode')).toBeInTheDocument()
     // The other fund's price does not stay behind.
-    expect(screen.getByLabelText('nav')).toHaveValue('')
+    expect(screen.getByTestId('buy-fund-nav-input')).toHaveValue('')
   })
 
   it('says why the fund was refused in the user’s language, and records nothing', async () => {

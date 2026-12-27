@@ -2,10 +2,12 @@
 
 import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
-import { OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalExcessNote, OverdueBadge, ProgressCreditNote } from './goalDetailShared'
+import { GoalOutlookBadge } from './GoalStatusBadge'
 import { isGoalOverdue } from './goalDetailModel'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import type { GoalData } from '@/features/dashboard/contracts'
 
 interface Props {
@@ -23,6 +25,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
   const progress = completion ? completion.percentage : (goal.progressPercentage ?? 0)
   const isComplete = progress >= 100
   const isVi = locale === 'vi'
+  const excess = goalExcess(completion ? completion.value : (goal.progressValue ?? goal.currentValue), goal.targetAmount)
   const creditedWithdrawn = progressCredit(goal.currentValue, goal.progressValue)
 
   return (
@@ -35,7 +38,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
         border: '1px solid var(--c-line)',
         transition: 'box-shadow 120ms',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(15,42,74,0.10)' }}
+      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(18,43,69,0.10)' }}
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'var(--shadow-card)' }}
     >
       {/* Header row */}
@@ -59,7 +62,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
             background: isComplete ? 'var(--c-pos-tint)' : 'var(--c-navy-tint)',
             color: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
           }}>
-            {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{Math.min(progress, 100).toFixed(0)}%
+            {completion ? `${isVi ? 'Hoàn thành' : 'Completed'} · ` : ''}{fmtProgressPct(progress, isVi)}
           </span>
         )}
       </div>
@@ -71,17 +74,19 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
 
       {/* Progress bar */}
       {(goal.progressPercentage !== null || completion) && (
-        <div style={{ height: 5, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden', marginTop: 10 }}>
+        <div style={{ height: 5, borderRadius: 999, background: 'var(--c-track)', overflow: 'hidden', marginTop: 10 }}>
           <div style={{
             height: '100%',
             width: `${Math.min(progress, 100)}%`,
             borderRadius: 999,
-            background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+            background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
             transition: 'width 400ms ease',
           }} />
         </div>
       )}
 
+      <GoalOutlookBadge goal={goal} isVi={isVi} style={{ marginTop: 8 }} />
+      <GoalExcessNote amount={excess} isVi={isVi} style={{ marginTop: 6 }} />
       {goal.progressPercentage !== null && creditedWithdrawn > 0 && (
         <ProgressCreditNote amount={creditedWithdrawn} isVi={isVi} style={{ marginTop: 6 }} />
       )}
@@ -92,7 +97,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
       {!completion && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 11, color: 'var(--c-muted)' }}>
           <span style={{ color: gainTone(goal.profitLossPercentage).color, fontWeight: 500 }}>
-            {isPos ? '+' : ''}{fmtCompact(goal.profitLoss, locale)} · {fmtPct(goal.profitLossPercentage)}
+            {isPos ? '+' : ''}{fmtCompact(goal.profitLoss, locale)} · {fmtPct(goal.profitLossPercentage, isVi)}
           </span>
           {goal.transactionCount > 0 && (
             <span>{goal.transactionCount} {isVi ? 'giao dịch' : goal.transactionCount === 1 ? 'transaction' : 'transactions'}</span>

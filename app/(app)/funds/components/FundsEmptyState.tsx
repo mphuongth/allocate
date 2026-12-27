@@ -29,7 +29,7 @@ export function FundsEmptyState({ onAdd }: { onAdd: () => void }) {
         onClick={onAdd}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px',
-          fontSize: 13, fontWeight: 600, background: 'var(--c-btn-primary)', color: '#fff',
+          fontSize: 13, fontWeight: 600, background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)',
           border: 'none', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
         }}
       >

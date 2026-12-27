@@ -8,6 +8,7 @@ import {
   type RecurringSavingOverride,
   type GoalInvestment,
   type GoalDirectSaving,
+  type DcaPlanLine,
 } from '../planning'
 
 function saving(o: Partial<RecurringSaving> = {}): RecurringSaving {
@@ -455,5 +456,31 @@ describe('skippedDcaLines', () => {
       { fund_id: 'f-e1', parked_in_tx_id: 'dep-1', parked: [{ transaction_id: 'dep-1', notes: null, amount_vnd: 5_000_000 }] },
     ])
     expect(line.parked).toEqual({ transactionId: 'dep-1', name: null, amount: 5_000_000 })
+  })
+})
+
+describe('skippedDcaLines — a month with its own amount', () => {
+  it('shows a skipped fund at what this month planned, else at the fund’s own amount', () => {
+    const fund = (id: string) => ({ id, name: id, is_dca: true, dca_monthly_amount_vnd: 5, dca_goal_id: null })
+    const lines = skippedDcaLines([fund('a'), fund('b')], [{ fund_id: 'a' }, { fund_id: 'b' }], [{ fund_id: 'a', goal_id: null, amount_vnd: 2 } satisfies DcaPlanLine])
+    expect(lines.map((l) => l.amount_vnd)).toEqual([2, 5])
+  })
+})
+
+describe('buildByGoal — which transactions make up a line', () => {
+  const goalsById = new Map([['g-1', 'House']])
+  it('names every deposit and purchase counted for the line, and none that is not', () => {
+    const recurring = resolveRecurringSavings([saving({ saving_id: 's-1', goal_id: 'g-1', amount_vnd: 2_334_488 })], [])
+    const deposits = [
+      { goal_id: 'g-1', amount_vnd: 1_000_000, transaction_id: 'd-1', recurring_saving_id: 's-1' },
+      { goal_id: 'g-1', amount_vnd: 1_334_488, transaction_id: 'd-2', recurring_saving_id: 's-1' },
+      { goal_id: 'g-1', amount_vnd: 9_000_000, transaction_id: 'd-3', recurring_saving_id: null },
+    ]
+    const [row] = buildByGoal([], deposits, recurring, goalsById)
+    const line = row.items.find((i) => i.recurringId === 's-1')!
+    expect(line.txIds).toEqual(['d-1', 'd-2'])
+    expect(line.contributed).toBe(2_334_488)
+    expect(line.amount).toBe(2_334_488) // recording never moves the plan
+    expect(line.recorded).toBe(true)
   })
 })

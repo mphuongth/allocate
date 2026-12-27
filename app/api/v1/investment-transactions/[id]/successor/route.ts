@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateDate, validateNotes, validateRate, validateUUID, validateYearMonth } from '@/lib/validation'
 import { isFutureInvestmentDate } from '@/lib/dates'
+import { planIdOfMonth } from '@/lib/planPeriod'
 import { readJsonBody } from '@/lib/apiBody'
 
 // Open the accumulating book that takes over from one the bank will no longer
@@ -97,6 +98,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: 'The plan and the contribution month must be the same month.' }, { status: 400 })
     }
   }
+
+  // Opened for another month than the plan on screen: that month's plan, if any.
+  if (!cleanPlanId && cleanYm) cleanPlanId = await planIdOfMonth(supabase, user.id, cleanYm)
 
   const { data: book, error } = await supabase
     .rpc('open_successor_book', {

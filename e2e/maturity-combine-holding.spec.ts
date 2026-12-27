@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // "Ví chờ gộp" (merge holding pool) — PR4 of "Gộp nhiều nguồn". An earlier-
 // maturing deposit can be settled with "Để dành gộp": it is closed by a held
@@ -63,10 +63,10 @@ async function openHandleMaturity(page: Page, goalName: string, depositNotes: st
   // The list renders every deposit; target the row that actually names this one
   // (Options buttons are otherwise indistinguishable).
   const row = panel.locator('div')
-    .filter({ has: page.getByRole('button', { name: 'Options', exact: true }) })
+    .filter({ has: page.getByRole('button', { name: /^(Options|Tùy chọn)$/ }) })
     .filter({ hasText: depositNotes })
     .last()
-  await row.getByRole('button', { name: 'Options', exact: true }).click()
+  await row.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).click()
   await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
 }
 
@@ -116,7 +116,8 @@ test.describe('Term-deposit maturity — "Ví chờ gộp" holding pool', () => 
 
       // ── Consume the holding into A ──
       await openHandleMaturity(page, 'E2E Hold Goal', 'E2E Hold Anchor')
-      // Opens straight into combine; the pooled holding is listed + preselected.
+      // Combine is suggested; the pooled holding is listed + preselected in it.
+      await chooseMaturity(page, 'combine')
       await expect(page.getByTestId(`merge-held-${heldId}`)).toBeVisible({ timeout: 10_000 })
       const [renewReq] = await Promise.all([
         page.waitForRequest((r) => r.url().endsWith(`/${A.transaction_id}/renew`) && r.method() === 'POST'),
@@ -414,8 +415,8 @@ test.describe('Term-deposit holding pool — Plan-page invariant', () => {
   // The goal's PLANNED / CONTRIBUTED as the by-goal row renders them (data-* carry
   // the exact numbers buildByGoal computed, so we read the rendered value directly).
   async function planGoal(page: Page, goalId: string): Promise<{ planned: number; contributed: number }> {
-    const planned = await page.getByTestId(`plan-goal-planned-${goalId}`).getAttribute('data-planned')
-    const contributed = await page.getByTestId(`plan-goal-contributed-${goalId}`).getAttribute('data-contributed')
+    const planned = await page.getByTestId(`plan-goal-planned-${goalId}`).filter({ visible: true }).getAttribute('data-planned')
+    const contributed = await page.getByTestId(`plan-goal-contributed-${goalId}`).filter({ visible: true }).getAttribute('data-contributed')
     return { planned: Number(planned), contributed: Number(contributed) }
   }
 
@@ -441,7 +442,7 @@ test.describe('Term-deposit holding pool — Plan-page invariant', () => {
     })
     const { createClient } = await import('@supabase/supabase-js')
     const svc = createClient(process.env.E2E_SUPABASE_URL!, process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!)
-    const recRow = page.getByTestId(`plan-recurring-${rec.saving_id}`)
+    const recRow = page.getByTestId(`plan-recurring-${rec.saving_id}`).filter({ visible: true })
     try {
       // ── Baseline: planned = the recurring; nothing contributed; line not recorded ──
       await gotoPlanning(page)
@@ -492,8 +493,10 @@ test.describe('Term-deposit holding pool — Plan-page invariant', () => {
       const afterFold = await planGoal(page, goal.goal_id)
       expect(afterFold.planned).toBe(REC)
       expect(afterFold.contributed).toBe(REC)
+      // A goal with nothing missing is folded; its line is one press away.
+      if (!(await recRow.isVisible())) await page.getByTestId(`plan-goal-${goal.goal_id}`).getByRole('button', { expanded: false }).first().click()
       await expect(recRow).toHaveAttribute('data-recorded', 'true')
-      await expect(recRow.getByText(/Đã gửi|Saved/).first()).toBeVisible()
+      await expect(recRow.getByTestId('plan-line-progress')).toHaveAttribute('data-status', 'full')
 
       const { data: fulfillments } = await svc
         .from('recurring_saving_fulfillments').select('*').eq('recurring_saving_id', rec.saving_id)

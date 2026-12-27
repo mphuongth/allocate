@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import AssignGoalSheet from '../AssignGoalSheet'
 
+vi.mock('../CreateGoalSheet', () => ({
+  CreateGoalSheet: ({ onCreated, onClose }: { onCreated: (id: string) => void; onClose: () => void }) => (
+    <button onClick={() => { onCreated('g-new'); onClose() }}>save new goal</button>
+  ),
+}))
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (k: string) => k,
@@ -81,5 +86,25 @@ describe('AssignGoalSheet — goals load error vs empty', () => {
     const close = await screen.findByRole('button', { name: 'Close' })
     expect(parseFloat(close.style.minWidth)).toBeGreaterThanOrEqual(44)
     expect(parseFloat(close.style.minHeight)).toBeGreaterThanOrEqual(44)
+  })
+})
+
+describe('AssignGoalSheet — no goal to assign to yet', () => {
+  it('creates one from here and comes back to the same holding with it chosen', async () => {
+    let goals: object[] = []
+    global.fetch = vi.fn().mockImplementation(async () => ({ ok: true, json: async () => ({ goals }) }))
+    const onConfirm = vi.fn().mockResolvedValue(undefined)
+    const onGoalCreated = vi.fn()
+    render(<AssignGoalSheet {...baseProps} onConfirm={onConfirm} onGoalCreated={onGoalCreated} />)
+
+    fireEvent.click(await screen.findByTestId('assign-create-goal'))
+    goals = [{ goal_id: 'g-new', goal_name: 'Trip', current_value: 0 }]
+    fireEvent.click(screen.getByText('save new goal'))
+
+    await screen.findAllByText('Trip')
+    expect(screen.getByText(/Techcombank/)).toBeInTheDocument()
+    expect(onGoalCreated).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: /Confirm assignment/i }))
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('g-new'))
   })
 })

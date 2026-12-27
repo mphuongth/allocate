@@ -113,7 +113,17 @@ describe('GoalDetailSheet — recurring saving from the goal (#913)', () => {
     const thisMonth = `${year}-${String(month).padStart(2, '0')}`
     expect(screen.getByTestId('rs-goal')).toHaveDisplayValue('House Fund')
     expect(screen.getByTestId('rs-from')).toHaveValue(thisMonth)
-    expect(dialog).toHaveTextContent('Leave the start blank to count every month, past ones included.')
+    // Nothing retroactive until the start is cleared or moved back, and then it says so.
+    expect(screen.queryByTestId('rs-retroactive')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('rs-from'), { target: { value: '' } })
+    expect(screen.getByTestId('rs-retroactive')).toHaveTextContent('with no start month this enters every month’s plan')
+    fireEvent.change(screen.getByTestId('rs-from'), { target: { value: '2025-03' } })
+    expect(screen.getByTestId('rs-retroactive')).toHaveTextContent('from 03/2025')
+    fireEvent.change(screen.getByTestId('rs-from'), { target: { value: thisMonth } })
+    expect(screen.queryByTestId('rs-retroactive')).not.toBeInTheDocument()
+    // The bank is a field of its own, and the goal's name is not put in it.
+    expect(screen.getByLabelText('Bank / product (optional)')).toHaveValue('')
+    await userEvent.type(screen.getByTestId('rs-product'), 'Techcombank')
 
     await userEvent.type(screen.getByTestId('rs-amount'), '5000000')
     await userEvent.click(screen.getByTestId('rs-save'))
@@ -121,7 +131,7 @@ describe('GoalDetailSheet — recurring saving from the goal (#913)', () => {
     const post = vi.mocked(global.fetch).mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(post[0]).toBe('/api/v1/recurring-savings')
     expect(JSON.parse(String(post[1]!.body))).toMatchObject({
-      goal_id: 'goal-1', name: 'House Fund', amount_vnd: 5_000_000, effective_from: thisMonth, effective_to: null,
+      goal_id: 'goal-1', name: 'House Fund', product: 'Techcombank', amount_vnd: 5_000_000, effective_from: thisMonth, effective_to: null,
     })
     expect(onDataChanged).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem('planningCache_1_2026')).toBeNull()
@@ -135,7 +145,7 @@ describe('GoalDetailSheet — calculator in future prices (#854)', () => {
   it('works the minimum out from the target after inflation once chosen', async () => {
     const goal = { ...mockGoal, currentValue: 0, targetAmount: 60_000_000, targetDate: addMonths(todayIso(), 12).slice(0, 7) }
     render(<GoalDetailSheet {...baseProps} goal={goal} />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Calculator' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Forecast' }))
     await userEvent.click(screen.getByRole('radio', { name: /Future prices/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Min' }))
     expect(screen.getByPlaceholderText('0')).toHaveValue('5.200.000')
@@ -252,7 +262,7 @@ describe('GoalDetailSheet — History date matches Recent activity (issue #300)'
 
     // Must match fmtTxDate (day: 2-digit, month: short, year: numeric — en-GB),
     // not the browser-default "1/15/2024" the History tab used to print.
-    await waitFor(() => expect(screen.getByText('15 Jan 2024')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/15 Jan 2024$/)).toBeInTheDocument())
     expect(screen.queryByText('1/15/2024')).not.toBeInTheDocument()
   })
 })
@@ -595,7 +605,7 @@ describe('GoalDetailSheet — singular month wording (issue #262)', () => {
     )
 
     render(<GoalDetailSheet {...baseProps} goal={nearGoal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
 
     // Contributing the full remaining amount finishes in exactly one month.
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
@@ -687,16 +697,16 @@ describe('GoalDetailSheet — progress credit note (decoupled progress vs net wo
 
   it('explains the shortfall in the Calculator tab (net worth based) while the bar reads complete', async () => {
     render(<GoalDetailSheet {...baseProps} goal={creditedGoal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     await waitFor(() => expect(screen.getByTestId('progress-gather-note')).toHaveTextContent('31.0M ₫'))
   })
 
   it('omits the calculator gather note when progress equals net worth', async () => {
     render(<GoalDetailSheet {...baseProps} goal={{ ...creditedGoal, progressValue: 90_900_000, progressPercentage: 76 }} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
-    await waitFor(() => expect(screen.getByText('Still needed')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Still needed today')).toBeInTheDocument())
     expect(screen.queryByTestId('progress-gather-note')).not.toBeInTheDocument()
   })
 })
@@ -1040,7 +1050,7 @@ describe('GoalDetailSheet — purchasing power', () => {
   it('stays silent for a goal with no target amount at all', async () => {
     render(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, targetAmount: null, targetDate: null }} />)
     // Wait for the surface to be past its load before asserting an ABSENCE.
-    await screen.findByRole('button', { name: /calculator/i })
+    await screen.findByRole('button', { name: 'Forecast' })
     expect(screen.queryByTestId('inflation-outlook')).toBeNull()
   })
 
@@ -1067,7 +1077,7 @@ describe('GoalDetailSheet — purchasing power', () => {
 
   it('does not repeat itself inside the calculator tab', async () => {
     render(<GoalDetailSheet {...baseProps} goal={{ ...mockGoal, targetDate: futureYm }} />)
-    await userEvent.click(await screen.findByRole('button', { name: /calculator/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Forecast' }))
     expect(screen.getAllByTestId('inflation-outlook')).toHaveLength(1)
   })
 })
@@ -1085,7 +1095,7 @@ describe('GoalDetailSheet — the Min button (#816)', () => {
       targetDate: `${year + 1}-${String(month).padStart(2, '0')}`, funds: [],
     }
     render(<GoalDetailSheet {...baseProps} goal={goal} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
     await userEvent.click(screen.getByRole('button', { name: 'Min' }))
 
     expect(screen.getByPlaceholderText('0')).toHaveValue('3.554.000')
@@ -1104,8 +1114,8 @@ describe('GoalDetailSheet — a deadline that has passed (#825)', () => {
     expect(screen.getByTestId('goal-overdue-badge')).toHaveTextContent('Overdue')
 
     // The calculator's floor of one month is arithmetic, not time remaining.
-    await userEvent.click(screen.getByRole('button', { name: 'Calculator' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Min' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forecast' }))
+    await userEvent.type(screen.getByPlaceholderText('0'), '1000000')
     expect(screen.getByText('Months left').nextSibling).toHaveTextContent('0')
     expect(screen.queryByText(/early/)).not.toBeInTheDocument()
 

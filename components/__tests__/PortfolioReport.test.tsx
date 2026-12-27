@@ -419,7 +419,7 @@ describe('PortfolioReport — what each goal holds', () => {
     expect(screen.getByText('31.200.000 ₫')).toBeInTheDocument()
     expect(screen.getByText('Giá trị tính tiến độ')).toBeInTheDocument()
     expect(screen.getByText('122.100.000 ₫')).toBeInTheDocument()
-    expect(screen.getByText('200.000.000 ₫ — 61,0% hoàn thành')).toBeInTheDocument()
+    expect(screen.getByText('200.000.000 ₫ — 61,1% hoàn thành')).toBeInTheDocument()
   })
 
   it('prints no spent line when nothing was spent for the goal', () => {
@@ -529,10 +529,10 @@ describe('PortfolioReport — debts and loans', () => {
 describe('PortfolioReport — transactions', () => {
   afterEach(cleanup)
   const rows: ReportTransactions['rows'] = [
-    { id: '1', date: '2026-12-20', kind: 'investment', assetType: 'fund', name: 'VESAF', amount: 5_000_000 },
-    { id: '2', date: '2026-12-01', kind: 'withdrawal', assetType: 'bank', name: 'Sổ ACB', amount: 2_000_000 },
-    { id: '3', date: '2026-11-30', kind: 'held', assetType: 'bank', name: null, amount: 3_000_000 },
-    { id: '4', date: '2026-11-01', kind: 'withdrawal', assetType: null, name: null, amount: 1_000_000 },
+    { id: '1', date: '2026-12-20', kind: 'investment', sign: '+', assetType: 'fund', label: { vi: 'Mua quỹ', en: 'Fund purchase' }, name: 'VESAF', amount: 5_000_000 },
+    { id: '2', date: '2026-12-01', kind: 'withdrawal', sign: '−', assetType: 'bank', label: { vi: 'Rút tiết kiệm', en: 'Savings withdrawal' }, name: 'Sổ ACB', amount: 2_000_000 },
+    { id: '3', date: '2026-11-30', kind: 'held', sign: '', assetType: 'bank', label: { vi: 'Chờ gộp', en: 'For merge' }, name: null, amount: 3_000_000 },
+    { id: '4', date: '2026-11-01', kind: 'withdrawal', sign: '−', assetType: null, label: { vi: 'Rút tiền', en: 'Withdrawal' }, name: null, amount: 1_000_000 },
   ]
   const texts = () => [...document.body.querySelectorAll('span')].map((s) => s.textContent)
 
@@ -541,9 +541,9 @@ describe('PortfolioReport — transactions', () => {
     const at = texts().indexOf('Lịch sử giao dịch') + 1
     expect(texts().slice(at, at + 20)).toEqual([
       'Ngày', 'Loại', 'Tên khoản', 'Số tiền',
-      '20/12/2026', 'Đầu tư · Quỹ đầu tư', 'VESAF', '+5.000.000 ₫',
-      '01/12/2026', 'Rút tiền · Ngân hàng', 'Sổ ACB', '−2.000.000 ₫',
-      '30/11/2026', 'Chờ gộp · Ngân hàng', 'Ngân hàng', '3.000.000 ₫',
+      '20/12/2026', 'Mua quỹ', 'VESAF', '+5.000.000 ₫',
+      '01/12/2026', 'Rút tiết kiệm', 'Sổ ACB', '−2.000.000 ₫',
+      '30/11/2026', 'Chờ gộp', 'Ngân hàng', '3.000.000 ₫',
       '01/11/2026', 'Rút tiền', '—', '−1.000.000 ₫',
     ])
     expect(screen.queryByText(/gần nhất/)).not.toBeInTheDocument()

@@ -252,7 +252,7 @@ describe('PlanningClient — debt installments', () => {
       render(<PlanningClient />)
       // Desktop and mobile views are both mounted.
       expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
-      expect(screen.getAllByText('Installment · edit on the Dashboard')).toHaveLength(2)
+      expect(screen.getAllByText('Debt · edit on the Dashboard')).toHaveLength(2)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -276,7 +276,7 @@ describe('PlanningClient — debt installments', () => {
     try {
       render(<PlanningClient />)
       expect(await screen.findAllByText('iPhone 16')).toHaveLength(2)
-      expect(screen.getAllByText('Paid')).toHaveLength(2)
+      expect(screen.getAllByText('Debt · paid')).toHaveLength(2)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -326,7 +326,7 @@ describe('PlanningClient — income of a month with no plan', () => {
     localStorage.clear()
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (String(url).includes('/api/v1/monthly-plans?')) {
-        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none', previous_salary_vnd: previous }) })
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'none', previous_salary_vnd: previous, previous_salary_month: previous ? '2026-12' : null }) })
       }
       if (init?.method === 'POST') return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve(FULL_PLAN) })
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) })
@@ -345,6 +345,7 @@ describe('PlanningClient — income of a month with no plan', () => {
       const [mobileOpen] = (await screen.findAllByRole('button', { name: 'Set income' })).filter((b) => !desktop.contains(b))
       await userEvent.click(mobileOpen)
       expect(screen.getByTestId('mobile-salary-input')).toHaveValue('45.000.000')
+      expect(screen.getByTestId('suggested-income-note')).toHaveTextContent('Suggested from your 12/2026 income.')
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
       await userEvent.click(within(desktop).getByRole('button', { name: 'Set income' }))
@@ -633,7 +634,7 @@ describe('PlanningClient — deleting the plan (#866)', () => {
         await userEvent.click(menu)
         await userEvent.click(screen.getByRole('menuitem', { name: 'Xóa kế hoạch' }))
         // Still asks first.
-        const dialog = screen.getByRole('dialog', { name: 'Xóa kế hoạch tháng?' })
+        const dialog = screen.getByRole('dialog', { name: /^Xóa kế hoạch .+\?$/ })
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
         await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }))
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -659,7 +660,7 @@ describe('PlanningClient — a delete that fails (#929)', () => {
         .find((b) => !screen.getByTestId('desktop-planning').contains(b))!
       await userEvent.click(phoneMenu)
       await userEvent.click(screen.getByRole('menuitem', { name: 'Delete plan' }))
-      const dialog = screen.getByRole('dialog', { name: 'Delete monthly plan?' })
+      const dialog = screen.getByRole('dialog', { name: /^Delete the .+ plan\?$/ })
       const confirm = within(dialog).getByRole('button', { name: 'Delete plan' })
       await userEvent.click(confirm)
       await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Something went wrong — please try again'))
@@ -695,7 +696,7 @@ describe('PlanningClient — what "% saved" counts (#844)', () => {
       render(<PlanningClient />)
       expect(await screen.findAllByText('30%')).toHaveLength(2)
       // Desktop and phone: the parts of the figure, so the insurance is no surprise.
-      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm = \(mục tiêu 5 triệu ₫ \+ bảo hiểm 1 triệu ₫\) ÷ thu nhập$/)).toHaveLength(2)
+      expect(screen.getAllByText(/^Tỷ lệ tiết kiệm: \(mục tiêu 5 triệu ₫ \+ bảo hiểm 1 triệu ₫\) ÷ thu nhập\. Có tính cả/)).toHaveLength(2)
     } finally {
       i18n.locale = 'en'
       vi.unstubAllGlobals()

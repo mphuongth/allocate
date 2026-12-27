@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateDate, validateRate, validateUUID, validateYearMonth } from '@/lib/validation'
+import { planIdOfMonth } from '@/lib/planPeriod'
 import { isFutureInvestmentDate } from '@/lib/dates'
 import { readJsonBody } from '@/lib/apiBody'
 
@@ -67,11 +68,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (cleanPlanId) {
     const { data: plan } = await supabase
       .from('monthly_plans')
-      .select('id')
+      .select('id, year, month')
       .eq('id', cleanPlanId)
       .eq('user_id', user.id)
       .single()
     if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
+    // `ym` is the month being paid; the tranche goes to that month's plan.
+    if (`${plan.year}-${String(plan.month).padStart(2, '0')}` !== cleanYm) {
+      cleanPlanId = await planIdOfMonth(supabase, user.id, cleanYm)
+    }
   }
 
   const { data: tranche, error } = await supabase

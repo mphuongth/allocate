@@ -19,6 +19,7 @@ vi.mock('@/lib/supabase-server', () => {
     order: () => chain,
     limit: () => chain,
     or: () => chain,
+    is: () => chain,
     maybeSingle: async () => ({ data: h.plan, error: h.planError }),
   }
   return {
@@ -60,6 +61,14 @@ describe('GET /api/v1/monthly-plans — DCA seed failure handling (#466)', () =>
     h.rpcError = { message: 'should never be reached' }
     const res = await GET(makeReq('month=11&year=2099'))
     expect(res.status).toBe(200)
+    expect(h.rpcCalls).toHaveLength(0)
+  })
+
+  it('only looks when asked to: a read-only full load writes nothing', async () => {
+    h.rpcError = { message: 'should never be reached' }
+    const res = await GET(makeReq('month=11&year=2099&full=true&readonly=true'))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ fund_investments: [], dca_amounts: [] })
     expect(h.rpcCalls).toHaveLength(0)
   })
 

@@ -71,7 +71,7 @@ export interface PriceSource {
 /** What a price sync refreshes, as listed under the Sync now button. */
 export function priceSources(t: Translate): PriceSource[] {
   return [
-    { key: 'nav',  label: t('fundNav'),   note: t('fundNavNote'), color: '#2563eb',            Icon: TrendingUp },
+    { key: 'nav',  label: t('fundNav'),   note: t('fundNavNote'), color: 'var(--c-accent-fund)', Icon: TrendingUp },
     { key: 'gold', label: t('goldPrice'), note: t('goldNote'),    color: 'var(--c-fund-gold)', Icon: Coins },
   ]
 }

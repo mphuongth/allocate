@@ -15,6 +15,9 @@ interface Props {
   desktop: boolean
   /** Refetch the overview after a write — balances are derived server-side. */
   onChanged: () => void
+  /** One to open from elsewhere on the page (an alert); reported back as null when closed. */
+  openId?: string | null
+  onOpenChange?: (id: string | null) => void
 }
 
 /**
@@ -23,9 +26,11 @@ interface Props {
  * The principal not yet back is the Net Worth card's "Lent out" line. Shares
  * the debts section's chrome and status colours (debtShared): same four states.
  */
-export default function LoansGivenSection({ loans, desktop, onChanged }: Props) {
+export default function LoansGivenSection({ loans, desktop, onChanged, openId = null, onOpenChange }: Props) {
   const t = useTranslations('loansGiven')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [ownId, setOwnId] = useState<string | null>(null)
+  const selectedId = openId ?? ownId
+  const setSelectedId = (id: string | null) => { setOwnId(id); onOpenChange?.(id) }
   const [form, setForm] = useState<{ loan?: LoanGivenData } | null>(null)
   // Derived from props so the open detail shows the refreshed figures.
   const selected = loans.find((l) => l.loanId === selectedId) ?? null
@@ -69,7 +74,7 @@ export default function LoansGivenSection({ loans, desktop, onChanged }: Props) 
                   background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit',
                 }}>
                 <span style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)' }}>
-                  <HandCoins size={16} />
+                  <HandCoins size={16} color="var(--c-accent-debt)" />
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -82,7 +87,7 @@ export default function LoansGivenSection({ loans, desktop, onChanged }: Props) 
                         : t('dueOn', { date: fmtIsoDate(l.dueDate) })}
                     </span>
                   )}
-                  <span style={{ display: 'block', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
+                  <span style={{ display: 'block', height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.min(l.progressPct, 100)}%`, background: color }} />
                   </span>
                 </span>

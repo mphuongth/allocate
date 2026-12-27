@@ -14,7 +14,7 @@ import viMessages from '../../../../messages/vi.json'
 function renderVi() {
   return render(
     <NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh">
-      <OverviewEmptyState onAddGoal={() => {}} onAddInsurance={() => {}} />
+      <OverviewEmptyState onAddAsset={() => {}} onAddGoal={() => {}} onAddInsurance={() => {}} />
     </NextIntlClientProvider>,
   )
 }

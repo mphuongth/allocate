@@ -3,7 +3,10 @@
 import { useState } from 'react'
 import MobileFundLibraryView from './components/MobileFundLibraryView'
 import DesktopFundLibraryView from './components/DesktopFundLibraryView'
-import { useFundsData } from './components/useFundsData'
+import FundHoldings from './components/FundHoldings'
+import { useFundHoldings } from './components/useFundHoldings'
+import FundAddedNext from './components/FundAddedNext'
+import { useFundsData, type Fund } from './components/useFundsData'
 
 export default function FundLibraryClient() {
   // Own the data layer once and share it with both always-mounted views, so the
@@ -19,10 +22,17 @@ export default function FundLibraryClient() {
   const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set())
   const busy = { togglingIds, setTogglingIds }
 
+  // A new price changes what every holding is worth.
+  const held = useFundHoldings(data.funds.map((f) => `${f.id}:${f.nav}`).sort().join())
+  const holdings = <FundHoldings state={held} funds={data.funds} />
+
+  const [added, setAdded] = useState<Fund | null>(null)
+
   return (
     <>
-      <MobileFundLibraryView {...data} {...busy} />
-      <DesktopFundLibraryView {...data} {...busy} />
+      <MobileFundLibraryView {...data} {...busy} onFundAdded={setAdded} holdings={holdings} />
+      <DesktopFundLibraryView {...data} {...busy} onFundAdded={setAdded} holdings={holdings} />
+      {added && <FundAddedNext fund={added} onDone={() => setAdded(null)} />}
     </>
   )
 }

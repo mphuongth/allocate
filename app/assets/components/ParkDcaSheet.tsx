@@ -18,6 +18,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso, addMonths } from '@/lib/dates'
+import DateInput from '@/components/ui/DateInput'
 
 interface ParkDcaLine {
   fundId: string
@@ -35,7 +36,7 @@ const DEFAULT_TERM_MONTHS = 6
 
 const field: CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600,
-  background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)', borderRadius: 10,
+  background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10,
   color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums', fontFamily: 'inherit',
 }
 // The visible title is the dialog's accessible name, so the two cannot drift.
@@ -198,7 +199,7 @@ export default function ParkDcaSheet({
       </div>
       <div>
         <label htmlFor="park-dca-date" style={lbl}>{isVi ? 'Ngày gửi' : 'Opened on'}</label>
-        <input id="park-dca-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+        <DateInput id="park-dca-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
         {maturity && (
           <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>
             {isVi ? `Đáo hạn ${maturity}` : `Matures ${maturity}`}
@@ -216,7 +217,7 @@ export default function ParkDcaSheet({
           data-testid="park-dca-submit"
           onClick={submit}
           disabled={!ready}
-          style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !ready ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+          style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !ready ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
         >
           {isVi ? 'Gửi tiết kiệm' : 'Park in deposit'}
         </PendingButton>

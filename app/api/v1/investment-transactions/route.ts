@@ -1,14 +1,18 @@
 import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
-import { ValidationError, validateAmount, validateBankCode, validateDate, validateEnum, validateNotes, validatePositiveIntParam, validateRate, validateUUID } from '@/lib/validation'
+import { ValidationError, validateAmount, validateBankCode, validateDate, validateEnum, validateNotes, validatePositiveIntParam, validateRate, validateUUID, validateYearMonth } from '@/lib/validation'
+import { creditedYm, monthStart, planIdOfMonth } from '@/lib/planPeriod'
 import { isFutureInvestmentDate } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { readJsonBody } from '@/lib/apiBody'
 import { contentionError } from '@/lib/contention'
-import { archivedGoalError, completedGoalError } from '@/lib/assertOwned'
+import { archivedGoalError, completedGoalError, ownershipError } from '@/lib/assertOwned'
 import { recurringFoldAmount } from '@/lib/recurringFold'
+import { loadRenewals } from '@/lib/renewals'
+import { matchRecordedMonths } from '@/app/api/v1/recurring-savings/pinRecordedMonths'
 import { createServerTiming } from '@/lib/serverTiming'
+import { parseMoveInto, parseTradeDetails } from '@/lib/tradeInput'
 
 const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
 
@@ -40,6 +44,8 @@ export async function GET(request: NextRequest) {
   let limit: number
   let idFilter: string[] | null = null
   let fundId: string | null = null
+  let paidFor: string | null = null
+  let recurringId: string | null = null
   try {
     const ids = searchParams.get('ids')
     if (ids) {
@@ -49,6 +55,10 @@ export async function GET(request: NextRequest) {
     }
     const fund = searchParams.get('fund_id')
     if (fund) fundId = validateUUID(fund, 'fund_id')
+    const paid = searchParams.get('paid_for')
+    if (paid) paidFor = validateUUID(paid, 'paid_for')
+    const recurring = searchParams.get('recurring_saving_id')
+    if (recurring) recurringId = validateUUID(recurring, 'recurring_saving_id')
     // Only finite positive integers; garbage (page=abc) is a 400, not a NaN
     // range call. limit is clamped to the documented ceiling of 1000.
     page = validatePositiveIntParam(searchParams.get('page'), 'page', { fallback: 1 })
@@ -61,13 +71,17 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('investment_transactions')
-    .select('transaction_id, goal_id, asset_type, transaction_type, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, interest_earned_vnd, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, currency, is_pledged, top_up_lock_days, successor_deposit_tx_id, merged_from_book_id, principal_withdrawn, units_withdrawn, affects_progress, held_for_merge, consumed_by_inv_id, merge_anchor_inv_id, target_fund_id, savings_goals(goal_name), funds!fund_id(id, name, nav)', { count: 'exact' })
+    .select('transaction_id, goal_id, asset_type, transaction_type, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, interest_earned_vnd, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, currency, is_pledged, top_up_lock_days, successor_deposit_tx_id, merged_from_book_id, principal_withdrawn, units_withdrawn, affects_progress, held_for_merge, consumed_by_inv_id, merge_anchor_inv_id, target_fund_id, plan_month, fee_vnd, tax_vnd, gold_kind, units_estimated, moved_to_fund_tx_id, savings_goals(goal_name), funds!fund_id(id, name, nav)', { count: 'exact' })
     .eq('user_id', user.id)
     .order('investment_date', { ascending: false })
     // Same-day rows need a fixed order too, or a page can repeat one and miss another.
     .order('transaction_id', { ascending: true })
     .range(offset, offset + limit - 1)
 
+  // A planned DCA buy is a row too, seeded without units when the plan page opens.
+  // It is not a transaction until the user records it, so it is in no list, no
+  // count and no import duplicate check. Only a plan's own list may ask for it.
+  if (!plan_id) query = query.or('is_dca_seeded.eq.false,units.not.is.null')
   if (!includeHistory) query = query.is('renewed_from_transaction_id', null)
   if (asset_type && ASSET_TYPES.includes(asset_type as typeof ASSET_TYPES[number])) {
     query = query.eq('asset_type', asset_type)
@@ -77,6 +91,21 @@ export async function GET(request: NextRequest) {
   if (goal_id) query = query.eq('goal_id', goal_id)
   if (plan_id) query = query.eq('plan_id', plan_id)
   if (fundId) query = query.eq('fund_id', fundId)
+  // What was put in for one recurring saving: recorded for it, named by one of its
+  // months, or settling one by date, goal and amount as deposits did before.
+  if (recurringId) {
+    const [settled, matched] = await Promise.all([
+      supabase.from('recurring_saving_fulfillments').select('deposit_tx_id').eq('user_id', user.id).eq('recurring_saving_id', recurringId).not('deposit_tx_id', 'is', null),
+      matchRecordedMonths(supabase, user.id, recurringId),
+    ])
+    if (settled.error || !matched) return NextResponse.json({ error: 'Failed to fetch transactions' }, { status: 500 })
+    const ids = [...new Set([...(settled.data ?? []).map((f) => f.deposit_tx_id as string), ...matched.map((m) => m.deposit.id)])]
+    query = ids.length > 0
+      ? query.or(`recurring_saving_id.eq.${recurringId},transaction_id.in.(${ids.join(',')})`)
+      : query.eq('recurring_saving_id', recurringId)
+  }
+  // The sale or withdrawal whose money bought this one.
+  if (paidFor) query = query.eq('moved_to_fund_tx_id', paidFor)
   if (unassigned === 'true') query = query.is('goal_id', null)
   // `ids` fetches a named set in one round trip. Goal detail uses it to pull the
   // few book anchors that fell outside its page — a book's terms live on the
@@ -105,7 +134,7 @@ export async function GET(request: NextRequest) {
   if (parentIds.length > 0) {
     const { data: parents, error: parentErr } = await timing.measure('parents', () => supabase
       .from('investment_transactions')
-      .select('transaction_id, notes')
+      .select('transaction_id, notes, amount_vnd')
       .eq('user_id', user.id)
       .in('transaction_id', parentIds))
     // Cosmetic fallback, not a correctness path: a failed lookup here means a
@@ -114,12 +143,29 @@ export async function GET(request: NextRequest) {
     if (parentErr) {
       console.error('investment-transactions: failed to read parent notes —', parentErr.message)
     } else {
-      const notesById = new Map((parents ?? []).map((p) => [p.transaction_id, p.notes]))
+      const byId = new Map((parents ?? []).map((p) => [p.transaction_id, p]))
       withParentNotes = (transactions ?? []).map((t) =>
         t.transaction_type === 'withdrawal' && t.parent_transaction_id
-          ? { ...t, parentNotes: notesById.get(t.parent_transaction_id) ?? null }
+          ? {
+              ...t,
+              parentNotes: byId.get(t.parent_transaction_id)?.notes ?? null,
+              parentAmount: byId.get(t.parent_transaction_id)?.amount_vnd ?? null,
+            }
           : t,
       )
+    }
+  }
+
+  // A list with the closed cycles in it also says, on each cycle a renewal opened,
+  // how that renewal's principal came about: the row's own amount reads as if it
+  // were all new money. Without it the row falls back to a plain deposit.
+  if (includeHistory) {
+    const renewals = await timing.measure('renewals', () => loadRenewals(supabase, user.id, transactions ?? []))
+    if (renewals?.size) {
+      withParentNotes = (withParentNotes ?? []).map((t) => {
+        const renewal = renewals.get(t.transaction_id)
+        return renewal ? { ...t, renewal } : t
+      })
     }
   }
 
@@ -134,7 +180,7 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id } = body
+  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id, recurring_saving_id, plan_month, move_into } = body
 
   const isWithdrawal = transaction_type === 'withdrawal'
 
@@ -149,6 +195,9 @@ export async function POST(request: NextRequest) {
   let cleanGoalId: string | null = null
   let cleanFundId: string | null = null
   let cleanPlanId: string | null = null
+  // The month a contribution counts for when the user named one other than the
+  // month of its day (lib/planPeriod).
+  let namedYm: string | null = null
   let cleanExpiryDate: string | null = null
   let cleanParentTxId: string | null = null
   let cleanPrincipalWithdrawn: number | null = null
@@ -166,6 +215,12 @@ export async function POST(request: NextRequest) {
   // A new deposit that holds this month's recurring saving on top of other money
   // (lib/recurringFold). Written with the month's fulfillment, never alone.
   let cleanFoldSavingId: string | null = null
+  // The recurring saving a deposit is recorded for: it counts toward that saving's
+  // month whatever its amount (20261230000001).
+  let cleanRecurringId: string | null = null
+  let details: ReturnType<typeof parseTradeDetails> = {}
+  // The tracked asset a sale's money goes into, written together with the sale.
+  let moveInto: ReturnType<typeof parseMoveInto> | null = null
 
   try {
     cleanTxType = validateEnum(transaction_type, ['investment', 'withdrawal'] as const, 'transaction_type')
@@ -190,6 +245,7 @@ export async function POST(request: NextRequest) {
     if (goal_id) cleanGoalId = validateUUID(goal_id, 'goal_id')
     if (fund_id) cleanFundId = validateUUID(fund_id, 'fund_id')
     if (plan_id) cleanPlanId = validateUUID(plan_id, 'plan_id')
+    if (plan_month) namedYm = validateYearMonth(plan_month, 'plan_month')
     if (expiry_date) cleanExpiryDate = validateDate(expiry_date, 'expiry_date')
     // A top-up takes its book's maturity, checked against the anchor below.
     if (!isWithdrawal && cleanAssetType === 'bank' && !tops_up_deposit_id
@@ -225,6 +281,17 @@ export async function POST(request: NextRequest) {
       // fulfillment says so. Tied to the plan, the Plan's "contributed" would
       // count the whole deposit as saved this month.
       cleanPlanId = null
+    }
+    if (recurring_saving_id) {
+      cleanRecurringId = validateUUID(recurring_saving_id, 'recurring_saving_id')
+      if (isWithdrawal || cleanAssetType !== 'bank' || !plan_id || folds_recurring_saving_id) {
+        throw new ValidationError('Only a bank deposit of a plan can be recorded for a recurring saving.')
+      }
+    }
+    details = parseTradeDetails(body)
+    if (move_into != null) {
+      if (!isWithdrawal || cleanHeldForMerge) throw new ValidationError('move_into applies only to a sale or withdrawal')
+      moveInto = parseMoveInto(move_into, cleanAmount, cleanInvestmentDate)
     }
     if (cleanHeldForMerge) {
       if (merge_target_goal_id) cleanMergeTargetGoalId = validateUUID(merge_target_goal_id, 'merge_target_goal_id')
@@ -279,6 +346,13 @@ export async function POST(request: NextRequest) {
     if (!fund) return NextResponse.json({ error: "You don't have permission to access this fund." }, { status: 403 })
   }
 
+  if (moveInto) {
+    const refused = (moveInto.goal_id && (await ownershipError(supabase, 'savings_goals', 'goal_id', moveInto.goal_id, user.id, 'goal')
+        ?? await archivedGoalError(supabase, moveInto.goal_id, user.id)))
+      || ('fund_id' in moveInto && await ownershipError(supabase, 'funds', 'id', moveInto.fund_id, user.id, 'fund'))
+    if (refused) return refused
+  }
+
   // Same for caller-supplied transaction references — a foreign parent/merge
   // anchor UUID must not be linkable to this user's row (#474). The DB trigger is
   // the backstop; this returns a clean 403 instead of a constraint error.
@@ -295,9 +369,32 @@ export async function POST(request: NextRequest) {
   }
 
   // Verify plan ownership if provided
+  let planYm: string | null = null
   if (cleanPlanId) {
-    const { data: plan } = await supabase.from('monthly_plans').select('id').eq('id', cleanPlanId).eq('user_id', user.id).single()
+    const { data: plan } = await supabase.from('monthly_plans').select('id, year, month').eq('id', cleanPlanId).eq('user_id', user.id).single()
     if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
+    // The plan it was recorded from says it is a contribution; its day says which
+    // month's, unless the user named one. Never another month unasked.
+    planYm = creditedYm(cleanInvestmentDate, namedYm)
+    if (planYm !== `${plan.year}-${String(plan.month).padStart(2, '0')}`) {
+      cleanPlanId = await planIdOfMonth(supabase, user.id, planYm)
+      if (!cleanPlanId && isFutureInvestmentDate(cleanInvestmentDate)) {
+        return NextResponse.json({ error: 'Investment date cannot be in the future.' }, { status: 400 })
+      }
+    }
+  }
+
+  // A deposit pays into a recurring saving of its own goal only: turned to another
+  // goal it is a contribution to that one, and no part of this saving's month.
+  if (cleanRecurringId) {
+    const { data: saving } = await supabase
+      .from('recurring_savings')
+      .select('goal_id')
+      .eq('saving_id', cleanRecurringId)
+      .eq('user_id', user.id)
+      .maybeSingle()
+    if (!saving) return NextResponse.json({ error: 'Recurring saving not found' }, { status: 404 })
+    if (!cleanTopsUpId && saving.goal_id !== cleanGoalId) cleanRecurringId = null
   }
 
   // ── held-for-merge settlement ("Để dành gộp") ───────────────────────────────
@@ -424,7 +521,7 @@ export async function POST(request: NextRequest) {
   if (cleanFoldSavingId) return foldRecurringIntoDeposit(supabase, user.id, {
     savingId: cleanFoldSavingId, goalId: cleanGoalId!, date: cleanInvestmentDate, amount: cleanAmount,
     rate: cleanInterestRate, expiry: cleanExpiryDate, notes: cleanNotes, bankCode: cleanBankCode,
-    targetFundId: cleanTargetFundId, accumulating: accumulating === true, lockDays: cleanTopUpLockDays,
+    targetFundId: cleanTargetFundId, accumulating: accumulating === true, lockDays: cleanTopUpLockDays, ym: creditedYm(cleanInvestmentDate, namedYm),
   })
 
   // Both ways in — starting a book (`accumulating`) and joining one
@@ -498,46 +595,51 @@ export async function POST(request: NextRequest) {
   // now lives in create_held_settlement, which every held row goes through and
   // which returned above. Nothing reaching here is held.)
 
-  const { data: transaction, error } = await supabase
-    .from('investment_transactions')
-    .insert({
-      ...(explicitTxId ? { transaction_id: explicitTxId } : {}),
-      user_id: user.id,
-      goal_id: effectiveGoalId,
-      transaction_type: cleanTxType,
-      asset_type: effectiveAssetType,
-      investment_date: cleanInvestmentDate,
-      amount_vnd: cleanAmount,
-      unit_price: cleanUnitPrice,
-      units: cleanUnits,
-      interest_rate: cleanInterestRate,
-      notes: cleanNotes,
-      fund_id: effectiveAssetType === 'fund' ? cleanFundId : null,
-      plan_id: cleanPlanId,
-      expiry_date: effectiveExpiry,
-      parent_transaction_id: cleanParentTxId,
-      principal_withdrawn: cleanPrincipalWithdrawn,
-      units_withdrawn: cleanUnitsWithdrawn,
-      affects_progress: isWithdrawal ? (affects_progress !== false) : true,
-      deposit_group_id: depositGroupId,
-      // Structured bank only applies to bank deposits; funds/gold have no bank.
-      // A top-up tranche inherits the book's bank (effectiveBankCode).
-      bank_code: effectiveAssetType === 'bank' ? effectiveBankCode : null,
-      top_up_lock_days: depositGroupId ? cleanTopUpLockDays : null,
-      target_fund_id: cleanTargetFundId,
-      // The held-for-merge pool is created by create_held_settlement, never here
-      // (#588). Written out rather than left to the column defaults so a body
-      // carrying these fields cannot ride in on a row this path builds.
-      held_for_merge: false,
-      merge_target_goal_id: null,
-      merge_anchor_inv_id: null,
-    })
-    .select()
-    .single()
+  const row = {
+  ...(explicitTxId ? { transaction_id: explicitTxId } : {}),
+  user_id: user.id,
+  goal_id: effectiveGoalId,
+  transaction_type: cleanTxType,
+  asset_type: effectiveAssetType,
+  investment_date: cleanInvestmentDate,
+  amount_vnd: cleanAmount,
+  unit_price: cleanUnitPrice,
+  units: cleanUnits,
+  interest_rate: cleanInterestRate,
+  notes: cleanNotes,
+  fund_id: effectiveAssetType === 'fund' ? cleanFundId : null,
+  plan_id: cleanPlanId,
+  ...(planYm ? { plan_month: monthStart(planYm) } : {}),
+  expiry_date: effectiveExpiry,
+  parent_transaction_id: cleanParentTxId,
+  principal_withdrawn: cleanPrincipalWithdrawn,
+  units_withdrawn: cleanUnitsWithdrawn,
+  affects_progress: isWithdrawal ? (affects_progress !== false) : true,
+  deposit_group_id: depositGroupId,
+  // Structured bank only applies to bank deposits; funds/gold have no bank.
+  // A top-up tranche inherits the book's bank (effectiveBankCode).
+  bank_code: effectiveAssetType === 'bank' ? effectiveBankCode : null,
+  top_up_lock_days: depositGroupId ? cleanTopUpLockDays : null,
+  target_fund_id: cleanTargetFundId,
+    ...details,
+  ...(cleanRecurringId ? { recurring_saving_id: cleanRecurringId } : {}),
+  // The held-for-merge pool is created by create_held_settlement, never here
+  // (#588). Written out rather than left to the column defaults so a body
+  // carrying these fields cannot ride in on a row this path builds.
+  held_for_merge: false,
+  merge_target_goal_id: null,
+  merge_anchor_inv_id: null,
+}
+  const { data: transaction, error } = moveInto
+    ? await supabase.rpc('record_transfer', { p_withdrawal: row, p_purchase: moveInto })
+    : await supabase.from('investment_transactions').insert(row).select().single()
 
   if (error) {
     if (error.message?.startsWith('accumulating top-up: ')) {
       return NextResponse.json({ error: error.message.slice('accumulating top-up: '.length), code: 'top_up_locked_near_maturity' }, { status: 400 })
+    }
+    if (error.message?.startsWith('transfer: ')) {
+      return NextResponse.json({ error: error.message.slice('transfer: '.length), code: 'transfer_refused' }, { status: 400 })
     }
     // The withdrawal invariant refused it (20260730000002). Every refusal it
     // raises carries this prefix, so the whole family maps to a 400 with one
@@ -586,7 +688,7 @@ async function foldRecurringIntoDeposit(
   d: {
     savingId: string; goalId: string; date: string; amount: number
     rate: number | null; expiry: string | null; notes: string | null; bankCode: string | null
-    targetFundId: string | null; accumulating: boolean; lockDays: number | null
+    targetFundId: string | null; accumulating: boolean; lockDays: number | null; ym: string
   },
 ): Promise<NextResponse> {
   const { data: saving } = await supabase
@@ -597,7 +699,7 @@ async function foldRecurringIntoDeposit(
     .single()
   if (!saving) return NextResponse.json({ error: 'Recurring saving not found' }, { status: 404 })
 
-  const ym = d.date.slice(0, 7)
+  const { ym } = d
   const { data: plan } = await supabase
     .from('monthly_plans')
     .select('id')

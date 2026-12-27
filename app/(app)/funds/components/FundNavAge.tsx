@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-// "Updated {time} ago" line shown under a fund's NAV. The relative bucket is
+// Where a fund's price came from and how long ago it was recorded, under its NAV. The relative bucket is
 // computed ONCE per `isoStr`, inside an effect — never during render — so:
 //   • Date.now() is read after paint, satisfying react-hooks/purity (the old
 //     relDate() called it in the render body → lint error + non-deterministic).
@@ -21,7 +21,7 @@ type Bucket =
   | { kind: 'hour'; h: number }
   | { kind: 'day'; d: number }
 
-export function FundNavAge({ isoStr, style }: { isoStr: string; style?: React.CSSProperties }) {
+export function FundNavAge({ isoStr, auto, style }: { isoStr: string; auto: boolean; style?: React.CSSProperties }) {
   const t = useTranslations('funds')
   const [bucket, setBucket] = useState<Bucket | null>(null)
   useEffect(() => {
@@ -53,6 +53,12 @@ export function FundNavAge({ isoStr, style }: { isoStr: string; style?: React.CS
       : bucket.kind === 'min' ? t('relMinutes', { m: bucket.m })
         : bucket.kind === 'hour' ? t('relHours', { h: bucket.h })
           : t('relDays', { d: bucket.d })
-  return <div style={style}>{t('updatedAgo', { time })}</div>
+  const old = bucket.kind === 'day' && bucket.d >= 7
+  return (
+    <div style={style}>
+      {t(auto ? 'priceAuto' : 'priceManual')} · {t('updatedAgo', { time })}
+      {old && <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}> · {t('priceOld')}</span>}
+    </div>
+  )
 }
 

@@ -13,8 +13,9 @@ vi.mock('next-intl', () => ({
 // `--c-navy` flips to a light cream (#f8fafc) in dark mode (see globals.css
 // `.dark`). A *fill* painted with `var(--c-navy)` that carries white text or a
 // white icon therefore becomes white-on-white and disappears in dark mode.
-// The design system provides `--c-btn-primary`, which stays dark navy in both
-// themes precisely so white foreground stays legible. This is GitHub issue #264.
+// The design system provides `--c-btn-primary` for fills and `--c-btn-ink` for what
+// is written on them; the two change together, light on navy or navy on soft blue.
+// This is GitHub issue #264.
 
 const APP_DIR = path.resolve(process.cwd(), 'app')
 
@@ -107,11 +108,18 @@ describe('issue #264 — fund-type chips are theme-tokenized', () => {
   })
 })
 
-describe('issue #264 — --c-btn-primary stays navy in both themes', () => {
-  it('globals.css does not redefine --c-btn-primary inside the .dark block', () => {
+describe('issue #264 — --c-btn-primary and the ink on it change together', () => {
+  it('globals.css sets both in the .dark block', () => {
     const css = readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf8')
     const darkBlock = css.slice(css.indexOf('.dark {'), css.indexOf('@layer base'))
-    expect(darkBlock).not.toContain('--c-btn-primary')
+    expect(darkBlock).toContain('--c-btn-primary:')
+    expect(darkBlock).toContain('--c-btn-ink:')
+  })
+
+  it('no component writes hardcoded white on --c-btn-primary', () => {
+    const offenders = collectTsx(APP_DIR).flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, i) =>
+      /var\(--c-btn-primary\)/.test(line) && /'(#fff|#ffffff|white)'/i.test(line) ? [`${path.relative(APP_DIR, file)}:${i + 1}`] : []))
+    expect(offenders).toEqual([])
   })
 })
 

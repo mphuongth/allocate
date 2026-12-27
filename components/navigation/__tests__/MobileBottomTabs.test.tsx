@@ -14,7 +14,7 @@ const mockPathname = vi.mocked(usePathname)
 const mockCount = vi.mocked(useMaturingDepositsCount)
 
 function addButton() {
-  return screen.queryByRole('button', { name: 'Add transaction' })
+  return screen.queryByRole('button', { name: 'addTransaction' })
 }
 
 beforeEach(() => {

@@ -97,10 +97,13 @@ describe('DesktopFundLibraryView — table', () => {
     expect(row.getByText(/updatedAgo/)).toBeInTheDocument()
   })
 
-  it('omits the NAV age line when automatic pricing is off', () => {
-    render(<Harness initial={[makeFund({ nav_auto_sync: false })]} />)
-    const row = within(screen.getByTestId('fund-row-f1'))
-    expect(row.queryByText(/updatedAgo/)).not.toBeInTheDocument()
+  it('names a typed-in price as such, with its age, and an old one as old', async () => {
+    render(<Harness initial={[makeFund({ nav_auto_sync: false }), makeFund({ id: 'f2', code: 'NEW', nav_auto_sync: true, nav_updated_at: new Date().toISOString() })]} />)
+    const typed = screen.getByTestId('fund-row-f1')
+    expect(typed).toHaveTextContent(/priceManual · updatedAgo.*priceOld/)
+    const auto = screen.getByTestId('fund-row-f2')
+    expect(auto).toHaveTextContent(/priceAuto · updatedAgo/)
+    expect(auto).not.toHaveTextContent('priceOld')
   })
 
   it('exposes localized edit/delete/DCA accessible names (uses t(), not hardcoded English)', () => {

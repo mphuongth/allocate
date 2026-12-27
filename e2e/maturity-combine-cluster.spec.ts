@@ -114,14 +114,14 @@ test.describe('Maturity card — merge-cluster auto-detection', () => {
       await gotoFreshDashboard(page)
       const card = page.getByTestId('maturity-action-card')
       await expect(card).toBeVisible({ timeout: 10_000 })
-      // Only D is actionable → the card lists a single Handle row…
-      await expect(page.getByTestId('maturity-action-count')).toHaveText('1')
+      // Only D is actionable → the card lists a single deposit…
+      await expect(card.locator('[data-testid^="attention-deposit:"]')).toHaveCount(1)
       // …and with nothing else on the card, no banner may claim a 2-deposit cluster.
       await expect(page.getByTestId(`merge-cluster-banner-${D.transaction_id}`)).toHaveCount(0)
 
       // B is still foldable in from inside the sheet — the banner is what's gone,
       // not the merge itself: handle D and B is preselected as a source.
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).click()
+      await card.getByRole('listitem').filter({ hasText: 'E2E NotDue D' }).getByRole('button').click()
       await page.getByRole('button', { name: /Settle & re-deposit|Tất toán & gửi lại/i }).click()
       await expect(page.getByTestId(`merge-received-${B.transaction_id}`)).toBeVisible()
     } finally {

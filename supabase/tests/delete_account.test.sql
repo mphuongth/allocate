@@ -117,6 +117,8 @@ begin
   insert into public.recurring_savings (user_id, goal_id, name, amount_vnd, linked_deposit_tx_id)
     values (v_user, v_goal, 'Monthly', 1000000, v_book) returning saving_id into v_saving;
   insert into public.recurring_saving_overrides (plan_id, recurring_saving_id, monthly_amount_override_vnd) values (v_plan, v_saving, 800000);
+  insert into public.recurring_amount_history (user_id, saving_id, until_month, amount_vnd) values (v_user, v_saving, '2026-01-01', 700000);
+  insert into public.recurring_off_periods (user_id, saving_id, kind, from_month) values (v_user, v_saving, 'paused', '2099-01-01');
   insert into public.recurring_saving_fulfillments (user_id, recurring_saving_id, ym, amount_vnd, deposit_tx_id)
     values (v_user, v_saving, '2026-01', 1000000, v_book);
   perform public.open_successor_book(v_book, 2000000, 4, v_today, v_today + 380, 30, null);

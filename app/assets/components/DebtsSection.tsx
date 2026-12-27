@@ -15,6 +15,9 @@ interface Props {
   desktop: boolean
   /** Refetch the overview after a write — balances are derived server-side. */
   onChanged: () => void
+  /** One to open from elsewhere on the page (an alert); reported back as null when closed. */
+  openId?: string | null
+  onOpenChange?: (id: string | null) => void
 }
 
 /**
@@ -23,9 +26,11 @@ interface Props {
  * edit. The list is the same everywhere; the dialogs wear the viewport's chrome. What is still owed here is the Net Worth
  * card's "Liabilities" line.
  */
-export default function DebtsSection({ debts, desktop, onChanged }: Props) {
+export default function DebtsSection({ debts, desktop, onChanged, openId = null, onOpenChange }: Props) {
   const t = useTranslations('debts')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [ownId, setOwnId] = useState<string | null>(null)
+  const selectedId = openId ?? ownId
+  const setSelectedId = (id: string | null) => { setOwnId(id); onOpenChange?.(id) }
   const [form, setForm] = useState<{ debt?: DebtData } | null>(null)
   // Derived from props so the open detail shows the refreshed balance.
   const selected = debts.find((d) => d.debtId === selectedId) ?? null
@@ -69,7 +74,7 @@ export default function DebtsSection({ debts, desktop, onChanged }: Props) {
                   background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit',
                 }}>
                 <span style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)' }}>
-                  <CreditCard size={16} />
+                  <CreditCard size={16} color="var(--c-accent-debt)" />
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -80,7 +85,7 @@ export default function DebtsSection({ debts, desktop, onChanged }: Props) {
                     <span>{t('period', { paid: d.paidCount, total: d.termMonths })}</span>
                     {d.nextDueDate && <span> · {t('nextDue', { date: fmtIsoDate(d.nextDueDate) })}</span>}
                   </span>
-                  <span style={{ display: 'block', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
+                  <span style={{ display: 'block', height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.min(d.progressPct, 100)}%`, background: color }} />
                   </span>
                 </span>

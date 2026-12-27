@@ -1,7 +1,8 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { MUTED, NAVY } from './landingSample'
 
 // The landing page's "what does this actually look like?" section.
 //
@@ -18,8 +19,7 @@ import { useLocale, useTranslations } from 'next-intl'
 // Tab labels come from nav.* — the same keys the real Sidebar renders — so the tour can
 // never name a screen something the app doesn't call it.
 
-const NAVY = '#0F2A4A'
-const MUTED_ON_NAVY = 'rgba(255,255,255,0.58)'
+const MUTED_ON_NAVY = 'rgba(255,255,255,0.75)'
 
 // Capture sizes (see generate-tour-screenshots.mjs). Declared on the tags so each box
 // reserves its aspect ratio and the section doesn't reflow as the PNGs load.
@@ -50,14 +50,33 @@ export function LandingProductTour() {
   const current = SCREENS[active]
   const currentName = tNav(current.navKey)
 
+  // On a phone the tabs are one scrolling row: the chosen one is brought into
+  // view, and a side with more tabs beyond it fades out so the row reads as scrollable.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+    const measure = () => setMore({ left: row.scrollLeft > 4, right: row.scrollLeft + row.clientWidth < row.scrollWidth - 4 })
+    measure()
+    row.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => { row.removeEventListener('scroll', measure); window.removeEventListener('resize', measure) }
+  }, [locale])
+  function select(i: number) {
+    setActive(i)
+    const row = rowRef.current, tab = tabRefs.current[i]
+    if (row && tab) row.scrollLeft = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2
+  }
+
   // Roving-tabindex arrow navigation, wrapping at both ends (WAI-ARIA tabs pattern).
   function onKeyDown(e: React.KeyboardEvent) {
     const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!delta) return
     e.preventDefault()
     const next = (active + delta + SCREENS.length) % SCREENS.length
-    setActive(next)
-    tabRefs.current[next]?.focus()
+    tabRefs.current[next]?.focus({ preventScroll: true })
+    select(next)
   }
 
   return (
@@ -75,7 +94,7 @@ export function LandingProductTour() {
       <div className="lp-tour-inner" style={{ maxWidth: 1120, margin: '0 auto', padding: '0 48px' }}>
         {/* Header */}
         <div className="reveal lp-section-header" style={{ textAlign: 'center', marginBottom: 36 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: 10 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)', marginBottom: 10 }}>
             {t('tourKicker')}
           </div>
           <h2 className="lp-section-h2" style={{ fontSize: 40, fontWeight: 700, color: '#fff', letterSpacing: '-0.038em', lineHeight: 1.1, margin: '0 0 14px' }}>
@@ -88,7 +107,9 @@ export function LandingProductTour() {
 
         {/* Tabs */}
         <div
+          ref={rowRef}
           role="tablist"
+          data-more={[more.left && 'left', more.right && 'right'].filter(Boolean).join(' ')}
           aria-label={t('tourKicker')}
           onKeyDown={onKeyDown}
           className="reveal reveal-delay-1 lp-tour-tabs"
@@ -105,7 +126,7 @@ export function LandingProductTour() {
                 aria-selected={selected}
                 aria-controls="lp-tour-panel"
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setActive(i)}
+                onClick={() => select(i)}
                 className="lp-tour-tab"
                 style={{
                   padding: '8px 18px',
@@ -145,13 +166,13 @@ export function LandingProductTour() {
             }}
           >
             {/* Same chrome the hero mockup wears, so the two read as one product. */}
-            <div className="lp-tour-chrome" style={{ background: '#edeae2', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e0dcd2' }}>
+            <div className="lp-tour-chrome" style={{ background: '#f0eee7', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e6e4dd' }}>
               <div style={{ display: 'flex', gap: 5 }}>
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#ff5f57', display: 'block' }} />
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#febc2e', display: 'block' }} />
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#28c840', display: 'block' }} />
               </div>
-              <div className="lp-chrome-url" style={{ flex: 1, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: '#78716c', background: '#e0dcd2', borderRadius: 5, padding: '3px 10px' }}>
+              <div className="lp-chrome-url" style={{ flex: 1, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: MUTED, background: '#e6e4dd', borderRadius: 5, padding: '3px 10px' }}>
                 {`cairn-money.vercel.app/${current.id}`}
               </div>
             </div>

@@ -1,8 +1,9 @@
 'use client'
 
+import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef, useId } from 'react'
 import { useTranslations } from 'next-intl'
-import { Plus, ClipboardPaste, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge } from 'lucide-react'
+import { Plus, ClipboardPaste, SlidersHorizontal, Edit2, Trash, ChevronLeft, ChevronRight, X, Calendar, ArrowUpRight, ArrowDownRight, PiggyBank, GitMerge, RefreshCw } from 'lucide-react'
 import { iconHit } from './iconHit'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -10,7 +11,7 @@ import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
 import LoadError from './LoadError'
 import ImportForm from './ImportForm'
-import { ASSET_TYPES, type AssetType, type LedgerTransaction, isWithdrawal, mayCarryRecurringLink, txKind, txPrimaryName, fmtTxDate } from '@/features/dashboard/transactionUtils'
+import { ASSET_TYPES, type AssetType, type LedgerTransaction, closedCycleLabel, isClosedCycle, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate, renewalLines } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
 import { useDialogMount } from '@/components/ui/useDialogMount'
@@ -19,16 +20,19 @@ import PendingButton from '@/components/ui/PendingButton'
 import { AffectsProgressControl } from './goalDetailShared'
 import { clearOverviewCache } from '@/features/dashboard/overviewData'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import DateInput from '@/components/ui/DateInput'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
+import UnitsCheck from './UnitsCheck'
 
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
-interface Fund { id: string; name: string; code: string; nav: number }
+interface Fund { id: string; name: string; code: string; nav: number; fund_type?: string }
 
 // Asset-type pill colors — match RecentActivityCard.
 const ASSET_BADGE: Record<AssetType, string> = {
-  fund: '#2563eb',
-  bank: '#047857',
-  stock: '#7c3aed',
-  gold: '#b45309',
+  fund: 'var(--c-accent-fund)',
+  bank: 'var(--c-accent-bank)',
+  stock: 'var(--c-accent-stock)',
+  gold: 'var(--c-fund-gold)',
 }
 
 // How long the delete confirmation waits for the "which savings does this fund?"
@@ -50,13 +54,18 @@ const dateFilterStyle: React.CSSProperties = {
   boxSizing: 'border-box', WebkitAppearance: 'none', appearance: 'none',
 }
 
-// iOS Safari shows NOTHING in an empty <input type=date> (no native placeholder),
-// so we overlay our own. pointerEvents:none lets taps fall through to the input;
-// the .cn-date-empty class blanks Chrome's native "mm/dd/yyyy" so they don't stack.
-const datePlaceholderStyle: React.CSSProperties = {
-  position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-  fontSize: 16, color: 'var(--c-muted)', pointerEvents: 'none',
+/** Neighbouring rows of the same day; the list already arrives newest first. */
+function groupByDate(rows: LedgerTransaction[]): [string, LedgerTransaction[]][] {
+  const days: [string, LedgerTransaction[]][] = []
+  for (const tx of rows) {
+    const last = days.at(-1)
+    if (last?.[0] === tx.investment_date) last[1].push(tx)
+    else days.push([tx.investment_date, [tx]])
+  }
+  return days
 }
+
+const signedVnd = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(n))}`
 
 interface AppliedFilters { asset_type: string; goal_id: string; from_date: string; to_date: string }
 const EMPTY_FILTERS: AppliedFilters = { asset_type: '', goal_id: '', from_date: '', to_date: '' }
@@ -85,6 +94,7 @@ function Shell({ open, onClose, title, desktop, width = 520, testId, children }:
   testId?: string
   children: React.ReactNode
 }) {
+  const tc = useTranslations('common')
   const mounted = useDialogMount(open)
   // Every dialog in this file goes through here, so the accessible name is
   // derived from the title each one already passes — four overlays, one rule.
@@ -94,7 +104,7 @@ function Shell({ open, onClose, title, desktop, width = 520, testId, children }:
   const header = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: desktop ? '18px 20px 14px' : '0 16px 16px', borderBottom: desktop ? '1px solid var(--c-line)' : 'none', flexShrink: 0 }}>
       <h3 id={titleId} style={{ margin: 0, fontSize: desktop ? 16 : 17, fontWeight: desktop ? 700 : 600, letterSpacing: '-0.01em', color: 'var(--c-ink)' }}>{title}</h3>
-      <button onClick={onClose} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label="Close"><X size={18} /></button>
+      <button onClick={onClose} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label={tc('close')}><X size={18} /></button>
     </div>
   )
 
@@ -140,12 +150,19 @@ interface Props {
   onChanged?: () => void
   /** The newest rows, if the page behind already has them: shown until the first answer (#857). */
   preview?: LedgerTransaction[]
+  /** Only the rows of one plan line or goal: its own title and query, and no filters. */
+  scope?: { title: string; params: Record<string, string>; empty: string } | null
   /** One transaction shown on its own, with its edit and delete, without the list (#862). */
   detail?: LedgerTransaction | null
   onDetailClose?: () => void
 }
 
-export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], detail = null, onDetailClose }: Props) {
+export default function TransactionLedgerSheet({ open, desktop, locale, onClose, onChanged, preview = [], scope = null, detail: shownDetail = null, onDetailClose: closeShownDetail }: Props) {
+  // On a phone a row opens its detail, which is where edit and delete live.
+  const [picked, setPicked] = useState<LedgerTransaction | null>(null)
+  const detail = shownDetail ?? picked
+  const onDetailClose = () => { setPicked(null); closeShownDetail?.() }
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const t = useTranslations('transactions')
   const tc = useTranslations('common')
   const td = useTranslations('deleteTransaction')
@@ -182,7 +199,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const [wdTx, setWdTx] = useState<LedgerTransaction | null>(null)
   // affects_progress is the one flag beyond the cash the user may correct (#342):
   // OFF then re-depositing into the same goal counted the money twice on the bar.
-  const [wdForm, setWdForm] = useState({ amount_vnd: '', investment_date: '', notes: '', affects_progress: true })
+  const [wdForm, setWdForm] = useState({ amount_vnd: '', fee_vnd: '', tax_vnd: '', investment_date: '', notes: '', affects_progress: true })
   const [wdError, setWdError] = useState('')
   const [wdSaving, setWdSaving] = useState(false)
   // Where a transaction can be MOVED to, which is not the same list as the one
@@ -215,11 +232,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // another, and the first answer can land late — without this it would name the
   // first deposit's savings inside the second one's dialog.
   const lookupSeq = useRef(0)
+  const [paidForBy, setPaidForBy] = useState(false)
 
   const closeConfirm = useCallback(() => {
     lookupSeq.current += 1
     setConfirmTx(null)
     setUnlinkedByDelete([])
+    setPaidForBy(false)
     setLookupPending(false)
   }, [])
 
@@ -227,6 +246,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const seq = ++lookupSeq.current
     setConfirmTx(tx)
     setUnlinkedByDelete([])
+    setPaidForBy(false)
+    // Bought with money moved out of another asset: that sale goes with it.
+    if (!isWithdrawal(tx)) {
+      fetch(`/api/v1/investment-transactions?paid_for=${tx.transaction_id}&limit=1`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (seq === lookupSeq.current && d?.transactions?.length) setPaidForBy(true) })
+        // Advisory, like the savings below.
+        .catch(() => {})
+    }
     // Nothing can be linked to a fund, gold, stock or withdrawal row, so there
     // is no question to ask — and since Delete waits on the answer, asking would
     // charge every unrelated deletion for a warning that can never apply.
@@ -283,7 +311,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const seq = ++listSeq.current
     if (!open) { setAnswered(false); return }
     setLoading(true)
-    const params = new URLSearchParams({ page: String(page) })
+    const params = new URLSearchParams({ page: String(page), include_history: 'true' })
+    for (const [k, v] of Object.entries(scope?.params ?? {})) params.set(k, v)
     if (filters.asset_type) params.set('asset_type', filters.asset_type)
     if (filters.from_date) params.set('from_date', filters.from_date)
     if (filters.to_date) params.set('to_date', filters.to_date)
@@ -300,14 +329,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setLoadFailed(!data)
     setAnswered(true)
     setLoading(false)
-  }, [open, page, filters])
+  }, [open, page, filters, scope])
 
   // Load only while open — avoids fetching for every dashboard render.
   // Both fetchers set their loading flag before awaiting. Opening the ledger is
   // the trigger for the request, and the result can't be derived from anything
   // already rendered, so an effect is the right home even though the rule can't
   // tell this from a state sync.
-  const active = open || detail != null
+  const active = open || shownDetail != null
   useEffect(() => { if (active) { fetchGoals(); fetchFunds() } }, [active, fetchGoals, fetchFunds])
   useEffect(() => { fetchTransactions() }, [fetchTransactions])
 
@@ -362,12 +391,19 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   function openWithdrawEdit(tx: LedgerTransaction) {
     setWdForm({
       amount_vnd: String(tx.amount_vnd),
+      fee_vnd: tx.fee_vnd != null ? String(tx.fee_vnd) : '',
+      tax_vnd: tx.tax_vnd != null ? String(tx.tax_vnd) : '',
       investment_date: tx.investment_date,
       notes: tx.notes ?? '',
       affects_progress: tx.affects_progress !== false,
     })
     setWdError('')
     setWdTx(tx)
+  }
+
+  // The value sold stays: what the fee or the tax takes more, arrives less.
+  function setSaleCost(key: 'fee_vnd' | 'tax_vnd', raw: string) {
+    setWdForm((f) => ({ ...f, [key]: raw, amount_vnd: String(Math.max(0, Number(f.amount_vnd) + Number(f[key]) - Number(raw))) }))
   }
 
   async function handleWithdrawSave() {
@@ -388,12 +424,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         amount_vnd: Number(wdForm.amount_vnd),
         investment_date: wdForm.investment_date,
         notes: wdForm.notes || null,
+        ...(wdTx.asset_type === 'fund' ? { fee_vnd: Number(wdForm.fee_vnd) || null, tax_vnd: Number(wdForm.tax_vnd) || null } : {}),
         ...(wdTx.goal_id ? { affects_progress: wdForm.affects_progress } : {}),
       }),
     })
     if (!res.ok) {
       const { error } = await res.json()
-      setWdError(error ?? tc('error'))
+      setWdError(apiErrorText(error, locale === 'vi') ?? tc('error'))
     } else {
       setWdTx(null)
       await fetchTransactions()
@@ -402,10 +439,21 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     setWdSaving(false)
   }
 
+  // One paste can be a hundred rows; taking a wrong one back must not be a hundred
+  // deletes. A row something else already builds on is refused by the server and stays.
+  async function undoImport(ids: string[]) {
+    let kept = 0
+    for (const id of ids) if (!(await deleteTransaction(id)).ok) kept += 1
+    if (kept > 0) toast.error(t('importUndoKept', { count: kept }))
+    else toast.success(t('importUndone', { count: ids.length }))
+    await fetchTransactions()
+    notifyChanged()
+  }
+
   function notifyChanged() {
     clearOverviewCache()
     // What the detail shows is the row as it was.
-    onDetailClose?.()
+    onDetailClose()
     onChanged?.()
   }
 
@@ -442,7 +490,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     })
     if (!res.ok) {
       const { error } = await res.json()
-      setFormError(error ?? tc('error'))
+      setFormError(apiErrorText(error, locale === 'vi') ?? tc('error'))
     } else {
       setFormMode(null)
       await fetchTransactions()
@@ -453,7 +501,9 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   async function handleDelete(tx: LedgerTransaction) {
     setDeletingId(tx.transaction_id)
-    const result = await deleteTransaction(tx.transaction_id)
+    // The two halves of a move stand or fall together, and it is the purchase
+    // that takes the sale with it.
+    const result = await deleteTransaction(tx.moved_to_fund_tx_id ?? tx.transaction_id)
     if (result.ok) {
       closeConfirm()
       await fetchTransactions()
@@ -481,13 +531,16 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const standIn = loading && !answered && page === 1 && !hasFilters ? preview : []
   const shown = standIn.length > 0 ? standIn : transactions
 
-  // Held/merged settlements read neutrally — parked cash, not a red "−" spend.
+  // Direction is told by the arrow, the word and the sign. Red and green are kept
+  // for loss and gain, and a sale is neither. Parked and merged cash is muted.
   const dirMeta = (tx: LedgerTransaction) => {
+    const label = txActionLabel(tx, locale === 'vi')
+    if (tx.renewal) return { Icon: RefreshCw, color: 'var(--c-muted)', label }
     switch (txKind(tx)) {
-      case 'held': return { Icon: PiggyBank, color: 'var(--c-muted)', label: t('held') }
-      case 'consumed': return { Icon: GitMerge, color: 'var(--c-muted)', label: t('merged') }
-      case 'withdrawal': return { Icon: ArrowDownRight, color: 'var(--c-neg)', label: t('withdrawal') }
-      default: return { Icon: ArrowUpRight, color: 'var(--c-pos)', label: t('investment') }
+      case 'held': return { Icon: PiggyBank, color: 'var(--c-muted)', label }
+      case 'consumed': return { Icon: GitMerge, color: 'var(--c-muted)', label }
+      case 'withdrawal': return { Icon: ArrowDownRight, color: 'var(--c-flow)', label }
+      default: return { Icon: ArrowUpRight, color: 'var(--c-flow)', label }
     }
   }
 
@@ -501,8 +554,12 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <m.Icon size={12} strokeWidth={2.2} />
         </span>
         <span style={{ fontSize: 12, fontWeight: 600, color: m.color }}>{m.label}</span>
-        {tx.asset_type && (
+        {/* The label names the asset, except for parked and merged cash. */}
+        {tx.asset_type && (txKind(tx) === 'held' || txKind(tx) === 'consumed') && (
           <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: aColor, background: `color-mix(in srgb, ${aColor} 14%, transparent)` }}>{assetLabelOf(tx.asset_type)}</span>
+        )}
+        {isClosedCycle(tx) && (
+          <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 6px', borderRadius: 999, color: 'var(--c-muted)', background: 'var(--c-card-2)' }}>{closedCycleLabel(locale === 'vi')}</span>
         )}
       </span>
     )
@@ -519,7 +576,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const neg = k === 'withdrawal'
     const held = k === 'held' || k === 'consumed'
     return (
-      <span className="tabular" style={{ fontSize: 13, fontWeight: 600, color: neg ? 'var(--c-neg)' : held ? 'var(--c-muted)' : 'var(--c-ink)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+      <span className="tabular" style={{ fontSize: 13, fontWeight: 600, color: held ? 'var(--c-muted)' : 'var(--c-ink)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
         {neg ? '−' : ''}{fmtCompact(tx.amount_vnd, locale)}
       </span>
     )
@@ -529,13 +586,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // settlement and a consumed one do not: their cash is a claim on a merge
   // pool that other rows are already measured against.
   const editorOf = (tx: LedgerTransaction) => (
-    txKind(tx) === 'withdrawal' ? () => openWithdrawEdit(tx)
+    isClosedCycle(tx) ? null
+      : txKind(tx) === 'withdrawal' ? () => openWithdrawEdit(tx)
       : isWithdrawal(tx) ? null
       : tx.asset_type === 'stock' ? () => openEdit(tx)
       : () => setEditExisting(tx)
   )
 
-  const rowActions = (tx: LedgerTransaction) => (
+  // A closed cycle is the record of a renewal: the deposit itself is the live row.
+  const rowActions = (tx: LedgerTransaction) => isClosedCycle(tx) ? null : (
     <span style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}>
       {!isWithdrawal(tx) && (
         <button onClick={() => editorOf(tx)?.()} className="cn-btn ghost" style={{ ...iconHit }} aria-label={tc('edit')}><Edit2 size={14} color="var(--c-muted)" /></button>
@@ -547,16 +606,38 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     </span>
   )
 
+  // A fund's full legal name does not fit a phone row; its code does. The detail
+  // still shows the name.
+  const shortName = (tx: LedgerTransaction) => (
+    funds.find((f) => f.id === tx.fund_id)?.code || txPrimaryName(tx, assetLabelOf(tx.asset_type))
+  )
+  const filterCount = Object.values(filters).filter(Boolean).length
+
   // Only what this row has: a deposit has no units, a fund has no maturity.
+  const fundKindOf = (tx: LedgerTransaction) => {
+    const fund = funds.find((f) => f.id === tx.fund_id)
+    return { code: fund?.code, type: fund?.fund_type }
+  }
+  const unitsOf = (tx: LedgerTransaction) => (isWithdrawal(tx) ? tx.units_withdrawn : tx.units)
   const detailRows = (tx: LedgerTransaction): [string, string][] => {
-    const units = isWithdrawal(tx) ? tx.units_withdrawn : tx.units
+    const units = unitsOf(tx)
     const rows: [string, string | false][] = [
       [t('colDate'), fmtTxDate(tx.investment_date, locale)],
       [t('colGoal'), tx.savings_goals?.goal_name ?? t('noGoal')],
-      [tx.asset_type === 'fund' ? t('navAtBuy') : t('unitPrice'), tx.unit_price != null && fmtNav(tx.unit_price)],
-      [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && fmtUnits(units)],
+      [t(tx.asset_type !== 'fund' ? 'unitPrice' : isWithdrawal(tx) ? 'navAtSale' : 'navAtBuy'), tx.unit_price != null && fmtNav(tx.unit_price)],
+      [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && (tx.asset_type === 'fund' ? fmtFundUnits(units, fundUnitRule(fundKindOf(tx))) : fmtUnits(units))],
+      [t('lblStatus'), tx.units_estimated ? t('estimated') : tx.asset_type === 'fund' && units != null && t(isWithdrawal(tx) ? 'saleRecorded' : 'unitsRecorded')],
+      [t('fee'), !!tx.fee_vnd && fmt(tx.fee_vnd)],
+      [t('tax'), !!tx.tax_vnd && fmt(tx.tax_vnd)],
+      [t('principalOut'), isWithdrawal(tx) && tx.principal_withdrawn != null && fmt(tx.principal_withdrawn)],
+      [t('gainOut'), isWithdrawal(tx) && tx.principal_withdrawn != null && signedVnd(tx.amount_vnd - tx.principal_withdrawn)],
+      [t('goldKind'), tx.gold_kind === 'bar' ? t('goldBar') : tx.gold_kind === 'ring' ? t('goldRing') : tx.gold_kind === 'other' && t('goldOther')],
+      [t('moneyWent'), !!tx.moved_to_fund_tx_id && t('movedInside')],
       [t('colInterest'), tx.interest_rate != null && `${tx.interest_rate.toLocaleString('vi-VN')}%`],
       [t('colExpiry'), !!tx.expiry_date && fmtTxDate(tx.expiry_date, locale)],
+      [t('interestEarned'), isClosedCycle(tx) && tx.interest_earned_vnd != null && fmt(tx.interest_earned_vnd)],
+      [t('previousMaturity'), !!tx.renewal?.fromExpiryDate && fmtTxDate(tx.renewal.fromExpiryDate, locale)],
+      ...(tx.renewal ? renewalLines(tx.renewal, tx.amount_vnd, locale === 'vi') : []),
       // For most rows the note is the name already shown on top.
       [t('colNotes'), tx.notes?.trim() !== txPrimaryName(tx, '') && (tx.notes?.trim() || false)],
     ]
@@ -565,30 +646,30 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   return (
     <>
-      <Shell open={open} onClose={onClose} title={t('ledgerTitle')} desktop={desktop} width={880} testId="tx-ledger">
+      <Shell open={open} onClose={onClose} title={scope?.title ?? t('ledgerTitle')} desktop={desktop} width={880} testId="tx-ledger">
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           {/* Toolbar */}
-          {desktop ? (
+          {scope ? null : desktop ? (
             /* Desktop: filters left, actions right */
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
               <Field label={t('lblAsset')}>
-                <select value={filters.asset_type} onChange={(e) => setSelectFilter('asset_type', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
+                <select aria-label={t('lblAsset')} value={filters.asset_type} onChange={(e) => setSelectFilter('asset_type', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
                   <option value="">{t('filterAll')}</option>
                   {ASSET_TYPES.map((v) => <option key={v} value={v}>{assetLabelOf(v)}</option>)}
                 </select>
               </Field>
               <Field label={t('filterGoal')}>
-                <select value={filters.goal_id} onChange={(e) => setSelectFilter('goal_id', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
+                <select aria-label={t('filterGoal')} value={filters.goal_id} onChange={(e) => setSelectFilter('goal_id', e.target.value)} className="cn-input" style={{ cursor: 'pointer', padding: '8px 10px' }}>
                   <option value="">{t('allGoals')}</option>
                   <option value="unassigned">{t('noGoal')}</option>
                   {goals.map((g) => <option key={g.goal_id} value={g.goal_id}>{g.goal_name}</option>)}
                 </select>
               </Field>
               <Field label={t('lblFrom')}>
-                <input type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
+                <DateInput aria-label={t('lblFrom')} type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
               </Field>
               <Field label={t('lblTo')}>
-                <input type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
+                <DateInput aria-label={t('lblTo')} type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} className="cn-input tabular" style={{ padding: '8px 10px' }} />
               </Field>
               {hasFilters && (
                 <button onClick={resetFilters} className="cn-btn" style={{ padding: '8px 12px', fontSize: 12 }}>{tc('reset')}</button>
@@ -614,6 +695,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               </div>
               {(total > 0 || hasFilters) && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
+                  <button
+                    type="button" data-testid="tx-ledger-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}
+                    className="cn-btn" style={{ minHeight: 44, justifyContent: 'center', fontSize: 13, color: filterCount > 0 ? 'var(--c-navy)' : undefined }}
+                  >
+                    <SlidersHorizontal size={15} />{filterCount > 0 ? t('filtersOn', { count: filterCount }) : t('filters')}
+                  </button>
+                  {filtersOpen && <>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <select value={filters.asset_type} onChange={(e) => setSelectFilter('asset_type', e.target.value)} className="cn-input" style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
                       <option value="">{t('filterAllAssets')}</option>
@@ -633,18 +721,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                       appearance:none/max-width so the control is clamped to its cell. */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
                     <Field label={t('lblFrom')}>
-                      <div style={{ position: 'relative' }}>
-                        <input type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} aria-label={t('lblFrom')} className={`cn-input tabular${dateFrom ? '' : ' cn-date-empty'}`} style={dateFilterStyle} />
-                        {!dateFrom && <span aria-hidden style={datePlaceholderStyle}>{t('datePlaceholder')}</span>}
-                      </div>
+                      <DateInput type="date" value={dateFrom} onChange={(e) => setDateFilter('from_date', e.target.value, setDateFrom)} aria-label={t('lblFrom')} className="cn-input tabular" style={dateFilterStyle} />
                     </Field>
                     <Field label={t('lblTo')}>
-                      <div style={{ position: 'relative' }}>
-                        <input type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} aria-label={t('lblTo')} className={`cn-input tabular${dateTo ? '' : ' cn-date-empty'}`} style={dateFilterStyle} />
-                        {!dateTo && <span aria-hidden style={datePlaceholderStyle}>{t('datePlaceholder')}</span>}
-                      </div>
+                      <DateInput type="date" value={dateTo} onChange={(e) => setDateFilter('to_date', e.target.value, setDateTo)} aria-label={t('lblTo')} className="cn-input tabular" style={dateFilterStyle} />
                     </Field>
                   </div>
+                  </>}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('totalCount', { count: total })}</span>
                     {hasFilters && (
@@ -666,11 +749,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-card-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-muted)' }}>
                 <Calendar size={24} />
               </div>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{t('empty')}</h3>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
+              <h3 style={{ margin: 0, fontSize: scope ? 14 : 16, fontWeight: scope ? 500 : 700 }}>{scope?.empty ?? t('empty')}</h3>
+              {!scope && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
                 <button onClick={() => setShowImport(true)} className="cn-btn"><ClipboardPaste size={15} />{t('importModalTitle')}</button>
                 <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
-              </div>
+              </div>}
             </div>
           ) : (
             <>
@@ -694,7 +777,9 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                         <tr key={tx.transaction_id} data-testid="tx-ledger-row" style={{ borderBottom: i < shown.length - 1 ? '1px solid var(--c-line)' : 'none' }}>
                           <td className="tabular" style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{fmtTxDate(tx.investment_date, locale)}</td>
                           <td style={{ padding: '11px 14px' }}><TxBadge tx={tx} /></td>
-                          <td style={{ padding: '11px 14px', fontSize: 13, fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</td>
+                          <td style={{ padding: '11px 14px', fontSize: 13, fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <button type="button" data-testid="tx-ledger-open" onClick={() => setPicked(tx)} title={t('detailTitle')} className="hit-44" style={{ maxWidth: '100%', padding: 0, border: 'none', background: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'var(--c-line-strong)', textUnderlineOffset: 3 }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</button>
+                          </td>
                           <td style={{ padding: '11px 14px' }}>{goalPill(tx)}</td>
                           <td style={{ padding: '11px 14px', textAlign: 'right' }}>{amountCell(tx)}</td>
                           <td style={{ padding: '11px 10px 11px 4px', textAlign: 'right' }}>{rowActions(tx)}</td>
@@ -707,24 +792,34 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                   </table>
                 </div>
               ) : (
-                /* Mobile list */
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
-                  {shown.map((tx) => {
-                    const m = dirMeta(tx)
-                    return (
-                      <div key={tx.transaction_id} data-testid="tx-ledger-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}>
-                        <div style={{ width: 32, height: 32, borderRadius: 8, background: `color-mix(in srgb, ${m.color} 12%, transparent)`, color: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <m.Icon size={14} strokeWidth={2.2} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</div>
-                          <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>{m.label} · {tx.savings_goals?.goal_name ?? t('noGoal')} · {fmtTxDate(tx.investment_date, locale)}</div>
-                        </div>
-                        {amountCell(tx)}
-                        {rowActions(tx)}
+                /* Mobile list: one card per day, each row opening its detail */
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
+                  {groupByDate(shown).map(([date, rows]) => (
+                    <section key={date} data-testid="tx-ledger-day">
+                      <h3 className="tabular" style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 600, color: 'var(--c-muted)' }}>{fmtTxDate(date, locale)}</h3>
+                      <div className="cn-card" style={{ overflow: 'hidden' }}>
+                        {rows.map((tx, i) => {
+                          const m = dirMeta(tx)
+                          return (
+                            <button
+                              key={tx.transaction_id} type="button" data-testid="tx-ledger-row" onClick={() => setPicked(tx)}
+                              style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: 'none', borderTop: i ? '1px solid var(--c-line)' : 'none', background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+                            >
+                              <span style={{ width: 32, height: 32, borderRadius: 8, background: `color-mix(in srgb, ${m.color} 12%, transparent)`, color: m.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <m.Icon size={14} strokeWidth={2.2} />
+                              </span>
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(tx)}</span>
+                                <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}{isClosedCycle(tx) && ` (${closedCycleLabel(locale === 'vi').toLowerCase()})`} · {tx.savings_goals?.goal_name ?? t('noGoal')}</span>
+                              </span>
+                              {amountCell(tx)}
+                              <ChevronRight size={16} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />
+                            </button>
+                          )
+                        })}
                       </div>
-                    )
-                  })}
+                    </section>
+                  ))}
                   {shown.length === 0 && (
                     <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{t('noMatch')}</div>
                   )}
@@ -736,8 +831,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('page')} {page} / {totalPages}</span>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronLeft size={14} /></button>
-                    <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronRight size={14} /></button>
+                    <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} aria-label={t('prevPage')} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronLeft size={14} /></button>
+                    <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label={t('nextPage')} className="cn-btn" style={{ padding: '6px 10px' }}><ChevronRight size={14} /></button>
                   </div>
                 </div>
               )}
@@ -747,7 +842,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       </Shell>
 
       {/* One transaction on its own, opened from Recent activity. */}
-      <Shell open={!!detail} onClose={() => onDetailClose?.()} title={t('detailTitle')} desktop={desktop} width={420} testId="tx-detail">
+      <Shell open={!!detail} onClose={() => onDetailClose()} title={t('detailTitle')} desktop={desktop} width={420} testId="tx-detail">
         {detail && (
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
@@ -763,12 +858,13 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 </Fragment>
               ))}
             </dl>
-            <div style={{ display: 'flex', gap: 8 }}>
+            {detail.asset_type === 'fund' && <UnitsCheck units={unitsOf(detail)} fund={fundKindOf(detail)} />}
+            {!isClosedCycle(detail) && <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={() => askDelete(detail)} className="cn-btn" style={{ flex: 1, justifyContent: 'center', color: 'var(--c-neg)' }}><Trash size={14} />{tc('delete')}</button>
               {editorOf(detail) && (
                 <button type="button" onClick={() => editorOf(detail)?.()} className="cn-btn primary" style={{ flex: 1, justifyContent: 'center' }}><Edit2 size={14} />{tc('edit')}</button>
               )}
-            </div>
+            </div>}
           </div>
         )}
       </Shell>
@@ -782,7 +878,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 const active = txForm.asset_type === v
                 return (
                   <button key={v} type="button" onClick={() => setTxForm((f) => ({ ...f, asset_type: v, fund_id: '', unit_price: '', units: '', interest_rate: '', expiry_date: '' }))}
-                    style={{ padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)', color: active ? '#fff' : 'var(--c-muted)', border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`, transition: 'all 120ms' }}>
+                    style={{ padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)', color: active ? 'var(--c-btn-ink)' : 'var(--c-muted)', border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`, transition: 'all 120ms' }}>
                     {assetLabelOf(v)}
                   </button>
                 )
@@ -793,14 +889,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {txForm.asset_type === 'fund' ? (
               <Field label={t('assetFund')}>
-                <select value={txForm.fund_id} onChange={(e) => setTxForm((f) => ({ ...f, fund_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
+                <select aria-label={t('assetFund')} value={txForm.fund_id} onChange={(e) => setTxForm((f) => ({ ...f, fund_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
                   <option value="">{t('selectFund')}</option>
                   {funds.map((f) => <option key={f.id} value={f.id}>{f.code} - {f.name}</option>)}
                 </select>
               </Field>
             ) : <div />}
             <Field label={t('colGoal')}>
-              <select data-testid="ledger-goal-select" value={txForm.goal_id} onChange={(e) => setTxForm((f) => ({ ...f, goal_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
+              <select aria-label={t('colGoal')} data-testid="ledger-goal-select" value={txForm.goal_id} onChange={(e) => setTxForm((f) => ({ ...f, goal_id: e.target.value }))} className="cn-input" style={{ cursor: 'pointer' }}>
                 <option value="">{t('noGoal')}</option>
                 {goalOptions.map((g) => <option key={g.goal_id} value={g.goal_id} disabled={!!g.completed_at}>{g.goal_name}</option>)}
               </select>
@@ -809,20 +905,21 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
             <Field label={t('colDate')}>
-              <input type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+              <DateInput aria-label={t('colDate')} type="date" value={txForm.investment_date} onChange={(e) => setTxForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+              {isFutureDateError(formError) && <p role="alert" style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-neg)' }}>{formError}</p>}
             </Field>
             <Field label={t('colAmount')}>
-              <AmountInput value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
+              <AmountInput aria-label={t('colAmount')} value={txForm.amount_vnd} onChange={(raw) => setTxForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
             </Field>
           </div>
 
           {txForm.asset_type === 'fund' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Field label={t('navAtBuy')}>
-                <DecimalInput value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} placeholder="22.215,12" className="cn-input tabular" />
+                <DecimalInput aria-label={t('navAtBuy')} value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} placeholder="22.215,12" className="cn-input tabular" />
               </Field>
               <Field label={t('unitsFund')}>
-                <DecimalInput value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} placeholder="450,25" className="cn-input tabular" />
+                <DecimalInput aria-label={t('unitsFund')} value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} placeholder="450,25" className="cn-input tabular" />
               </Field>
             </div>
           )}
@@ -830,10 +927,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           {txForm.asset_type !== 'bank' && txForm.asset_type !== 'fund' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Field label={t('unitPrice')}>
-                <DecimalInput value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} className="cn-input tabular" />
+                <DecimalInput aria-label={t('unitPrice')} value={txForm.unit_price} onChange={(v) => setTxForm((f) => ({ ...f, unit_price: v }))} className="cn-input tabular" />
               </Field>
               <Field label={txForm.asset_type === 'stock' ? t('unitsStock') : t('unitsGold')}>
-                <DecimalInput value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} className="cn-input tabular" />
+                <DecimalInput aria-label={txForm.asset_type === 'stock' ? t('unitsStock') : t('unitsGold')} value={txForm.units} onChange={(v) => setTxForm((f) => ({ ...f, units: v }))} className="cn-input tabular" />
               </Field>
             </div>
           )}
@@ -841,19 +938,19 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           {txForm.asset_type === 'bank' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
               <Field label={t('colInterest')}>
-                <DecimalInput rate value={txForm.interest_rate} onChange={(v) => setTxForm((f) => ({ ...f, interest_rate: v }))} placeholder="6,5" className="cn-input tabular" />
+                <DecimalInput aria-label={t('colInterest')} rate value={txForm.interest_rate} onChange={(v) => setTxForm((f) => ({ ...f, interest_rate: v }))} placeholder="6,5" className="cn-input tabular" />
               </Field>
               <Field label={t('colExpiry')}>
-                <input type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
+                <DateInput aria-label={t('colExpiry')} type="date" value={txForm.expiry_date} onChange={(e) => setTxForm((f) => ({ ...f, expiry_date: e.target.value }))} className="cn-input tabular" />
               </Field>
             </div>
           )}
 
           <Field label={tc('notes')}>
-            <textarea value={txForm.notes} onChange={(e) => setTxForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
+            <textarea aria-label={tc('notes')} value={txForm.notes} onChange={(e) => setTxForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
           </Field>
 
-          {formError && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{formError}</p>}
+          {formError && !isFutureDateError(formError) && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{formError}</p>}
 
           <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
             <button type="button" onClick={() => setFormMode(null)} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
@@ -866,14 +963,24 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       <Shell open={!!wdTx} onClose={() => setWdTx(null)} title={t('editWithdrawTitle')} desktop={desktop} width={420} testId="tx-ledger-withdraw-edit-form">
         <form onSubmit={(e) => { e.preventDefault(); handleWithdrawSave() }} style={{ display: 'grid', gap: 14 }}>
           <Field label={t('receivedAmount')}>
-            <AmountInput data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
+            <AmountInput aria-label={t('receivedAmount')} data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
           </Field>
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('editWithdrawHint')}</p>
+          {wdTx?.asset_type === 'fund' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
+              <Field label={t('fee')}>
+                <AmountInput aria-label={t('fee')} data-testid="withdraw-fee-input" value={wdForm.fee_vnd} onChange={(raw) => setSaleCost('fee_vnd', raw)} placeholder="0" className="cn-input tabular" />
+              </Field>
+              <Field label={t('tax')}>
+                <AmountInput aria-label={t('tax')} data-testid="withdraw-tax-input" value={wdForm.tax_vnd} onChange={(raw) => setSaleCost('tax_vnd', raw)} placeholder="0" className="cn-input tabular" />
+              </Field>
+            </div>
+          )}
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t(wdTx?.asset_type === 'fund' ? 'editSaleHint' : 'editWithdrawHint')}</p>
           <Field label={t('colDate')}>
-            <input type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
+            <DateInput aria-label={t('colDate')} type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
           </Field>
           <Field label={tc('notes')}>
-            <textarea value={wdForm.notes} onChange={(e) => setWdForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
+            <textarea aria-label={tc('notes')} value={wdForm.notes} onChange={(e) => setWdForm((f) => ({ ...f, notes: e.target.value }))} rows={2} className="cn-input" style={{ resize: 'none' }} />
           </Field>
           {wdTx?.goal_id && (
             <AffectsProgressControl
@@ -901,7 +1008,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           goals={goals.filter((g) => !g.completed_at)}
           locale={locale}
           onCancel={() => setShowImport(false)}
-          onImported={() => { setShowImport(false); fetchTransactions(); notifyChanged() }}
+          onImported={(ids) => {
+            setShowImport(false); fetchTransactions(); notifyChanged()
+            if (ids.length > 0) toast.success(t('importedToast', { count: ids.length }), { duration: 15_000, action: { label: t('importUndo'), onClick: () => undoImport(ids) } })
+          }}
         />
       </Shell>
 
@@ -925,6 +1035,11 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             <div style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.5 }}>
               {dirMeta(confirmTx).label} · {txPrimaryName(confirmTx, assetLabelOf(confirmTx.asset_type))} — <span className="tabular">{fmtCompact(confirmTx.amount_vnd, locale)}</span>
             </div>
+            {(paidForBy || !!confirmTx.moved_to_fund_tx_id) && (
+              <div data-testid="tx-delete-pair" style={{ fontSize: 12, lineHeight: 1.5, padding: '8px 10px', borderRadius: 8, background: 'var(--c-warn-tint)', color: 'var(--c-warn)' }}>
+                {t('deletePair')}
+              </div>
+            )}
             {unlinkedByDelete.length > 0 && (
               <div
                 data-testid="tx-delete-unlinks-savings"

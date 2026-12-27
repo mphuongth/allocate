@@ -1,5 +1,6 @@
 'use client'
 
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, Edit2, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
 import { iconHit } from './iconHit'
@@ -8,19 +9,21 @@ import { SUCCESS_FLASH_MS } from '../successFlash'
 import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
-import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct } from '@/lib/formatters'
+import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct, fmtRate } from '@/lib/formatters'
 import { nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import AssignGoalSheet from './AssignGoalSheet'
+import NoGoalsYet from './NoGoalsYet'
 import { assignHoldingsToGoal, type AssignKind } from '@/lib/assignToGoal'
 import type { EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
 function DesktopAssignPicker({
   goals, loading, selected, onSelect, confirming, error, success, successName,
-  isVI, onBack, onConfirm, actionName, actionValue, actionType,
+  isVI, onBack, onConfirm, onGoalCreated, actionName, actionValue, actionType,
 }: {
   item: { kind: 'fund' | 'nonFund' }
   goals: GoalOption[]
@@ -34,6 +37,7 @@ function DesktopAssignPicker({
   isVI: boolean
   onBack: () => void
   onConfirm: () => void
+  onGoalCreated: (goalId: string) => void
   actionName: string
   actionValue: number
   actionType: string
@@ -80,7 +84,7 @@ function DesktopAssignPicker({
         </div>
         <div style={{ display: 'grid', gap: 8 }}>
           {loading && <p style={{ color: 'var(--c-muted)', fontSize: 14, textAlign: 'center', padding: '24px 0', margin: 0 }}>{isVI ? 'Đang tải…' : 'Loading…'}</p>}
-          {!loading && goals.length === 0 && <p style={{ color: 'var(--c-muted)', fontSize: 14, textAlign: 'center', padding: '24px 0', margin: 0 }}>{isVI ? 'Chưa có mục tiêu nào' : 'No goals yet'}</p>}
+          {!loading && goals.length === 0 && <NoGoalsYet isVI={isVI} desktop onCreated={onGoalCreated} />}
           {!loading && goals.map((g) => {
             const isSel = selected === g.id
             const isComplete = g.progressPercent != null && g.progressPercent >= 100
@@ -94,12 +98,12 @@ function DesktopAssignPicker({
                       {isComplete ? (isVI ? 'Đã hoàn thành' : 'Completed') : remaining != null ? `${fmtCompact(remaining, locale)} ${isVI ? 'còn lại' : 'remaining'}` : fmtCompact(g.currentValue, locale)}
                     </div>
                   </div>
-                  {g.progressPercent != null && <div style={{ fontSize: 12, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', flexShrink: 0 }}>{Math.round(g.progressPercent)}%</div>}
-                  {isSel && <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Check size={12} strokeWidth={2.5} color="#fff" /></div>}
+                  {g.progressPercent != null && <div style={{ fontSize: 12, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', flexShrink: 0 }}>{fmtProgressPct(g.progressPercent, isVI)}</div>}
+                  {isSel && <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Check size={12} strokeWidth={2.5} color="var(--c-btn-ink)" /></div>}
                 </div>
                 {g.progressPercent != null && (
-                  <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
-                    <div style={{ height: '100%', borderRadius: 999, width: `${Math.min(100, Math.max(0, g.progressPercent))}%`, background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)' }} />
+                  <div style={{ height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
+                    <div style={{ height: '100%', borderRadius: 999, width: `${Math.min(100, Math.max(0, g.progressPercent))}%`, background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)' }} />
                   </div>
                 )}
               </button>
@@ -136,10 +140,10 @@ const TYPE_ICON: Record<string, React.ElementType> = {
   stock: BarChart2,
 }
 const TYPE_COLOR: Record<string, string> = {
-  fund:  '#2563eb',
-  bank:  '#047857',
+  fund:  'var(--c-accent-fund)',
+  bank:  'var(--c-accent-bank)',
   gold:  'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
 }
 
 type ActionTarget =
@@ -309,7 +313,7 @@ export default function UnallocatedSection({
 
   const actionType = actionTarget?.kind === 'fund' ? 'fund' : actionTarget?.kind === 'nonFund' ? actionTarget.item.type : 'fund'
   const ActionIcon = TYPE_ICON[actionType] ?? TrendingUp
-  const actionColor = TYPE_COLOR[actionType] ?? '#94a3b8'
+  const actionColor = TYPE_COLOR[actionType] ?? 'var(--c-accent-other)'
 
   const isBank = actionTarget?.kind === 'nonFund' && actionTarget.item.type === 'bank'
   const SellIcon = isBank ? ArrowDownToLine : ArrowDownRight
@@ -336,7 +340,7 @@ export default function UnallocatedSection({
         background: on ? 'var(--c-btn-primary)' : 'transparent',
         border: `1.5px solid ${on ? 'var(--c-btn-primary)' : 'var(--c-line-strong)'}`,
       }}>
-        {on && <Check size={12} strokeWidth={3} color="#fff" />}
+        {on && <Check size={12} strokeWidth={3} color="var(--c-btn-ink)" />}
       </span>
     )
   }
@@ -372,6 +376,7 @@ export default function UnallocatedSection({
     <AssignGoalSheet
       open={assigningChosen}
       desktop={desktopCard}
+      onGoalCreated={onAssignedMany}
       item={{ name: t('selectedHoldings', { count: chosenHoldings.length }), value: chosenHoldings.reduce((s, c) => s + c.value, 0), type: 'fund' }}
       onConfirm={async (goalId) => {
         await assignHoldingsToGoal(chosenHoldings, goalId)
@@ -427,16 +432,13 @@ export default function UnallocatedSection({
                       that way), and the price beside it is the exchange's, not
                       the NAV its manager publishes — two different numbers on
                       the same day, so the NAV label belongs only to a fund. */}
-                  {fund.quantity.toLocaleString('vi-VN', {
-                    minimumFractionDigits: fund.fundType === 'etf' ? 0 : 2,
-                    maximumFractionDigits: 2,
-                  })} {tt('unitsDefault')} · {fund.fundType === 'etf' ? '' : 'NAV '}{fmtNav(fund.currentNAV)}
+                  {fmtFundUnits(fund.quantity, fundUnitRule({ code: fund.fundCode, type: fund.fundType }))} {tt('unitsDefault')} · {fund.fundType === 'etf' ? '' : 'NAV '}{fmtNav(fund.currentNAV)}
                 </div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(fund.currentValue, locale)}</div>
                 <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(fund.profitLossPercentage).color }}>
-                  {fmtPct(fund.profitLossPercentage)}
+                  {fmtPct(fund.profitLossPercentage, isVI)}
                 </div>
               </div>
               {rowEnd(`fund:${fund.fundId}`)}
@@ -481,7 +483,7 @@ export default function UnallocatedSection({
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {typeLabel}
-                  {item.interestRate != null && ` · ${item.interestRate}${t('perYear')}`}
+                  {item.interestRate != null && ` · ${fmtRate(item.interestRate, isVI)}`}
                   {item.type === 'gold' && item.units != null && ` · ${fmtGoldUnits(item.units, isVI)}`}
                   {item.expiryDate && ` · ${t('expiry')} ${new Date(item.expiryDate).toLocaleDateString('vi-VN')}`}
                 </div>
@@ -492,7 +494,7 @@ export default function UnallocatedSection({
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(item.currentValue, locale)}</div>
                 <div style={{ fontSize: 11, marginTop: 1, fontVariantNumeric: 'tabular-nums', color: gainTone(plPct).color }}>
-                  {fmtPct(plPct)}
+                  {fmtPct(plPct, isVI)}
                 </div>
               </div>
               {rowEnd(`tx:${item.transactionId}`)}
@@ -532,7 +534,7 @@ export default function UnallocatedSection({
                 ...gainTone(actionGainPct),
                 fontVariantNumeric: 'tabular-nums',
               }}>
-                {fmtPct(actionGainPct)}
+                {fmtPct(actionGainPct, isVI)}
               </span>
             )}
           </div>
@@ -593,7 +595,7 @@ export default function UnallocatedSection({
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card-2)' }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card)' }}
           >
-            <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: 'var(--c-neg-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-neg)' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: 'var(--c-flow-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-flow)' }}>
               <SellIcon size={20} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -751,7 +753,7 @@ export default function UnallocatedSection({
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>
                   {desktopStep === 'assign' ? (isVI ? 'Gán vào mục tiêu' : 'Assign to goal') : (isVI ? 'Tùy chọn' : 'Options')}
                 </h3>
-                <button onClick={closeAction} aria-label="Close" style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}>
+                <button onClick={closeAction} aria-label={isVI ? 'Đóng' : 'Close'} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}>
                   <X size={18} />
                 </button>
               </div>
@@ -772,6 +774,7 @@ export default function UnallocatedSection({
                     isVI={isVI}
                     onBack={() => setDesktopStep('actions')}
                     onConfirm={handleDesktopAssignConfirm}
+                    onGoalCreated={(id) => { startDesktopAssign(); setAssignSelected(id); onAssignedMany?.() }}
                     actionName={actionName}
                     actionValue={actionValue}
                     actionType={actionType}

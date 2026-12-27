@@ -17,8 +17,8 @@ import type { CSSProperties } from 'react'
 
 export const inputStyle: CSSProperties = {
   width: '100%', padding: '10px 12px', fontSize: 16,
-  border: '1px solid var(--c-line)', borderRadius: 10,
-  background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
+  border: '1px solid var(--c-field-line)', borderRadius: 10,
+  background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box',
 }
 export const labelStyle: CSSProperties = { fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }
 export const ghostBtn: CSSProperties = {
@@ -28,7 +28,7 @@ export const ghostBtn: CSSProperties = {
 }
 export const primaryBtn: CSSProperties = {
   flex: 2, padding: '10px 0', borderRadius: 10, border: 'none',
-  background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600,
+  background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600,
   cursor: 'pointer', fontFamily: 'inherit',
   // Centred as a row, not as text: these are PendingButtons, and a pending one
   // puts a loader beside the label.

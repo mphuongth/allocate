@@ -34,7 +34,7 @@ vi.mock('@/lib/supabase-server', () => {
         let isLookup = false
         Object.assign(q, {
           select: () => q, eq: () => q, is: () => q, gte: () => q, lte: () => q,
-          order: () => q, range: () => q,
+          order: () => q, range: () => q, or: () => q,
           in: (column: string, values: unknown) => {
             h.inCalls.push({ column, values })
             isLookup = true

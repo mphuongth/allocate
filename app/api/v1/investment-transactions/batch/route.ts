@@ -138,10 +138,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ inserted: 0, errors }, { status: 400 })
   }
 
-  const { error } = await supabase.from('investment_transactions').insert(validRows)
+  const { data: created, error } = await supabase.from('investment_transactions').insert(validRows).select('transaction_id')
   const finished = completedGoalError(error)
   if (finished) return finished
   if (error) return NextResponse.json({ error: 'Failed to insert transactions' }, { status: 500 })
 
-  return NextResponse.json({ inserted: validRows.length, errors }, { status: 201 })
+  return NextResponse.json({ inserted: validRows.length, ids: (created ?? []).map((r) => r.transaction_id), errors }, { status: 201 })
 }

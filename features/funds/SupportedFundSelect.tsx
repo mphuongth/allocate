@@ -2,6 +2,7 @@
 
 import { useId } from 'react'
 import { useTranslations } from 'next-intl'
+import FundSearch from './FundSearch'
 import { useSupportedFunds, type SupportedFund } from './useSupportedFunds'
 
 /**
@@ -31,8 +32,9 @@ export default function SupportedFundSelect({ code, onPick, className, style, la
         style={style}
       >
         <option value="">{t('pickSupportedNone')}</option>
-        {funds.map((f) => <option key={f.code} value={f.code}>{f.code}</option>)}
+        {funds.map((f) => <option key={f.code} value={f.code}>{f.name ? `${f.code} — ${f.name}` : f.code}</option>)}
       </select>
+      <FundSearch funds={funds} onPick={onPick} className={className} inputStyle={style} />
     </div>
   )
 }

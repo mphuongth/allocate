@@ -24,10 +24,9 @@ export const DEBT_STATUS_KEY = {
   paid_off: 'statusPaidOff',
 } as const
 
-/** A plain YYYY-MM-DD date as dd/mm/yyyy — no Date object, so no zone shift. */
+/** A plain YYYY-MM-DD date as dd/mm/yyyy, or a YYYY-MM month as mm/yyyy — no Date object, so no zone shift. */
 export function fmtIsoDate(iso: string): string {
-  const [y, m, d] = iso.slice(0, 10).split('-')
-  return `${d}/${m}/${y}`
+  return iso.slice(0, 10).split('-').reverse().join('/')
 }
 
 // The dashboard's dialog chrome (AddInsuranceMemberModal, CreateGoalSheet, …):
@@ -78,7 +77,7 @@ export function DebtDialog({ desktop, titleId, title, closeLabel, onClose, dismi
         ...(desktop ? { padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)' } : { padding: '0 16px 12px' }),
       }}>
         <h3 id={titleId} style={{
-          margin: 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c-ink)',
+          margin: 0, minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.3, color: 'var(--c-ink)',
           ...(desktop ? { fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' } : { fontSize: 17, fontWeight: 600 }),
         }}>
           {title}

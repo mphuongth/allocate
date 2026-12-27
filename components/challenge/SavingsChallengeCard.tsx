@@ -38,15 +38,18 @@ const cardStyle: React.CSSProperties = {
 }
 
 export default function SavingsChallengeCard({
-  year, month, state,
+  year, month, state, folded = false,
 }: {
   year: number
   month: number
   state: SavingsChallengeState
+  /** Starts as its figures alone, with the calendar behind a button. */
+  folded?: boolean
 }) {
   const t = useTranslations('challenge')
   const locale = useLocale()
   const { challenge, unitVnd, view, loading, error, busy } = state
+  const [open, setOpen] = useState(!folded)
   const [picking, setPicking] = useState(false)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
 
@@ -81,7 +84,8 @@ export default function SavingsChallengeCard({
     return (
       <section style={cardStyle}>
         <Header title={t('title')} subtitle={view.isCurrentMonth ? t('pickPrompt') : t('monthClosedEmpty')} />
-        {view.isCurrentMonth && (
+        {view.isCurrentMonth && !open && <FoldButton open={false} label={t('openSteps')} onClick={() => setOpen(true)} />}
+        {view.isCurrentMonth && open && (
           <StepChoices busy={busy} onPick={next => state.start(next)} year={year} month={month} fromDay={view.today ?? 1} t={t} />
         )}
         {view.isCurrentMonth && <TrackerNote t={t} />}
@@ -104,7 +108,7 @@ export default function SavingsChallengeCard({
             ? t('stepOfFrom', { step: fmt(unitVnd), day: view.startDay })
             : t('stepOf', { step: fmt(unitVnd), total: fmt(view.targetVnd) })}
         />
-        {confirmed && view.isCurrentMonth && (
+        {open && confirmed && view.isCurrentMonth && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {canEditStep ? (
               <button onClick={() => setPicking(p => !p)} disabled={busy} style={ghost}>
@@ -167,8 +171,9 @@ export default function SavingsChallengeCard({
 
       <Progress view={view} t={t} />
       <TrackerNote t={t} />
+      {folded && <FoldButton open={open} label={t(open ? 'closeCalendar' : 'openCalendar')} onClick={() => { setOpen(!open); setPicking(false) }} />}
 
-      {view.startDay > 1 && (
+      {open && view.startDay > 1 && (
         <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>
           {t('startNote', { day: view.startDay })}
         </p>
@@ -183,7 +188,7 @@ export default function SavingsChallengeCard({
         </p>
       )}
 
-      <div
+      {open && <div
         role="group"
         aria-label={t('daysLabel')}
         style={{
@@ -202,20 +207,22 @@ export default function SavingsChallengeCard({
           // its turn.
           const open = view.isCurrentMonth || view.inGrace
           const enabled = confirmed && open && (ticked || view.canTick(day))
+          // Before the user joined: neither owed nor missed, only extra if ticked.
+          const extra = day < view.startDay
           return (
             <button
               key={day}
               type="button"
               aria-pressed={ticked}
-              aria-label={t('dayLabel', { day, amount: fmt(amountVnd) })}
+              aria-label={t(extra ? 'extraDayLabel' : 'dayLabel', { day, amount: fmt(amountVnd) })}
               disabled={!enabled}
               onClick={() => state.toggleDay(day)}
               style={{
                 position: 'relative',
                 padding: '7px 4px 6px',
                 borderRadius: 10,
-                border: `1px solid ${ticked ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-                background: ticked ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
+                border: `1px ${extra && !ticked ? 'dashed' : 'solid'} ${ticked ? 'var(--c-pos)' : 'var(--c-line)'}`,
+                background: ticked ? 'var(--c-pos-tint)' : 'var(--c-card-2)',
                 color: enabled || ticked ? 'var(--c-ink)' : 'var(--c-muted)',
                 opacity: enabled || ticked ? 1 : 0.55,
                 cursor: enabled ? 'pointer' : 'default',
@@ -225,20 +232,25 @@ export default function SavingsChallengeCard({
             >
               <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1 }}>{day}</span>
               <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.1 }}>{fmtCompactNumber(amountVnd, locale)}</span>
+              {extra && <span style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.1 }}>{t('extraDay')}</span>}
               {ticked && (
                 <Check
                   size={11}
                   strokeWidth={3}
                   aria-hidden
-                  style={{ position: 'absolute', top: 3, right: 3, color: 'var(--c-accent, #10B981)' }}
+                  style={{ position: 'absolute', top: 3, right: 3, color: 'var(--c-pos)' }}
                 />
               )}
             </button>
           )
         })}
-      </div>
+      </div>}
     </section>
   )
+}
+
+function FoldButton({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return <button type="button" aria-expanded={open} onClick={onClick} style={{ ...ghost, marginTop: 12, minHeight: 44, width: '100%', justifyContent: 'center' }}>{label}</button>
 }
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
@@ -274,19 +286,19 @@ function Progress({
         aria-valuenow={Math.round(view.pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        style={{ marginTop: 7, height: 7, borderRadius: 999, background: 'var(--c-card-2)', overflow: 'hidden' }}
+        style={{ marginTop: 7, height: 7, borderRadius: 999, background: 'var(--c-track-soft)', overflow: 'hidden' }}
       >
         <div
           style={{
             width: `${Math.min(100, view.pct)}%`, height: '100%',
-            background: 'var(--c-accent, #10B981)', borderRadius: 999,
+            background: 'var(--c-pos)', borderRadius: 999,
           }}
         />
       </div>
       {/* Measured against the days that have PASSED, not the whole month — see
           challengeMonthState. Telling someone on the 2nd that they are 400k
           behind is both untrue and the fastest way to make them stop. */}
-      <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn, #b7791f)' : 'var(--c-muted)' }}>
+      <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn)' : 'var(--c-muted)' }}>
         {view.behindVnd > 0 ? t('behind', { amount: fmt(view.behindVnd) }) : t('onTrack')}
       </p>
     </div>
@@ -309,7 +321,7 @@ function StepChoices({
   const id = useId()
   return (
     <>
-      <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('stepExplain')}</p>
+      <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('stepExplain')}<span className="hidden md:inline"> {t('stepExplainDays')}</span></p>
       <div
         role="group"
         aria-label={t('pickPrompt')}
@@ -320,7 +332,7 @@ function StepChoices({
           // grid does — two or three to a row on a phone, more on a desktop panel —
           // instead of a fixed column count that would squeeze the month total out
           // of the narrow case.
-          gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
           gap: 8,
         }}
       >
@@ -348,8 +360,8 @@ function StepChoices({
               onClick={() => onPick(unitVnd)}
               style={{
                 padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
-                border: `1px solid ${chosen ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-                background: chosen ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
+                border: `1px solid ${chosen ? 'var(--c-pos)' : 'var(--c-line)'}`,
+                background: chosen ? 'var(--c-pos-tint)' : 'var(--c-card-2)',
                 color: 'var(--c-ink)', fontFamily: 'inherit',
               }}
             >
@@ -357,7 +369,8 @@ function StepChoices({
               <span style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
                 {t(fromDay > 1 ? 'stepTotalFrom' : 'stepTotal', { total: fmtCompact(total, locale), day: fromDay })}
               </span>
-              <span id={`${id}-${unitVnd}`} style={{ display: 'block', marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
+              {/* On a phone ten of these made the picker a screen and a half tall (screen readers still get it). */}
+              <span id={`${id}-${unitVnd}`} className="hidden md:block" style={{ marginTop: 3, fontSize: 11, color: 'var(--c-muted)' }}>
                 {firstDaysText}
               </span>
             </button>

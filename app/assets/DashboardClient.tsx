@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Plus, ArrowDownToLine } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { toast } from 'sonner'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import { CreateGoalSheet } from './components/CreateGoalSheet'
+import FirstGoalCard from './components/FirstGoalCard'
 import { DashboardSkeleton, DesktopDashboardSkeleton } from './components/Skeletons'
 import { CairnLoader } from '@/components/ui/CairnLoader'
+import AssetChangeSection from './components/AssetChangeSection'
 import NetWorthCard from './components/NetWorthCard'
 import GoalCard from './components/GoalCard'
 import UnallocatedSection from './components/UnallocatedSection'
@@ -23,7 +26,10 @@ import DownloadReportSheet from './components/DownloadReportSheet'
 import EditHoldingSheet, { type EditHoldingTarget } from './components/EditHoldingSheet'
 import AddTransactionSheet, { type PrefillTransaction, type EditableTransaction } from './components/AddTransactionSheet'
 import RecentActivityCard from './components/RecentActivityCard'
-import MaturityActionCard from './components/MaturityActionCard'
+import AttentionCard from './components/AttentionCard'
+import { attentionItems, type AttentionItem } from '@/features/dashboard/attention'
+import { useMonthStanding } from '@/features/planning/useMonthStanding'
+import MonthPlanCard from './components/MonthPlanCard'
 import ChallengeSlot from '@/components/challenge/ChallengeSlot'
 import ChallengeTodayCard from '@/components/challenge/ChallengeTodayCard'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
@@ -40,7 +46,6 @@ import {
   reportPreviewStats,
   sortGoals,
   tagNonFunds,
-  maturingCount,
   maturingDeposits as deriveMaturingDeposits,
   mergeClusterSummaries,
   goalSiblingInvRows,
@@ -94,6 +99,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const locale = useLocale()
   const { userName, setMobileTopBar } = useNavigation()
   const isDesktop = useIsDesktop()
+  const router = useRouter()
+  // A debt or loan opened from an alert; its section shows the dialog.
+  const [openDebtId, setOpenDebtId] = useState<string | null>(null)
+  const [openLoanId, setOpenLoanId] = useState<string | null>(null)
   const fundHistory = useFundPurchaseHistory()
   const [goalPickerFundId, setGoalPickerFundId] = useState<string | null>(null)
   const [goalPickerFundItem, setGoalPickerFundItem] = useState<{ name: string; value: number; type: string } | null>(null)
@@ -171,15 +180,25 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // right-side panel, mobile a sheet. Crossing the 768px boundary (resize/rotate)
   // would otherwise unexpectedly auto-open the mobile sheet. Clear it on flip. A
   // goal stays: it is in the address, and opens in the other layout.
+  // A member linked from the plan (/dashboard?insurance=<id>) stays for the same reason.
+  const linkedInsuranceId = useSearchParams().get('insurance')
   useEffect(() => {
+    setSelectedInsuranceId(linkedInsuranceId)
+  }, [isDesktop, linkedInsuranceId])
+  const closeInsurance = () => {
     setSelectedInsuranceId(null)
-  }, [isDesktop])
+    if (linkedInsuranceId) window.history.replaceState(null, '', '/dashboard')
+  }
 
   // Net-worth history + selected range live here (not inside the two net-worth
   // cards) so the range the user picks survives a desktop↔mobile breakpoint
   // switch — each card used to own its own range and reset to 1Y on remount (#5).
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y')
   const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
+
+  const assetChange = data && (
+    <AssetChangeSection range={timeRange} refreshKey={historyKey} totalAssets={data.netWorth.totalAssets} debts={data.debts ?? []} isVi={locale === 'vi'} />
+  )
 
   // The assign sheets close after a success flash, or because the user cancelled.
   const assigned = useRef(false)
@@ -234,14 +253,16 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userName, data, isDesktop])
 
-  // Publish the live count of maturing deposits so the nav badge stays in sync
-  // with this view — e.g. after renewing on the dashboard, the card drops the
-  // item and the badge must drop with it (not wait for its own cache TTL).
-  // Same filter as the card and the badge hook, so they can't disagree.
+  const isVi = locale === 'vi'
+  const month = useMonthStanding(historyKey, isVi, challenge.view.savedVnd)
+  const attention = useMemo(() => attentionItems(data, month ?? null, isVi), [data, month, isVi])
+
+  // Publish the live count so the nav badge stays in sync with the card — e.g.
+  // after renewing here, the card drops the item and the badge drops with it.
   useEffect(() => {
     if (!data) return
-    window.dispatchEvent(new CustomEvent(MATURING_COUNT_EVENT, { detail: maturingCount(tagNonFunds(data)) }))
-  }, [data])
+    window.dispatchEvent(new CustomEvent(MATURING_COUNT_EVENT, { detail: attention.length }))
+  }, [data, attention])
 
   function openSellFund(fund: FundBreakdownItem) {
     setSellItem(sellItemForFund(fund))
@@ -253,7 +274,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
     setSellSheetOpen(true)
   }
 
-  const isVi = locale === 'vi'
   const isEmpty = isDashboardEmpty(data)
   // Completed goals leave the tracked list (#650): they are archives, not
   // something to fund, and leaving them in the grid makes "3 goals tracked" a
@@ -297,6 +317,22 @@ export default function DashboardClient({ userId }: { userId: string }) {
     if (dep) openResolve(dep)
   }
 
+  // Each alert opens the flow that settles it.
+  function actOn(item: AttentionItem) {
+    switch (item.kind) {
+      case 'plan_deficit': return router.push('/planning?adjust=1')
+      case 'contribution': return router.push('/planning')
+      case 'deposit': return openResolve(item.dep)
+      case 'debt': return setOpenDebtId(item.targetId)
+      case 'loan': return setOpenLoanId(item.targetId)
+      case 'insurance': closeGoal(); return setSelectedInsuranceId(item.targetId)
+      case 'goal': setSelectedInsuranceId(null); return openGoal(item.targetId)
+      case 'fund_price': return router.push('/funds')
+      case 'gold_price': return router.push('/settings')
+      case 'estimate': return setEstimateEdit(estimateToEditable(item.purchase))
+    }
+  }
+
   // Withdraw from the maturity card: open the withdraw sheet pre-targeted at the
   // deposit in one tap. A goal-assigned deposit withdraws in its goal context so
   // the withdrawal links to the goal (issue #261); an unassigned one uses the
@@ -330,7 +366,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           className="md:hidden -mx-4 -mt-4 overflow-hidden flex items-center justify-center"
           style={{ height: `${pullY}px`, transition: pullY === 0 ? 'height 0.25s ease' : 'none' }}
         >
-          <CairnLoader size={20} variant="pos" />
+          <CairnLoader label={isVi ? 'Đang tải' : 'Loading'} size={20} variant="pos" />
         </div>
 
         <OverviewNotice updating={updating} error={error} onRetry={() => fetchData({ force: true })} />
@@ -355,6 +391,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           <>
             <OverviewEmptyState
               onAddGoal={() => setShowGoalForm(true)}
+              onAddAsset={() => { setAddTxPrefill(null); setDesktopAddTxOpen(true) }}
               onAddInsurance={() => setShowAddInsurance(true)}
             />
             {/* A debt can be the first thing a user records; once it exists
@@ -419,13 +456,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <DashboardColumns
                 revealKey={selectedGoal?.goalId ?? (selectedInsurance ? `ins:${selectedInsurance.insuranceId}` : null)}
                 main={<>
-                {/* Term deposits needing a maturity decision */}
-                <MaturityActionCard
-                  items={maturingDeposits.map((d) => d.inv)}
-                  estimates={data?.estimatedPurchases ?? []}
-                  onFixEstimate={(p) => setEstimateEdit(estimateToEditable(p))}
+                {/* Everything that needs doing, most pressing first */}
+                <AttentionCard
+                  items={attention}
                   isVi={isVi}
-                  onResolve={(inv) => resolveById(inv.id)}
+                  clear={month !== undefined && !stale}
+                  onAct={actOn}
                   clusters={mergeClusters}
                   onMergeCluster={resolveById}
                   style={{ marginBottom: 24 }}
@@ -476,6 +512,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   </section>
                 )}
 
+                {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} style={{ marginBottom: 24 }} />}
                 {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} style={{ marginBottom: 24 }} />}
                 {/* Completed goals — kept on the page, out of the tracked grid */}
                 {completedGoals.length > 0 && (
@@ -527,10 +564,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   <DesktopInsuranceList
                     insurance={data.insurance}
                     locale={locale}
-                    // Active goals only: an archived goal is not a goal left
-                    // unprotected, and with every goal finished this counted them
-                    // all as needing cover (#650).
-                    goalCount={sortedGoals.length}
                     onOpen={(ins) => { closeGoal(); setSelectedInsuranceId(selectedInsuranceId === ins.insuranceId ? null : ins.insuranceId) }}
                     onAdd={() => setShowAddInsurance(true)}
                   />
@@ -539,13 +572,13 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 {/* Debts — loans and installments; their balance is the
                     Net Worth panel's liabilities line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} />
+                  <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} openId={openDebtId} onOpenChange={setOpenDebtId} />
                 </section>
 
                 {/* Money lent out — the principal not yet back is the Net
                     Worth panel's "Lent out" line. */}
                 <section style={{ marginBottom: 24 }}>
-                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} />
+                  <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -579,7 +612,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     key={selectedInsurance.insuranceId}
                     ins={selectedInsurance}
                     locale={locale}
-                    onClose={() => setSelectedInsuranceId(null)}
+                    onClose={closeInsurance}
                     onChanged={refreshAfterSave}
                   />
                 ) : (
@@ -595,6 +628,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     historyLoading={historyLoading}
                     timeRange={timeRange}
                     onRangeChange={setTimeRange}
+                    change={assetChange}
                   />
                 )}
                 </>}
@@ -612,6 +646,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   historyLoading={historyLoading}
                   timeRange={timeRange}
                   onRangeChange={setTimeRange}
+                    change={assetChange}
                   allocationBar={allocationTotals ? {
                     fund: allocationTotals.fundTotal,
                     etf: allocationTotals.etfTotal,
@@ -623,16 +658,17 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 />
               </div>
 
-              {/* Term deposits needing a maturity decision */}
-              <MaturityActionCard
-                items={maturingDeposits.map((d) => d.inv)}
-                estimates={data?.estimatedPurchases ?? []}
-                onFixEstimate={(p) => setEstimateEdit(estimateToEditable(p))}
+              {/* Everything that needs doing, most pressing first */}
+              <AttentionCard
+                items={attention}
                 isVi={isVi}
-                onResolve={(inv) => resolveById(inv.id)}
+                clear={month !== undefined && !stale}
+                onAct={actOn}
                 clusters={mergeClusters}
                 onMergeCluster={resolveById}
               />
+
+              <MonthPlanCard refreshKey={historyKey} />
 
               {/* Today's savings-challenge step */}
               <ChallengeSlot
@@ -692,6 +728,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 </section>
               )}
 
+              {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} />}
               {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} />}
 
               {/* Completed goals — kept on the page, out of the tracked list */}
@@ -772,10 +809,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   </div>
                 ) : (
                   <InsuranceEmpty
-                    // Active goals only: an archived goal is not a goal left
-                    // unprotected, and with every goal finished this counted them
-                    // all as needing cover (#650).
-                    goalCount={sortedGoals.length}
                     locale={locale}
                     onAdd={() => setShowAddInsurance(true)}
                   />
@@ -783,10 +816,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
               </section>
 
               {/* Debts */}
-              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} />
+              <DebtsSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} openId={openDebtId} onOpenChange={setOpenDebtId} />
 
               {/* Money lent out */}
-              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} />
+              <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard
@@ -811,6 +844,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         open={!!(fundHistory.fundId && detailFund)}
         onClose={fundHistory.close}
         fundName={detailFund?.fundName ?? ''}
+        fund={{ code: detailFund?.fundCode, type: detailFund?.fundType }}
         currentNAV={detailFund?.currentNAV ?? 0}
         quantity={detailFund?.quantity ?? 0}
         currentValue={detailFund?.currentValue ?? 0}
@@ -829,6 +863,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onClose={() => { setGoalPickerFundId(null); setGoalPickerFundItem(null); refreshAfterAssign() }}
         item={goalPickerFundItem ?? undefined}
         desktop={isDesktop}
+        onGoalCreated={refreshAfterSave}
         onConfirm={async (goalId) => {
           if (!goalPickerFundId) return
           await assignInvestmentToGoal('fund', goalPickerFundId, goalId)
@@ -842,6 +877,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         onClose={() => { setNonFundPickerTxId(null); setNonFundPickerItem(null); refreshAfterAssign() }}
         item={nonFundPickerItem ?? undefined}
         desktop={isDesktop}
+        onGoalCreated={refreshAfterSave}
         onConfirm={async (goalId) => {
           if (!nonFundPickerTxId) return
           await assignInvestmentToGoal('nonFund', nonFundPickerTxId, goalId)
@@ -977,7 +1013,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         open={!isDesktop && !!selectedInsurance}
         ins={selectedInsurance}
         locale={locale}
-        onClose={() => setSelectedInsuranceId(null)}
+        onClose={closeInsurance}
         onChanged={refreshAfterSave}
       />
     </div>

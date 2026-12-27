@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { CalendarPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
-import RecurringSavingManager from '@/app/(app)/planning/components/RecurringSavingManager'
+import RecurringSavingForm, { useLinkTargets } from '@/app/(app)/planning/components/RecurringSavingForm'
 import { todayIso } from '@/lib/dates'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
 
@@ -47,17 +47,20 @@ export default function GoalRecurringSaving({ goalId, goalName, isVi, sheet, onS
           }}
         >
           <h2 id={TITLE_ID} style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, color: 'var(--c-ink)' }}>{label}</h2>
-          <RecurringSavingManager
-            goals={[goal]}
-            newForGoal={goal}
-            viewedMonth={todayIso().slice(0, 7)}
-            onToast={(msg) => toast.success(msg)}
-            onChange={onSaved}
-            onClose={() => setOpen(false)}
-          />
+          <NewSaving goal={goal} onSaved={() => { onSaved(); setOpen(false) }} onCancel={() => setOpen(false)} />
         </DialogShell>,
         document.body,
       )}
     </>
+  )
+}
+
+function NewSaving({ goal, onSaved, onCancel }: { goal: { goal_id: string; goal_name: string }; onSaved: () => void; onCancel: () => void }) {
+  const deposits = useLinkTargets()
+  return (
+    <RecurringSavingForm
+      goals={[goal]} goal={goal} viewedMonth={todayIso().slice(0, 7)} deposits={deposits}
+      onToast={(msg) => toast.success(msg)} onSaved={onSaved} onCancel={onCancel}
+    />
   )
 }

@@ -18,15 +18,16 @@
 // off to the existing Sell/Withdraw flow rather than re-implementing the payout
 // (the parent wires `onWithdraw`).
 
-import { useState, useEffect, useRef } from 'react'
+import { apiErrorText } from '@/lib/apiErrors'
+import { Fragment, useState, useEffect, useRef } from 'react'
 import { RefreshCw, Pencil, ArrowDownToLine, AlertTriangle, Check, Building2, X, Plus, PiggyBank, TrendingUp } from 'lucide-react'
-import { fmt, fmtCompact } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtRate } from '@/lib/formatters'
 import PendingButton from '@/components/ui/PendingButton'
 import { fieldLabel, moneyInput, dateInput, MoneyField, WithdrawSection, HeldPoolSection, DestinationBankField } from './maturityResolveFields'
 import { MergeSourcesSection } from './maturityResolveMergeSources'
 import { RecurringRedepositSection } from './maturityResolveRecurring'
 import { CombineNewCycleSection } from './maturityResolveNewCycle'
-import { RenewOrMoveAdvisor, MoveToFundSection, MultiMoveToFundSection, fundLabel, type MoveFund, type MoveLeg } from './maturityResolveMoveToFund'
+import { RenewOrMoveAdvisor, MoveToFundSection, MultiMoveToFundSection, fundLabel, moveUnitRule, type MoveFund, type MoveLeg } from './maturityResolveMoveToFund'
 import { interestAtMaturity, fundUnitsFor, splitByShares, splitRemainder } from '@/lib/depositMove'
 import { resolveRenewThreshold, suggestMaturityAction } from '@/lib/renewThreshold'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -51,6 +52,8 @@ import { todayIso } from '@/lib/dates'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
+import DateInput from '@/components/ui/DateInput'
 
 type Mode = RenewMode | 'withdraw' | 'combine' | 'move'
 
@@ -112,7 +115,9 @@ export function MaturityResolveBody({
   // Suggest the original term length (open date → maturity), falling back to 12
   // months when we can't derive it (no stored open date).
   const derivedTerm = inv.investmentDate && inv.expiryDate ? monthsBetween(inv.investmentDate, inv.expiryDate) : 0
-  const [mode, setMode] = useState<Mode>('principal_interest')
+  // What the user picked. Until they do, `mode` below is only the suggestion: it is
+  // marked in the list, but nothing is filled in and nothing can be confirmed.
+  const [chosen, setChosen] = useState<Mode | null>(null)
   const [interest, setInterest] = useState(String(estInterest))
   const [term, setTerm] = useState(String(derivedTerm > 0 ? derivedTerm : 12))
   // For a book the rate is the blended average (often a long decimal) — round the
@@ -324,16 +329,16 @@ export function MaturityResolveBody({
   // closed cycle earned (#823).
   const rate = rateOverride ?? (currentRateNum > 0 ? currentRate : storedRate)
   const suggestion = canMoveToFund && currentRateNum > 0 ? suggestMaturityAction(currentRateNum, threshold) : null
-  // Preselect what the suggestion says, each time it changes. Choosing another
-  // option afterwards is the user's call and sticks until the rate is retyped.
-  useEffect(() => {
-    if (suggestion) setMode(suggestion === 'renew' ? 'principal_interest' : 'move')
-  }, [suggestion])
+  // Today's rate speaks first, then money waiting to be folded in.
+  const suggested: Mode = suggestion ? (suggestion === 'renew' ? 'principal_interest' : 'move')
+    : combineLink || (heldSiblings ?? []).length > 0 ? 'combine' : 'principal_interest'
+  const mode = chosen ?? suggested
+  const undecided = chosen === null
   const moveFund = funds.find((f) => f.id === moveFundId) ?? null
   const targetFund = funds.find((f) => f.id === inv.targetFundId) ?? null
   const moveNav = moveNavOverride ?? (moveFund ? String(moveFund.nav) : '')
   const moveReceivedNum = moveReceived.trim() === '' ? 0 : Number(moveReceived)
-  const moveUnits = fundUnitsFor(moveReceivedNum, Number(moveNav) || null)
+  const moveUnits = fundUnitsFor(moveReceivedNum, Number(moveNav) || null, moveUnitRule(moveFund))
 
   const parkedFunds = parkedLines.flatMap((l) => {
     const fund = funds.find((f) => f.id === l.fund_id)
@@ -344,7 +349,7 @@ export function MaturityResolveBody({
   const moveLegs: MoveLeg[] = parkedFunds.map((p, i) => {
     const received = legReceivedOverride[p.fund.id] ?? String(suggestedParts[i] ?? 0)
     const nav = legNavOverride[p.fund.id] ?? String(p.fund.nav)
-    return { fund: p.fund, received, nav, units: fundUnitsFor(Number(received) || 0, Number(nav) || null) }
+    return { fund: p.fund, received, nav, units: fundUnitsFor(Number(received) || 0, Number(nav) || null, moveUnitRule(p.fund)) }
   })
   const moveRemainder = splitRemainder(moveReceivedNum, moveLegs.map((l) => Number(l.received) || 0))
   const legsReady = moveRemainder === 0 && moveLegs.every((l) => Number(l.received) > 0 && l.units != null)
@@ -357,28 +362,20 @@ export function MaturityResolveBody({
     const [y, mo] = fulfillYm.split('-')
     fetch(`/api/v1/recurring-savings?month=${Number(mo)}&year=${y}`)
       .then((r) => (r.ok ? r.json() : { savings: [] }))
-      .then((data: { savings?: Array<{ saving_id: string; name: string; goal_id: string | null; amount_vnd: number; fulfilled?: boolean; linked_deposit_tx_id?: string | null }> }) => {
+      .then((data: { savings?: Array<{ saving_id: string; name: string; goal_id: string | null; amount_vnd: number; remaining_vnd?: number; fulfilled?: boolean; linked_deposit_tx_id?: string | null }> }) => {
         if (cancelled) return
         const candidates: RecurringLinkCandidate[] = (data.savings ?? [])
           .filter((s) => (s.goal_id ?? null) === (goalId ?? null))
-          .map((s) => ({ saving_id: s.saving_id, name: s.name, amount_vnd: s.amount_vnd, fulfilled: !!s.fulfilled, linkedDepositKey: s.linked_deposit_tx_id ?? null }))
+          .map((s) => ({ saving_id: s.saving_id, name: s.name, amount_vnd: s.remaining_vnd ?? s.amount_vnd, fulfilled: !!s.fulfilled, linkedDepositKey: s.linked_deposit_tx_id ?? null }))
         // inv.id is the deposit's transaction_id — the stable key a recurring's
         // linked_deposit_tx_id points at, so the EXPLICIT tier resolves the right one.
         const link = linkedSavingFor(inv.name, candidates, inv.id)
         if (!link) return
         setCombineLink(link)
         setPickedSavingId(link.match?.saving_id ?? null)
-        setMode('combine')
       })
       .catch(() => {})
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Open straight into combine mode when this anchor has pooled holdings waiting —
-  // the whole point of resolving it is to fold them in (mount-only).
-  useEffect(() => {
-    if (pooledHeld.length > 0) setMode('combine')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -455,7 +452,24 @@ export function MaturityResolveBody({
     }
   }
 
-  const POLICIES: { id: Mode; icon: React.ReactNode; label: string; sub: string; danger?: boolean }[] = [
+  const showForm = !hasSuccessor && !undecided
+
+  function goalEffectText(): string {
+    const stays = isVi ? 'không đổi, tiền vẫn thuộc mục tiêu này.' : 'unchanged, the money stays in it.'
+    if (mode === 'move' || mode === 'combine' || (mode === 'withdraw' && canHold && holdChoice === 'hold')) return stays
+    const change = Math.round(mode === 'withdraw' ? -payoutNum : newPrincipal - principal - iNum)
+    if (change === 0) return stays
+    const amount = fmt(Math.abs(change))
+    // The withdrawal form that follows asks whether it counts against the goal.
+    if (mode === 'withdraw') {
+      return isVi ? `giảm ${amount}, trừ khi ở bước sau bạn chọn không tính vào tiến độ.` : `goes down by ${amount}, unless you choose in the next step not to count it.`
+    }
+    return change < 0
+      ? (isVi ? `giảm ${amount} vì số tiền này ra khỏi sổ.` : `goes down by ${amount}, which leaves the deposit.`)
+      : (isVi ? `tăng ${amount} từ tiền bạn thêm vào.` : `goes up by ${amount}, the money you add.`)
+  }
+
+  const POLICIES: { id: Mode; icon: React.ReactNode; label: string; sub: string }[] = [
     ...(canCombine ? [{
       id: 'combine' as Mode, icon: <Plus size={16} />, label: t.combineLabel,
       sub: combineLink
@@ -474,7 +488,14 @@ export function MaturityResolveBody({
     }] : []),
     // Withdraw = don't renew. For a book this is a FULL close (every tranche),
     // handed off to the sell sheet via onWithdraw — same as a single deposit.
-    { id: 'withdraw' as Mode, icon: <ArrowDownToLine size={16} />, label: isVi ? 'Không tái tục — rút' : 'Don’t renew — withdraw', sub: isVi ? 'Rút toàn bộ số dư' : 'Withdraw the full balance', danger: true },
+    { id: 'withdraw' as Mode, icon: <ArrowDownToLine size={16} />, label: isVi ? 'Không tái tục — rút' : 'Don’t renew — withdraw', sub: isVi ? 'Rút toàn bộ số dư' : 'Withdraw the full balance' },
+  ]
+
+  // Six options read as a wall; they are three decisions.
+  const POLICY_GROUPS: [string, Mode[]][] = [
+    [isVi ? 'Tiếp tục gửi' : 'Keep it deposited', ['combine', 'principal_interest', 'principal_only', 'change']],
+    [isVi ? 'Chuyển sang đầu tư' : 'Move it to investments', ['move']],
+    [isVi ? 'Rút tiền' : 'Take it out', ['withdraw']],
   ]
 
   // Settle this deposit with "Để dành gộp": post a held withdrawal that closes it
@@ -507,7 +528,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không thể để dành' : 'Could not hold'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không thể để dành' : 'Could not hold'))
         setSaving(false)
         return
       }
@@ -574,7 +595,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không gộp được' : 'Could not merge'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không gộp được' : 'Could not merge'))
         // The book moved under the confirmation. Showing the error alone leaves
         // the stale figures in place, so every further press resubmits them and
         // gets the same 409 — read the book again instead.
@@ -607,7 +628,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the fund'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the fund'))
         setSaving(false)
         return
       }
@@ -641,7 +662,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the funds'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không chuyển được sang quỹ đầu tư' : 'Could not move to the funds'))
         setSaving(false)
         return
       }
@@ -684,7 +705,7 @@ export function MaturityResolveBody({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        setError(body.error ?? (isVi ? 'Không thể tái tục' : 'Could not renew'))
+        setError(apiErrorText(body.error, isVi) ?? (isVi ? 'Không thể tái tục' : 'Could not renew'))
         if (body.code === 'successor_planned') setHandoverBlocked(true)
         setSaving(false)
         return
@@ -770,13 +791,13 @@ export function MaturityResolveBody({
     <div style={{ display: 'grid', gap: 16 }}>
       {/* Deposit summary */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'var(--c-card-2)', borderRadius: 12 }}>
-        <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--c-card)', color: '#047857', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--c-line)', flexShrink: 0 }}>
+        <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--c-card)', color: 'var(--c-accent-bank)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--c-line)', flexShrink: 0 }}>
           <Building2 size={18} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inv.name}</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-            {fmtCompact(principal, locale)}{inv.interestRate != null ? ` · ${inv.interestRate}%/${t.perYr}` : ''}
+            {fmtCompact(principal, locale)}{inv.interestRate != null ? ` · ${fmtRate(inv.interestRate, isVi)}` : ''}
           </div>
         </div>
         <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 999, background: pill.bg, color: pill.color }}>{pill.text}</span>
@@ -802,19 +823,19 @@ export function MaturityResolveBody({
           </div>
           <div>
             <label style={fieldLabel}>{isVi ? 'Tiền thực nhận (₫)' : 'Cash received (₫)'}</label>
-            <input data-testid="merge-received" type="text" inputMode="numeric"
+            <input aria-label={isVi ? 'Tiền thực nhận (₫)' : 'Cash received (₫)'} data-testid="merge-received" type="text" inputMode="numeric"
               value={formatIntVN(mergeRecvStr === '' ? String(Math.round(mergeValue ?? inv.value)) : mergeRecvStr)}
               onChange={(e) => setMergeRecvStr(parseIntVN(e.target.value))} style={moneyInput} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
               <label style={fieldLabel}>{isVi ? 'Lãi suất phần gộp' : 'Rate for this tranche'}</label>
-              <input data-testid="merge-rate" type="text" inputMode="decimal" value={mergeRate}
+              <input aria-label={isVi ? 'Lãi suất phần gộp' : 'Rate for this tranche'} data-testid="merge-rate" type="text" inputMode="decimal" value={mergeRate}
                 onChange={(e) => setMergeRate(e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.'))} style={moneyInput} />
             </div>
             <div>
               <label style={fieldLabel}>{isVi ? 'Ngày gộp' : 'Merge date'}</label>
-              <input data-testid="merge-date" type="date" value={mergeDate}
+              <DateInput aria-label={isVi ? 'Ngày gộp' : 'Merge date'} data-testid="merge-date" type="date" value={mergeDate}
                 onChange={(e) => setMergeDate(e.target.value)} style={dateInput} />
             </div>
           </div>
@@ -842,7 +863,7 @@ export function MaturityResolveBody({
             data-testid="merge-successor-submit"
             disabled={!mergeReady}
             onClick={handleMergeIntoSuccessor}
-            style={{ padding: '11px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !mergeReady ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+            style={{ padding: '11px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !mergeReady ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
           >
             {isVi ? 'Gộp vào sổ kế nhiệm' : 'Merge into the successor'}
           </PendingButton>
@@ -880,12 +901,17 @@ export function MaturityResolveBody({
       <div>
         <div style={fieldLabel}>{t.prompt}</div>
         <div style={{ display: 'grid', gap: 8 }}>
-          {POLICIES.map((p) => {
-            const active = mode === p.id
-            const accent = p.danger ? 'var(--c-neg)' : 'var(--c-navy)'
-            const tint = p.danger ? 'var(--c-neg-tint)' : 'var(--c-navy-tint)'
+          {POLICY_GROUPS.map(([heading, ids]) => {
+            const policies = POLICIES.filter((p) => ids.includes(p.id))
+            return policies.length > 0 && (
+            <div key={heading} role="group" aria-label={heading} style={{ display: 'grid', gap: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', marginTop: 4 }}>{heading}</div>
+            {policies.map((p) => {
+            const active = chosen === p.id
+            const accent = 'var(--c-navy)'
+            const tint = 'var(--c-navy-tint)'
             return (
-              <button key={p.id} type="button" onClick={() => setMode(p.id)} style={{
+              <button key={p.id} type="button" aria-pressed={active} data-testid={`maturity-option-${p.id}`} onClick={() => setChosen(p.id)} style={{
                 width: '100%', textAlign: 'left', padding: '11px 12px',
                 background: active ? tint : 'var(--c-card)',
                 border: `1.5px solid ${active ? accent : 'var(--c-line)'}`,
@@ -896,7 +922,10 @@ export function MaturityResolveBody({
                   {p.icon}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: active ? accent : 'var(--c-ink)' }}>{p.label}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: active ? accent : 'var(--c-ink)' }}>
+                    {p.label}
+                    {suggested === p.id && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 999, background: 'var(--c-card-2)', color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{isVi ? 'Gợi ý' : 'Suggested'}</span>}
+                  </div>
                   <div style={{ fontSize: 11.5, color: 'var(--c-muted)', marginTop: 1, lineHeight: 1.4 }}>{p.sub}</div>
                 </div>
                 <div style={{ width: 18, height: 18, borderRadius: 9, border: `1.5px solid ${active ? accent : 'var(--c-line-strong)'}`, background: active ? accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -905,12 +934,15 @@ export function MaturityResolveBody({
               </button>
             )
           })}
+            </div>
+            )
+          })}
         </div>
       </div>
       )}
 
       {/* Combine — settle & re-deposit, folding in this month's recurring saving */}
-      {!hasSuccessor && mode === 'combine' && (
+      {showForm && mode === 'combine' && (
         <div data-testid="maturity-combine" style={{ display: 'grid', gap: 12 }}>
           <RecurringRedepositSection
             isVi={isVi}
@@ -971,14 +1003,14 @@ export function MaturityResolveBody({
       )}
 
       {/* Inputs per mode */}
-      {!hasSuccessor && mode === 'move' && isMultiMove && (
+      {showForm && mode === 'move' && isMultiMove && (
         <MultiMoveToFundSection
           isVi={isVi} received={moveReceived} setReceived={setMoveReceived} legs={moveLegs} remainder={moveRemainder}
           setLegReceived={(id, v) => setLegReceivedOverride((o) => ({ ...o, [id]: v }))}
           setLegNav={(id, v) => setLegNavOverride((o) => ({ ...o, [id]: v }))}
         />
       )}
-      {!hasSuccessor && mode === 'move' && !isMultiMove && (
+      {showForm && mode === 'move' && !isMultiMove && (
         <MoveToFundSection
           isVi={isVi} funds={funds} fundId={moveFundId} setFundId={(v) => { setMoveFundId(v); setMoveNavOverride(null) }}
           received={moveReceived} setReceived={setMoveReceived}
@@ -986,7 +1018,7 @@ export function MaturityResolveBody({
         />
       )}
 
-      {!hasSuccessor && mode !== 'withdraw' && mode !== 'combine' && mode !== 'move' && (
+      {showForm && mode !== 'withdraw' && mode !== 'combine' && mode !== 'move' && (
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {mode === 'change'
@@ -995,7 +1027,7 @@ export function MaturityResolveBody({
             <div>
               <div style={fieldLabel}>{t.newTerm}</div>
               <div style={{ position: 'relative' }}>
-                <input data-testid="maturity-term-input" type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
+                <input aria-label={t.newTerm} data-testid="maturity-term-input" type="text" inputMode="numeric" value={formatIntVN(term)} onChange={(e) => setTerm(parseIntVN(e.target.value))} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>{t.mo}</span>
               </div>
             </div>
@@ -1004,7 +1036,7 @@ export function MaturityResolveBody({
             <div>
               <div style={fieldLabel}>{t.newRate}</div>
               <div style={{ position: 'relative' }}>
-                <DecimalInput data-testid="maturity-rate-input" rate value={rate} onChange={setRate} style={moneyInput} />
+                <DecimalInput aria-label={t.newRate} data-testid="maturity-rate-input" rate value={rate} onChange={setRate} style={moneyInput} />
                 <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--c-muted)', pointerEvents: 'none' }}>%/{t.perYr}</span>
               </div>
             </div>
@@ -1027,7 +1059,7 @@ export function MaturityResolveBody({
                 </button>
               )}
             </div>
-            <input
+            <DateInput aria-label={t.newMaturityLabel}
               data-testid="maturity-date-input"
               type="date"
               value={newMaturity}
@@ -1046,7 +1078,7 @@ export function MaturityResolveBody({
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-navy)' }}>{t.newCycle}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span data-testid="maturity-new-principal" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>{fmt(newPrincipal)}</span>
-                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{rate}%/{t.perYr}</span>}
+                {rate !== '' && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c-card)', color: 'var(--c-navy)' }}>{fmtRate(rate, isVi)}</span>}
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, background: 'var(--c-line)' }}>
@@ -1065,7 +1097,11 @@ export function MaturityResolveBody({
         </div>
       )}
 
-      {!hasSuccessor && mode === 'withdraw' && (
+      {showForm && mode !== 'withdraw' && mode !== 'move' && (
+        <PrincipalChange isVi={isVi} from={principal} interest={mode === 'change' ? 0 : iNum} rolled={mode === 'principal_interest' || mode === 'combine'} to={newPrincipal} />
+      )}
+
+      {showForm && mode === 'withdraw' && (
         <WithdrawSection
           t={{
             holdForkPrompt: t.holdForkPrompt, holdCardTitle: t.holdCardTitle, holdCardSub: t.holdCardSub,
@@ -1078,6 +1114,8 @@ export function MaturityResolveBody({
           payout={payoutValue} setPayout={setPayoutOverride}
         />
       )}
+
+      {showForm && goalId && <GoalEffect isVi={isVi} text={goalEffectText()} />}
 
       {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error}</p>}
       {(handoverBlocked || hasSuccessor) && (
@@ -1107,7 +1145,7 @@ export function MaturityResolveBody({
           reachable only after picking a sibling to merge (#640). A book gets the
           same choice: it was hidden here purely because the collapse RPC took no
           bank, which made a missing argument look like a decision. */}
-      {!hasSuccessor && mode !== 'withdraw' && mode !== 'move' && banks.length > 0 && (
+      {showForm && mode !== 'withdraw' && mode !== 'move' && banks.length > 0 && (
         <DestinationBankField
           banks={banks} value={destBank} onChange={setDestBank}
           label={t.destBankLabel} noneLabel={t.destBankNone}
@@ -1116,7 +1154,7 @@ export function MaturityResolveBody({
       )}
 
       {/* A renewed book: stay a book (the default), or become a term deposit. */}
-      {isBook && !hasSuccessor && mode !== 'withdraw' && mode !== 'move' && (
+      {isBook && showForm && mode !== 'withdraw' && mode !== 'move' && (
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '10px 12px', background: 'var(--c-navy-tint)', borderRadius: 10, fontSize: 12.5, color: 'var(--c-ink)', lineHeight: 1.4, cursor: 'pointer' }}>
           <input data-testid="maturity-keep-book" type="checkbox" checked={keepBook} onChange={(e) => setKeepBook(e.target.checked)} style={{ accentColor: 'var(--c-navy)', width: 16, height: 16, flexShrink: 0, marginTop: 1 }} />
           <span>
@@ -1138,7 +1176,8 @@ export function MaturityResolveBody({
               : `Not matured yet (${daysLeft} days left) — record the renewal at maturity. You can still withdraw early.`}
         </p>
       )}
-      <div style={{ display: 'flex', gap: 8 }}>
+      {/* Stays in reach: the form is several screens long on a phone. */}
+      <div data-testid="maturity-actions" style={{ display: 'flex', gap: 8, position: 'sticky', bottom: 0, zIndex: 1, background: 'var(--c-card)', padding: '12px 0', borderTop: '1px solid var(--c-line)' }}>
         <button type="button" onClick={onClose} className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }}>{t.cancel}</button>
         {/* A promised book confirms from the merge panel; this button drives the
             flow that was hidden above, so leaving it would be a button whose
@@ -1155,9 +1194,9 @@ export function MaturityResolveBody({
           const canMove = !tooEarlyToRenew && (isMultiMove
             ? legsReady
             : !!moveFund && moveReceivedNum > 0 && moveUnits != null)
-          const disabled = mode === 'move'
+          const disabled = undecided || (mode === 'move'
             ? !canMove
-            : (mode !== 'withdraw' && !canRenew) || (holding && !(holdReceivedNum > 0)) || (mode === 'withdraw' && !holding && !(payoutNum > 0))
+            : (mode !== 'withdraw' && !canRenew) || (holding && !(holdReceivedNum > 0)) || (mode === 'withdraw' && !holding && !(payoutNum > 0)))
           return (
             <PendingButton
               pending={saving}
@@ -1173,17 +1212,49 @@ export function MaturityResolveBody({
               style={{
                 flex: 2, justifyContent: 'center', gap: 7, padding: '10px 14px', borderRadius: 10, border: 'none',
                 fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
-                cursor: disabled || saving ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, color: '#fff',
-                background: mode === 'withdraw' && !holding ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)',
+                cursor: disabled || saving ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, color: 'var(--c-btn-ink)',
+                background: 'var(--c-btn-primary)',
                 display: 'flex', alignItems: 'center',
               }}
             >
-              {mode === 'move' ? (isVi ? 'Chuyển sang quỹ đầu tư' : 'Move to fund') : holding ? t.holdConfirm : mode === 'withdraw' ? t.confirmWithdraw : mode === 'combine' ? t.confirmCombine : t.confirmRenew}
+              {undecided ? (isVi ? 'Chọn một cách ở trên' : 'Choose an option above') : mode === 'move' ? (isVi ? 'Chuyển sang quỹ đầu tư' : 'Move to fund') : holding ? t.holdConfirm : mode === 'withdraw' ? t.confirmWithdraw : mode === 'combine' ? t.confirmCombine : t.confirmRenew}
             </PendingButton>
           )
         })()}
       </div>
     </div>
+  )
+}
+
+/** What the choice does to the goal this deposit belongs to. */
+function GoalEffect({ isVi, text }: { isVi: boolean; text: string }) {
+  return (
+    <p data-testid="maturity-goal-effect" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--c-ink)' }}>
+      <span style={{ fontWeight: 600 }}>{isVi ? 'Mục tiêu: ' : 'Goal: '}</span>{text}
+    </p>
+  )
+}
+
+/** What happens to the principal, spelled out before it is confirmed. */
+function PrincipalChange({ isVi, from, interest, rolled, to }: {
+  isVi: boolean; from: number; interest: number; rolled: boolean; to: number
+}) {
+  const added = Math.round(to - from - (rolled ? interest : 0))
+  const rows: [string, string][] = [
+    [isVi ? 'Gốc kỳ cũ' : 'Old principal', fmt(from)],
+    ...(rolled && interest > 0 ? [[isVi ? 'Lãi nhập gốc' : 'Interest rolled in', `+${fmt(interest)}`] as [string, string]] : []),
+    ...(added !== 0 ? [[added > 0 ? (isVi ? 'Thêm vào' : 'Added') : (isVi ? 'Rút bớt' : 'Taken out'), `${added > 0 ? '+' : '−'}${fmt(Math.abs(added))}`] as [string, string]] : []),
+    [isVi ? 'Gốc kỳ mới' : 'New principal', fmt(to)],
+  ]
+  return (
+    <dl data-testid="maturity-principal-change" style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 16px', fontSize: 13, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 10 }}>
+      {rows.map(([label, value], i) => (
+        <Fragment key={label}>
+          <dt style={{ color: 'var(--c-muted)' }}>{label}</dt>
+          <dd style={{ margin: 0, textAlign: 'right', fontWeight: i === rows.length - 1 ? 700 : 500, fontVariantNumeric: 'tabular-nums' }}>{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
   )
 }
 
@@ -1204,6 +1275,7 @@ export function MaturityResolveSheet({
   const [saving, setSaving] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogA11y(dialogRef, open && !!inv, () => { if (!saving) onClose() })
+  const keyboard = useKeyboardViewport(open && !!inv)
 
   if (!open || !inv) return null
   return (
@@ -1222,16 +1294,26 @@ export function MaturityResolveSheet({
         style={{
           position: 'absolute', bottom: 0, left: 0, right: 0,
           background: 'var(--c-card)', borderRadius: '16px 16px 0 0',
-          padding: '0 0 env(safe-area-inset-bottom,0)', maxHeight: '92vh', overflowY: 'auto',
+          padding: '0 0 env(safe-area-inset-bottom,0)', maxHeight: '92dvh', overflowY: 'auto',
+          // Above the on-screen keyboard, and a focused field clear of the fixed title and buttons.
+          ...(keyboard ? { bottom: 'auto', top: keyboard.top, maxHeight: keyboard.height } : null),
+          scrollPadding: '64px 0 84px',
           boxShadow: SHEET_FILL,
           animation: 'slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       >
-        <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '6px auto 14px' }} />
-        <div style={{ padding: '0 16px 20px' }}>
-          <h2 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
-            {isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}
-          </h2>
+        {/* Stays on top: the form is several screens long, and the way out must not
+            be a scroll away. */}
+        <div data-testid="maturity-sheet-header" style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--c-card)', borderBottom: '1px solid var(--c-line)', padding: '6px 8px 4px 16px' }}>
+          <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '0 auto' }} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              {isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}
+            </h2>
+            <button type="button" onClick={() => { if (!saving) onClose() }} className="cn-btn ghost" style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }} aria-label={isVi ? 'Đóng' : 'Close'}><X size={20} /></button>
+          </div>
+        </div>
+        <div style={{ padding: '14px 16px 20px' }}>
           <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
         </div>
       </div>
@@ -1281,7 +1363,7 @@ export function MaturityResolveModal({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{isVi ? 'Xử lý đáo hạn' : 'Handle maturity'}</h3>
-          <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label="Close"><X size={18} /></button>
+          <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label={isVi ? 'Đóng' : 'Close'}><X size={18} /></button>
         </div>
         <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>
           <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />

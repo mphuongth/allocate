@@ -7,15 +7,20 @@
 // `'use client'` component — a UI edit could break all three, and there was no
 // answer to "where does this type belong?".
 //
-// Layer-neutral by construction: no React, no `'use client'`, no imports. Any
-// layer may depend on it; it depends on nothing.
+// Layer-neutral by construction: no React, no `'use client'`, type imports only.
+
+import type { PlannedLine } from '@/lib/goalForecast'
 
 export interface FundBreakdownItem {
   fundId: string
   fundName: string
+  /** Optional for cached payloads predating the field. */
+  fundCode?: string | null
   fundType: string
   quantity: number
   currentNAV: number
+  /** When that price was set or last confirmed — not the day the fund published it. Optional for cached payloads. */
+  navUpdatedAt?: string
   currentValue: number
   purchasePrice: number
   /** Remaining cost basis (Σ amount_vnd, net of prior sells) — what a sale takes out (#587). */
@@ -55,6 +60,9 @@ export interface GoalData {
   // frozen from then on: a completed goal reads "Completed · 100%" from these
   // three, never from its (now zero) live balance. Optional for back-compat with
   // cached overview payloads predating the field.
+  // What the plan pays into this goal every month (lib/goalForecast). Absent when
+  // it could not be read or in a payload cached before the field: then no status.
+  plannedLines?: PlannedLine[]
   completedAt?: string | null
   completionValue?: number | null
   completionPercentage?: number | null
@@ -147,7 +155,10 @@ export interface InsuranceData {
   // The next due date the status is judged against (lib/finance
   // insuranceNextDueDate). Optional for cached payloads predating the field.
   dueDate?: string | null
+  /** The day the last premium was paid. */
   lastPaymentDate: string | null
+  /** The period that payment settled, by its due date (lib/finance insurancePaidPeriod). */
+  paidPeriod?: string | null
 }
 
 export interface NonFundUnallocatedItem {
@@ -183,6 +194,8 @@ export interface NonFundUnallocatedItem {
   // A single term deposit's fund for when it is not renewed at maturity
   // (20261001000001). Optional for cached payloads predating the field.
   targetFundId?: string | null
+  /** bar / ring / other; the brand is in `notes`. Unset on gold recorded before it was asked. */
+  goldKind?: string | null
 }
 
 export interface DashboardData {
@@ -320,4 +333,13 @@ export interface SellItem {
   // Set when this bank item is an accumulating book (its anchor id). Switches the
   // sheet to a FULL close: every tranche is withdrawn at once (no partial amount).
   depositGroupId?: string | null
+  /** The goal's name, for the asset card. */
+  source?: string
+  fundCode?: string | null
+  fundType?: string | null
+  /** When the fund's price was last set (FundBreakdownItem.navUpdatedAt). */
+  navUpdatedAt?: string | null
+  expiryDate?: string | null
+  investmentDate?: string | null
+  goldKind?: string | null
 }

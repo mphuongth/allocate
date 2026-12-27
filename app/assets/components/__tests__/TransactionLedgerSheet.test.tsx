@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { act, render, screen, within, fireEvent } from '@testing-library/react'
 import TransactionLedgerSheet from '../TransactionLedgerSheet'
 import enMessages from '../../../../messages/en.json'
 import viMessages from '../../../../messages/vi.json'
@@ -15,11 +15,12 @@ vi.mock('next-intl', () => ({
 // the ledger rows.
 vi.mock('../AddTransactionSheet', () => ({ default: () => null }))
 const toastError = vi.fn()
-vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m) } }))
+const toastSuccess = vi.fn()
+vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m), success: (...a: unknown[]) => toastSuccess(...a) } }))
 
 // The ledger ("Xem tất cả") shares txKind with the Recent activity card and the
 // goal-detail History tab. A held-for-merge settlement is parked cash, not a spend,
-// so it must read neutrally here too — never the red "−" of a withdrawal. This locks
+// so it must read neutrally here too — never the "−" of a withdrawal. This locks
 // that the LEDGER calls txKind at render time (a logic-only txKind test can't).
 // (t mock returns the key, so the direction label == the i18n key.)
 describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => {
@@ -47,17 +48,18 @@ describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => 
     mockTxs([heldTx])
     render(<TransactionLedgerSheet {...props} />)
     const row = await screen.findByTestId('tx-ledger-row')
-    expect(screen.getByText('held')).toBeInTheDocument()
-    expect(screen.queryByText('withdrawal')).toBeNull()
+    expect(screen.getByText('For merge')).toBeInTheDocument()
+    expect(screen.queryByText(/withdrawal|Withdrawal|sale$/)).toBeNull()
     expect(row.textContent).not.toContain('−')
   })
 
-  it('a plain withdrawal still reads as a red "−" (so the neutral assertion is not vacuous)', async () => {
+  it('a plain withdrawal carries the "−" but is not painted as a loss', async () => {
     mockTxs([withdrawTx])
     render(<TransactionLedgerSheet {...props} />)
     const row = await screen.findByTestId('tx-ledger-row')
-    expect(screen.getByText('withdrawal')).toBeInTheDocument()
+    expect(screen.getByText(/withdrawal|Withdrawal|sale$/)).toBeInTheDocument()
     expect(row.textContent).toContain('−')
+    expect(row.innerHTML.split('tx-ledger-delete')[0]).not.toContain('--c-neg')
   })
 
   it('gives the row edit/delete buttons a ≥44px touch target', async () => {
@@ -412,6 +414,20 @@ describe('TransactionLedgerSheet — editing a transaction under a finished goal
     expect(await within(form).findByText('maturityNotAfterDeposit')).toBeInTheDocument()
     expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
   })
+
+  it('says in Vietnamese, under the date, that a future date was refused', async () => {
+    const list = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((url, init) => init?.method === 'PUT'
+      ? Promise.resolve({ ok: false, status: 400, json: async () => ({ error: 'Investment date cannot be in the future.' }) } as Response)
+      : list(url, init))
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={() => {}} />)
+    ;(await screen.findByRole('button', { name: 'edit' })).click()
+    const form = await screen.findByRole('dialog', { name: 'editTitle' })
+    fireEvent.click(within(form).getByRole('button', { name: 'save' }))
+    const alert = await within(form).findByRole('alert')
+    expect(alert).toHaveTextContent('Ngày giao dịch không được ở tương lai.')
+    expect(alert.parentElement).toContainElement(within(form).getByLabelText('colDate'))
+  })
 })
 
 
@@ -468,6 +484,41 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
       investment_date: '2026-06-01',
       notes: 'early close',
     })
+  })
+
+  it('a fund sale: a fee or tax put right changes what was received, not what was sold', async () => {
+    mockTxs([{ ...withdrawTx, asset_type: 'fund', funds: { id: 'f1', name: 'VESAF', nav: 30_000 }, amount_vnd: 9_990_000, tax_vnd: 10_000, fee_vnd: null, principal_withdrawn: 9_000_000, unit_price: 31_240, units_estimated: true }])
+    render(<TransactionLedgerSheet {...props} />)
+    // All of it can be read against the confirmation, on a wide screen too.
+    fireEvent.click(await screen.findByTestId('tx-ledger-open'))
+    const detail = await screen.findByTestId('tx-detail')
+    for (const text of ['navAtSale31.240', 'lblStatusestimated', 'tax10.000', 'principalOut9.000.000', 'gainOut+990.000']) expect(detail).toHaveTextContent(text)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(await screen.findByTestId('tx-ledger-withdraw-edit'))
+    fireEvent.change(await screen.findByTestId('withdraw-fee-input'), { target: { value: '15.000' } })
+    fireEvent.change(screen.getByTestId('withdraw-tax-input'), { target: { value: '9.000' } })
+    expect(screen.getByTestId('withdraw-received-input')).toHaveValue('9.976.000')
+    screen.getByTestId('withdraw-edit-save').click()
+    await vi.waitFor(() => expect(putCalls).toHaveLength(1))
+    expect(putCalls[0].body).toMatchObject({ amount_vnd: 9_976_000, fee_vnd: 15_000, tax_vnd: 9_000 })
+  })
+
+  it('money moved inside: deleting either half says both go, and deletes the purchase', async () => {
+    const sale = { ...withdrawTx, transaction_id: 's1', moved_to_fund_tx_id: 'p1' }
+    const buy = { ...base, transaction_id: 'p1', transaction_type: 'investment' }
+    for (const [list, paid] of [[[sale], []], [[buy], [sale]]]) {
+      mockTxs(list)
+      const answers = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => (url.includes('paid_for=')
+        ? Promise.resolve({ ok: true, json: async () => ({ transactions: paid }) }) : answers(url, init)))
+      global.fetch = fetchMock as never
+      const { unmount } = render(<TransactionLedgerSheet {...props} />)
+      fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
+      expect(await screen.findByTestId('tx-delete-pair')).toBeInTheDocument()
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'deleteTitle' })).getAllByRole('button').at(-1)!)
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/investment-transactions/p1', { method: 'DELETE' }))
+      unmount()
+    }
   })
 
   it('answers the save click with a loader and a busy label, not a still button', async () => {
@@ -620,10 +671,15 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     const lookups: URLSearchParams[] = []
     let refusal: object | null = { error: 'nope', code: 'goal_completed' }
     let lookupFails = true
+    const removed: string[] = []
     global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        removed.push(url.split('/').at(-1)!)
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      }
       if (init?.method === 'POST') {
         posted.push(JSON.parse(init.body as string))
-        return Promise.resolve({ ok: !refusal, json: async () => refusal ?? { inserted: 1, errors: [] } })
+        return Promise.resolve({ ok: !refusal, json: async () => refusal ?? { inserted: 3, ids: ['n1', 'n2', 'n3'], errors: [] } })
       }
       if (url.includes('savings-goals')) {
         return Promise.resolve({ ok: true, json: async () => ({ goals: [
@@ -672,6 +728,9 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     expect(within(rows[0]).getByText('importDuplicate_ledger')).toBeInTheDocument()
     expect(within(rows[2]).getByText('importDuplicate_paste')).toBeInTheDocument()
 
+    expect(screen.getByTestId('import-total')).toHaveTextContent('"count":2')
+    expect(screen.getByTestId('import-total')).toHaveTextContent('3.000.000')
+
     // Two equal purchases in one day do happen: the user can still take the row.
     fireEvent.click(within(rows[2]).getByRole('checkbox'))
     fireEvent.click(screen.getByText('importCount:{"count":3}'))
@@ -683,5 +742,68 @@ describe('TransactionLedgerSheet — the Excel preview accounts for every pasted
     expect(posted[1].goal_id).toBe('g1')
     expect(posted[1].transactions.map((tx) => tx.investment_date)).toEqual(['2023-08-01', '2023-08-01', '2023-09-01'])
     await vi.waitFor(() => expect(screen.queryByLabelText('importGoal')).toBeNull())
+
+    // The whole paste can be taken back at once, and only that paste.
+    const { action } = toastSuccess.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<void> } }
+    await act(() => action.onClick())
+    expect(removed).toEqual(['n1', 'n2', 'n3'])
+    expect(toastSuccess).toHaveBeenLastCalledWith('importUndone:{"count":3}')
+  })
+})
+
+describe('TransactionLedgerSheet — on a phone', () => {
+  const buy = (id: string, date: string) => ({
+    transaction_id: id, asset_type: 'fund', transaction_type: 'investment', investment_date: date, amount_vnd: 1_000_000, fund_id: 'f1',
+    units: 50, unit_price: 20_000, funds: { id: 'f1', name: 'Quỹ đầu tư trái phiếu có tên rất dài', nav: 20_000 }, savings_goals: { goal_name: 'House' },
+  })
+  beforeEach(() => {
+    global.fetch = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => url.includes('/api/funds') ? { funds: [{ id: 'f1', code: 'ABC', name: 'x', nav: 1 }] }
+        : url.includes('savings-goals') ? { goals: [] }
+        : { transactions: [buy('a', '2026-06-02'), buy('b', '2026-06-02'), buy('c', '2026-06-01')], total: 3 },
+    }))
+  })
+  const props = { open: true, locale: 'en', onClose: vi.fn() }
+
+  it('groups by day and titles a fund by its code', async () => {
+    render(<TransactionLedgerSheet {...props} />)
+    await screen.findAllByText('ABC')
+    const days = screen.getAllByTestId('tx-ledger-day')
+    expect(days.map((d) => within(d).getAllByTestId('tx-ledger-row').length)).toEqual([2, 1])
+  })
+
+  it('keeps edit and delete out of the row and in its detail', async () => {
+    render(<TransactionLedgerSheet {...props} />)
+    await screen.findAllByText('ABC')
+    expect(screen.queryByTestId('tx-ledger-delete')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByTestId('tx-ledger-row')[0])
+    const detail = await screen.findByTestId('tx-detail')
+    expect(within(detail).getByText(/tên rất dài/)).toBeInTheDocument()
+    expect(within(detail).getByText('edit')).toBeInTheDocument()
+    expect(within(detail).getByText('delete')).toBeInTheDocument()
+  })
+
+  it('folds the filters away until asked for', async () => {
+    render(<TransactionLedgerSheet {...props} />)
+    await screen.findAllByText('ABC')
+    expect(document.querySelector('input[type=date]')).toBeNull()
+    fireEvent.click(screen.getByTestId('tx-ledger-filters'))
+    expect(document.querySelectorAll('input[type=date]')).toHaveLength(2)
+  })
+})
+
+// Opened from a plan line: only its transactions, under its own name (brief 7, §4).
+describe('TransactionLedgerSheet — scoped to one plan line', () => {
+  it('asks only for that line, says so in the title, and offers no filters', async () => {
+    const fetchMock = vi.fn((url: string) => Promise.resolve({ ok: true, json: async () => (String(url).includes('investment-transactions') ? { transactions: [], total: 0 } : { goals: [], funds: [] }) }))
+    global.fetch = fetchMock as unknown as typeof fetch
+    render(<TransactionLedgerSheet open desktop locale="vi" onClose={vi.fn()} scope={{ title: 'Techcombank · tháng 12/2026', params: { recurring_saving_id: 's-1' }, empty: 'Chưa có giao dịch nào' }} />)
+    expect(await screen.findByText('Chưa có giao dịch nào')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Techcombank · tháng 12/2026' })).toBeInTheDocument()
+    const asked = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('investment-transactions'))
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every((u) => u.includes('recurring_saving_id=s-1'))).toBe(true)
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 })

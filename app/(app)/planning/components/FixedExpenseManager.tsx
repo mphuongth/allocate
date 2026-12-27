@@ -15,13 +15,17 @@ import { ghostBtn, inputStyle, labelStyle, ListLoadError, monthRangeLabel, prima
 // changes; labels are localised for display only.
 const CATEGORIES = ['Housing', 'Food', 'Utilities', 'Transportation', 'Insurance', 'Parents', 'Education', 'Subscriptions', 'Other'] as const
 const CATEGORIES_VI: Record<string, string> = {
-  Housing: 'Nhà ở', Food: 'Ăn uống', Utilities: 'Tiện ích', Transportation: 'Đi lại', Insurance: 'Bảo hiểm',
+  Housing: 'Nhà ở', Food: 'Ăn uống', Utilities: 'Điện nước, tiện ích', Transportation: 'Đi lại', Insurance: 'Bảo hiểm',
   Parents: 'Cha mẹ', Education: 'Giáo dục', Subscriptions: 'Dịch vụ thuê bao', Other: 'Khác',
 }
 const CATEGORY_COLORS: Record<string, string> = {
-  Housing: '#b45309', Food: '#4d7c0f', Utilities: '#0369a1', Transportation: '#4338ca', Insurance: '#7c3aed',
-  Parents: '#be185d', Education: '#047857', Subscriptions: '#0d9488', Other: '#475569',
+  Housing: 'var(--c-accent-fixed)', Food: 'var(--c-fund-balanced)', Utilities: 'var(--c-accent-fund)', Transportation: 'var(--c-accent-stock)', Insurance: 'var(--c-accent-insurance)',
+  Parents: 'var(--c-fund-equity)', Education: 'var(--c-fund-etf)', Subscriptions: 'var(--c-accent-bank)', Other: 'var(--c-accent-other)',
 }
+
+// Rows were stored as 'housing' or 'transport' too: read any spelling as its category.
+const categoryOf = (stored: string) =>
+  CATEGORIES.find((c) => c.toLowerCase() === stored.trim().toLowerCase()) ?? (stored.trim().toLowerCase() === 'transport' ? 'Transportation' : stored)
 
 interface Expense {
   expense_id: string
@@ -31,9 +35,6 @@ interface Expense {
   effective_from: string | null
   effective_to: string | null
 }
-
-// "2026-04-01" → "2026-04" for <input type="month">
-
 
 const emptyForm = { expense_name: '', amount_vnd: '', category: '', effective_from: '', effective_to: '' }
 
@@ -84,7 +85,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
     setForm({
       expense_name: e.expense_name,
       amount_vnd: String(e.amount_vnd),
-      category: e.category,
+      category: categoryOf(e.category),
       effective_from: toMonthInput(e.effective_from),
       effective_to: toMonthInput(e.effective_to),
     })
@@ -151,7 +152,10 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
     }
   }
 
-  const catLabel = (c: string) => (isVI ? (CATEGORIES_VI[c] || c) : c)
+  const catLabel = (stored: string) => {
+    const c = categoryOf(stored)
+    return isVI ? (CATEGORIES_VI[c] || c) : c
+  }
 
   // ─── Form view ──────────────────────────────────────────────────────────────
 
@@ -259,9 +263,9 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 10, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)' }}>{e.expense_name}</span>
-                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[e.category] || '#475569', background: (CATEGORY_COLORS[e.category] || '#475569') + '1a' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 8px' }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', overflowWrap: 'anywhere', minWidth: 0 }}>{e.expense_name}</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[categoryOf(e.category)] || 'var(--c-accent-other)', background: `color-mix(in srgb, ${CATEGORY_COLORS[categoryOf(e.category)] || 'var(--c-accent-other)'} 9%, transparent)` }}>
                     {catLabel(e.category)}
                   </span>
                 </div>
@@ -272,7 +276,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               <button
                 type="button"
                 data-testid="fe-edit"
-                aria-label="Edit"
+                aria-label={isVI ? 'Sửa' : 'Edit'}
                 onClick={() => openEdit(e)}
                 style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}
               >
@@ -281,7 +285,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               <button
                 type="button"
                 data-testid="fe-delete"
-                aria-label="Delete"
+                aria-label={isVI ? 'Xóa' : 'Delete'}
                 onClick={() => setConfirmDelete(e)}
                 style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-neg)', display: 'flex' }}
               >

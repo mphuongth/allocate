@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // Desktop viewport (Desktop Chrome default) — all tests run in 1280×800+
 
@@ -56,7 +56,7 @@ test.describe('Desktop goal detail panel', () => {
 
   test('goal detail panel has Investments tab', async ({ page }) => {
     await page.getByText('E2E Desktop Goal').first().click()
-    await expect(page.getByTestId('desktop-goal-detail')).toContainText(/Investments|Khoản đầu tư/i, { timeout: 5_000 })
+    await expect(page.getByTestId('desktop-goal-detail')).toContainText(/Assets|Tài sản/i, { timeout: 5_000 })
   })
 
   test('back button closes goal detail and restores net worth panel', async ({ page }) => {
@@ -114,18 +114,17 @@ test.describe('Desktop goal detail panel', () => {
       // exact: true so we hit the row's "Options" button, not the hero's
       // "Goal options" (substring matches would pick the hero first).
       // UI text is localised (the suite may run in Vietnamese), so match both.
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Withdraw|Rút tiền)$/).click()
-      await page.getByRole('button', { name: /^(All|Tất cả)$/ }).click()
-      await page.getByRole('button', { name: /Confirm withdrawal|Xác nhận rút/i }).click()
+      await page.getByTestId('sell-all-btn').click()
+      await page.getByTestId('sell-interest-input').fill('0')
+      // Taking everything out is asked once more.
+      await page.getByTestId('sell-confirm-btn').click()
+      await page.getByTestId('trade-confirm-all').getByTestId('sell-confirm-btn').click()
 
-      // The withdrawal shows a ~2s success state (which itself displays the
-      // deposit name), then auto-closes and triggers the Investments-tab
-      // refetch. Wait for that confirmation first — it proves the withdrawal
-      // registered — then assert the row is gone. Asserting count(0) directly
-      // races both the success modal's own name text and a not-yet-settled
-      // refetch, which flakes whenever the backend is slow.
-      await expect(page.getByText(/Đã rút thành công|Withdrawal successful/)).toBeVisible({ timeout: 20_000 })
+      // The message proves the withdrawal registered; asserting count(0) at once
+      // would race the refetch it triggers.
+      await expect(page.getByRole('button', { name: /^(Undo|Hoàn tác)$/ })).toBeVisible({ timeout: 20_000 })
 
       // The fully-withdrawn deposit must no longer be listed. Generous timeout
       // so a slow post-withdrawal refetch can land instead of being raced.
@@ -172,17 +171,19 @@ test.describe('Desktop goal detail panel', () => {
       const progressBefore = (await panel.getByTestId('desktop-goal-detail-progress').textContent())?.trim()
       expect(valueBefore).toBeGreaterThan(0)
 
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Withdraw|Rút tiền)$/).click()
 
       // Switch off "Count toward goal progress", then withdraw the full balance.
       await page.getByTestId('affects-progress-switch').click()
-      await page.getByRole('button', { name: /^(All|Tất cả)$/ }).click()
-      await page.getByRole('button', { name: /Confirm withdrawal|Xác nhận rút/i }).click()
+      await page.getByTestId('sell-all-btn').click()
+      await page.getByTestId('sell-interest-input').fill('0')
+      await page.getByTestId('sell-confirm-btn').click()
+      await page.getByTestId('trade-confirm-all').getByTestId('sell-confirm-btn').click()
 
       // Same as the sibling test: wait for the success confirmation before
       // asserting the row is gone, with a generous timeout for a slow refetch.
-      await expect(page.getByText(/Đã rút thành công|Withdrawal successful/)).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByRole('button', { name: /^(Undo|Hoàn tác)$/ })).toBeVisible({ timeout: 20_000 })
       await expect(panel.getByText('E2E Progress Toggle Deposit')).toHaveCount(0, { timeout: 30_000 })
 
       // The withdrawal must have been stored with affects_progress=false.
@@ -244,8 +245,9 @@ test.describe('Desktop goal detail panel', () => {
 
       // Open the holding options → Handle maturity → confirm the default renewal
       // (principal + interest).
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
+      await chooseMaturity(page)
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
 
       // The sheet closing proves the PUT landed.
@@ -297,7 +299,7 @@ test.describe('Desktop goal detail panel', () => {
       // renewal-history summary. The panel stays open and refetches after the
       // renewal, so the holding's Options button is the still-active deposit.
       await expect(panel.getByText('E2E Maturity Deposit')).toBeVisible({ timeout: 15_000 })
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       const summary = page.getByTestId('renewal-summary')
       await expect(summary).toBeVisible({ timeout: 10_000 })
       await expect(summary).toContainText(/Renewed 1|Đã tái tục 1/)
@@ -353,8 +355,9 @@ test.describe('Desktop goal detail panel', () => {
       await expect(panel.getByText('E2E Renew Withdraw Deposit')).toBeVisible({ timeout: 10_000 })
 
       // Renew through the UI (principal + interest — the default).
-      await panel.getByRole('button', { name: 'Options', exact: true }).first().click()
+      await panel.getByRole('button', { name: /^(Options|Tùy chọn)$/ }).first().click()
       await page.getByText(/^(Handle maturity|Xử lý đáo hạn)$/).click()
+      await chooseMaturity(page)
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
       await expectRenewalCommitted(page)
 

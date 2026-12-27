@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   navByCode: {} as Record<string, number>,
   etfPrices: {} as Record<string, number | null>,
   navError: null as Error | null,
+  startError: null as { message: string } | null,
+  deleted: 0,
 }))
 
 vi.mock('@/lib/fmarket-nav', async (importOriginal) => ({
@@ -37,6 +39,7 @@ vi.mock('@/lib/hose-price', async (importOriginal) => {
 vi.mock('@/lib/supabase-server', () => {
   const chain: Record<string, unknown> = {
     insert: (payload: Record<string, unknown>) => { h.captured = payload; return chain },
+    delete: () => { h.deleted++; return chain },
     select: () => chain,
     eq: () => chain,
     order: () => chain,
@@ -46,6 +49,7 @@ vi.mock('@/lib/supabase-server', () => {
     createSupabaseServerClient: async () => ({
       auth: { getUser: async () => ({ data: { user: h.user } }) },
       from: () => chain,
+      rpc: async () => ({ data: null, error: h.startError }),
     }),
   }
 })
@@ -111,5 +115,22 @@ describe('POST /api/funds — the price the source already knows', () => {
 
     expect(res.status).toBe(400)
     expect(h.captured).toBeNull()
+  })
+})
+
+// Without its first month a new DCA is owed in every plan already made.
+describe('POST /api/funds — a DCA and its first month are saved together', () => {
+  const body = { name: 'VESAF', code: 'VESAF', fund_type: 'equity', nav: 30_000, is_dca: true, dca_monthly_amount_vnd: 2_000_000 }
+  beforeEach(() => { h.startError = null; h.deleted = 0; h.user = { id: 'user-1' }; h.insertResult = { data: { id: 'f1' }, error: null } })
+
+  it('keeps the fund when both are saved', async () => {
+    expect((await POST(makeReq(body))).status).toBe(201)
+    expect(h.deleted).toBe(0)
+  })
+
+  it('takes the fund back and says it failed when the first month is not', async () => {
+    h.startError = { message: 'function not found' }
+    expect((await POST(makeReq(body))).status).toBe(500)
+    expect(h.deleted).toBe(1)
   })
 })

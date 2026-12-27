@@ -1,10 +1,6 @@
 import { fmt } from '@/lib/formatters'
+import { monthInText } from '@/features/planning/planModel'
 import { labelStyle } from './planningManagerShell'
-
-const monthName = (ym: string, isVI: boolean) => {
-  const [y, m] = ym.split('-').map(Number)
-  return isVI ? `tháng ${m}/${y}` : `${String(m).padStart(2, '0')}/${y}`
-}
 
 interface Props {
   isVI: boolean
@@ -20,15 +16,16 @@ interface Props {
 
 /** Which months a recurring saving's new amount applies to, said before saving. */
 export default function AmountScopeField({ isVI, viewedMonth, oldAmount, from, to, scope, onScopeChange }: Props) {
-  const viewed = monthName(viewedMonth, isVI)
-  const until = to ? (isVI ? ` đến ${monthName(to, isVI)}` : ` to ${monthName(to, isVI)}`) : (isVI ? ' trở đi' : ' onwards')
+  const monthName = (ym: string) => { const [y, m] = ym.split('-').map(Number); return monthInText(m, y, isVI) }
+  const viewed = monthName(viewedMonth)
+  const until = to ? (isVI ? ` đến ${monthName(to)}` : ` to ${monthName(to)}`) : (isVI ? ' trở đi' : ' onwards')
   const affected = scope === 'from'
     ? (isVI
-      ? `Đổi từ ${viewed}${until}. Kế hoạch các tháng trước vẫn giữ ${fmt(oldAmount)}. Tháng trước nào chưa có kế hoạch thì sẽ lấy số mới khi bạn tạo.`
-      : `Changes from ${viewed}${until}. Plans of earlier months keep ${fmt(oldAmount)}. An earlier month with no plan yet takes the new amount once you create it.`)
+      ? `Bắt đầu từ ${viewed}${until}. Các tháng trước vẫn là ${fmt(oldAmount)}, kể cả tháng chưa có kế hoạch.`
+      : `Changes from ${viewed}${until}. Earlier months stay at ${fmt(oldAmount)}, planned yet or not.`)
     : (isVI
-      ? `Đổi ${from ? `từ ${monthName(from, isVI)}${until}` : `mọi tháng${to ? until : ''}`}, kể cả tháng đã qua. Giá trị mục tiêu và tài sản ròng có thể đổi theo.`
-      : `Changes ${from ? `from ${monthName(from, isVI)}${until}` : `every month${to ? until : ''}`}, past months included. Goal values and net worth may change with it.`)
+      ? `Đổi ${from ? `từ ${monthName(from)}${until}` : `mọi tháng${to ? until : ''}`}, kể cả tháng đã qua. Giá trị mục tiêu và tài sản ròng có thể đổi theo.`
+      : `Changes ${from ? `from ${monthName(from)}${until}` : `every month${to ? until : ''}`}, past months included. Goal values and net worth may change with it.`)
   const choices = [
     { v: 'from' as const, l: isVI ? `Từ ${viewed}` : `From ${viewed}` },
     { v: 'all' as const, l: isVI ? 'Mọi tháng' : 'Every month' },
@@ -48,7 +45,7 @@ export default function AmountScopeField({ isVI, viewedMonth, oldAmount, from, t
       )}
       <p role="status" style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: 'var(--c-muted)' }}>
         {affected}{' '}
-        {isVI ? 'Tháng đã ghi nhận hoặc đã có số riêng thì không đổi.' : 'Months already recorded, or with their own amount, do not change.'}
+        {isVI ? 'Tháng đã ghi nhận hoặc đã điều chỉnh riêng thì giữ nguyên.' : 'Months already recorded, or with their own amount, do not change.'}
       </p>
     </fieldset>
   )

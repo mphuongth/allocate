@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: light)', color: '#F7F6F2' },
     { media: '(prefers-color-scheme: dark)',  color: '#0F2A4A' },
   ],
 }
@@ -60,7 +60,7 @@ export default async function RootLayout({
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}` }} />
         <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: structuredData }} />
       </head>
-      <body className={`${beVietnamPro.variable} font-sans antialiased bg-canvas text-gray-900 dark:text-gray-100`}>
+      <body className={`${beVietnamPro.variable} font-sans antialiased bg-canvas text-[var(--c-ink)]`}>
         <NextIntlClientProvider messages={messages} locale={locale}>
           <ThemeProvider>
             {children}

@@ -18,7 +18,7 @@ export const moneyInput: React.CSSProperties = {
   display: 'block', width: '100%', boxSizing: 'border-box',
   padding: '10px 12px', fontFamily: 'inherit', fontSize: 16,
   fontVariantNumeric: 'tabular-nums', fontWeight: 600,
-  background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)',
+  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
   borderRadius: 10, color: 'var(--c-ink)', outline: 'none',
 }
 
@@ -44,7 +44,7 @@ export function DestinationBankField({ banks, value, onChange, label, noneLabel,
   return (
     <div>
       <div style={fieldLabel}>{label}</div>
-      <select
+      <select aria-label={label}
         data-testid="dest-bank"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -58,14 +58,15 @@ export function DestinationBankField({ banks, value, onChange, label, noneLabel,
   )
 }
 
-export function MoneyInputCore({ value, onChange, testId, style, compact }: {
+export function MoneyInputCore({ value, onChange, testId, style, compact, label }: {
   value: string; onChange: (v: string) => void; testId?: string;
-  style?: React.CSSProperties; compact?: boolean
+  style?: React.CSSProperties; compact?: boolean; label?: string
 }) {
   return (
     <div style={{ position: 'relative', ...(compact ? { flex: 1 } : null) }}>
       <AmountInput
         data-testid={testId}
+        aria-label={label}
         value={value}
         onChange={onChange}
         style={compact ? { ...moneyInput, padding: '7px 24px 7px 10px', fontSize: 16, ...style } : { ...moneyInput, ...style }}
@@ -79,7 +80,7 @@ export function MoneyField({ label, value, onChange, testId }: { label: string; 
   return (
     <div>
       <div style={fieldLabel}>{label}</div>
-      <MoneyInputCore value={value} onChange={onChange} testId={testId} />
+      <MoneyInputCore value={value} onChange={onChange} testId={testId} label={label} />
     </div>
   )
 }
@@ -120,11 +121,11 @@ export function WithdrawSection({
                 { id: 'cash' as const, icon: <ArrowDownToLine size={16} />, title: t.cashCardTitle, sub: t.cashCardSub },
               ]).map((c) => {
                 const active = holdChoice === c.id
-                const accent = c.id === 'cash' ? 'var(--c-neg)' : 'var(--c-navy)'
+                const accent = 'var(--c-navy)'
                 return (
                   <button key={c.id} type="button" data-testid={`maturity-hold-card-${c.id}`} onClick={() => setHoldChoice(c.id)} style={{
                     width: '100%', textAlign: 'left', padding: '11px 12px',
-                    background: active ? (c.id === 'cash' ? 'var(--c-neg-tint)' : 'var(--c-navy-tint)') : 'var(--c-card)',
+                    background: active ? 'var(--c-navy-tint)' : 'var(--c-card)',
                     border: `1.5px solid ${active ? accent : 'var(--c-line)'}`, borderRadius: 12, cursor: 'pointer',
                     fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 11,
                   }}>
@@ -192,7 +193,7 @@ export function HeldPoolSection({
                       style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 10, cursor: 'pointer', textAlign: 'left',
                         border: `1.5px solid ${sel ? 'var(--c-navy)' : 'var(--c-line)'}`, background: sel ? 'var(--c-navy-tint)' : 'var(--c-card)', fontFamily: 'inherit' }}>
                       <span style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, border: `1.5px solid ${sel ? 'var(--c-btn-primary)' : 'var(--c-line-strong)'}`, background: sel ? 'var(--c-btn-primary)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {sel && <Check size={11} color="#fff" strokeWidth={3} />}
+                        {sel && <Check size={11} color="var(--c-btn-ink)" strokeWidth={3} />}
                       </span>
                       <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name ?? (isVi ? 'Sổ chờ gộp' : 'Held deposit')}</span>
                       <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(h.amount, locale)}</span>

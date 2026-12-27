@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validatePlanMonthFilter, validateText, validateUUID, validateYearMonth, type PlanMonthFilter } from '@/lib/validation'
 import { linkRefusalMessage, validateLinkedDeposit } from './linkValidation'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
 import { INVERTED_RANGE_MESSAGE } from '@/lib/effectiveRange'
+import { offKindIn, rowsOf, tableMissing, type OffPeriodRow } from '@/lib/recurringPeriods'
+import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
 
 function toDateCol(ym: string | undefined | null): string | null {
   if (!ym) return null
@@ -29,7 +32,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('recurring_savings')
-    .select('saving_id, name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, unlinked_at, unlinked_from_book, unlinked_reason, savings_goals(goal_name)')
+    .select('saving_id, name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, unlinked_at, unlinked_from_book, unlinked_reason, savings_goals(goal_name)')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
 
@@ -46,11 +49,13 @@ export async function GET(request: NextRequest) {
   // a maturity-combine renewal — the maturity "combine" picker uses this to avoid
   // offering (and double-folding) a recurring that's already been folded in.
   if (planMonth && savings && savings.length > 0) {
-    const { data: fulfilled, error: fulfilledError } = await supabase
-      .from('recurring_saving_fulfillments')
-      .select('recurring_saving_id')
-      .eq('user_id', user.id)
-      .eq('ym', planMonth.ym)
+    const { ym } = planMonth
+    const [{ data: fulfilled, error: fulfilledError }, offRes] = await Promise.all([
+      supabase.from('recurring_saving_fulfillments').select('recurring_saving_id').eq('user_id', user.id).eq('ym', ym),
+      supabase.from('recurring_off_periods').select('saving_id, fund_id, kind, from_month, to_month').eq('user_id', user.id),
+    ])
+    if (offRes.error && !tableMissing(offRes.error)) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
+    const off = (offRes.data ?? []) as OffPeriodRow[]
     // Fail closed rather than default every saving to unfulfilled (#533). The
     // combine picker reads this flag to avoid re-folding a recurring that is
     // already folded into a renewed deposit, so the "safe-looking" fallback is
@@ -60,12 +65,47 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
     }
     const fulfilledSet = new Set((fulfilled ?? []).map((f) => f.recurring_saving_id))
+    const recorded = await recordedInMonth(supabase, user.id, planMonth)
+    if (!recorded) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
     return NextResponse.json({
-      savings: savings.map((s) => ({ ...s, fulfilled: fulfilledSet.has(s.saving_id) })),
+      // Paused that month: nothing to put in, so nothing to offer.
+      savings: savings.filter((s) => !offKindIn(rowsOf(off, s.saving_id), ym)).map((s) => {
+        const remaining = Math.max(0, (recorded.planned.get(s.saving_id) ?? s.amount_vnd) - (recorded.paid.get(s.saving_id) ?? 0))
+        return { ...s, remaining_vnd: remaining, fulfilled: fulfilledSet.has(s.saving_id) || remaining === 0 }
+      }),
     })
   }
 
+  // The list that manages them also says what each was, when it is off and up to when it was recorded.
+  if (searchParams.get('periods') === 'true') {
+    const periods = await loadRecurringPeriods(supabase, user.id)
+    if (!periods) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
+    return NextResponse.json({ savings: (savings ?? []).map((s) => ({ ...s, ...periods.of(s.saving_id) })) })
+  }
+
   return NextResponse.json({ savings })
+}
+
+/**
+ * What the month plans for each saving when it has its own amount, and what is
+ * already recorded for it: that money sits in a deposit of its own, so folding
+ * the saving into another one may only take the rest. Null when unreadable.
+ */
+async function recordedInMonth(supabase: SupabaseClient, userId: string, { ym }: PlanMonthFilter) {
+  const planned = new Map<string, number>()
+  const paid = new Map<string, number>()
+  const plans = await supabase.from('monthly_plans').select('id').eq('user_id', userId).eq('month', Number(ym.slice(5))).eq('year', Number(ym.slice(0, 4)))
+  if (plans.error) return null
+  const ids = (plans.data ?? []).map((p) => p.id)
+  if (ids.length === 0) return { planned, paid }
+  const [own, deposits] = await Promise.all([
+    supabase.from('recurring_saving_overrides').select('recurring_saving_id, monthly_amount_override_vnd').in('plan_id', ids),
+    supabase.from('active_investment_transactions').select('recurring_saving_id, amount_vnd').eq('user_id', userId).in('plan_id', ids).not('recurring_saving_id', 'is', null),
+  ])
+  if (own.error || deposits.error) return null
+  for (const o of own.data ?? []) planned.set(o.recurring_saving_id, o.monthly_amount_override_vnd)
+  for (const d of deposits.data ?? []) paid.set(d.recurring_saving_id, (paid.get(d.recurring_saving_id) ?? 0) + d.amount_vnd)
+  return { planned, paid }
 }
 
 export async function POST(request: NextRequest) {
@@ -76,9 +116,10 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id } = body
+  const { name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id } = body
 
   let cleanName: string
+  let cleanProduct: string | null = null
   let cleanGoalId: string | null = null
   let cleanAmount: number
   let cleanFromYm: string | null = null
@@ -87,6 +128,7 @@ export async function POST(request: NextRequest) {
 
   try {
     cleanName = validateText(name, 'name')
+    if (product) cleanProduct = validateText(product, 'product')
     cleanAmount = validateAmount(amount_vnd, 'amount_vnd')
     if (cleanAmount <= 0) throw new ValidationError('Amount must be greater than 0.')
     if (goal_id) cleanGoalId = validateUUID(goal_id, 'goal_id')
@@ -126,13 +168,14 @@ export async function POST(request: NextRequest) {
     .insert({
       user_id: user.id,
       name: cleanName,
+      product: cleanProduct,
       goal_id: cleanGoalId,
       amount_vnd: cleanAmount,
       effective_from: fromDate,
       effective_to: toDate,
       linked_deposit_tx_id: cleanLinkedTxId,
     })
-    .select('saving_id, name, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, savings_goals(goal_name)')
+    .select('saving_id, name, product, goal_id, amount_vnd, effective_from, effective_to, linked_deposit_tx_id, savings_goals(goal_name)')
     .single()
 
   // A link the validator waved through — because a balance read failed, or

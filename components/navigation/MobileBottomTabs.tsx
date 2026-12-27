@@ -105,13 +105,13 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
           corners, which cut the end off "Cài đặt". */}
       <button
         onClick={onAdd}
-        aria-label="Add transaction"
+        aria-label={t('addTransaction')}
         className="absolute flex items-center justify-center"
         style={{
           left: '50%', top: 0, transform: 'translate(-50%, -50%)',
           width: 52, height: 52, borderRadius: 26,
-          background: 'var(--c-btn-primary)', color: '#fff', border: '3px solid var(--c-tab-bg)',
-          boxShadow: '0 6px 16px rgba(15, 42, 74, 0.30)',
+          background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', border: '3px solid var(--c-tab-bg)',
+          boxShadow: '0 6px 16px rgba(18, 43, 69, 0.30)',
           cursor: 'pointer', zIndex: 1,
         }}
       >

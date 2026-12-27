@@ -53,7 +53,7 @@ describe('DesktopNetWorthPanel — zero-percent-has-no-sign (#833)', () => {
 describe('DesktopNetWorthPanel', () => {
   it('renders the Net worth label', () => {
     renderPanel()
-    expect(screen.getByText('Net worth')).toBeInTheDocument()
+    expect(screen.getByText('Tracked net worth')).toBeInTheDocument()
   })
 
   it('renders the allocation bar when there are positive allocation totals', () => {
@@ -124,8 +124,7 @@ describe('DesktopNetWorthPanel — money lent out', () => {
   it('shows what is lent out, in the panel\'s language, when there is any', () => {
     const lent = { netWorth: { ...data.netWorth, totalLent: 90_000_000 } } as unknown as DashboardData
     const { unmount } = renderPanel({ data: lent })
-    expect(screen.getByText('Lent out')).toBeInTheDocument()
-    expect(screen.getByText(/90\.0M/)).toBeInTheDocument()
+    expect(screen.getByText('Lent out').parentElement).toHaveTextContent('90.0M')
     unmount()
     renderPanel({ data: lent, locale: 'vi' })
     expect(screen.getByText('Đang cho vay')).toBeInTheDocument()
@@ -198,18 +197,18 @@ describe('DesktopNetWorthPanel — chart states', () => {
   it('net-worth-chart-loading-state', () => {
     const { unmount } = renderPanel({ locale: 'vi', history: [], historyLoading: true })
     expect(screen.getByText('Đang tải…')).toBeInTheDocument()
-    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
     unmount()
 
     const loaded = renderPanel({ locale: 'vi', history: POINTS.slice(0, 1), historyLoading: false })
-    expect(screen.getByText('Không có dữ liệu')).toBeInTheDocument()
+    expect(screen.getByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).toBeInTheDocument()
     expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
     loaded.unmount()
 
     // A refetch over a drawn line keeps the line.
     renderPanel({ locale: 'vi', history: POINTS, historyLoading: true })
     expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
-    expect(screen.queryByText('Không có dữ liệu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
   })
 })
 
@@ -224,6 +223,7 @@ describe('Net worth KPIs — one figure under two names (#852)', () => {
       const desktop = renderPanel({ locale: 'vi', data: { netWorth: nw } as unknown as DashboardData })
       for (const view of [desktop, null]) {
         const { unmount } = view ?? render(mobile(nw))
+        if (!view) fireEvent.click(screen.getByTestId('net-worth-details-toggle'))
         expect(screen.getByText('Tổng tài sản')).toBeInTheDocument()
         expect(screen.getByText('Nợ')).toBeInTheDocument()
         expect(screen.queryAllByText('Giá trị hiện tại')).toHaveLength(both ? 1 : 0)

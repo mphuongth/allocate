@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
-import { expectRenewalCommitted } from './helpers/maturity'
+import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 
 // All tests run on Desktop Chrome (1280×800) by default from playwright config.
 // These verify the two-column desktop layout for the Overview page.
@@ -145,7 +145,7 @@ test.describe('Desktop overview layout', () => {
     // inline `display: flex` overrode the `md:hidden` class. Each desktop page
     // already exposes its own add buttons in the header, so the FAB must not
     // appear on md+ viewports.
-    const fab = page.getByRole('button', { name: 'Add transaction' })
+    const fab = page.getByRole('button', { name: /^(Add transaction|Thêm giao dịch)$/ })
     await expect(fab).toBeHidden()
   })
 
@@ -193,7 +193,8 @@ test.describe('Desktop overview layout', () => {
       await expect(page.getByTestId('desktop-sidebar').getByTestId('nav-maturity-badge')).toBeVisible({ timeout: 10_000 })
 
       // Renew via the card → desktop resolve modal → confirm the default renewal.
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
+      await card.getByRole('listitem').filter({ hasText: 'E2E Maturing Deposit' }).getByRole('button').click()
+      await chooseMaturity(page)
       await page.getByRole('button', { name: /Confirm renewal|Xác nhận tái tục/i }).click()
       await expectRenewalCommitted(page)
 
@@ -235,7 +236,7 @@ test.describe('Desktop insurance — mark as paid (issue #227)', () => {
   test('clicking "Mark as paid" updates the panel to the paid-for-year state', async ({ page }) => {
     // Regression: the panel rendered a stale snapshot, so after mark-paid the
     // CTA stayed and "nothing happened". The detail must reflect fresh data and
-    // show the "Paid for <year>" state.
+    // show the period as paid.
     const row = page.getByTestId('insurance-row').filter({ hasText: MEMBER })
     await expect(row).toBeVisible({ timeout: 10_000 })
     await row.click()
@@ -252,8 +253,7 @@ test.describe('Desktop insurance — mark as paid (issue #227)', () => {
     await expect(modal).toBeVisible({ timeout: 5_000 })
     await modal.getByRole('button', { name: /confirm|xác nhận/i }).click()
 
-    const year = new Date().getFullYear()
-    await expect(panel.getByText(new RegExp(`Paid for ${year}|Đã thanh toán ${year}`))).toBeVisible({ timeout: 8_000 })
+    await expect(panel.getByTestId('insurance-paid-period')).toHaveText(/(Paid for|Đã đóng kỳ) \d{2}\/\d{2}\/\d{4}/, { timeout: 8_000 })
     await expect(page.getByTestId('insurance-cta-status')).not.toBeVisible()
   })
 })

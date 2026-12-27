@@ -4,15 +4,16 @@ import path from 'path'
 import enMessages from '@/messages/en.json'
 import viMessages from '@/messages/vi.json'
 import type { DashboardData, DebtData } from '@/features/dashboard/contracts'
-import { fmt, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtNav, fmtPct } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
+import { fmtProgressPct } from '@/lib/goalProgress'
 import { assetTypeName } from '@/lib/assetTypeName'
 import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
 import type { ReportTransactions } from '@/lib/reportTransactions'
-import type { TxKind } from '@/features/dashboard/transactionUtils'
 import { reportAllocation, type AllocationKind } from '@/lib/reportAllocation'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
 Font.register({
   family: 'Roboto',
@@ -60,7 +61,7 @@ const labels = {
     deadline: 'Hạn',
     noAssets: 'Chưa có tài sản nào',
     goalsSection: 'Mục tiêu tiết kiệm',
-    invested: 'Đã đầu tư',
+    invested: 'Vốn đã góp',
     target: 'Mục tiêu',
     complete: 'hoàn thành',
     noTarget: 'Không có mục tiêu',
@@ -129,35 +130,35 @@ const labels = {
 type Locale = keyof typeof labels
 
 const styles = StyleSheet.create({
-  page: { fontFamily: 'Roboto', fontWeight: 'normal', fontSize: 10, padding: 40, paddingBottom: 56, color: '#1a1a1a' },
+  page: { fontFamily: 'Roboto', fontWeight: 'normal', fontSize: 10, padding: 40, paddingBottom: 56, color: '#202a33' },
   header: { marginBottom: 24 },
   title: { fontSize: 18, fontWeight: 'bold', marginBottom: 4 },
-  subtitle: { fontSize: 10, color: '#6b7280' },
+  subtitle: { fontSize: 10, color: '#59636b' },
   note: { marginTop: 3 },
   section: { marginBottom: 20 },
-  sectionTitle: { fontSize: 12, fontWeight: 'bold', marginBottom: 8, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
+  sectionTitle: { fontSize: 12, fontWeight: 'bold', marginBottom: 8, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#e3e1d9' },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
-  label: { color: '#6b7280' },
+  label: { color: '#59636b' },
   value: { fontWeight: 'bold' },
   allocationLabel: { flex: 1 },
-  allocationPercentage: { width: 60, textAlign: 'right', color: '#6b7280' },
+  allocationPercentage: { width: 60, textAlign: 'right', color: '#59636b' },
   allocationValue: { width: 140, textAlign: 'right', fontWeight: 'bold' },
-  allocationTotal: { borderTopWidth: 1, borderTopColor: '#e5e7eb', paddingTop: 5 },
-  positive: { color: '#16a34a' },
-  negative: { color: '#dc2626' },
-  goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f9fafb', borderRadius: 4 },
+  allocationTotal: { borderTopWidth: 1, borderTopColor: '#e3e1d9', paddingTop: 5 },
+  positive: { color: '#08795b' },
+  negative: { color: '#b42332' },
+  goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f7f6f2', borderRadius: 4 },
   goalName: { fontSize: 11, fontWeight: 'bold', marginBottom: 6 },
   terms: { marginBottom: 5 },
   indent: { paddingLeft: 8 },
   holdingsTitle: { fontWeight: 'bold', marginTop: 6, marginBottom: 4 },
   holding: { marginBottom: 4 },
   holdingName: { flex: 1, paddingRight: 12 },
-  tableHeader: { flexDirection: 'row', paddingBottom: 4, marginBottom: 5, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
+  tableHeader: { flexDirection: 'row', paddingBottom: 4, marginBottom: 5, borderBottomWidth: 1, borderBottomColor: '#e3e1d9' },
   tableRow: { flexDirection: 'row', marginBottom: 5 },
   nameCell: { flex: 1, paddingRight: 12 },
   right: { textAlign: 'right' },
   pageNumber: { textAlign: 'right' },
-  footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', color: '#9ca3af', fontSize: 8 },
+  footer: { position: 'absolute', bottom: 30, left: 40, right: 40, textAlign: 'center', color: '#59636b', fontSize: 8 },
 })
 
 // Card heights in points, from the styles above. The PDF engine CLIPS a block that
@@ -200,7 +201,7 @@ const plainDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/
 /** "1.000 CCQ · NAV ₫ 30.000,00", or "Lãi suất 6%/năm · Đáo hạn 01/04/2027". */
 function termsText({ fund, deposit }: UnallocatedHolding, locale: Locale) {
   const l = labels[locale]
-  if (fund) return `${fmtUnits(fund.units)} ${l.units} · NAV ${fmtNav(fund.nav)}`
+  if (fund) return `${fmtFundUnits(fund.units, fundUnitRule(fund))} ${l.units} · NAV ${fmtNav(fund.nav)}`
   return [
     deposit?.interestRate != null && `${l.rate} ${localizePct(`${Number(deposit.interestRate.toFixed(2))}%`, locale)}/${l.perYear}`,
     deposit?.expiryDate && `${l.matures} ${plainDate(deposit.expiryDate)}`,
@@ -313,8 +314,6 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
   const tx = app.transactions
-  const kindLabels: Record<TxKind, string> = { investment: tx.investment, withdrawal: tx.withdrawal, held: tx.held, consumed: tx.merged }
-  const signs: Record<TxKind, string> = { investment: '+', withdrawal: '−', held: '', consumed: '' }
   const printed = transactions?.rows.length ?? 0
   const total = transactions?.total ?? 0
 
@@ -397,8 +396,8 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                       <LabelRow
                         label={l.target}
                         value={goal.targetAmount != null
-                          ? `${fmt(goal.targetAmount)} — ${l.completed} · ${completion.percentage.toFixed(0)}%`
-                          : `${l.completed} · ${completion.percentage.toFixed(0)}%`}
+                          ? `${fmt(goal.targetAmount)} — ${l.completed} · ${fmtProgressPct(completion.percentage, isVi)}`
+                          : `${l.completed} · ${fmtProgressPct(completion.percentage, isVi)}`}
                       />
                     </>
                   ) : (
@@ -417,7 +416,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                         </>
                       )}
                       {goal.targetAmount != null && goal.progressPercentage != null ? (
-                        <LabelRow label={l.target} value={`${fmt(goal.targetAmount)} — ${localizePct(`${goal.progressPercentage.toFixed(1)}%`, loc)} ${l.complete}`} />
+                        <LabelRow label={l.target} value={`${fmt(goal.targetAmount)} — ${fmtProgressPct(goal.progressPercentage, isVi)} ${l.complete}`} />
                       ) : (
                         <LabelRow label={l.target} value={l.noTarget} />
                       )}
@@ -523,9 +522,9 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                   id: row.id,
                   cells: [
                     plainDate(row.date),
-                    [kindLabels[row.kind], asset].filter(Boolean).join(' · '),
+                    isVi ? row.label.vi : row.label.en,
                     row.name ?? asset ?? '—',
-                    `${signs[row.kind]}${fmt(row.amount)}`,
+                    `${row.sign}${fmt(row.amount)}`,
                   ],
                 }
               })}

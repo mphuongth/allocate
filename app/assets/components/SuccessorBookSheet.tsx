@@ -10,6 +10,7 @@
 // carries the recurring saving, whose month is filed and whose link moves to the
 // new book in the same request.
 
+import { apiErrorText } from '@/lib/apiErrors'
 import { useEffect, useState, type CSSProperties } from 'react'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
@@ -17,6 +18,7 @@ import { fmtCompact } from '@/lib/formatters'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
+import DateInput from '@/components/ui/DateInput'
 
 export interface SuccessorTarget {
   bookId: string
@@ -36,7 +38,7 @@ export interface SuccessorTarget {
 
 const field: CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600,
-  background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)', borderRadius: 10,
+  background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10,
   color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums',
 }
 // The visible title is the dialog's accessible name, so the two cannot drift.
@@ -105,7 +107,7 @@ export default function SuccessorBookSheet({
           plan_id: target.planId ?? null,
         }),
       })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(apiErrorText(d.error, isVi) ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
       onDone(); onClose()
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }
@@ -127,7 +129,7 @@ export default function SuccessorBookSheet({
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tops_up_deposit_id: target.bookId, asset_type: 'bank', investment_date: date, amount_vnd: Math.round(amt), interest_rate: rate ? Number(rate) : null }),
           })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setError(apiErrorText(d.error, isVi) ?? (isVi ? 'Lỗi' : 'Error')); setSaving(false); return }
       onDone(); onClose()
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }
@@ -153,26 +155,26 @@ export default function SuccessorBookSheet({
         </div>
         <div>
           <label style={lbl}>{isVi ? 'Số tiền nạp (₫)' : 'Contribution (₫)'}</label>
-          <input data-testid="successor-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} style={field} />
+          <input aria-label={isVi ? 'Số tiền nạp (₫)' : 'Contribution (₫)'} data-testid="successor-amount" type="text" inputMode="numeric" value={formatIntVN(amount)} onChange={(e) => setAmount(parseIntVN(e.target.value))} style={field} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div>
             <label style={lbl}>{isVi ? 'Ngày nạp' : 'Contribution date'}</label>
-            <input data-testid="successor-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
+            <DateInput aria-label={isVi ? 'Ngày nạp' : 'Contribution date'} data-testid="successor-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} />
           </div>
           <div>
             <label style={lbl}>{isVi ? 'Đáo hạn sổ mới' : 'New maturity'}</label>
-            <input data-testid="successor-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} style={field} />
+            <DateInput aria-label={isVi ? 'Đáo hạn sổ mới' : 'New maturity'} data-testid="successor-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} style={field} />
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div>
             <label style={lbl}>{isVi ? 'Lãi suất (%)' : 'Rate (%)'}</label>
-            <DecimalInput data-testid="successor-rate" rate value={rate} onChange={setRate} placeholder="4,2" style={field} />
+            <DecimalInput aria-label={isVi ? 'Lãi suất (%)' : 'Rate (%)'} data-testid="successor-rate" rate value={rate} onChange={setRate} placeholder="4,2" style={field} />
           </div>
           <div>
             <label style={lbl}>{isVi ? 'Khoá nạp (ngày)' : 'Lock window (days)'}</label>
-            <input data-testid="successor-lock" type="text" inputMode="numeric" value={lockDays} onChange={(e) => setLockDays(e.target.value.replace(/\D/g, ''))} placeholder="30" style={field} />
+            <input aria-label={isVi ? 'Khoá nạp (ngày)' : 'Lock window (days)'} data-testid="successor-lock" type="text" inputMode="numeric" value={lockDays} onChange={(e) => setLockDays(e.target.value.replace(/\D/g, ''))} placeholder="30" style={field} />
           </div>
         </div>
         {sourceStillOpen && (
@@ -197,7 +199,7 @@ export default function SuccessorBookSheet({
             data-testid="successor-submit"
             onClick={submit}
             disabled={!(amt > 0) || !datesOk || !rateOk || sourceStillOpen}
-            style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || !datesOk || !rateOk || sourceStillOpen ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || !datesOk || !rateOk || sourceStillOpen ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
           >
             {isVi ? 'Mở sổ mới' : 'Open the new book'}
           </PendingButton>

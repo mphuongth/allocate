@@ -53,7 +53,7 @@ export default function InsuranceDetailSheet({ ins, open, locale, onClose, onCha
       style={{
         position: 'fixed', inset: 0, zIndex: 120,
         boxShadow: PAGE_FILL,
-        background: 'var(--c-canvas, #faf9f7)',
+        background: 'var(--c-canvas)',
         overflowY: 'auto', overflowX: 'hidden',
         overscrollBehavior: 'contain',
         animation: open

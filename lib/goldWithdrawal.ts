@@ -34,9 +34,3 @@ export function goldCostBasis(input: {
   if (sellUnits >= units) return Math.round(currentPrincipal)
   return Math.round((sellUnits * currentPrincipal) / units)
 }
-
-/** The per-unit purchase price, for display only. */
-export function goldUnitCost(currentPrincipal: number | null | undefined, units: number | null | undefined): number | null {
-  if (currentPrincipal == null || !units || units <= 0) return null
-  return Math.round(currentPrincipal / units)
-}

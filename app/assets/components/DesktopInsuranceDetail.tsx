@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, Edit2, Plus, Trash2, Calendar, X } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt } from '@/lib/formatters'
+import { decimalMark, fmt } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
-import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidState, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
+import { STATUS_COLOR, BAR_COLOR_DETAIL, COVERAGE_OPTIONS, insurancePaidLabel, insurancePaidState, insuranceShort, insuranceStatusLabel, formatInsuranceDueDate, insuranceDueColor, relationshipLabel } from './insuranceShared'
 import type { InsuranceData } from '@/features/dashboard/contracts'
 import LogInsurancePaymentModal from './LogInsurancePaymentModal'
 import { PendingMonthRows, RecordedRow, type HistoryEntry } from './InsuranceHistoryRows'
@@ -16,6 +16,7 @@ import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { clickAway } from '@/components/ui/clickAway'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
+import DateInput from '@/components/ui/DateInput'
 
 interface Props {
   ins: InsuranceData
@@ -36,11 +37,9 @@ function initialsFor(name: string): string {
 export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged }: Props) {
   const isVi = locale === 'vi'
   const progress = Math.min(ins.savingsProgressPercentage, 100)
-  // Once the current year's premium is settled, the member presents a "paid"
-  // state (green badge + saving-for-next-year framing) regardless of the
-  // recomputed due-date status.
-  const { paidYear, effectiveStatus } = insurancePaidState(ins.status, ins.lastPaymentDate)
-  const paidThisYear = paidYear !== null
+  // A settled premium shows which period it was, and the reserve below is for the
+  // next one (insurancePaidState).
+  const { paid, showsPaid, paidPeriod, effectiveStatus } = insurancePaidState(ins)
   const barColor = BAR_COLOR_DETAIL[effectiveStatus] ?? 'var(--c-warn)'
   const dotColor = STATUS_COLOR[effectiveStatus] ?? 'var(--c-muted)'
   // The due date the status is judged against; the stored date for a cached
@@ -73,6 +72,8 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   const [history, setHistory] = useState<HistoryEntry[] | null>(null)
   // What funded premiums already paid, and planned months nobody has confirmed.
   const [past, setPast] = useState<HistoryEntry[]>([])
+  // Days a premium was paid, newest first.
+  const [payments, setPayments] = useState<{ date: string; period: string | null }[]>([])
   const [pendingMonths, setPendingMonths] = useState<InsurancePendingMonth[]>([])
   const [confirming, setConfirming] = useState<string[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -99,6 +100,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
         const j = await res.json()
         setHistory(j.entries ?? [])
         setPast(j.past ?? [])
+        setPayments(j.payments ?? [])
         setPendingMonths(j.pending ?? [])
       } else {
         setHistoryError(true)
@@ -117,8 +119,14 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
   //   transfer to the insurer → "Paid for {year}" + advance the renewal.
   // - "Set aside more" (always shown) → record a contribution toward the premium
   //   (nothing counts as saved until it is recorded, #845). Never renews.
-  const showMarkPaid = !paidThisYear
-  const markPaidLabel = isVi ? 'Đã đóng phí năm' : 'Annual premium paid'
+  // Paid, with the next due date still far off: paying again is a premium paid
+  // early, offered quietly so it is not taken for one still owed.
+  const paysEarly = showsPaid
+  const nextPeriod = due ? formatInsuranceDueDate(due) : null
+  const short = insuranceShort(ins.annualPremium, ins.amountSaved)
+  const markPaidLabel = paysEarly && nextPeriod
+    ? (isVi ? `Đóng sớm phí kỳ ${nextPeriod}` : `Pay the ${nextPeriod} premium early`)
+    : (isVi ? 'Đã đóng phí năm' : 'Annual premium paid')
 
   function handleMarkPaid() {
     setSettleMode(true)
@@ -279,7 +287,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
       {editing ? (
         <div className="cn-card" style={{ padding: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           <Field label={isVi ? 'Họ tên' : 'Full name'}>
-            <input value={editName} onChange={(e) => setEditName(e.target.value)} className="cn-input" autoFocus />
+            <input aria-label={isVi ? 'Họ tên' : 'Full name'} value={editName} onChange={(e) => setEditName(e.target.value)} className="cn-input" autoFocus />
           </Field>
           <Field label={isVi ? 'Mối quan hệ' : 'Relationship'}>
             {/* Five choices do not fit one row of the 300px desktop column. */}
@@ -294,7 +302,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     style={{
                       flex: '1 1 auto', whiteSpace: 'nowrap', padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 600,
                       background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                      color: active ? '#fff' : 'var(--c-muted)',
+                      color: active ? 'var(--c-btn-ink)' : 'var(--c-muted)',
                       border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`,
                       cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
                     }}
@@ -306,7 +314,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             </div>
           </Field>
           <Field label={isVi ? 'Phí bảo hiểm năm (₫)' : 'Annual premium (₫)'}>
-            <input
+            <input aria-label={isVi ? 'Phí bảo hiểm năm (₫)' : 'Annual premium (₫)'}
               type="text"
               inputMode="numeric"
               value={editPremium ? formatIntVN(String(editPremium)) : ''}
@@ -319,7 +327,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             </div>
           </Field>
           <Field label={isVi ? 'Ngày đóng phí' : 'Payment date'}>
-            <input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="cn-input" />
+            <DateInput aria-label={isVi ? 'Ngày đóng phí' : 'Payment date'} type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="cn-input" />
           </Field>
           {editError && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{editError}</div>}
           <div style={{ display: 'flex', gap: 8 }}>
@@ -340,7 +348,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 data-testid="insurance-avatar"
                 style={{
                   width: 42, height: 42, borderRadius: 21,
-                  background: 'var(--c-btn-primary)', color: '#fff',
+                  background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 13, fontWeight: 700, flexShrink: 0,
                   letterSpacing: '0.02em',
@@ -364,8 +372,8 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
                   <span style={{ width: 7, height: 7, borderRadius: 999, background: dotColor }} />
                   <span style={{ fontSize: 11, fontWeight: 600, color: dotColor }}>
-                    {paidThisYear
-                      ? (isVi ? `Đã thanh toán ${paidYear}` : `Paid for ${paidYear}`)
+                    {showsPaid
+                      ? insurancePaidLabel(paidPeriod, isVi)
                       : insuranceStatusLabel(ins.status, isVi)}
                   </span>
                 </div>
@@ -373,12 +381,12 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             </div>
 
             {/* "Premium settled" confirmation + saving-for-next-year framing */}
-            {paidThisYear && (
+            {paid && (
               <>
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12,
                   padding: '9px 12px', background: 'var(--c-pos-tint)',
-                  borderRadius: 10, border: '1px solid rgba(5,150,105,0.15)',
+                  borderRadius: 10, border: '1px solid color-mix(in srgb, var(--c-pos) 22%, transparent)',
                 }}>
                   <div style={{
                     width: 20, height: 20, borderRadius: 10, background: 'var(--c-pos-fill)', color: '#fff',
@@ -387,7 +395,12 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     <Check size={12} strokeWidth={2.6} />
                   </div>
                   <div style={{ flex: 1, fontSize: 12, color: 'var(--c-pos)', fontWeight: 500 }}>
-                    {isVi ? `Phí ${paidYear} đã thanh toán` : `${paidYear} premium settled`}
+                    <span data-testid="insurance-paid-period">{insurancePaidLabel(paidPeriod, isVi)}</span>
+                    {ins.lastPaymentDate && (
+                      <span style={{ display: 'block', fontSize: 11, fontWeight: 400 }}>
+                        {isVi ? 'Ngày thanh toán' : 'Paid on'} {formatInsuranceDueDate(ins.lastPaymentDate)}
+                      </span>
+                    )}
                   </div>
                   {/* Reverse an accidental settlement — rolls the due date back and
                       restores the saved progress (issue: mark-paid was one-way). */}
@@ -409,14 +422,20 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     {isVi ? 'Hoàn tác' : 'Undo'}
                   </PendingButton>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--c-muted)', marginBottom: 6, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                  {isVi ? `Tích lũy cho ${paidYear! + 1}` : `Saving for ${paidYear! + 1}`}
+                {/* The next cycle, apart from the one just paid: its reserve starts over. */}
+                <div data-testid="insurance-next-cycle" style={{ fontSize: 12, marginBottom: 6, fontWeight: 600, lineHeight: 1.45 }}>
+                  {nextPeriod ? (isVi ? `Dự phòng cho kỳ ${nextPeriod}: ` : `Reserve for ${nextPeriod}: `) : (isVi ? 'Dự phòng cho kỳ sau: ' : 'Reserve for the next period: ')}
+                  <span style={{ color: short > 0 ? 'var(--c-warn)' : 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>
+                    {short > 0
+                      ? (isVi ? `Còn thiếu ${fmt(short)}` : `${fmt(short)} to go`)
+                      : (isVi ? 'Đã đủ' : 'Complete')}
+                  </span>
                 </div>
               </>
             )}
 
             {/* Progress */}
-            <div style={{ width: '100%', height: 6, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: 6, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden' }}>
               <div style={{ height: '100%', width: `${progress}%`, background: barColor, borderRadius: 999, transition: 'width 400ms ease' }} />
             </div>
 
@@ -424,9 +443,9 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 the user reads the exact figures (the list rows stay compact). */}
             <div data-testid="insurance-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
               {[
-                { l: paidThisYear ? (isVi ? `Phí ${paidYear! + 1}` : `${paidYear! + 1} premium`) : (isVi ? 'Phí hàng năm' : 'Annual premium'), v: fmt(ins.annualPremium) },
+                { l: isVi ? 'Phí hàng năm' : 'Annual premium', v: fmt(ins.annualPremium) },
                 { l: isVi ? 'Đã tích lũy' : 'Saved', v: fmt(ins.amountSaved) },
-                { l: isVi ? 'Tiến độ' : 'Progress', v: `${ins.savingsProgressPercentage.toFixed(1)}%` },
+                { l: isVi ? 'Tiến độ' : 'Progress', v: decimalMark(`${ins.savingsProgressPercentage.toFixed(1)}%`, isVi) },
                 { l: isVi ? 'Hàng tháng' : 'Monthly', v: fmt(ins.annualPremium / 12) },
               ].map((k, i) => (
                 <div key={i} style={{ background: 'var(--c-card)', padding: '9px 12px' }}>
@@ -437,11 +456,11 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             </div>
 
             {/* Ready info note */}
-            {!paidThisYear && ins.status === 'ready' && (
+            {!paid && ins.status === 'ready' && (
               <div style={{
                 display: 'flex', gap: 8, alignItems: 'flex-start',
                 padding: '10px 12px', background: 'var(--c-navy-tint)',
-                borderRadius: 10, marginTop: 12, border: '1px solid rgba(15,42,74,0.08)',
+                borderRadius: 10, marginTop: 12, border: '1px solid rgba(18,43,69,0.08)',
               }}>
                 <Calendar size={13} color="var(--c-navy)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <p style={{ margin: 0, fontSize: 11, color: 'var(--c-navy)', lineHeight: 1.5 }}>
@@ -453,28 +472,28 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             )}
 
             {/* Actions: "Annual premium paid" (until settled) + always-available "Set aside more" */}
-            {showMarkPaid && (
-              <button
-                data-testid="insurance-cta-status"
-                onClick={handleMarkPaid}
-                style={{
-                  width: '100%', justifyContent: 'center', marginTop: 12, gap: 6, fontSize: 12,
-                  padding: 10, background: 'var(--c-btn-primary)', color: '#fff', border: 'none',
-                  borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600,
-                  display: 'flex', alignItems: 'center', transition: 'opacity 120ms',
-                }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = '0.85' }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = '1' }}
-              >
-                <Check size={13} strokeWidth={2.4} />
-                {markPaidLabel}
-              </button>
-            )}
+            <button
+              data-testid={paysEarly ? 'insurance-cta-early' : 'insurance-cta-status'}
+              onClick={handleMarkPaid}
+              style={{
+                width: '100%', justifyContent: 'center', marginTop: 12, gap: 6, fontSize: 12,
+                padding: 10, borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600,
+                ...(paysEarly
+                  ? { background: 'transparent', color: 'var(--c-ink-2)', border: '1px solid var(--c-line)' }
+                  : { background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', border: 'none' }),
+                display: 'flex', alignItems: 'center', transition: 'opacity 120ms',
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = '0.85' }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = '1' }}
+            >
+              <Check size={13} strokeWidth={2.4} />
+              {markPaidLabel}
+            </button>
             <button
               data-testid="insurance-cta-log"
               onClick={handleLogPayment}
               className="cn-btn"
-              style={{ width: '100%', justifyContent: 'center', marginTop: showMarkPaid ? 8 : 12, gap: 6, fontSize: 12 }}
+              style={{ width: '100%', justifyContent: 'center', marginTop: 8, gap: 6, fontSize: 12 }}
             >
               <Plus size={13} strokeWidth={2.4} />
               {isVi ? 'Để dành thêm' : 'Set aside more'}
@@ -488,7 +507,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               fontSize: 11, fontWeight: 600, letterSpacing: '0.06em',
               textTransform: 'uppercase', color: 'var(--c-muted)',
             }}>
-              {isVi ? 'Lịch sử thanh toán' : 'Payment history'}
+              {isVi ? 'Lịch sử để dành hằng tháng' : 'Monthly set-aside history'}
             </div>
             {historyLoading && history === null ? (
               <TxRowsSkeleton rows={3} />
@@ -500,7 +519,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 {!history || history.length === 0 ? (
                   openPending.length === 0 && (
                     <div style={{ padding: '14px 16px', fontSize: 12, color: 'var(--c-muted)' }}>
-                      {isVi ? 'Chưa có giao dịch' : 'No payments yet'}
+                      {isVi ? 'Chưa để dành khoản nào cho kỳ này' : 'Nothing set aside for this cycle yet'}
                     </div>
                   )
                 ) : (
@@ -524,11 +543,27 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             )}
           </div>
 
+          {/* The premiums themselves, apart from the money set aside for them. */}
+          {!historyError && payments.length > 0 && (
+            <div className="cn-card" data-testid="insurance-premium-payments" style={{ overflow: 'hidden' }}>
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--c-line)', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>
+                {isVi ? 'Các lần đóng phí gần đây' : 'Recent premium payments'}
+              </div>
+              {payments.map((p) => (
+                <div key={p.date} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderBottom: '1px solid var(--c-line)', fontSize: 12 }}>
+                  <Check size={13} strokeWidth={2.5} color="var(--c-pos)" style={{ flexShrink: 0 }} />
+                  <span style={{ flex: 1, minWidth: 0, fontWeight: 500 }}>{p.period ? (isVi ? `Kỳ ${formatInsuranceDueDate(p.period)}` : `Period ${formatInsuranceDueDate(p.period)}`) : (isVi ? 'Phí bảo hiểm' : 'Premium')}</span>
+                  <span style={{ color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{isVi ? 'Đóng ngày' : 'Paid'} {formatInsuranceDueDate(p.date)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Earlier cycles: the money is spent, so it stays out of the total above */}
           {!historyError && (past.length > 0 || closedPending.length > 0) && (
             <details className="cn-card" data-testid="insurance-past-cycles" style={{ overflow: 'hidden' }}>
               <summary style={{ padding: '12px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-                {isVi ? 'Các kỳ đã đóng phí' : 'Cycles already paid'}
+                {isVi ? 'Khoản để dành của các kỳ đã đóng' : 'Set aside for cycles already paid'}
                 {ins.lastPaymentDate && (
                   <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--c-muted)', marginTop: 2 }}>
                     {isVi ? 'Lần đóng gần nhất' : 'Last paid'}: {formatInsuranceDueDate(ins.lastPaymentDate)}

@@ -43,18 +43,18 @@ export function LinkLostBadge({ item, isVI }: { item: GoalItem; isVI: boolean })
   const detail = closed
     ? (item.linkLostFromBook
       ? (isVI
-        ? 'Sổ tích luỹ khoản này nạp vào đã tất toán. Tiền hàng tháng giờ được ghi thành khoản gửi riêng — mở "Sửa kế hoạch định kỳ" để chọn sổ khác.'
-        : 'The accumulating book this saving fed has been closed. Monthly contributions now record a standalone deposit — use "Edit recurring plan" to point it at another book.')
+        ? 'Sổ tích luỹ khoản này nạp vào đã tất toán. Tiền hàng tháng giờ được ghi thành khoản gửi riêng — mở "Sửa mức định kỳ" để chọn sổ khác.'
+        : 'The accumulating book this saving fed has been closed. Monthly contributions now record a standalone deposit — use "Edit the recurring plan" to point it at another book.')
       : (isVI
-        ? 'Sổ tiết kiệm liên kết với khoản này đã tất toán, nên khoản này giờ không còn gắn với sổ nào — mở "Sửa kế hoạch định kỳ" để chọn sổ khác.'
-        : 'The deposit this saving was linked to has been closed, so the saving is no longer linked to any deposit — use "Edit recurring plan" to point it at another.'))
+        ? 'Sổ tiết kiệm liên kết với khoản này đã tất toán, nên khoản này giờ không còn gắn với sổ nào — mở "Sửa mức định kỳ" để chọn sổ khác.'
+        : 'The deposit this saving was linked to has been closed, so the saving is no longer linked to any deposit — use "Edit the recurring plan" to point it at another.'))
     : (item.linkLostFromBook
       ? (isVI
-        ? 'Sổ tích luỹ khoản này nạp vào đã bị xoá. Tiền hàng tháng giờ được ghi thành khoản gửi riêng — mở "Sửa kế hoạch định kỳ" để chọn sổ khác.'
-        : 'The accumulating book this saving fed was deleted. Monthly contributions now record a standalone deposit — use "Edit recurring plan" to point it at another book.')
+        ? 'Sổ tích luỹ khoản này nạp vào đã bị xoá. Tiền hàng tháng giờ được ghi thành khoản gửi riêng — mở "Sửa mức định kỳ" để chọn sổ khác.'
+        : 'The accumulating book this saving fed was deleted. Monthly contributions now record a standalone deposit — use "Edit the recurring plan" to point it at another book.')
       : (isVI
-        ? 'Sổ tiết kiệm liên kết với khoản này đã bị xoá, nên khoản này giờ không còn gắn với sổ nào — mở "Sửa kế hoạch định kỳ" để chọn sổ khác.'
-        : 'The deposit this saving was linked to was deleted, so the saving is no longer linked to any deposit — use "Edit recurring plan" to point it at another.'))
+        ? 'Sổ tiết kiệm liên kết với khoản này đã bị xoá, nên khoản này giờ không còn gắn với sổ nào — mở "Sửa mức định kỳ" để chọn sổ khác.'
+        : 'The deposit this saving was linked to was deleted, so the saving is no longer linked to any deposit — use "Edit the recurring plan" to point it at another.'))
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3, minWidth: 0 }}>

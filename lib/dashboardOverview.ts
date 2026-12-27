@@ -11,7 +11,7 @@
 import { isFundSoldOut } from '@/lib/fundWithdrawal'
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
-import { isNavStale, insuranceStatus, insuranceNextDueDate, currentCycleSavings, realizedRecurringContributions } from '@/lib/finance'
+import { isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidPeriod, currentCycleSavings, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
 import { rolledInterestByDeposit, valueNonFundHolding } from '@/lib/depositValuation'
@@ -20,7 +20,9 @@ import { createServerTiming, type ServerTiming } from '@/lib/serverTiming'
 import { todayIso } from '@/lib/dates'
 import { buildDebtsOverview, type DebtRow } from '@/lib/debts'
 import { buildLoansGivenOverview, type LoanGivenRow } from '@/lib/loansGiven'
+import { plannedLinesByGoal } from '@/lib/goalForecast'
 import { isUnitEstimateDue } from '@/lib/depositMove'
+import { tableMissing } from '@/lib/recurringPeriods'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
@@ -67,10 +69,11 @@ type NonFundEntry = {
   // A single term deposit's fund for when it is not renewed at maturity
   // (20261001000001). The maturity sheet offers the move to it.
   targetFundId: string | null
+  goldKind: string | null
 }
 
 function buildNonFund(
-  tx: { transaction_id: string; asset_type: string; interest_rate: number | null; expiry_date: string | null; investment_date: string; notes: string | null; deposit_group_id?: string | null; bank_code?: string | null; currency?: string | null; is_pledged?: boolean | null; successor_deposit_tx_id?: string | null; target_fund_id?: string | null },
+  tx: { transaction_id: string; asset_type: string; interest_rate: number | null; expiry_date: string | null; investment_date: string; notes: string | null; deposit_group_id?: string | null; bank_code?: string | null; currency?: string | null; is_pledged?: boolean | null; successor_deposit_tx_id?: string | null; target_fund_id?: string | null; gold_kind?: string | null },
   amount: number,
   currentValue: number,
   units: number | null,
@@ -93,6 +96,7 @@ function buildNonFund(
     isPledged: tx.is_pledged ?? false,
     successorDepositTxId: tx.successor_deposit_tx_id ?? null,
     targetFundId: tx.target_fund_id ?? null,
+    goldKind: tx.gold_kind ?? null,
   }
 }
 
@@ -124,7 +128,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes, dcaFundsRes, historyRes, offRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -136,7 +140,7 @@ export async function buildDashboardOverview(
       .from('active_investment_transactions')
       // funds(*): a release is live a few minutes before its migration, and naming
       // nav_updated_at then would fail the whole dashboard (#829).
-      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, funds!fund_id(*)')
+      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, is_dca_seeded, gold_kind, funds!fund_id(*)')
       .eq('user_id', userId),
     supabase
       .from('insurance_members')
@@ -150,7 +154,7 @@ export async function buildDashboardOverview(
       .eq('user_id', userId),
     supabase
       .from('recurring_savings')
-      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to')
+      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to, auto_counted_through')
       .eq('user_id', userId),
     supabase
       .from('gold_price_settings')
@@ -171,15 +175,23 @@ export async function buildDashboardOverview(
     // Money lent out — an asset until it comes back.
     supabase
       .from('loans_given')
-      .select('loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, created_at)')
+      .select('loan_id, borrower_name, note, principal_vnd, annual_rate_pct, term_months, total_due_vnd, lent_date, loan_receipts(receipt_id, received_date, amount_vnd, principal_vnd, created_at)')
       .eq('user_id', userId),
     // The closed cycles of renewed deposits — never holdings, only read to tell
     // the interest rolled into a deposit from the money put into it.
     supabase
       .from('investment_transactions')
-      .select('transaction_id, renewed_from_transaction_id, amount_vnd, interest_earned_vnd, created_at')
+      .select('transaction_id, renewed_from_transaction_id, goal_id, amount_vnd, interest_earned_vnd, created_at')
       .eq('user_id', userId)
       .not('renewed_from_transaction_id', 'is', null),
+    // Which goals the funds' DCA pays into — for the goals' outlook only.
+    supabase
+      .from('funds')
+      .select('id, name, code, is_dca, dca_monthly_amount_vnd, dca_goal_id')
+      .eq('user_id', userId)
+      .eq('is_dca', true),
+    supabase.from('recurring_amount_history').select('saving_id, fund_id, until_month, amount_vnd').eq('user_id', userId),
+    supabase.from('recurring_off_periods').select('saving_id, fund_id, kind, from_month, to_month').eq('user_id', userId),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -298,6 +310,7 @@ export async function buildDashboardOverview(
       fundType: string
       quantity: number
       currentNAV: number
+      navUpdatedAt: string
       currentValue: number
       purchasePrice: number
       // Remaining cost basis of this bucket (Σ amount_vnd, net of prior sells) — the
@@ -335,10 +348,20 @@ export async function buildDashboardOverview(
     })
   }
 
+  // A goal's count is the rows of its history (GET investment-transactions?goal_id):
+  // purchases, sales and closed deposit cycles, held or not. Only a planned
+  // purchase still waiting to be made is no transaction yet. The recurring months
+  // its history adds are counted with their contributions below.
+  for (const tx of [...allTxsRaw.filter((t) => !(t.is_dca_seeded && t.units == null)), ...(closedCyclesRes.data ?? [])]) {
+    const goal = tx.goal_id && goalMap.get(tx.goal_id)
+    if (goal) goal.transactionCount += 1
+  }
+
   // Aggregate fund transactions by goal+fund for P&L grouping
   type FundAccum = {
     fundId: string
     fundName: string
+    fundCode: string | null
     fundType: string
     totalUnits: number
     totalInvested: number
@@ -381,10 +404,6 @@ export async function buildDashboardOverview(
       if (isNavStale(pricedAt)) navStale = true
       if (!latestNavUpdatedAt || pricedAt > latestNavUpdatedAt) latestNavUpdatedAt = pricedAt
 
-      if (tx.goal_id && goalMap.has(tx.goal_id)) {
-        goalMap.get(tx.goal_id)!.transactionCount += 1
-      }
-
       const key = `${tx.goal_id ?? 'unallocated'}::${fund.id}`
       const existing = fundAccumMap.get(key)
       if (existing) {
@@ -395,6 +414,7 @@ export async function buildDashboardOverview(
         fundAccumMap.set(key, {
           fundId: fund.id,
           fundName: fund.name,
+          fundCode: fund.code ?? null,
           fundType: fund.fund_type,
           totalUnits: tx.units,
           totalInvested: tx.amount_vnd,
@@ -438,7 +458,6 @@ export async function buildDashboardOverview(
         const goalEntry = goalMap.get(tx.goal_id)!
         goalEntry.totalInvested += invested
         goalEntry.currentValue += currentValue
-        goalEntry.transactionCount += 1
         goalEntry.nonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled))
       } else {
         unallocatedNonFundValue += currentValue
@@ -470,7 +489,7 @@ export async function buildDashboardOverview(
 
   // Convert fund accumulators to breakdown items
   const unallocatedFunds: Array<{
-    fundId: string; fundName: string; fundType: string; quantity: number; currentNAV: number
+    fundId: string; fundName: string; fundCode: string | null; fundType: string; quantity: number; currentNAV: number; navUpdatedAt: string
     currentValue: number; purchasePrice: number; costBasis: number; profitLoss: number; profitLossPercentage: number; goalId: null
   }> = []
   let unallocatedFundValue = 0
@@ -488,9 +507,11 @@ export async function buildDashboardOverview(
     const fundItem = {
       fundId: acc.fundId,
       fundName: acc.fundName,
+      fundCode: acc.fundCode,
       fundType: acc.fundType,
       quantity: acc.totalUnits,
       currentNAV: acc.currentNAV,
+      navUpdatedAt: acc.navUpdatedAt,
       currentValue,
       purchasePrice,
       costBasis: Math.round(acc.totalInvested),
@@ -510,9 +531,10 @@ export async function buildDashboardOverview(
     }
   }
 
-  // Recurring savings count once the month they apply to has arrived (real-saved
-  // model, mirroring insurance). There is no investment_transactions row for
-  // these, so add them straight to the running totals. Equal amounts go to value
+  // Recurring savings count once recorded, and a recorded one is a real deposit
+  // already in the holdings above. What is added here is only the months counted
+  // before that rule existed (auto_counted_through). There is no
+  // investment_transactions row for these, so add them straight to the running totals. Equal amounts go to value
   // and invested (no growth modeled), keeping P&L neutral. They count toward net
   // worth (totalAssets, the bank asset-type bucket, and global invested) and,
   // when allocated, toward their goal. They are intentionally NOT added to the
@@ -585,6 +607,11 @@ export async function buildDashboardOverview(
     }
   }
 
+  // Commentary on the goals, not a figure of theirs: a failed read leaves it out.
+  const plannedByGoal = [dcaFundsRes.error, historyRes.error, offRes.error].some((e) => e && !tableMissing(e))
+    ? null
+    : plannedLinesByGoal(dcaFundsRes.data ?? [], recSavingsRes.data ?? [], today.slice(0, 7), { history: historyRes.data ?? [], off: offRes.data ?? [] })
+
   const goalsOutput = Array.from(goalMap.values()).map((g) => {
     const profitLoss = g.currentValue - g.totalInvested
     const profitLossPercentage = g.totalInvested > 0 ? (profitLoss / g.totalInvested) * 100 : 0
@@ -617,6 +644,7 @@ export async function buildDashboardOverview(
       funds: g.funds,
       nonFunds: g.nonFunds,
       heldForMerge: g.heldForMerge,
+      ...(plannedByGoal ? { plannedLines: plannedByGoal.get(g.goalId) ?? [] } : {}),
     }
   })
 
@@ -628,7 +656,7 @@ export async function buildDashboardOverview(
     const amountSaved = currentCycleSavings(insuranceSavingsByMember.get(m.member_id) ?? [], m)
       .reduce((sum, s) => sum + (s.amount_saved_vnd ?? 0), 0)
     const savingsProgressPercentage = annualPremium > 0 ? (amountSaved / annualPremium) * 100 : 0
-    const status = insuranceStatus(m.payment_date, m.last_payment_date)
+    const status = insuranceStatus(m.payment_date, m.last_payment_date, m.prev_payment_date)
 
     return {
       insuranceId: m.member_id,
@@ -642,8 +670,9 @@ export async function buildDashboardOverview(
       status,
       nextPaymentDate: m.payment_date ?? null,
       // The due date the status is judged against — what the card shows.
-      dueDate: insuranceNextDueDate(m.payment_date, m.last_payment_date),
+      dueDate: insuranceNextDueDate(m.payment_date, m.last_payment_date, m.prev_payment_date),
       lastPaymentDate: m.last_payment_date ?? null,
+      paidPeriod: insurancePaidPeriod(m),
     }
   })
 

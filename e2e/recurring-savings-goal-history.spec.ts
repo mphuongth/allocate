@@ -2,11 +2,9 @@ import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
 
-// Regression: a recurring saving allocated to a goal must surface on the goal —
-// both in the History tab and in the goal's saved/progress value — for months
-// that have arrived (the real-saved model, mirroring insurance). Previously
-// recurring savings lived only in the recurring_savings table and were never
-// counted toward the goal, so they showed up nowhere on the goal detail.
+// A recurring saving is a plan. A month of it counts toward the goal and net worth
+// once it is recorded, and exactly once — never just because the month arrived.
+// Months counted under the earlier rule (auto_counted_through) still surface.
 
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
@@ -22,11 +20,10 @@ async function netWorth(page: import('@playwright/test').Page): Promise<number> 
   return (await res.json()).netWorth.netWorth as number
 }
 
-test('recurring saving shows in goal history and counts toward progress', async ({ page }) => {
+test('a recurring month counts once recorded, not when planned', async ({ page }) => {
   const goal = await api.createGoal({ goal_name: 'E2E Recurring Goal', target_amount: 100_000_000 })
   cleanup.add(() => api.deleteGoal(goal.goal_id))
 
-  // The current (realized) month must have a plan for the saving to be counted.
   const plan = await api.createMonthlyPlan({ month: MONTH, year: YEAR, salary_vnd: 30_000_000 })
   cleanup.add(() => api.deleteMonthlyPlan(plan.id))
 
@@ -42,10 +39,20 @@ test('recurring saving shows in goal history and counts toward progress', async 
   })
   cleanup.add(() => api.deleteRecurringSaving(saving.saving_id))
 
-  // Net worth: the realized recurring saving (7M) is now counted. Use a tolerance
-  // rather than exact equality — the account's interest-bearing deposits accrue
-  // projected interest against the wall clock, so net worth drifts by a few VND
-  // between the two reads.
+  // Planned only: nothing is counted. A tolerance rather than equality — deposits
+  // accrue against the wall clock, so net worth drifts a few VND between reads.
+  expect(Math.abs((await netWorth(page)) - before)).toBeLessThan(10_000)
+
+  const deposit = await api.createTransaction({
+    asset_type: 'bank', amount_vnd: 7_000_000, investment_date: MONTH_START, goal_id: goal.goal_id, notes: 'E2E VCB Recorded',
+  })
+  cleanup.add(() => api.deleteTransaction(deposit.transaction_id))
+  await api.createRecurringFulfillment({
+    recurring_saving_id: saving.saving_id, ym: MONTH_START.slice(0, 7), amount_vnd: 7_000_000,
+  })
+  cleanup.add(() => api.deleteRecurringFulfillments(saving.saving_id))
+
+  // Recorded: counted once.
   const delta = (await netWorth(page)) - before
   expect(delta).toBeGreaterThan(6_999_000)
   expect(delta).toBeLessThan(7_010_000)
@@ -60,12 +67,13 @@ test('recurring saving shows in goal history and counts toward progress', async 
   const panel = page.getByTestId('desktop-goal-detail')
   await expect(panel).toBeVisible({ timeout: 5_000 })
 
-  // Progress: the goal's saved value reflects the realized recurring saving (7M).
+  // Progress: the goal's saved value holds the recorded month (7M), once.
   await expect(panel.getByTestId('desktop-goal-detail-value')).toContainText('7.000.000', { timeout: 5_000 })
 
-  // History: the recurring saving is listed as a contribution row.
+  // History: the recorded deposit, and no second row made up from the plan.
   await panel.getByRole('button', { name: /^(History|Lịch sử)$/ }).click()
-  await expect(panel.getByText('E2E VCB Recurring')).toBeVisible({ timeout: 5_000 })
+  await expect(panel.getByText('E2E VCB Recorded')).toBeVisible({ timeout: 5_000 })
+  await expect(panel.getByText('E2E VCB Recurring')).toHaveCount(0)
 })
 
 test('a fulfilled recurring month is hidden from goal history (already folded into a deposit)', async ({ page }) => {
@@ -90,6 +98,7 @@ test('a fulfilled recurring month is hidden from goal history (already folded in
 
   const saving = await api.createRecurringSaving({
     name: 'E2E Folded Recurring', goal_id: goal.goal_id, amount_vnd: 5_000_000, effective_from: MONTH_START,
+    auto_counted_through: MONTH_START,
   })
   cleanup.add(() => api.deleteRecurringSaving(saving.saving_id))
 
@@ -155,6 +164,7 @@ test('a closed-cycle snapshot deposit does not suppress a realized recurring con
   // NOT fulfilled — the recurring must still surface; the snapshot must not consume it.
   const saving = await api.createRecurringSaving({
     name: 'E2E Snapshot Recurring', goal_id: goal.goal_id, amount_vnd: AMOUNT, effective_from: MONTH_START,
+    auto_counted_through: MONTH_START,
   })
   cleanup.add(() => api.deleteRecurringSaving(saving.saving_id))
 

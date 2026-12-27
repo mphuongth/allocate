@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const [savingsRes, plansRes] = await Promise.all([
     supabase
       .from('recurring_savings')
-      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to')
+      .select('saving_id, goal_id, name, amount_vnd, effective_from, effective_to, auto_counted_through')
       .eq('user_id', user.id)
       .eq('goal_id', goalId),
     supabase

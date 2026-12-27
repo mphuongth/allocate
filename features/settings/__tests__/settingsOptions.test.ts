@@ -69,7 +69,7 @@ describe('localeLabel', () => {
 describe('priceSources', () => {
   it('lists what a sync refreshes, with its label and note', () => {
     expect(priceSources(t)).toEqual([
-      { key: 'nav',  label: 'fundNav',   note: 'fundNavNote', color: '#2563eb',            Icon: TrendingUp },
+      { key: 'nav',  label: 'fundNav',   note: 'fundNavNote', color: 'var(--c-accent-fund)', Icon: TrendingUp },
       { key: 'gold', label: 'goldPrice', note: 'goldNote',    color: 'var(--c-fund-gold)', Icon: Coins },
     ])
   })
