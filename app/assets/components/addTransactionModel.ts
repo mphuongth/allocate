@@ -231,6 +231,16 @@ export function buildEditPayload(form: TxForm, stored?: StoredTerm): BuildResult
   } }
 }
 
+/**
+ * The part of an edit that is a purchase's own when a move paid for it. What was
+ * paid, and when, is the move's: left out, it cannot disagree with the other half.
+ * Units priced at a reference NAV still wait for the order's own, so those stay.
+ */
+export function outsideMove(payload: Record<string, unknown>, provisional: boolean): Record<string, unknown> {
+  const shared = ['amount_vnd', 'investment_date', 'fee_vnd', ...(provisional ? [] : ['units', 'unit_price'])]
+  return Object.fromEntries(Object.entries(payload).filter(([key]) => !shared.includes(key)))
+}
+
 // Buy / create a new investment (POST). Adds the transaction_type + plan_id envelope
 // (logging from the Plan page ties it to the month's plan).
 export function buildBuyPayload(form: TxForm, planId: string | null): BuildResult {

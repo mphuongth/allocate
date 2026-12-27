@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editOf, legUnits, moveEverything, planSale, priceFor, receivedFor, saleImpact, type SaleContext, type SaleEdit, type SaleLeg } from '../saleEdit'
+import { editOf, legUnits, moveEverything, planSale, priceFor, receivedFor, saleImpact, undoImpact, type SaleContext, type SaleEdit, type SaleLeg } from '../saleEdit'
 
 const TODAY = '2026-12-27'
 
@@ -175,5 +175,29 @@ describe('what an edit changes', () => {
   it('a purchase that has moved on is worth what it was', () => {
     const ctx = gold({ legs: [leg({ locked: 'renewed' })] })
     expect(saleImpact(ctx, { ...at10m(ctx), difference: 'withdrawn' }, TODAY)).toMatchObject({ destination: 0, netWorth: 0, realized: 150_000 })
+  })
+})
+
+describe('undoing a move', () => {
+  it('takes back every figure the sale and its purchases brought in', () => {
+    // Sold for 9.85m at a price of 9.8m today: the 50k above it goes again.
+    expect(undoImpact(gold(), TODAY)).toMatchObject({ source: 9_800_000, destination: -9_850_000, netWorth: -50_000, realized: -1_450_000, unrealized: 1_400_000, total: -50_000, contributed: 0, withdrawn: 0 })
+  })
+  it('gives a matured deposit back with the interest it had, in its own goal', () => {
+    // 7,000,000 for a year at 6%: 420,000, all of which went into two funds.
+    const ctx: SaleContext = {
+      type: 'bank', name: 'Sổ gom', goalId: 'g1', goalName: 'Hưu trí',
+      held: { units: null, cost: 7_000_000, price: null, term: { rate: 6, date: '2025-12-01', expiry: '2026-12-01' } },
+      sale: { id: 'w1', date: '2026-12-02', units: null, unitPrice: null, fee: 0, tax: 0, received: 7_420_000, principal: 7_000_000, notes: null, affectsProgress: true },
+      legs: [fundLeg({ amount: 5_420_000, units: 271, unitPrice: 20_000, price: 20_000 }), fundLeg({ withdrawalId: 'w2', purchaseId: 'p2', goalId: null, units: 100, price: 20_000 })],
+    }
+    expect(undoImpact(ctx, TODAY)).toEqual({
+      source: 7_420_000, destination: -7_420_000, netWorth: 0, realized: -420_000, unrealized: 420_000, total: 0, contributed: 0, withdrawn: 0,
+      goals: [{ goalId: 'g1', value: 2_000_000 }],
+    })
+  })
+  it('money taken out, or added from outside, was never moved', () => {
+    expect(undoImpact(gold({}, { received: 10_000_000 }), TODAY)).toMatchObject({ withdrawn: -150_000, contributed: 0 })
+    expect(undoImpact(gold({ legs: [leg({ amount: 10_000_000 })] }), TODAY)).toMatchObject({ withdrawn: 0, contributed: -150_000 })
   })
 })

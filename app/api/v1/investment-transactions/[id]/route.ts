@@ -613,6 +613,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
         { status: 409 },
       )
     }
+    if (error.message?.startsWith('undo move: ')) {
+      return NextResponse.json(
+        { error: 'The deposit this money came from was renewed since, so the move cannot be undone.', code: 'source_renewed' },
+        { status: 409 },
+      )
+    }
     // A book promised to a successor is deliberately undeletable (#638): losing
     // the plan is the failure the link exists to prevent. Say what to do about
     // it rather than reporting a server fault.

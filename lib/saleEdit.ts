@@ -43,7 +43,7 @@ export interface SaleContext {
   goalId: string | null
   goalName: string | null
   /** The holding without this sale. Units are null for a deposit. */
-  held: { units: number | null; cost: number; price: number | null }
+  held: { units: number | null; cost: number; price: number | null; term?: { rate: number | null; date: string; expiry: string | null } }
   sale: {
     id: string
     date: string
@@ -57,6 +57,16 @@ export interface SaleContext {
     affectsProgress: boolean
   }
   legs: SaleLeg[]
+}
+
+/** Why a move cannot be undone now: what has to be dealt with first. */
+export interface UndoBlock {
+  reason: 'sold' | 'withdrawn' | 'renewed' | 'book' | 'source_renewed'
+  /** The asset it is about. */
+  name: string
+  type: SaleAsset
+  /** The sales or withdrawals that rest on the move. */
+  by: { date: string; amount: number }[]
 }
 
 type Difference = 'withdrawn' | 'added'
@@ -199,12 +209,18 @@ export function planSale(ctx: SaleContext, edit: SaleEdit, today: string): SaleP
   return plan(null)
 }
 
+/** The holding once this much of it is gone. */
+function sourceWorth(ctx: SaleContext, units: number, principal: number, asOf: number): number {
+  const { units: held, price, cost, term } = ctx.held
+  if (held != null && price != null) return (held - units) * price
+  const left = cost - principal
+  return left + (term ? calcProjectedInterest(left, term.rate, term.date, term.expiry, asOf) : 0)
+}
+
 /** What the sale and its purchases hold, take and make, valued as the dashboard does. */
 function standing(ctx: SaleContext, edit: SaleEdit, plan: SalePlan, asOf: number) {
   const sold = ctx.type === 'bank' || edit.units == null ? 0 : edit.units
-  const value = ctx.held.units != null && ctx.held.price != null
-    ? (ctx.held.units - sold) * ctx.held.price
-    : ctx.held.cost - plan.principal
+  const value = sourceWorth(ctx, sold, plan.principal, asOf)
   const legs = ctx.legs.map((leg, i) => {
     const next = edit.legs[i]
     const left = next.amount - leg.taken
@@ -224,7 +240,7 @@ function standing(ctx: SaleContext, edit: SaleEdit, plan: SalePlan, asOf: number
     withdrawn: edit.received - paid,
     // What was spent for a goal still counts toward it.
     byGoal: [
-      { goalId: ctx.goalId, value: edit.affectsProgress ? value : ctx.held.units != null && ctx.held.price != null ? ctx.held.units * ctx.held.price : ctx.held.cost },
+      { goalId: ctx.goalId, value: edit.affectsProgress ? value : sourceWorth(ctx, 0, 0, asOf) },
       ...legs,
     ],
   }
@@ -247,8 +263,20 @@ export interface SaleImpact {
 export function saleImpact(ctx: SaleContext, edit: SaleEdit, today: string): SaleImpact {
   const asOf = new Date(today).getTime()
   const recorded = editOf(ctx)
-  const was = standing(ctx, recorded, planSale(ctx, recorded, today), asOf)
-  const will = standing(ctx, edit, planSale(ctx, edit, today), asOf)
+  return moveFrom(standing(ctx, recorded, planSale(ctx, recorded, today), asOf), standing(ctx, edit, planSale(ctx, edit, today), asOf))
+}
+
+/** How much each figure changes when the sale and all it paid for are deleted. */
+export function undoImpact(ctx: SaleContext, today: string): SaleImpact {
+  const asOf = new Date(today).getTime()
+  const recorded = editOf(ctx)
+  const source = sourceWorth(ctx, 0, 0, asOf)
+  return moveFrom(standing(ctx, recorded, planSale(ctx, recorded, today), asOf), {
+    source, destination: 0, cost: ctx.held.cost, realized: 0, contributed: 0, withdrawn: 0, byGoal: [{ goalId: ctx.goalId, value: source }],
+  })
+}
+
+function moveFrom(was: ReturnType<typeof standing>, will: ReturnType<typeof standing>): SaleImpact {
   const source = Math.round(will.source - was.source)
   const destination = Math.round(will.destination - was.destination)
   const realized = will.realized - was.realized

@@ -1812,3 +1812,98 @@ describe('AddTransactionSheet — the month a contribution counts for', () => {
     expect(screen.queryByTestId('plan-month-choice')).toBeNull()
   })
 })
+
+describe('AddTransactionSheet — a purchase a move paid for', () => {
+  const fund = { transaction_id: 'p1', asset_type: 'fund', investment_date: '2026-06-01', amount_vnd: 2_000_000, unit_price: 20_000, units: 100, interest_rate: null, expiry_date: null, notes: 'cũ', fund_id: 'f1', goal_id: null, units_estimated: false }
+  const bank = { ...fund, asset_type: 'bank', fund_id: null, units: null, unit_price: null, interest_rate: 6, expiry_date: '2026-12-01', bank_code: 'VCB' }
+  const gold = { ...fund, asset_type: 'gold', fund_id: null, notes: 'SJC', gold_kind: 'bar', units: 1, unit_price: 2_000_000 }
+  type Sent = { url: string; method?: string; body: Record<string, unknown> }
+  const stub = (over: (url: string, init?: RequestInit) => unknown = () => undefined, paid = true) => {
+    const sent: Sent[] = []
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method) sent.push({ url, method: init.method, body: JSON.parse(String(init.body)) })
+      const refused = over(url, init)
+      if (refused) return Promise.resolve({ ok: false, status: 409, json: async () => refused })
+      const body = url.includes('paid_for=') ? { transactions: paid ? [{ moved_to_fund_tx_id: 'p1' }] : [] }
+        : url.includes('/sale') ? { sale: { type: 'bank', name: 'Sổ', goalId: null, goalName: null, held: { units: null, cost: 2_000_000, price: null }, sale: { id: 'w', date: '2026-06-02', units: null, unitPrice: null, fee: 0, tax: 0, received: 2_100_000, principal: 2_000_000, notes: null, affectsProgress: true }, legs: [{ withdrawalId: 'w', purchaseId: 'p1', type: 'fund', name: 'F1', goalId: null, goalName: null, amount: 2_100_000, units: 105, unitPrice: 20_000, fee: 0, price: 20_000, rate: null, date: '2026-06-02', expiry: null, taken: 0, locked: null }] }, now: { netWorth: 1, profit: {}, goals: [] } }
+        : url.includes('/api/funds') ? { funds: [{ id: 'f1', name: 'Fund One', nav: 20000, code: 'F1' }] } : url.includes('/banks') ? [{ code: 'VCB', name: 'Vietcombank' }] : { transaction_id: 'p1' }
+      return Promise.resolve({ ok: true, status: 200, json: async () => body })
+    }))
+    return sent
+  }
+  const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
+  const note = (v: string) => { const el = screen.getByLabelText('note'); fireEvent.input(el, { target: { value: v } }) }
+
+  it('locks what the move decides, and saves only what is its own', async () => {
+    for (const [existing, locked] of [[fund, ['buy-amount-input', 'buy-fund-nav-input', 'buy-units-input', 'buy-fee-input']], [gold, ['buy-gold-qty-input', 'buy-gold-price-input']]] as const) {
+      const sent = stub()
+      const { unmount } = render(<AddTransactionSheet open onClose={vi.fn()} existing={existing} />)
+      await screen.findByTestId('linked-purchase')
+      for (const id of locked) expect(screen.getByTestId(id)).toBeDisabled()
+      expect(screen.getByLabelText('date')).toBeDisabled()
+      expect(screen.getByTestId('addtx-goal-select')).toBeEnabled()
+      if (existing === fund) note('mới')
+      save()
+      await waitFor(() => expect(sent).toHaveLength(1))
+      for (const key of ['amount_vnd', 'investment_date', 'fee_vnd', 'units', 'unit_price']) expect(sent[0].body).not.toHaveProperty(key)
+      expect(sent[0].body).toMatchObject(existing === fund ? { notes: 'mới' } : { gold_kind: 'bar' })
+      unmount()
+    }
+  })
+
+  it('a deposit keeps its rate and maturity to edit', async () => {
+    const sent = stub()
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={bank} />)
+    await screen.findByTestId('linked-purchase')
+    expect(screen.getByLabelText('principal')).toBeDisabled()
+    fireEvent.change(screen.getByPlaceholderText('5,5'), { target: { value: '7' } })
+    save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ interest_rate: 7 }); expect(sent[0].body).not.toHaveProperty('amount_vnd')
+  })
+
+  it('units priced at a provisional NAV can still be matched to the order, at the same amount', async () => {
+    const sent = stub()
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={{ ...fund, units_estimated: true }} />)
+    await screen.findByText('linkedNav')
+    expect(screen.getByTestId('buy-amount-input')).toBeDisabled()
+    fireEvent.change(screen.getByTestId('buy-fund-nav-input'), { target: { value: '25000' } })
+    fireEvent.change(screen.getByTestId('buy-units-input'), { target: { value: '80' } })
+    save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ units: 80, unit_price: 25_000, units_estimated: false }); expect(sent[0].body).not.toHaveProperty('amount_vnd')
+  })
+
+  it('a look-up that found nothing is put right by the refusal', async () => {
+    stub((_url, init) => (init?.method === 'PUT' ? { code: 'part_of_sale' } : undefined), false)
+    render(<AddTransactionSheet open onClose={vi.fn()} existing={fund} />)
+    await screen.findByRole('option', { name: /Fund One/ }).catch(() => null)
+    fireEvent.change(screen.getByTestId('buy-amount-input'), { target: { value: '3000000' } })
+    save()
+    expect(await screen.findByTestId('linked-purchase')).toBeInTheDocument()
+    expect(screen.getByTestId('buy-amount-input')).toBeDisabled()
+  })
+
+  it('saving the move closes this form, unless something typed here is still to be saved', async () => {
+    for (const typing of [false, true]) {
+      const sent = stub()
+      const onClose = vi.fn(), onSaved = vi.fn()
+      const { unmount } = render(<AddTransactionSheet open onClose={onClose} onSaved={onSaved} existing={fund} />)
+      await screen.findByTestId('linked-purchase')
+      if (typing) note('ghi chú mới')
+      fireEvent.click(screen.getByRole('button', { name: 'linkedOpen' }))
+      fireEvent.click(await screen.findByTestId('sale-save'))
+      if (!typing) { await waitFor(() => expect(onClose).toHaveBeenCalled()); expect(onSaved).toHaveBeenCalledTimes(1) }
+      else {
+        await screen.findByText('linkedPending')
+        expect(onClose).not.toHaveBeenCalled(); expect(onSaved).not.toHaveBeenCalled()
+        await waitFor(() => expect(screen.getByTestId('buy-amount-input')).toHaveValue('2.100.000'))
+        expect(screen.getByLabelText('note')).toHaveValue('ghi chú mới')
+        save()
+        await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+        expect(sent.at(-1)!.body).toMatchObject({ notes: 'ghi chú mới' })
+      }
+      unmount()
+    }
+  })
+})

@@ -4,7 +4,7 @@
 -- into those funds at maturity, split by what the user enters per fund. Each
 -- fund is one pair, exactly as move_deposit_to_fund writes one: a purchase of
 -- the fund with that leg's payout, and a withdrawal closing that leg's slice of
--- the principal, linked so neither half can be undone alone.
+-- the principal, linked so neither half can be undone alone. Undoing one fund undoes the move.
 --
 -- What has to hold:
 --
@@ -145,7 +145,7 @@ begin
   end;
   if not v_failed then raise exception 'a closed deposit must not move again'; end if;
 
-  -- ── 3) undo one fund: its pair goes, the others stay ─────────────────────
+  -- ── 3) undo from one fund: the whole move goes (20270104000001) ──────────
   select p.transaction_id into v_buy
     from public.investment_transactions w
     join public.investment_transactions p on p.transaction_id = w.moved_to_fund_tx_id
@@ -153,9 +153,9 @@ begin
   delete from public.investment_transactions where transaction_id = v_buy;
   select count(*), coalesce(sum(principal_withdrawn), 0) into v_count, v_sum
     from public.investment_transactions where parent_transaction_id = v_dep and transaction_type = 'withdrawal';
-  if v_count <> 2 then raise exception 'deleting one purchase must take only its own withdrawal, % left', v_count; end if;
+  if v_count <> 0 then raise exception 'deleting one purchase must undo the whole move, % left', v_count; end if;
   v_left := 5000000 - v_sum;
-  if v_left <= 0 then raise exception 'the undone slice must be back in the deposit'; end if;
+  if v_left <> 5000000 then raise exception 'the whole principal must be back in the deposit, not %', v_left; end if;
 
   -- ── 4) rounding: 100 split three ways still closes exactly 100 ───────────
   perform public.move_deposit_to_funds(v_tiny, jsonb_build_array(

@@ -516,22 +516,32 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     }
   })
 
-  it('money moved inside: deleting either half says both go, and deletes the purchase', async () => {
+  it('money moved inside: deleting either half asks about the whole move, never about one transaction', async () => {
     const sale = { ...withdrawTx, transaction_id: 's1', moved_to_fund_tx_id: 'p1' }
     const buy = { ...base, transaction_id: 'p1', transaction_type: 'investment' }
-    for (const [list, paid] of [[[sale], []], [[buy], [sale]]]) {
-      mockTxs(list)
+    for (const [list, paid, asked] of [[[sale], [], 's1'], [[buy], [sale], 'p1']] as const) {
+      mockTxs(list as never)
       const answers = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
       const fetchMock = vi.fn((url: string, init?: RequestInit) => (url.includes('paid_for=')
-        ? Promise.resolve({ ok: true, json: async () => ({ transactions: paid }) }) : answers(url, init)))
+        ? Promise.resolve({ ok: true, json: async () => ({ transactions: paid }) }) : url.endsWith('/sale') ? new Promise(() => {}) : answers(url, init)))
       global.fetch = fetchMock as never
       const { unmount } = render(<TransactionLedgerSheet {...props} />)
       fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
-      expect(await screen.findByTestId('tx-delete-pair')).toBeInTheDocument()
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'deleteTitle' })).getAllByRole('button').at(-1)!)
-      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/investment-transactions/p1', { method: 'DELETE' }))
+      expect(await screen.findByRole('dialog', { name: 'title' })).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/investment-transactions/${asked}/sale`)
+      expect(screen.queryByRole('dialog', { name: 'deleteTitle' })).toBeNull()
       unmount()
     }
+  })
+
+  it('a purchase that could not be checked is not offered for deletion', async () => {
+    mockTxs([{ ...base, transaction_id: 'p1', transaction_type: 'investment' }])
+    const answers = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
+    global.fetch = vi.fn((url: string, init?: RequestInit) => (url.includes('paid_for=') ? Promise.reject(new Error('offline')) : answers(url, init))) as never
+    render(<TransactionLedgerSheet {...props} />)
+    fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('network'))
+    expect(screen.queryByTestId('tx-ledger-delete-confirm')).toBeNull()
   })
 
   it('answers the save click with a loader and a busy label, not a still button', async () => {

@@ -4,7 +4,7 @@
 // lib/saleEdit: here the figures are typed, and money that no longer matches gets
 // an answer before Save works.
 
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import AmountInput from '@/components/ui/AmountInput'
@@ -13,21 +13,13 @@ import DecimalInput from '@/components/ui/DecimalInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { todayIso } from '@/lib/dates'
 import { fmt, fmtPct } from '@/lib/formatters'
-import type { Profit } from '@/lib/profit'
 import { editOf, legUnits, moveEverything, planSale, priceFor, receivedFor, saleImpact, type SaleContext, type SaleEdit } from '@/lib/saleEdit'
 import { DebtDialog, Field, dialogFooter } from './debtShared'
 import { AffectsProgressControl } from './goalDetailShared'
 import LoadError from './LoadError'
+import { FigureChange, FigureRow, figureCard, signedVnd, tone, type LoadedSale } from './saleFigures'
 
-interface Loaded {
-  sale: SaleContext
-  now: { netWorth: number; profit: Profit; goals: { goalId: string; name: string; value: number; target: number | null }[] }
-}
-
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}`
-const tone = (v: number) => (v === 0 ? undefined : v > 0 ? 'var(--c-pos)' : 'var(--c-neg)')
 const text = (v: number | null) => (v == null ? '' : String(v))
-const card: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, padding: 12, borderRadius: 12, border: '1px solid var(--c-line)', background: 'var(--c-card-2)' }
 const small: CSSProperties = { margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--c-muted)' }
 const pair: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10, alignItems: 'start' }
 
@@ -48,7 +40,7 @@ function Sheet({ saleId, desktop, onClose, onSaved }: Props & { saleId: string }
   const t = useTranslations('saleEdit')
   const tc = useTranslations('common')
   const isVi = useLocale() === 'vi'
-  const [got, setGot] = useState<{ data: Loaded | null } | null>(null)
+  const [got, setGot] = useState<{ data: LoadedSale | null } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [typed, setTyped] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -57,7 +49,7 @@ function Sheet({ saleId, desktop, onClose, onSaved }: Props & { saleId: string }
   useEffect(() => {
     let stale = false
     fetch(`/api/v1/investment-transactions/${saleId}/sale`)
-      .then(async (r) => { if (!r.ok) throw new Error('load'); return await r.json() as Loaded })
+      .then(async (r) => { if (!r.ok) throw new Error('load'); return await r.json() as LoadedSale })
       .then((data) => { if (!stale) setGot({ data }) })
       .catch(() => { if (!stale) setGot({ data: null }) })
     return () => { stale = true }
@@ -69,7 +61,7 @@ function Sheet({ saleId, desktop, onClose, onSaved }: Props & { saleId: string }
   return (
     <DebtDialog desktop={desktop} titleId="edit-sale-title" title={t(legs > 0 ? 'titleMove' : 'title')} closeLabel={tc('close')} onClose={leave} dismissOnClickAway={!saving} gap={14}>
       {asking && (
-        <div role="alertdialog" aria-labelledby="edit-sale-discard" data-testid="sale-discard" style={{ ...card, position: 'sticky', top: 0, zIndex: 2, background: 'var(--c-card)' }}>
+        <div role="alertdialog" aria-labelledby="edit-sale-discard" data-testid="sale-discard" style={{ ...figureCard, position: 'sticky', top: 0, zIndex: 2, background: 'var(--c-card)' }}>
           <p id="edit-sale-discard" style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t('discardTitle')}</p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</button>
@@ -100,7 +92,7 @@ const draftOf = (e: SaleEdit): Draft => ({
 const legsOf = (legs: SaleEdit['legs']) => legs.map((l) => ({ amount: text(l.amount), units: text(l.units), unitPrice: text(l.unitPrice) }))
 const orNull = (v: string) => (v === '' ? null : Number(v))
 
-function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loaded & { desktop: boolean; busy: boolean; setBusy: (v: boolean) => void; onCancel: () => void; onSaved: () => void }) {
+function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: LoadedSale & { desktop: boolean; busy: boolean; setBusy: (v: boolean) => void; onCancel: () => void; onSaved: () => void }) {
   const t = useTranslations('saleEdit')
   const ta = useTranslations('addTx')
   const tc = useTranslations('common')
@@ -185,7 +177,7 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
 
   return (
     <>
-      <section style={card}>
+      <section style={figureCard}>
         <h4 style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{t('source')}: {label(ctx.type, ctx.name)}</h4>
         <p style={small}>{t('sourceGoal')}: {goalName(ctx.goalName)}</p>
         {ctx.type !== 'bank' && (
@@ -223,7 +215,7 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
       )}
 
       {ctx.legs.map((leg, i) => (
-        <section key={leg.purchaseId} style={card} data-testid="sale-leg">
+        <section key={leg.purchaseId} style={figureCard} data-testid="sale-leg">
           <h4 style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{t('destination')}: {label(leg.type, leg.name)}</h4>
           <p style={small}>{t('destinationGoal')}: {goalName(leg.goalName)}</p>
           <Field id={`${uid}-a${i}`} label={t('movedAmount')}>
@@ -240,10 +232,10 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
       ))}
 
       {ctx.legs.length > 0 && (
-        <section style={card} data-testid="sale-difference">
-          <Row label={t('received')} value={fmt(Number(d.received))} />
-          <Row label={t('movedTotal')} value={fmt(moved)} />
-          <Row label={t('difference')} value={difference === 0 ? '0 ₫' : signed(difference)} strong color={tone(difference)} />
+        <section style={figureCard} data-testid="sale-difference">
+          <FigureRow label={t('received')} value={fmt(Number(d.received))} />
+          <FigureRow label={t('movedTotal')} value={fmt(moved)} />
+          <FigureRow label={t('difference')} value={difference === 0 ? '0 ₫' : signedVnd(difference)} strong color={tone(difference)} />
           {difference !== 0 && !mustChoose && (
             <>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, fontSize: 13, lineHeight: 1.45, cursor: 'pointer' }}>
@@ -263,7 +255,7 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
       {ctx.legs.length === 0 && ctx.goalId && <AffectsProgressControl checked={d.affects} onChange={(affects) => change({ ...d, affects })} isVi={isVi} progressValue={0} targetAmount={null} />}
 
       {impact && (
-        <section style={{ ...card, background: 'var(--c-card)' }} data-testid="sale-impact" aria-label={t('impact')}>
+        <section style={{ ...figureCard, background: 'var(--c-card)' }} data-testid="sale-impact" aria-label={t('impact')}>
           <h4 style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{t('impact')}</h4>
           {([
             ['source', t('impactSource', { name: label(ctx.type, ctx.name) }), null, impact.source],
@@ -274,15 +266,15 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
             ['netWorth', t('impactNetWorth'), now.netWorth, impact.netWorth],
             ['contributed', t('impactContributed'), now.profit.contributed, impact.contributed],
           ] as const).map(([id, name, before, delta]) => (
-            <Row key={id} testId={`impact-${id}`} label={name} strong={id === 'netWorth'} value={delta === 0 ? t('unchanged') : <Change before={before} delta={delta} money={id === 'realized' || id === 'unrealized' || id === 'total' ? signed : fmt} />} />
+            <FigureRow key={id} testId={`impact-${id}`} label={name} strong={id === 'netWorth'} value={delta === 0 ? t('unchanged') : <FigureChange before={before} delta={delta} money={id === 'realized' || id === 'unrealized' || id === 'total' ? signedVnd : fmt} />} />
           ))}
           {impact.goals.flatMap((g) => {
             const goal = now.goals.find((n) => n.goalId === g.goalId)
             if (!goal) return []
             const at = (v: number) => (goal.target ? fmtPct((v / goal.target) * 100, isVi).replace(/^\+/, '') : fmt(v))
-            return [<Row key={g.goalId} testId="impact-goal" label={t('impactGoal', { name: goal.name })} value={`${at(goal.value)} → ${at(goal.value + g.value)} (${signed(g.value)})`} />]
+            return [<FigureRow key={g.goalId} testId="impact-goal" label={t('impactGoal', { name: goal.name })} value={`${at(goal.value)} → ${at(goal.value + g.value)} (${signedVnd(g.value)})`} />]
           })}
-          {impact.goals.length === 0 && <Row label={t('impactGoals')} value={t('unchanged')} />}
+          {impact.goals.length === 0 && <FigureRow label={t('impactGoals')} value={t('unchanged')} />}
         </section>
       )}
 
@@ -296,17 +288,4 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
       </div>
     </>
   )
-}
-
-function Row({ label, value, strong, color, testId }: { label: string; value: ReactNode; strong?: boolean; color?: string; testId?: string }) {
-  return (
-    <div data-testid={testId} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '2px 12px', fontSize: 13, lineHeight: 1.45, fontWeight: strong ? 600 : undefined }}>
-      <span style={{ color: strong ? undefined : 'var(--c-muted)', minWidth: 0, overflowWrap: 'anywhere' }}>{label}</span>
-      <span className="tabular" style={{ marginLeft: 'auto', textAlign: 'right', color }}>{value}</span>
-    </div>
-  )
-}
-
-function Change({ before, delta, money }: { before: number | null; delta: number; money: (v: number) => string }) {
-  return <>{before != null && <>{money(before)} → {money(before + delta)} </>}<span style={{ color: tone(delta) }}>{before != null ? `(${signed(delta)})` : signed(delta)}</span></>
 }

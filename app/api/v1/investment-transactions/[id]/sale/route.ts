@@ -7,7 +7,7 @@ import { contentionError } from '@/lib/contention'
 import { buildDashboardOverview } from '@/lib/dashboardOverview'
 import { todayIso } from '@/lib/dates'
 import { monthStart, movedYm } from '@/lib/planPeriod'
-import { editOf, planSale, type SaleContext, type SaleEdit } from '@/lib/saleEdit'
+import { editOf, planSale, undoImpact, type SaleContext, type SaleEdit } from '@/lib/saleEdit'
 import { loadSale } from '@/lib/saleEditData'
 
 type Params = { params: Promise<{ id: string }> }
@@ -46,6 +46,7 @@ export async function GET(_request: NextRequest, params: Params) {
   const { netWorth, goals } = overview.data
   return NextResponse.json({
     sale: opened.ctx,
+    undo: { blocked: opened.undoBlocked, impact: undoImpact(opened.ctx, todayIso()) },
     now: {
       netWorth: netWorth.netWorth, profit: netWorth.profit,
       goals: goals.filter((g) => !g.completedAt).map((g) => ({ goalId: g.goalId, name: g.goalName, value: g.progressValue ?? g.currentValue, target: g.targetAmount })),

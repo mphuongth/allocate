@@ -70,10 +70,10 @@ describe('GET', () => {
     const slice = (w: string, p: string, amount: number) => sale({ transaction_id: w, asset_type: 'bank', moved_to_fund_tx_id: p, amount_vnd: amount, principal_withdrawn: amount, units_withdrawn: null, unit_price: null })
     const fund = (p: string, amount: number) => row({ transaction_id: p, asset_type: 'fund', amount_vnd: amount, units: amount / 20_000, unit_price: 20_000, funds: { name: 'Quỹ', code: 'VESAF', fund_type: 'equity', nav: 21_000 } })
     const dep = row({ transaction_id: GOLD, asset_type: 'bank', amount_vnd: 9_000_000 })
-    h.tx = [ok(fund(P2, 6_000_000), slice(W2, P2, 6_000_000)), ok(dep, slice(W2, P2, 6_000_000), slice(W, P, 3_000_000), sale({ transaction_id: id(9), asset_type: 'bank', investment_date: '2026-11-01', principal_withdrawn: 500_000 })), ok(fund(P, 3_000_000), fund(P2, 6_000_000)), ok()]
+    h.tx = [ok(fund(P2, 6_000_000), slice(W2, P2, 6_000_000)), ok(dep, slice(W2, P2, 6_000_000), slice(W, P, 3_000_000), sale({ transaction_id: id(9), asset_type: 'bank', created_at: '2026-12-01T01:00', principal_withdrawn: 500_000 })), ok(fund(P, 3_000_000), fund(P2, 6_000_000)), ok()]
     const { sale: s } = await (await call(GET as never, {}, P2)).json()
     expect(s.sale.received).toBe(9_000_000)
-    expect(s.held).toEqual({ units: null, cost: 8_500_000, price: null })
+    expect(s.held).toMatchObject({ units: null, cost: 8_500_000, price: null })
     expect(s.legs).toMatchObject([{ withdrawalId: W, amount: 3_000_000, name: 'VESAF', price: 21_000, fund: { type: 'equity' } }, { withdrawalId: W2, amount: 6_000_000 }])
   })
 
@@ -91,6 +91,38 @@ describe('GET', () => {
       h.tx = [ok(s), ok(s, row({ ...f, transaction_id: P, units: 100, amount_vnd: 1_000_000 }), row({ ...f, transaction_id: P2, units: null, amount_vnd: 5 }), { ...s, transaction_id: W2, units_withdrawn: 20, principal_withdrawn: 200_000 })]
       expect((await (await call(GET as never)).json()).sale).toMatchObject({ name: 'Quỹ A', held: { units: 80, cost: 800_000, price: 12_000 }, legs: [] })
     }
+  })
+
+  it('says what stands in the way of undoing the move, and what undoing it changes', async () => {
+    const undo = async () => (await (await call(GET as never)).json()).undo
+    goldMove()
+    expect(await undo()).toMatchObject({ blocked: null, impact: { source: 9_800_000, destination: -9_850_000, realized: -1_450_000, contributed: 0 } })
+    goldMove(deposit(), [sale({ transaction_id: id(7), parent_transaction_id: P, amount_vnd: 5, investment_date: '2026-12-09' }), sale({ transaction_id: id(8), parent_transaction_id: P, amount_vnd: 7, investment_date: '2026-12-05' })])
+    expect((await undo()).blocked).toEqual({ reason: 'withdrawn', name: 'Agribank', type: 'bank', by: [{ date: '2026-12-05', amount: 7 }, { date: '2026-12-09', amount: 5 }] })
+    goldMove(deposit(), [row({ transaction_id: id(8), renewed_from_transaction_id: P, amount_vnd: 1 })])
+    expect((await undo()).blocked.reason).toBe('renewed')
+    goldMove(deposit({ deposit_group_id: P }), [deposit({ deposit_group_id: P })])
+    expect((await undo()).blocked).toBeNull()
+    goldMove(deposit({ deposit_group_id: P }), [deposit({ deposit_group_id: P }), deposit({ transaction_id: id(7), deposit_group_id: P })])
+    expect((await undo()).blocked.reason).toBe('book')
+    h.tx = [ok(sale({ asset_type: 'bank' })), ok(row({ transaction_id: GOLD, asset_type: 'bank', amount_vnd: 9, renewed_from_transaction_id: id(9) }), sale({ asset_type: 'bank' })), ok(deposit()), ok()]
+    expect((await undo()).blocked.reason).toBe('source_renewed')
+  })
+
+  it('a fund sold since blocks undoing only when the rest of it does not cover what was sold', async () => {
+    const f = { asset_type: 'fund', fund_id: 'f', funds: { name: 'Quỹ', code: 'VESAF', fund_type: 'equity', nav: 10_000 } }
+    const buy = row({ ...f, transaction_id: P, units: 985, unit_price: 10_000, amount_vnd: 9_850_000 })
+    const out = (over = {}) => sale({ ...f, transaction_id: id(7), parent_transaction_id: null, moved_to_fund_tx_id: null, investment_date: '2026-12-02', amount_vnd: 1_100_000, units_withdrawn: 100, principal_withdrawn: 1_000_000, ...over })
+    const other = (over = {}) => row({ ...f, transaction_id: id(8), units: 100, amount_vnd: 1_000_000, investment_date: '2026-11-01', ...over })
+    const blocked = async (...bucket: unknown[]) => { h.tx = [ok(sale()), ok(gold, sale()), ok(buy), ok(), ok(buy, ...bucket)]; return (await (await call(GET as never)).json()).undo.blocked }
+    expect(await blocked()).toBeNull()
+    expect(await blocked(out())).toEqual({ reason: 'sold', name: 'VESAF', type: 'fund', by: [{ date: '2026-12-02', amount: 1_100_000 }] })
+    expect(await blocked(out(), other())).toBeNull()
+    expect((await blocked(out(), other({ goal_id: null }))).reason).toBe('sold')
+    expect((await blocked(out(), other({ amount_vnd: 500_000 }))).reason).toBe('sold')
+    expect((await blocked(out({ investment_date: '2026-11-15' }))).by).toHaveLength(1)
+    h.tx = [ok(sale()), ok(gold, sale()), ok(buy), ok(), { data: null, error: { message: 'x' } }]
+    expect((await call(GET as never)).status).toBe(500)
   })
 
   it('answers what cannot be opened', async () => {

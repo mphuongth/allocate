@@ -17,7 +17,7 @@ import { useFormField } from './formFieldError'
 import type { Fund, Bank } from './AddTransactionSheet'
 import { depositTerm, displayIsoDate, type AssetType, type TopUpBook } from './addTransactionModel'
 import { NavField } from './SaleForm'
-import { Hint, LinkButton, NumberField, Pair, Segmented, type Summary } from './tradeUi'
+import { Hint, LinkButton, Locked, NumberField, Pair, Segmented, type Summary } from './tradeUi'
 import DateInput from '@/components/ui/DateInput'
 
 /** The fund picker's key for "a fund I have not added yet". */
@@ -25,8 +25,11 @@ export const NEW_FUND_ID = 'new'
 
 /** What was paid and what it bought. A figure typed stays as typed; one left empty is worked out. */
 export function BuyFundFields({
-  fund, amount, setAmount, units, setUnits, nav, navConfirmed, setNav, fee, setFee, feeIncluded, setFeeIncluded, purchase, rule,
+  fund, amount, setAmount, units, setUnits, nav, navConfirmed, setNav, fee, setFee, feeIncluded, setFeeIncluded, purchase, rule, amountLocked = false, priceLocked = false,
 }: {
+  /** Paid by a move, so what was paid is the move's. */
+  amountLocked?: boolean
+  priceLocked?: boolean
   /** The fund chosen, for its current price. */
   fund: Pick<Fund, 'nav' | 'nav_updated_at'> | undefined
   amount: string
@@ -52,11 +55,14 @@ export function BuyFundFields({
     : null
   return (
     <>
+      <Locked when={amountLocked}>
       <NumberField
         field="amount" label={t('purchaseAmount')} testId="buy-amount-input" placeholder="5.000.000"
         value={amount !== '' ? amount : purchase.amountIsCalculated ? String(purchase.amount) : ''} onChange={setAmount}
         origin={amount !== '' ? 'entered' : purchase.amountIsCalculated ? 'calculated' : undefined}
       />
+      </Locked>
+      <Locked when={priceLocked}>
       <NavField label={t(whole ? 'buyPrice' : 'buyNav')} value={nav} current={fund?.nav} updatedAt={fund?.nav_updated_at} confirmed={navConfirmed} onChange={setNav} testId="buy-fund-nav-input" />
       <Pair>
         <NumberField
@@ -65,12 +71,13 @@ export function BuyFundFields({
           origin={units !== '' ? 'entered' : purchase.units ? 'calculated' : undefined}
           hint={units !== '' && amount !== '' ? <LinkButton testId="buy-units-auto" onClick={() => setUnits('')}>{t('recalculate')}</LinkButton> : undefined}
         />
-        <NumberField field="fee" label={t('purchaseFee')} value={fee} onChange={setFee} testId="buy-fee-input" />
+        <Locked when={amountLocked}><NumberField field="fee" label={t('purchaseFee')} value={fee} onChange={setFee} testId="buy-fee-input" /></Locked>
       </Pair>
+      </Locked>
       {differs != null && !whole && <Hint testId="buy-units-differ">{t('unitsDiffer', { units: fmtFundUnits(differs, rule) })}</Hint>}
       {whole && <Hint>{t('unitsWhole')}</Hint>}
       {!whole && fund && units === '' && !!purchase.units && <Hint testId="buy-units-rule">{t(`unitsRule_${rule.source as 'fund' | 'manager' | 'regulation'}`, { count: rule.decimals })}</Hint>}
-      {numFee > 0 && (
+      {numFee > 0 && !amountLocked && (
         <Segmented
           label={t('feePlacement')} value={feeIncluded ? 'in' : 'extra'} onChange={(v) => setFeeIncluded(v === 'in')}
           options={[{ v: 'extra', label: t('feeExtra') }, { v: 'in', label: t('feeInside') }]}
@@ -152,7 +159,7 @@ export function BuyBankFields({
   banks, bankCode, setBankCode, depositType, setDepositType,
   bankAmount, setBankAmount, rate, setRate, maturity, setMaturity, topUpLockDays, setTopUpLockDays, date,
   funds = [], targetFundId = '', setTargetFundId,
-  joining = false, bookRate = null, lockType = false, inputStyle, labelStyle,
+  joining = false, bookRate = null, lockType = false, amountLocked = false, inputStyle, labelStyle,
 }: {
   banks: Bank[]
   bankCode: string
@@ -181,6 +188,7 @@ export function BuyBankFields({
    *  has no way to group or ungroup a deposit, so offering the switch would
    *  promise a change that silently never happens. */
   lockType?: boolean
+  amountLocked?: boolean
   inputStyle: React.CSSProperties
   labelStyle: React.CSSProperties
 }) {
@@ -239,6 +247,7 @@ export function BuyBankFields({
             type="text"
             inputMode="numeric"
             value={formatIntVN(bankAmount)}
+            disabled={amountLocked}
             onChange={(e) => setBankAmount(parseIntVN(e.target.value))}
             placeholder="10.000.000"
             style={inputStyle}
