@@ -1,3 +1,4 @@
+import { fundUnitRule } from '../fundUnits'
 import { describe, it, expect } from 'vitest'
 import { guessMapping, parseExcelPaste } from '../parseExcelPaste'
 import { addDaysIso, todayIso } from '../dates'
@@ -348,5 +349,25 @@ describe('parseExcelPaste — a date still to come (#930)', () => {
     expect(parseExcelPaste(`${today}\t10000000\t25000\t400`)[0].error).toBeUndefined()
     // Only the start date: a deposit is meant to mature later.
     expect(parseExcelPaste(`${today}\t50000000\t6\t${addDaysIso(today, 180)}`, 'bank')[0].error).toBeUndefined()
+  })
+})
+
+// The file has the money and the NAV, and leaves the units to the app.
+describe('units worked out by the fund\'s own rule', () => {
+  const units = (amount: string, nav: string, fund: { code?: string; type?: string }) =>
+    parseExcelPaste(makeRow('7/2023', amount, '', nav, ''), 'fund', undefined, fundUnitRule(fund))[0].units
+
+  it.each([
+    ['SSISCA rounds down', '10000000', '36130', { code: 'SSISCA' }, 276.77],
+    ['VCBF rounds down', '10000000', '36130', { code: 'VCBF-TBF' }, 276.77],
+    ['a fund with no rule of its own rounds to the nearest', '10000000', '36130', { code: 'DCDS' }, 276.78],
+    ['an ETF is bought in whole units', '10000000', '36130', { code: 'E1VFVN30', type: 'etf' }, 276],
+  ])('%s', (_what, amount, nav, fund, expected) => {
+    expect(units(amount, nav, fund)).toBe(expected)
+  })
+
+  it('leaves units the file states as they are', () => {
+    const [row] = parseExcelPaste(makeRow('7/2023', '10000000', '', '36130', '276,7783'), 'fund', undefined, fundUnitRule({ code: 'SSISCA' }))
+    expect(row.units).toBe(276.7783)
   })
 })

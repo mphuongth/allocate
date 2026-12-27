@@ -63,7 +63,10 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
   // The columns as the user set them; null while the guess stands.
   const [ownMapping, setOwnMapping] = useState<ColumnMapping | null>(null)
   const mapping = ownMapping ?? guessMapping(raw, kind)
-  const rows = parseExcelPaste(raw, kind, mapping)
+  const picked = funds.find((f) => f.id === fundId)
+  const fundKind = { code: picked?.code, type: picked?.fund_type }
+  const unitRule = fundUnitRule(kind === 'fund' ? fundKind : {})
+  const rows = parseExcelPaste(raw, kind, mapping, unitRule)
   // Only the rows the user decided on; the rest follow the duplicate check.
   const [chosen, setChosen] = useState<Record<number, boolean>>({})
   const [importing, setImporting] = useState(false)
@@ -116,8 +119,6 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     setChosen({})
   }
 
-  const picked = funds.find((f) => f.id === fundId)
-  const fundKind = { code: picked?.code, type: picked?.fund_type }
   const label = (field: ImportField) => t(`importField_${kind === 'gold' && (field === 'price' || field === 'units' || field === 'note') ? `gold_${field}` : field}` as 'importField_date')
   const header = IMPORT_FIELDS[kind].map(label)
 
@@ -127,7 +128,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
       date: row.investment_date,
       amount: isNaN(row.amount_vnd) ? '' : Math.round(row.amount_vnd).toLocaleString('vi-VN'),
       price: row.unit_price == null || isNaN(row.unit_price) ? '' : fmtNav(row.unit_price),
-      units: row.units == null || isNaN(row.units) ? '' : kind === 'fund' ? fmtFundUnits(row.units, fundUnitRule(fundKind)) : fmtUnits(row.units),
+      units: row.units == null || isNaN(row.units) ? '' : kind === 'fund' ? fmtFundUnits(row.units, unitRule) : fmtUnits(row.units),
       rate: row.interest_rate == null ? '' : `${row.interest_rate.toLocaleString('vi-VN')}%`,
       maturity: row.expiry_date ?? '',
       note: row.notes ?? '',
