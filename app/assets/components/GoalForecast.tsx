@@ -83,7 +83,7 @@ export default function GoalForecast({ goal, inflation, isVi }: {
             {isVi ? 'Nếu tôi đóng góp mỗi tháng' : 'If I contribute per month'}
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-canvas,#faf9f7)', border: '2px solid var(--c-navy)', borderRadius: 10, minWidth: 0 }}>
+            <div data-field style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10, minWidth: 0 }}>
               <input
                 id="goal-forecast-monthly"
                 type="text" inputMode="numeric" placeholder="0"

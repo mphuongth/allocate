@@ -1,13 +1,14 @@
 // What the two Overview mockups in the landing hero share: the app's colours and figures.
 
-export const NAVY = '#0F2A4A'
-export const LINE = '#e9e5dc'
-export const CANVAS = '#faf8f4'
-export const NAVY_TINT = '#eef2f8'
-export const POS = '#047857'
-export const POS_TINT = '#ecfdf5'
-export const MUTED = '#78716c'
-export const INK = '#18181b'
+export const NAVY = '#122b45'
+export const LINE = '#e3e1d9'
+export const CANVAS = '#f7f6f2'
+export const NAVY_TINT = '#edf1f6'
+export const POS = '#08795b'
+export const POS_TINT = '#eaf4ef'
+export const MUTED = '#59636b'
+export const INK = '#202a33'
+export const INK_2 = '#3a4650'
 
 // Sample figures: raw numbers, run through the app's own formatters. Every total, balance
 // and percentage below is worked out from these, so the page can never show a sum its own

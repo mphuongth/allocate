@@ -38,7 +38,7 @@ export interface SuccessorTarget {
 
 const field: CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600,
-  background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)', borderRadius: 10,
+  background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10,
   color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums',
 }
 // The visible title is the dialog's accessible name, so the two cannot drift.

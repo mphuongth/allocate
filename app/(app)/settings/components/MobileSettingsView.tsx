@@ -124,7 +124,7 @@ function ProfileSheet({ open, onClose, onSave, displayName, email }: {
               onChange={e => setName(e.target.value)}
               style={{
                 width: '100%', padding: '10px 12px', fontSize: 16,
-                background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                 borderRadius: 10, color: 'var(--c-ink)', fontFamily: 'inherit',
                 outline: 'none',
               }}
@@ -141,7 +141,7 @@ function ProfileSheet({ open, onClose, onSave, displayName, email }: {
               readOnly
               style={{
                 width: '100%', padding: '10px 12px', fontSize: 16,
-                background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                 borderRadius: 10, color: 'var(--c-muted)', fontFamily: 'inherit',
                 outline: 'none',
               }}

@@ -394,8 +394,8 @@ export function EditGoalSheet({
               onChange={(e) => setName(e.target.value)}
               style={{
                 width: '100%', padding: '10px 12px', fontSize: 16,
-                border: '1px solid var(--c-line)', borderRadius: 10,
-                background: 'var(--c-card-2)', color: 'var(--c-ink)',
+                border: '1px solid var(--c-field-line)', borderRadius: 10,
+                background: 'var(--c-field)', color: 'var(--c-ink)',
                 boxSizing: 'border-box',
               }}
             />
@@ -412,8 +412,8 @@ export function EditGoalSheet({
               placeholder="0"
               style={{
                 width: '100%', padding: '10px 12px', fontSize: 16,
-                border: '1px solid var(--c-line)', borderRadius: 10,
-                background: 'var(--c-card-2)', color: 'var(--c-ink)',
+                border: '1px solid var(--c-field-line)', borderRadius: 10,
+                background: 'var(--c-field)', color: 'var(--c-ink)',
                 boxSizing: 'border-box',
               }}
             />
@@ -587,7 +587,7 @@ export function InvestmentActionSheet({
               onClick={() => { onClose(); setTimeout(onResolve, 60) }}
               style={{
                 width: '100%', textAlign: 'left', padding: '14px 16px',
-                background: 'var(--c-warn-tint)', border: '1px solid rgba(180,83,9,0.18)',
+                background: 'var(--c-warn-tint)', border: '1px solid color-mix(in srgb, var(--c-warn) 22%, transparent)',
                 borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
                 display: 'flex', alignItems: 'center', gap: 14,
               }}
@@ -661,8 +661,8 @@ export function InvestmentActionSheet({
             onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
             onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--c-card)')}
           >
-            <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--c-warn-tint, #fef3c7)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <UnlinkSvg size={20} color="var(--c-warn, #b45309)" />
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--c-warn-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <UnlinkSvg size={20} color="var(--c-warn)" />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{t.unassign}</div>
@@ -684,8 +684,8 @@ export function InvestmentActionSheet({
             onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--c-card-2)')}
             onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--c-card)')}
           >
-            <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--c-neg-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              {isBank ? <Download size={20} color="var(--c-neg)" /> : <ArrowDownRight size={20} color="var(--c-neg)" />}
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--c-flow-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              {isBank ? <Download size={20} color="var(--c-flow)" /> : <ArrowDownRight size={20} color="var(--c-flow)" />}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)' }}>{t.sell}</div>
@@ -767,9 +767,9 @@ export function UnassignConfirmSheet({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 12 }}>
             <div style={{
               width: 32, height: 32, borderRadius: 8,
-              background: 'var(--c-warn-tint, #fef3c7)',
+              background: 'var(--c-warn-tint)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-              color: 'var(--c-warn, #b45309)',
+              color: 'var(--c-warn)',
             }}>
               <TypeIcon type={inv.type} size={15} />
             </div>

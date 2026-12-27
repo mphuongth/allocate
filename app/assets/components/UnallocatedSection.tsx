@@ -139,10 +139,10 @@ const TYPE_ICON: Record<string, React.ElementType> = {
   stock: BarChart2,
 }
 const TYPE_COLOR: Record<string, string> = {
-  fund:  '#2563eb',
-  bank:  '#047857',
+  fund:  'var(--c-accent-fund)',
+  bank:  'var(--c-accent-bank)',
   gold:  'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
 }
 
 type ActionTarget =
@@ -312,7 +312,7 @@ export default function UnallocatedSection({
 
   const actionType = actionTarget?.kind === 'fund' ? 'fund' : actionTarget?.kind === 'nonFund' ? actionTarget.item.type : 'fund'
   const ActionIcon = TYPE_ICON[actionType] ?? TrendingUp
-  const actionColor = TYPE_COLOR[actionType] ?? '#94a3b8'
+  const actionColor = TYPE_COLOR[actionType] ?? 'var(--c-accent-other)'
 
   const isBank = actionTarget?.kind === 'nonFund' && actionTarget.item.type === 'bank'
   const SellIcon = isBank ? ArrowDownToLine : ArrowDownRight
@@ -597,7 +597,7 @@ export default function UnallocatedSection({
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card-2)' }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--c-card)' }}
           >
-            <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: 'var(--c-neg-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-neg)' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: 'var(--c-flow-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-flow)' }}>
               <SellIcon size={20} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>

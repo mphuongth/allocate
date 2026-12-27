@@ -27,10 +27,10 @@ interface Fund { id: string; name: string; code: string; nav: number }
 
 // Asset-type pill colors — match RecentActivityCard.
 const ASSET_BADGE: Record<AssetType, string> = {
-  fund: '#2563eb',
-  bank: '#047857',
-  stock: '#7c3aed',
-  gold: '#b45309',
+  fund: 'var(--c-accent-fund)',
+  bank: 'var(--c-accent-bank)',
+  stock: 'var(--c-accent-stock)',
+  gold: 'var(--c-fund-gold)',
 }
 
 // How long the delete confirmation waits for the "which savings does this fund?"
@@ -529,15 +529,16 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const standIn = loading && !answered && page === 1 && !hasFilters ? preview : []
   const shown = standIn.length > 0 ? standIn : transactions
 
-  // Held/merged settlements read neutrally — parked cash, not a red "−" spend.
+  // Direction is told by the arrow, the word and the sign. Red and green are kept
+  // for loss and gain, and a sale is neither. Parked and merged cash is muted.
   const dirMeta = (tx: LedgerTransaction) => {
     const label = txActionLabel(tx, locale === 'vi')
     if (tx.renewal) return { Icon: RefreshCw, color: 'var(--c-muted)', label }
     switch (txKind(tx)) {
       case 'held': return { Icon: PiggyBank, color: 'var(--c-muted)', label }
       case 'consumed': return { Icon: GitMerge, color: 'var(--c-muted)', label }
-      case 'withdrawal': return { Icon: ArrowDownRight, color: 'var(--c-neg)', label }
-      default: return { Icon: ArrowUpRight, color: 'var(--c-pos)', label }
+      case 'withdrawal': return { Icon: ArrowDownRight, color: 'var(--c-flow)', label }
+      default: return { Icon: ArrowUpRight, color: 'var(--c-flow)', label }
     }
   }
 
@@ -573,7 +574,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const neg = k === 'withdrawal'
     const held = k === 'held' || k === 'consumed'
     return (
-      <span className="tabular" style={{ fontSize: 13, fontWeight: 600, color: neg ? 'var(--c-neg)' : held ? 'var(--c-muted)' : 'var(--c-ink)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+      <span className="tabular" style={{ fontSize: 13, fontWeight: 600, color: held ? 'var(--c-muted)' : 'var(--c-ink)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
         {neg ? '−' : ''}{fmtCompact(tx.amount_vnd, locale)}
       </span>
     )

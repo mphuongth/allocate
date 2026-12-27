@@ -469,7 +469,7 @@ export function MaturityResolveBody({
       : (isVi ? `tăng ${amount} từ tiền bạn thêm vào.` : `goes up by ${amount}, the money you add.`)
   }
 
-  const POLICIES: { id: Mode; icon: React.ReactNode; label: string; sub: string; danger?: boolean }[] = [
+  const POLICIES: { id: Mode; icon: React.ReactNode; label: string; sub: string }[] = [
     ...(canCombine ? [{
       id: 'combine' as Mode, icon: <Plus size={16} />, label: t.combineLabel,
       sub: combineLink
@@ -488,7 +488,7 @@ export function MaturityResolveBody({
     }] : []),
     // Withdraw = don't renew. For a book this is a FULL close (every tranche),
     // handed off to the sell sheet via onWithdraw — same as a single deposit.
-    { id: 'withdraw' as Mode, icon: <ArrowDownToLine size={16} />, label: isVi ? 'Không tái tục — rút' : 'Don’t renew — withdraw', sub: isVi ? 'Rút toàn bộ số dư' : 'Withdraw the full balance', danger: true },
+    { id: 'withdraw' as Mode, icon: <ArrowDownToLine size={16} />, label: isVi ? 'Không tái tục — rút' : 'Don’t renew — withdraw', sub: isVi ? 'Rút toàn bộ số dư' : 'Withdraw the full balance' },
   ]
 
   // Six options read as a wall; they are three decisions.
@@ -791,7 +791,7 @@ export function MaturityResolveBody({
     <div style={{ display: 'grid', gap: 16 }}>
       {/* Deposit summary */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'var(--c-card-2)', borderRadius: 12 }}>
-        <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--c-card)', color: '#047857', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--c-line)', flexShrink: 0 }}>
+        <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--c-card)', color: 'var(--c-accent-bank)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--c-line)', flexShrink: 0 }}>
           <Building2 size={18} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -908,8 +908,8 @@ export function MaturityResolveBody({
             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', marginTop: 4 }}>{heading}</div>
             {policies.map((p) => {
             const active = chosen === p.id
-            const accent = p.danger ? 'var(--c-neg)' : 'var(--c-navy)'
-            const tint = p.danger ? 'var(--c-neg-tint)' : 'var(--c-navy-tint)'
+            const accent = 'var(--c-navy)'
+            const tint = 'var(--c-navy-tint)'
             return (
               <button key={p.id} type="button" aria-pressed={active} data-testid={`maturity-option-${p.id}`} onClick={() => setChosen(p.id)} style={{
                 width: '100%', textAlign: 'left', padding: '11px 12px',
@@ -1213,7 +1213,7 @@ export function MaturityResolveBody({
                 flex: 2, justifyContent: 'center', gap: 7, padding: '10px 14px', borderRadius: 10, border: 'none',
                 fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
                 cursor: disabled || saving ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, color: '#fff',
-                background: !undecided && mode === 'withdraw' && !holding ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)',
+                background: 'var(--c-btn-primary)',
                 display: 'flex', alignItems: 'center',
               }}
             >

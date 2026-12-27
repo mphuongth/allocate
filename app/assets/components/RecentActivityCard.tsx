@@ -22,9 +22,9 @@ import { Skeleton } from '@/components/ui/Skeleton'
 // Asset-type badge colors for investment rows. Withdrawals use the negative
 // color regardless of asset.
 const ASSET_BADGE: Record<AssetType, string> = {
-  fund: '#2563eb',
-  bank: '#047857',
-  stock: '#7c3aed',
+  fund: 'var(--c-accent-fund)',
+  bank: 'var(--c-accent-bank)',
+  stock: 'var(--c-accent-stock)',
   gold: 'var(--c-fund-gold)',
 }
 
@@ -105,9 +105,10 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
     </div>
   ) : (
     txs.map((tx, i) => {
-      // Held/merged settlements read neutrally — never the red "−" of a spend.
+      // The arrow, the word and the sign give the direction; red and green are kept
+      // for loss and gain. Held/merged settlements are muted.
       const { kind, tone, sign } = txDir(tx)
-      const color = tone === 'pos' ? 'var(--c-pos)' : tone === 'neg' ? 'var(--c-neg)' : 'var(--c-muted)'
+      const color = tone === 'muted' ? 'var(--c-muted)' : 'var(--c-flow)'
       const badgeColor = kind === 'investment' && !tx.renewal ? (ASSET_BADGE[tx.asset_type as AssetType] ?? 'var(--c-muted)') : color
       const badgeText = txActionLabel(tx, locale === 'vi')
       const DirIcon = tx.renewal ? RefreshCw : kind === 'held' ? PiggyBank : kind === 'consumed' ? GitMerge : kind === 'withdrawal' ? ArrowDownRight : ArrowUpRight

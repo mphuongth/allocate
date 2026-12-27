@@ -22,6 +22,8 @@ describe('STATUS_COLOR', () => {
 describe('BAR_COLOR vs BAR_COLOR_DETAIL', () => {
   it('paints a ready member amber in the compact list/card', () => {
     expect(BAR_COLOR.ready).toBe('var(--c-warn)')
+    // On time is not a warning.
+    expect(BAR_COLOR.on_track).toBe('var(--c-navy)')
   })
   it('paints a ready member navy in the detail view', () => {
     expect(BAR_COLOR_DETAIL.ready).toBe('var(--c-navy)')

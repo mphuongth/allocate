@@ -12,12 +12,12 @@ export default function Header() {
   const tc = useTranslations('common')
 
   return (
-    <header className="h-14 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-700 flex items-center px-4 md:px-6 gap-3 shrink-0">
+    <header className="h-14 bg-[var(--c-card)] border-b border-[var(--c-line)] flex items-center px-4 md:px-6 gap-3 shrink-0">
       {/* Tablet sidebar collapse toggle */}
       <button
         onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
         aria-label={sidebarCollapsed ? tc('expandMenu') : tc('collapseMenu')}
-        className="hidden md:flex lg:hidden p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-500 dark:text-gray-400"
+        className="hidden md:flex lg:hidden p-1.5 rounded hover:bg-[var(--c-card-2)] transition-colors text-[var(--c-muted)]"
       >
         {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
       </button>

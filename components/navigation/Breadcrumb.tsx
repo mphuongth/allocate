@@ -19,7 +19,7 @@ export default function Breadcrumb() {
   return (
     <nav aria-label={t('breadcrumb')} className="hidden md:flex items-center gap-1">
       <span className="flex items-center gap-1">
-        <span aria-current="page" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <span aria-current="page" className="text-lg font-semibold text-[var(--c-ink)]">
           {label}
         </span>
       </span>

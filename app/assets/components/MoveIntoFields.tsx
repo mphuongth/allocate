@@ -63,9 +63,9 @@ export default function MoveIntoFields({ value: d, view, received, onChange, sou
         <Segmented
           label={t('destAsset')} value={d.type}
           options={[
-            { v: 'fund', label: t('destTypeFund'), Icon: TrendingUp, color: '#2563eb', bg: 'rgba(37,99,235,0.10)' },
-            { v: 'bank', label: t('destTypeBank'), Icon: Building2, color: '#047857', bg: 'rgba(4,120,87,0.10)' },
-            { v: 'gold', label: t('destTypeGold'), Icon: Coins, color: 'var(--c-fund-gold)', bg: 'rgba(180,83,9,0.10)' },
+            { v: 'fund', label: t('destTypeFund'), Icon: TrendingUp, color: 'var(--c-accent-fund)', bg: 'color-mix(in srgb, var(--c-accent-fund) 9%, var(--c-card))' },
+            { v: 'bank', label: t('destTypeBank'), Icon: Building2, color: 'var(--c-accent-bank)', bg: 'color-mix(in srgb, var(--c-accent-bank) 9%, var(--c-card))' },
+            { v: 'gold', label: t('destTypeGold'), Icon: Coins, color: 'var(--c-fund-gold)', bg: 'var(--c-fund-gold-bg)' },
           ]}
           onChange={(type) => onChange({ type, amount: '' })}
         />

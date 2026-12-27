@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { MUTED, NAVY } from './landingSample'
 
 // The landing page's "what does this actually look like?" section.
 //
@@ -18,7 +19,6 @@ import { useLocale, useTranslations } from 'next-intl'
 // Tab labels come from nav.* — the same keys the real Sidebar renders — so the tour can
 // never name a screen something the app doesn't call it.
 
-const NAVY = '#0F2A4A'
 const MUTED_ON_NAVY = 'rgba(255,255,255,0.75)'
 
 // Capture sizes (see generate-tour-screenshots.mjs). Declared on the tags so each box
@@ -166,13 +166,13 @@ export function LandingProductTour() {
             }}
           >
             {/* Same chrome the hero mockup wears, so the two read as one product. */}
-            <div className="lp-tour-chrome" style={{ background: '#edeae2', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e0dcd2' }}>
+            <div className="lp-tour-chrome" style={{ background: '#f0eee7', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e6e4dd' }}>
               <div style={{ display: 'flex', gap: 5 }}>
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#ff5f57', display: 'block' }} />
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#febc2e', display: 'block' }} />
                 <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#28c840', display: 'block' }} />
               </div>
-              <div className="lp-chrome-url" style={{ flex: 1, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: '#78716c', background: '#e0dcd2', borderRadius: 5, padding: '3px 10px' }}>
+              <div className="lp-chrome-url" style={{ flex: 1, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontSize: 10.5, color: MUTED, background: '#e6e4dd', borderRadius: 5, padding: '3px 10px' }}>
                 {`cairn-money.vercel.app/${current.id}`}
               </div>
             </div>

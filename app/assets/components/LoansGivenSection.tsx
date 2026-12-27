@@ -74,7 +74,7 @@ export default function LoansGivenSection({ loans, desktop, onChanged, openId = 
                   background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit',
                 }}>
                 <span style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0, background: 'var(--c-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-muted)' }}>
-                  <HandCoins size={16} />
+                  <HandCoins size={16} color="var(--c-accent-debt)" />
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

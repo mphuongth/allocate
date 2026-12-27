@@ -103,11 +103,11 @@ function ForgotPasswordForm() {
         <div role="alert" style={{
           marginBottom: 16,
           padding: '10px 12px',
-          background: 'rgba(220,38,38,0.08)',
-          color: '#dc2626',
+          background: 'var(--c-neg-tint)',
+          color: 'var(--c-neg)',
           fontSize: 13,
           borderRadius: 9,
-          border: '1px solid rgba(220,38,38,0.2)',
+          border: '1px solid color-mix(in srgb, var(--c-neg) 25%, transparent)',
         }}>
           {error}
         </div>

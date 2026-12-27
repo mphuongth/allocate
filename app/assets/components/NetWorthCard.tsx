@@ -14,10 +14,10 @@ import Sparkline from './Sparkline'
 const SPARKLINE_HEIGHT = 36
 
 const ALLOC_COLORS = {
-  fund:  '#2563eb',
-  bank:  '#047857',
+  fund:  'var(--c-accent-fund)',
+  bank:  'var(--c-accent-bank)',
   gold:  'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
   etf:   'var(--c-fund-etf)',
 } as const
 

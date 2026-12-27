@@ -69,7 +69,7 @@ export default function TransactionHistorySheet({
       style={{
         position: 'fixed', inset: 0, zIndex: 200,
         boxShadow: PAGE_FILL,
-        background: 'var(--c-canvas,#faf9f7)',
+        background: 'var(--c-canvas)',
         animation: open
           ? 'pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1)'
           : 'fade-out 180ms ease forwards',
@@ -79,7 +79,7 @@ export default function TransactionHistorySheet({
       {/* Header */}
       <div style={{
         position: 'sticky', top: 0, zIndex: 10,
-        background: 'var(--c-canvas,#faf9f7)',
+        background: 'var(--c-canvas)',
         padding: '14px 16px 10px',
         borderBottom: '1px solid transparent',
       }}>
@@ -210,7 +210,7 @@ export default function TransactionHistorySheet({
                 >
                   <div style={{
                     width: 30, height: 30, borderRadius: 6, flexShrink: 0,
-                    background: 'var(--c-pos-tint)', color: 'var(--c-pos)',
+                    background: 'var(--c-flow-tint)', color: 'var(--c-flow)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}>
                     <ArrowUpRight size={14} strokeWidth={2.2} />

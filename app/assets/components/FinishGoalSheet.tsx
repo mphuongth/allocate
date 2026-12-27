@@ -454,9 +454,9 @@ function HoldingRow({ holding, value, onChange, isVI, labels }: {
         <span style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           {byUnit ? labels.unitPrice : labels.received}
         </span>
-        <div style={{
+        <div data-field style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px',
-          border: `1.5px solid ${realized == null ? 'var(--c-neg)' : 'var(--c-line)'}`,
+          border: `1.5px solid ${realized == null ? 'var(--c-neg)' : 'var(--c-field-line)'}`,
           borderRadius: 10, background: 'var(--c-card)',
         }}>
           <input

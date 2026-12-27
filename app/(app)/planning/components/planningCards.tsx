@@ -114,7 +114,7 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
     }}>
       <div style={{
         width: 36, height: 36, borderRadius: 8,
-        background: 'var(--c-pos-tint)', color: 'var(--c-pos)',
+        background: 'var(--c-navy-tint)', color: 'var(--c-navy)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
       }}>
         <Wallet size={16} />
@@ -165,10 +165,10 @@ export function AllocationSummaryCard({
   const pct = (v: number) => salary > 0 ? `${Math.round((v / salary) * 100)}%` : '—'
 
   const rows = [
-    ...(totalGoals > 0 ? [{ l: isVI ? 'Đầu tư & tiết kiệm' : 'Invest & save', v: totalGoals, color: 'var(--c-accent-fund)' }] : []),
-    ...(totalFixed > 0 ? [{ l: isVI ? 'Chi phí cố định' : 'Fixed expenses', v: totalFixed, color: 'var(--c-accent-fixed)' }] : []),
-    ...(totalInsurance > 0 ? [{ l: isVI ? 'Bảo hiểm' : 'Insurance', v: totalInsurance, color: 'var(--c-accent-insurance)' }] : []),
-    ...(totalOther > 0 ? [{ l: isVI ? 'Khoản khác' : 'Other', v: totalOther, color: 'var(--c-accent-other)' }] : []),
+    ...(totalGoals > 0 ? [{ l: isVI ? 'Đầu tư & tiết kiệm' : 'Invest & save', v: totalGoals, color: 'var(--c-on-navy-fund)' }] : []),
+    ...(totalFixed > 0 ? [{ l: isVI ? 'Chi phí cố định' : 'Fixed expenses', v: totalFixed, color: 'var(--c-on-navy-fixed)' }] : []),
+    ...(totalInsurance > 0 ? [{ l: isVI ? 'Bảo hiểm' : 'Insurance', v: totalInsurance, color: 'var(--c-on-navy-insurance)' }] : []),
+    ...(totalOther > 0 ? [{ l: isVI ? 'Khoản khác' : 'Other', v: totalOther, color: 'var(--c-on-navy-other)' }] : []),
   ]
 
   const segments = rows.map((r) => ({ value: r.v, color: r.color }))
@@ -187,9 +187,9 @@ export function AllocationSummaryCard({
             <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>{isVI ? 'Phân bổ' : 'Allocation'} {fmtCompact(totalAllocated, locale)}</span>
             {/* Over budget, the share of income stops being the news — and rounding
                 made 100.4% read "100%" beside the warning. Say how much over (#767). */}
-            <span data-testid="planning-alloc-headline" style={{ display: 'block', fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>
+            <span data-testid="planning-alloc-headline" style={{ display: 'block', fontSize: 11, color: 'var(--c-on-navy-muted)', marginTop: 2 }}>
               {remaining < 0 ? (
-                <span style={{ color: '#fca5a5' }}>
+                <span style={{ color: 'var(--c-on-navy-neg)' }}>
                   ⚠ {isVI ? 'Vượt thu nhập' : 'Over budget by'} {fmtCompact(-remaining, locale)}
                 </span>
               ) : (
@@ -208,18 +208,18 @@ export function AllocationSummaryCard({
         {rows.map((r, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: r.color, flexShrink: 0 }} />
-            <span style={{ flex: 1, fontSize: 12, color: 'rgba(255,255,255,0.75)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.l}</span>
+            <span style={{ flex: 1, fontSize: 12, color: 'var(--c-on-navy-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.l}</span>
             <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtCompact(r.v, locale)}</span>
-            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', minWidth: 30, textAlign: 'right', flexShrink: 0, whiteSpace: 'nowrap' }}>{pct(r.v)}</span>
+            <span style={{ fontSize: 11, color: 'var(--c-on-navy-muted)', minWidth: 30, textAlign: 'right', flexShrink: 0, whiteSpace: 'nowrap' }}>{pct(r.v)}</span>
           </div>
         ))}
         {/* Remaining row */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 7, borderTop: '1px solid rgba(255,255,255,0.12)', marginTop: 2 }}>
-          <span style={{ width: 8, height: 8, borderRadius: 2, background: remaining >= 0 ? 'rgba(255,255,255,0.25)' : '#fca5a5', flexShrink: 0 }} />
-          <span style={{ flex: 1, fontSize: 12, color: remaining >= 0 ? 'rgba(255,255,255,0.75)' : '#fca5a5', fontWeight: 600 }}>
+          <span style={{ width: 8, height: 8, borderRadius: 2, background: remaining >= 0 ? 'var(--c-on-navy-muted)' : 'var(--c-on-navy-neg)', flexShrink: 0 }} />
+          <span style={{ flex: 1, fontSize: 12, color: remaining >= 0 ? 'var(--c-on-navy-muted)' : 'var(--c-on-navy-neg)', fontWeight: 600 }}>
             {isVI ? 'Còn lại chưa phân bổ' : 'Remaining'}
           </span>
-          <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: remaining >= 0 ? '#86efac' : '#fca5a5', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: remaining >= 0 ? 'var(--c-on-navy-pos)' : 'var(--c-on-navy-neg)', whiteSpace: 'nowrap' }}>
             {remaining >= 0 ? '+' : ''}{fmtCompact(remaining, locale)}
           </span>
         </div>
@@ -295,7 +295,7 @@ export function BudgetSection({
         </button>
       </div>
       {open && (
-        <div style={{ borderTop: '1px solid var(--c-line)', background: 'var(--c-card-2)' }}>
+        <div style={{ borderTop: '1px solid var(--c-line)', background: 'var(--c-card)' }}>
           {children}
         </div>
       )}

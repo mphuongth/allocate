@@ -37,20 +37,19 @@ function hsl(hex: string): { h: number; s: number } {
 
 const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
 
-// The asset slices as the Overview draws them: the hexes in ALLOC_COLORS, plus
-// the gold and ETF tokens it borrows. Asset colours are the same in both themes.
+// The asset slices as the Overview draws them: the tokens named in ALLOC_COLORS,
+// gold and ETF aside (shared with the fund types on purpose).
 const allocSrc = readFileSync(path.join(process.cwd(), 'app/assets/components/NetWorthCard.tsx'), 'utf8')
 const allocBlock = allocSrc.match(/ALLOC_COLORS = \{([\s\S]*?)\}/)![1]
-const assetHexes = [...allocBlock.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0])
+const assetTokens = [...allocBlock.matchAll(/var\((--c-accent-[\w-]+)\)/g)].map((m) => m[1])
 
 describe('fund-type colours (#762)', () => {
   it('finds the asset palette it compares against', () => {
-    expect(assetHexes.length).toBeGreaterThanOrEqual(3)
+    expect(assetTokens.length).toBeGreaterThanOrEqual(3)
   })
 
   for (const [theme, block] of [['light', root], ['dark', dark]] as const) {
-    const assets = [...assetHexes, token(root, '--c-fund-gold'), token(root, '--c-fund-etf')]
-    if (theme === 'dark') assets.push(token(dark, '--c-fund-gold'), token(dark, '--c-fund-etf'))
+    const assets = [...assetTokens, '--c-fund-gold', '--c-fund-etf'].map((name) => token(block, name))
 
     for (const fundType of ['equity', 'debt', 'balanced']) {
       it(`--c-fund-${fundType} (${theme}) is not an asset-type hue`, () => {

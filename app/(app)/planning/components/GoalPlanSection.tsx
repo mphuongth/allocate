@@ -196,7 +196,7 @@ function LineRow({ goal, item, s, desktop, isVI, when, h }: Shared & { goal: Goa
   const buttons = planLine && (
     <span style={{ display: 'flex', alignItems: 'center', gap: 2, justifyContent: 'flex-end', marginLeft: 'auto' }}>
       <button type="button" onClick={run} className="cn-btn"
-        style={{ minHeight: desktop ? 34 : 44, padding: '6px 12px', fontSize: 12, fontWeight: 600, ...(recording ? { color: 'var(--c-pos)', background: 'var(--c-pos-tint)', borderColor: 'transparent' } : { color: 'var(--c-navy)' }) }}>
+        style={{ minHeight: desktop ? 34 : 44, padding: '6px 12px', fontSize: 12, fontWeight: 600, ...(recording ? { color: 'var(--c-navy)', background: 'var(--c-navy-tint)', borderColor: 'transparent' } : { color: 'var(--c-navy)' }) }}>
         {lineActionLabel(action, item, isVI)}
       </button>
       <LineMenu goal={goal} item={item} s={s} desktop={desktop} isVI={isVI} when={when} h={h} />

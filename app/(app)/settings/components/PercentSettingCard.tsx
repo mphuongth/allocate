@@ -118,8 +118,8 @@ export default function PercentSettingCard({
               // the viewport on a focused field below 16px and never zooms back
               // out (#265). The width grows with it so the value still fits.
               width: 76, padding: '7px 10px', textAlign: 'right',
-              background: 'var(--c-card-2)', color: 'var(--c-ink)',
-              border: `1px solid ${invalid ? 'var(--c-neg)' : 'var(--c-line)'}`,
+              background: 'var(--c-field)', color: 'var(--c-ink)',
+              border: `1px solid ${invalid ? 'var(--c-neg)' : 'var(--c-field-line)'}`,
               borderRadius: 8, fontSize: 16, fontWeight: 600,
               fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', outline: 'none',
             }}

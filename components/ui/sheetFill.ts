@@ -7,4 +7,4 @@
  */
 export const SHEET_FILL = '0 48px 0 var(--c-card)'
 /** The same, for a full-screen page on the canvas colour. */
-export const PAGE_FILL = '0 48px 0 var(--c-canvas,#faf9f7)'
+export const PAGE_FILL = '0 48px 0 var(--c-canvas)'

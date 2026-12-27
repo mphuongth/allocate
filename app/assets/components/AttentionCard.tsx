@@ -114,12 +114,12 @@ export default function AttentionCard({ items, isVi, clear = false, onAct, clust
 
   return (
     <section data-testid="maturity-action-card" aria-label={isVi ? 'Cần xử lý' : 'Needs attention'} className="cn-card" style={{ overflow: 'hidden', ...style }}>
-      <div style={{ padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 8, background: head.bg, color: head.color, borderBottom: '1px solid var(--c-line)' }}>
-        <AlertTriangle size={15} strokeWidth={2.2} />
+      <div style={{ padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid var(--c-line)' }}>
+        <AlertTriangle size={15} strokeWidth={2.2} color={head.color} />
         <h2 style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '0.02em', flex: 1 }}>
           {isVi ? 'Cần xử lý' : 'Needs attention'}
         </h2>
-        <span data-testid="maturity-action-count" style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: 'var(--c-card)', color: head.color }}>
+        <span data-testid="maturity-action-count" style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: head.bg, color: head.color }}>
           {items.length}
         </span>
       </div>

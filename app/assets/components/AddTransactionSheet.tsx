@@ -121,9 +121,9 @@ interface Props {
 export interface DepositSummary { amount: number; bookName: string | null }
 
 const ASSET_TYPES = [
-  { v: 'fund', Icon: TrendingUp, enLabel: 'Fund', viLabel: 'Quỹ đầu tư', color: '#2563eb', bg: 'rgba(37,99,235,0.10)' },
-  { v: 'bank', Icon: Building2,  enLabel: 'Bank', viLabel: 'Ngân hàng', color: '#047857', bg: 'rgba(4,120,87,0.10)' },
-  { v: 'gold', Icon: Coins,      enLabel: 'Gold', viLabel: 'Vàng',      color: 'var(--c-fund-gold)', bg: 'rgba(180,83,9,0.10)' },
+  { v: 'fund', Icon: TrendingUp, enLabel: 'Fund', viLabel: 'Quỹ đầu tư', color: 'var(--c-accent-fund)', bg: 'color-mix(in srgb, var(--c-accent-fund) 9%, var(--c-card))' },
+  { v: 'bank', Icon: Building2,  enLabel: 'Bank', viLabel: 'Ngân hàng', color: 'var(--c-accent-bank)', bg: 'color-mix(in srgb, var(--c-accent-bank) 9%, var(--c-card))' },
+  { v: 'gold', Icon: Coins,      enLabel: 'Gold', viLabel: 'Vàng',      color: 'var(--c-fund-gold)', bg: 'var(--c-fund-gold-bg)' },
 ] as const
 
 type AssetType = typeof ASSET_TYPES[number]['v']
@@ -818,8 +818,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             <Segmented
               label={t('direction')} hideLabel value={dir} onChange={handleDirChange}
               options={[
-                { v: 'buy', label: dirLabels[assetType].buy, Icon: ArrowUpRight, color: 'var(--c-pos)', bg: 'var(--c-pos-tint)' },
-                { v: 'sell', label: dirLabels[assetType].sell, Icon: ArrowDownRight, color: 'var(--c-neg)', bg: 'var(--c-neg-tint)' },
+                { v: 'buy', label: dirLabels[assetType].buy, Icon: ArrowUpRight, color: 'var(--c-navy)', bg: 'var(--c-navy-tint)' },
+                { v: 'sell', label: dirLabels[assetType].sell, Icon: ArrowDownRight, color: 'var(--c-navy)', bg: 'var(--c-navy-tint)' },
               ]}
             />
           )}
@@ -994,7 +994,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       } : null}
       onCancel={onClose} cancelLabel={tc('cancel')}
       onSubmit={handleSave} submitTestId="addtx-submit" pending={saving} pendingLabel={tc('saving')}
-      blocked={!!problem} off={submitOff} danger={dir === 'sell'}
+      blocked={!!problem} off={submitOff}
       submitLabel={dir === 'sell' ? t(assetType === 'bank' ? 'saveWithdraw' : 'saveSell')
         : recordingBuy ? t('recordBuyConfirm')
         : existing ? t('saveChanges')

@@ -146,10 +146,10 @@ describe('RecentActivityCard — held-for-merge rows read neutrally', () => {
     const row = await screen.findByTestId('recent-activity-row')
     expect(row.textContent).toContain('+7.7M')
     expect(row.textContent).not.toContain('−')
-    // The colour, not just the glyph: the amount carries the positive token. A row
-    // that lost its tone but kept its sign still reads wrong at a glance.
+    // A purchase is a direction, not a gain: the sign says "in", and green is kept
+    // for profit.
     const amount = Array.from(row.querySelectorAll('span')).find((s) => s.textContent?.includes('+7.7M'))
     expect(amount).toBeDefined()
-    expect(amount!.getAttribute('style')).toContain('--c-pos')
+    expect(amount!.getAttribute('style')).toContain('--c-flow')
   })
 })

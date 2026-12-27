@@ -15,7 +15,7 @@ import { useFormField, type TxField } from './formFieldError'
 export const inputStyle: CSSProperties = {
   width: '100%', boxSizing: 'border-box',
   padding: '10px 12px', fontSize: 16,
-  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
   borderRadius: 10, color: 'var(--c-ink)', fontFamily: 'inherit',
   outline: 'none',
 }
@@ -155,7 +155,7 @@ export function GoldAmountFields({ value, onChange, qtyLabel, priceHint, priceLa
       <Pair>
         <Segmented
           label={t('unit')} value={goldUnit}
-          options={[{ v: 'chi', label: t('unitChi'), color: '#b45309', bg: 'rgba(180,83,9,0.10)' }, { v: 'luong', label: t('unitLuong'), color: '#b45309', bg: 'rgba(180,83,9,0.10)' }]}
+          options={[{ v: 'chi', label: t('unitChi'), color: 'var(--c-fund-gold)', bg: 'var(--c-fund-gold-bg)' }, { v: 'luong', label: t('unitLuong'), color: 'var(--c-fund-gold)', bg: 'var(--c-fund-gold-bg)' }]}
           onChange={(u) => {
             if (goldUnit === u) return
             // Back to the unit the figures were typed in, untouched since: put
@@ -192,8 +192,8 @@ export function GoldKindFields({ provider, setProvider, kind, setKind }: {
   const kindField = useFormField('goldKind')
   const chip = (active: boolean): CSSProperties => ({
     minHeight: 36, padding: '4px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-    background: active ? 'rgba(180,83,9,0.08)' : 'var(--c-card-2)', color: active ? '#b45309' : 'var(--c-muted)',
-    border: `1.5px solid ${active ? '#b45309' : 'var(--c-line)'}`,
+    background: active ? 'var(--c-fund-gold-bg)' : 'var(--c-card)', color: active ? 'var(--c-fund-gold)' : 'var(--c-muted)',
+    border: `1.5px solid ${active ? 'var(--c-fund-gold)' : 'var(--c-line-strong)'}`,
   })
   const row: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', outline: 'none' }
   return (
@@ -274,7 +274,7 @@ const tone = (v?: 'pos' | 'neg') => (v ? `var(--c-${v})` : undefined)
  * The result above the buttons, and the buttons. Outside the scrolling form, so
  * both are in reach however long it is.
  */
-export function TradeFooter({ summary, compact, desktop, error, missing, confirm, onCancel, cancelLabel, onSubmit, submitLabel, pending, pendingLabel, blocked, off, danger, icon, submitTestId, testId }: {
+export function TradeFooter({ summary, compact, desktop, error, missing, confirm, onCancel, cancelLabel, onSubmit, submitLabel, pending, pendingLabel, blocked, off, icon, submitTestId, testId }: {
   summary?: Summary | null
   /** The keyboard has half the screen: only the result itself. */
   compact?: boolean
@@ -294,7 +294,6 @@ export function TradeFooter({ summary, compact, desktop, error, missing, confirm
   blocked?: boolean
   /** Nothing to press for at all. */
   off?: boolean
-  danger?: boolean
   icon?: ReactNode
   submitTestId: string
   testId?: string
@@ -312,7 +311,7 @@ export function TradeFooter({ summary, compact, desktop, error, missing, confirm
       disabled={off} aria-disabled={blocked || undefined}
       style={{
         flex: 2, minWidth: 0, minHeight: 46, padding: '8px 14px', borderRadius: 10, lineHeight: 1.25,
-        background: danger ? 'var(--c-neg-fill)' : 'var(--c-btn-primary)', border: 'none', color: '#fff',
+        background: 'var(--c-btn-primary)', border: 'none', color: '#fff',
         fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: pending || off ? 'not-allowed' : 'pointer',
         opacity: blocked || off ? 0.55 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
       }}

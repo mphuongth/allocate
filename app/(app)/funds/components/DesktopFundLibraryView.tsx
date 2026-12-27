@@ -279,10 +279,10 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
           style={{
             fontSize: 11, fontWeight: 500, padding: '3px 20px 3px 6px', width: '100%', minWidth: 0,
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            border: '1px solid var(--c-line)', borderRadius: 6,
+            border: '1px solid var(--c-field-line)', borderRadius: 6,
             // --c-ink-2 (not --c-muted): the select holds a real chosen goal, so
             // it needs readable contrast, not faint placeholder-grey.
-            background: 'var(--c-card)', color: 'var(--c-ink-2)',
+            background: 'var(--c-field)', color: 'var(--c-ink-2)',
             fontFamily: 'inherit', cursor: 'pointer', appearance: 'none', outline: 'none',
           }}
         >
@@ -550,7 +550,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
         {/* Toolbar */}
         <div data-testid="desktop-funds-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
           {/* Search */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10, flex: '1 1 200px', minWidth: 160 }}>
+          <div data-field style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10, flex: '1 1 200px', minWidth: 160 }}>
             <Search size={15} color="var(--c-muted)" />
             <input
               value={query}
@@ -757,7 +757,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
 
         {/* NAV info banner */}
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-navy-tint)', border: '1px solid var(--c-line)', borderRadius: 10, marginTop: 16 }}>
-          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund, #2563eb)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
+          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
             <span style={{ fontWeight: 600, color: 'var(--c-navy)' }}>{t('navInfoTitle')}: </span>
             {t('navInfoDesc')}

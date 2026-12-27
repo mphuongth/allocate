@@ -45,10 +45,10 @@ const TYPE_ICON: Record<string, React.ElementType> = {
   gold:  Coins,
 }
 const TYPE_COLOR: Record<string, string> = {
-  fund:  '#2563eb',
-  bank:  '#047857',
+  fund:  'var(--c-accent-fund)',
+  bank:  'var(--c-accent-bank)',
   gold:  'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
 }
 
 export default function AssignGoalSheet({ open, onClose, onConfirm, item, desktop, onGoalCreated }: Props) {

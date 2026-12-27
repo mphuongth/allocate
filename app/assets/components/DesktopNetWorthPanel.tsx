@@ -14,10 +14,10 @@ import Sparkline from './Sparkline'
 const SPARKLINE_HEIGHT = 40
 
 const ALLOC_COLORS: Record<string, { color: string; label: string; labelVi: string }> = {
-  fund:  { color: '#2563eb', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
-  bank:  { color: '#047857', label: 'Savings', labelVi: 'Tiết kiệm' },
+  fund:  { color: 'var(--c-accent-fund)', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
+  bank:  { color: 'var(--c-accent-bank)', label: 'Savings', labelVi: 'Tiết kiệm' },
   gold:  { color: 'var(--c-fund-gold)', label: 'Gold',    labelVi: 'Vàng' },
-  stock: { color: '#7c3aed', label: 'Stock',   labelVi: 'Cổ phiếu' },
+  stock: { color: 'var(--c-accent-stock)', label: 'Stock',   labelVi: 'Cổ phiếu' },
   // Named "ETF" in both languages — the listing's own name, and the one the
   // broker app uses. Separate from `fund` (that is the point of the slice) and
   // from `stock`, the retired asset type nothing refreshes.
@@ -81,7 +81,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         type,
         value,
         pct: total > 0 ? (value / total) * 100 : 0,
-        color: ALLOC_COLORS[type]?.color ?? '#94a3b8',
+        color: ALLOC_COLORS[type]?.color ?? 'var(--c-accent-other)',
         label: isVi ? (ALLOC_COLORS[type]?.labelVi ?? type) : (ALLOC_COLORS[type]?.label ?? type),
       }))
   })() : []

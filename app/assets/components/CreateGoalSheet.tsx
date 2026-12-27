@@ -176,7 +176,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
                 style={{
                   width: '100%', boxSizing: 'border-box',
                   padding: '10px 12px', fontSize: 16,
-                  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 10, color: 'var(--c-ink)', fontFamily: 'inherit',
                   outline: 'none',
                 }}
@@ -199,7 +199,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
                 style={{
                   width: '100%', boxSizing: 'border-box',
                   padding: '10px 12px', fontSize: 16, fontVariantNumeric: 'tabular-nums',
-                  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 10, color: 'var(--c-ink)', fontFamily: 'inherit',
                   outline: 'none',
                 }}
@@ -228,7 +228,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
                 style={{
                   width: '100%', boxSizing: 'border-box',
                   padding: '10px 12px', fontSize: 16,
-                  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 10, color: 'var(--c-ink)', fontFamily: 'inherit',
                   outline: 'none',
                 }}
@@ -406,7 +406,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         }}
       >
         {/* Drag handle */}
-        <div style={{ width: 36, height: 4, background: 'var(--c-line-strong, #cbd5e1)', borderRadius: 999, margin: '6px auto 14px', flexShrink: 0 }} />
+        <div style={{ width: 36, height: 4, background: 'var(--c-line-strong)', borderRadius: 999, margin: '6px auto 14px', flexShrink: 0 }} />
 
         {/* Header — pinned, sits outside the scrollable body */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px 20px', flexShrink: 0 }}>

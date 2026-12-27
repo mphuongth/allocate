@@ -182,7 +182,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
 
               {/* Export error */}
               {error && (
-                <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg, #dc2626)', textAlign: 'center' }}>{error}</p>
+                <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)', textAlign: 'center' }}>{error}</p>
               )}
 
               {/* The last refresh failed, so the export stays locked: say why and

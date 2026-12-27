@@ -47,7 +47,7 @@ interface Props {
 }
 
 const TYPE_ICON = { fund: TrendingUp, bank: Building, gold: Coins, stock: TrendingUp } as const
-const TYPE_COLOR = { fund: '#2563eb', bank: '#047857', gold: 'var(--c-fund-gold)', stock: '#7c3aed' } as const
+const TYPE_COLOR = { fund: 'var(--c-accent-fund)', bank: 'var(--c-accent-bank)', gold: 'var(--c-fund-gold)', stock: 'var(--c-accent-stock)' } as const
 
 export function SellWithdrawSheet({ item, open, context, goalId, goalProgressValue, goalTargetAmount, onClose, onSuccess, receivedPrefill, desktop }: Props) {
   const isVI = useLocale() === 'vi'
@@ -245,7 +245,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
               back: t('confirmBack'), yes: t(isBank ? 'confirmYesWithdraw' : 'confirmYesSell'), onBack: () => setConfirmingAll(false),
             } : null}
             onCancel={onClose} cancelLabel={tc('cancel')} onSubmit={handleConfirm} submitTestId="sell-confirm-btn"
-            pending={saving} pendingLabel={tc('saving')} blocked={!!problem} danger
+            pending={saving} pendingLabel={tc('saving')} blocked={!!problem}
             submitLabel={t(isBank ? 'saveWithdraw' : 'saveSell')}
           />
         )}

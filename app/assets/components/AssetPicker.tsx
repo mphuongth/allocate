@@ -82,7 +82,7 @@ export default function AssetPicker({ field, label, options, value, onChange, st
     <div>
       <label htmlFor={f.id} style={labelStyle}>{label}</label>
       {state ?? (
-        <div style={{ border: `1px solid ${f.invalid ? 'var(--c-neg)' : 'var(--c-line)'}`, borderRadius: 10, overflow: 'hidden' }}>
+        <div data-field style={{ border: `1px solid ${f.invalid ? 'var(--c-neg)' : 'var(--c-field-line)'}`, borderRadius: 10, overflow: 'hidden' }}>
           <div style={{ position: 'relative' }}>
             <Search size={15} aria-hidden style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--c-muted)' }} />
             <input

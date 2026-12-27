@@ -391,12 +391,12 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                 autoFocus
                 style={{
                   width: '100%', padding: '9px 12px', fontSize: 13,
-                  background: 'var(--c-canvas)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 'var(--r-control)', color: 'var(--c-ink)',
                   fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                 }}
                 onFocus={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--c-navy)' }}
-                onBlur={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--c-line)' }}
+                onBlur={e => { (e.target as HTMLInputElement).style.borderColor = 'var(--c-field-line)' }}
               />
             </div>
             <div>
@@ -410,7 +410,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                 readOnly
                 style={{
                   width: '100%', padding: '9px 12px', fontSize: 13,
-                  background: 'var(--c-card-2)', border: '1px solid var(--c-line)',
+                  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
                   borderRadius: 'var(--r-control)', color: 'var(--c-muted)',
                   fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                 }}

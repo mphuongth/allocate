@@ -12,7 +12,7 @@ export function LandingPlanMockup() {
   const tPlan = useTranslations('planning')
 
   return (
-    <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, boxShadow: '0 8px 24px rgba(15,42,74,0.12)', overflow: 'hidden' }}>
+    <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, boxShadow: '0 8px 24px rgba(18,43,69,0.12)', overflow: 'hidden' }}>
       {/* Header — screen name + the month it is planning */}
       <div style={{ background: CANVAS, borderBottom: `1px solid ${LINE}`, padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: INK, letterSpacing: '-0.02em' }}>{tPlan('title')}</div>
@@ -25,7 +25,7 @@ export function LandingPlanMockup() {
           <div>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: NAVY }}>{tPlan('rowTotal')}</div>
             <div style={{ fontSize: 20, fontWeight: 700, color: NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(PLAN.allocated, locale)}</div>
-            <div style={{ fontSize: 11, color: 'rgba(15,42,74,0.6)', marginTop: 2 }}>{tPlan('salaryRow', { amount: fmt(PLAN.salary) })}</div>
+            <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>{tPlan('salaryRow', { amount: fmt(PLAN.salary) })}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: NAVY }}>{tPlan('rowRemaining')}</div>

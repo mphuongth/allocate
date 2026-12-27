@@ -19,8 +19,8 @@ const CATEGORIES_VI: Record<string, string> = {
   Parents: 'Cha mẹ', Education: 'Giáo dục', Subscriptions: 'Dịch vụ thuê bao', Other: 'Khác',
 }
 const CATEGORY_COLORS: Record<string, string> = {
-  Housing: '#b45309', Food: '#4d7c0f', Utilities: '#0369a1', Transportation: '#4338ca', Insurance: '#7c3aed',
-  Parents: '#be185d', Education: '#047857', Subscriptions: '#0d9488', Other: '#475569',
+  Housing: 'var(--c-accent-fixed)', Food: 'var(--c-fund-balanced)', Utilities: 'var(--c-accent-fund)', Transportation: 'var(--c-accent-stock)', Insurance: 'var(--c-accent-insurance)',
+  Parents: 'var(--c-fund-equity)', Education: 'var(--c-fund-etf)', Subscriptions: 'var(--c-accent-bank)', Other: 'var(--c-accent-other)',
 }
 
 // Rows were stored as 'housing' or 'transport' too: read any spelling as its category.
@@ -265,7 +265,7 @@ export default function FixedExpenseManager({ onChange, onToast, variant = 'moda
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 8px' }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-ink)', overflowWrap: 'anywhere', minWidth: 0 }}>{e.expense_name}</span>
-                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[categoryOf(e.category)] || '#475569', background: (CATEGORY_COLORS[categoryOf(e.category)] || '#475569') + '1a' }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 999, color: CATEGORY_COLORS[categoryOf(e.category)] || 'var(--c-accent-other)', background: `color-mix(in srgb, ${CATEGORY_COLORS[categoryOf(e.category)] || 'var(--c-accent-other)'} 9%, transparent)` }}>
                     {catLabel(e.category)}
                   </span>
                 </div>

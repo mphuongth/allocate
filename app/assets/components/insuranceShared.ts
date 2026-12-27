@@ -36,11 +36,12 @@ export const STATUS_COLOR: Record<string, string> = {
   ready:     'var(--c-navy)',
 }
 
-// Progress-bar colour. The compact list/card paint a "ready" member amber to
+// Progress-bar colour. Saving up on time is plain navy progress, not a warning;
+// amber starts when the due date is near. The compact list/card paint a "ready" member amber to
 // nudge action; the detail view paints it navy to match its richer
 // "ready to pay" note (BAR_COLOR_DETAIL overrides only the ready key).
 export const BAR_COLOR: Record<string, string> = {
-  on_track:  'var(--c-warn)',
+  on_track:  'var(--c-navy)',
   upcoming:  'var(--c-warn)',
   overdue:   'var(--c-neg)',
   completed: 'var(--c-pos)',

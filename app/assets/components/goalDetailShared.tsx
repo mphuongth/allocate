@@ -22,10 +22,10 @@ import DateInput from '@/components/ui/DateInput'
 export type { InvRow, InvTranche } from '@/features/dashboard/contracts'
 
 export const GD_COLORS: Record<string, string> = {
-  fund: '#2563eb',
-  bank: '#047857',
+  fund: 'var(--c-accent-fund)',
+  bank: 'var(--c-accent-bank)',
   gold: 'var(--c-fund-gold)',
-  stock: '#7c3aed',
+  stock: 'var(--c-accent-stock)',
 }
 
 export interface CompositionSeg { label: string; value: number; color: string }
@@ -62,7 +62,7 @@ function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       onClick={() => onChange(!checked)}
       style={{
         width: w, height: h, flexShrink: 0, padding: 2, border: 'none', borderRadius: 999,
-        background: checked ? 'var(--c-btn-primary)' : 'var(--c-line-strong, #cbd5e1)',
+        background: checked ? 'var(--c-btn-primary)' : 'var(--c-line-strong)',
         cursor: 'pointer', display: 'inline-flex', alignItems: 'center', transition: 'background 180ms ease',
       }}
     >
@@ -138,7 +138,7 @@ export function AffectsProgressControl({
       {/* OFF + re-depositing into the same goal counts the money twice (#342):
           the add-back keeps the old holding on the bar, the new one adds it again. */}
       {!checked && (
-        <div data-testid="affects-progress-warning" style={{ borderTop: '1px solid var(--c-line)', padding: '9px 14px', fontSize: 11, lineHeight: 1.45, color: 'var(--c-warn, #d97706)', background: 'var(--c-warn-tint, #fffbeb)' }}>
+        <div data-testid="affects-progress-warning" style={{ borderTop: '1px solid var(--c-line)', padding: '9px 14px', fontSize: 11, lineHeight: 1.45, color: 'var(--c-warn)', background: 'var(--c-warn-tint)' }}>
           {t.redeposit}
         </div>
       )}
@@ -391,7 +391,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
     // is the failure the link exists to prevent — so the promise has to be
     // withdrawable on purpose, or the deposit could never be closed at all.
     return (
-      <div data-testid="successor-planned" style={{ margin: '0 0 4px', padding: '9px 10px', borderRadius: 10, background: 'var(--c-canvas,#faf9f7)', border: '1px solid var(--c-line)', color: 'var(--c-muted)', fontSize: 12, lineHeight: 1.45 }}>
+      <div data-testid="successor-planned" style={{ margin: '0 0 4px', padding: '9px 10px', borderRadius: 10, background: 'var(--c-canvas)', border: '1px solid var(--c-line)', color: 'var(--c-muted)', fontSize: 12, lineHeight: 1.45 }}>
         {inv.successorName
           ? (isVi ? `Sẽ gộp vào “${inv.successorName}” khi đáo hạn.` : `Will merge into “${inv.successorName}” at maturity.`)
           : (isVi ? 'Sẽ gộp vào sổ kế nhiệm khi đáo hạn.' : 'Will merge into its successor book at maturity.')}
@@ -438,7 +438,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
     } catch { setError(isVi ? 'Lỗi kết nối' : 'Connection error') } finally { setSaving(false) }
   }
 
-  const field: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600, background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)', borderRadius: 10, color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums' }
+  const field: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 16, fontWeight: 600, background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10, color: 'var(--c-ink)', outline: 'none', fontVariantNumeric: 'tabular-nums' }
   const lbl: CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-muted)', marginBottom: 6, display: 'block' }
 
   return (

@@ -221,8 +221,8 @@ export default function SavingsChallengeCard({
                 position: 'relative',
                 padding: '7px 4px 6px',
                 borderRadius: 10,
-                border: `1px ${extra && !ticked ? 'dashed' : 'solid'} ${ticked ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-                background: ticked ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
+                border: `1px ${extra && !ticked ? 'dashed' : 'solid'} ${ticked ? 'var(--c-pos)' : 'var(--c-line)'}`,
+                background: ticked ? 'var(--c-pos-tint)' : 'var(--c-card-2)',
                 color: enabled || ticked ? 'var(--c-ink)' : 'var(--c-muted)',
                 opacity: enabled || ticked ? 1 : 0.55,
                 cursor: enabled ? 'pointer' : 'default',
@@ -238,7 +238,7 @@ export default function SavingsChallengeCard({
                   size={11}
                   strokeWidth={3}
                   aria-hidden
-                  style={{ position: 'absolute', top: 3, right: 3, color: 'var(--c-accent, #10B981)' }}
+                  style={{ position: 'absolute', top: 3, right: 3, color: 'var(--c-pos)' }}
                 />
               )}
             </button>
@@ -291,14 +291,14 @@ function Progress({
         <div
           style={{
             width: `${Math.min(100, view.pct)}%`, height: '100%',
-            background: 'var(--c-accent, #10B981)', borderRadius: 999,
+            background: 'var(--c-pos)', borderRadius: 999,
           }}
         />
       </div>
       {/* Measured against the days that have PASSED, not the whole month — see
           challengeMonthState. Telling someone on the 2nd that they are 400k
           behind is both untrue and the fastest way to make them stop. */}
-      <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn, #b7791f)' : 'var(--c-muted)' }}>
+      <p style={{ margin: '7px 0 0', fontSize: 12, color: view.behindVnd > 0 ? 'var(--c-warn)' : 'var(--c-muted)' }}>
         {view.behindVnd > 0 ? t('behind', { amount: fmt(view.behindVnd) }) : t('onTrack')}
       </p>
     </div>
@@ -360,8 +360,8 @@ function StepChoices({
               onClick={() => onPick(unitVnd)}
               style={{
                 padding: '10px 6px', borderRadius: 12, cursor: busy ? 'default' : 'pointer',
-                border: `1px solid ${chosen ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-                background: chosen ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-card-2)',
+                border: `1px solid ${chosen ? 'var(--c-pos)' : 'var(--c-line)'}`,
+                background: chosen ? 'var(--c-pos-tint)' : 'var(--c-card-2)',
                 color: 'var(--c-ink)', fontFamily: 'inherit',
               }}
             >

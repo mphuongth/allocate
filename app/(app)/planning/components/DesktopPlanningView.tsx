@@ -326,7 +326,7 @@ export default function DesktopPlanningView({
               data-testid="planning-error-state"
               style={{ padding: '60px 20px', textAlign: 'center', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 16, maxWidth: 480, margin: '0 auto' }}
             >
-              <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-neg-tint,#fef2f2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-neg)' }}>
+              <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-neg-tint)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-neg)' }}>
                 <svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
                 </svg>
@@ -392,7 +392,7 @@ export default function DesktopPlanningView({
                     ),
                   },
                   { l: isVI ? 'Phân bổ dự kiến' : 'Allocated', v: totalOutflow, c: 'var(--c-ink)' },
-                  { l: isVI ? 'Còn lại chưa phân bổ' : 'Remaining',  v: remaining,    c: remaining >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' },
+                  { l: isVI ? 'Còn lại chưa phân bổ' : 'Remaining',  v: remaining,    c: remaining >= 0 ? 'var(--c-ink)' : 'var(--c-neg)' },
                   { l: isVI ? 'Tỷ lệ tiết kiệm' : 'Saved %', v: null as number | null, c: 'var(--c-navy)', custom: `${savedPct}%` },
                 ] as Array<{ l: string; v: number | null; c: string; custom?: string; extra?: React.ReactNode }>).map((k, i) => (
                   <div key={i} style={{ background: 'var(--c-card)', padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -447,7 +447,7 @@ export default function DesktopPlanningView({
               {/* Fixed expenses */}
               <PlanTable
                 icon={<svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2" /></svg>}
-                iconColor="var(--c-accent-fixed,#b45309)"
+                iconColor="var(--c-accent-fixed)"
                 title={isVI ? 'Chi phí cố định' : 'Fixed expenses'}
                 total={fixedTotal}
                 action={
@@ -500,7 +500,7 @@ export default function DesktopPlanningView({
               {/* Insurance */}
               <PlanTable
                 icon={<Shield size={15} />}
-                iconColor="var(--c-accent-insurance,#7c3aed)"
+                iconColor="var(--c-accent-insurance)"
                 title={isVI ? 'Bảo hiểm' : 'Insurance'}
                 total={insTotal}
                 action={
@@ -546,7 +546,7 @@ export default function DesktopPlanningView({
               </PlanTable>
 
               {/* Other expenses */}
-              <PlanTable icon={<ShoppingCart size={15} />} iconColor="var(--c-accent-other,#475569)" title={isVI ? 'Khoản khác' : 'Other'} total={otherTotal} defaultOpen={false}>
+              <PlanTable icon={<ShoppingCart size={15} />} iconColor="var(--c-accent-other)" title={isVI ? 'Khoản khác' : 'Other'} total={otherTotal} defaultOpen={false}>
                 <tbody>
                   {otherExpenses.map((o, i) => (
                     <tr key={o.id} style={{ borderBottom: i < otherExpenses.length - 1 ? '1px solid var(--c-line)' : 'none', background: o.id === savedOtherId ? 'var(--c-pos-tint)' : 'var(--c-card)' }}>

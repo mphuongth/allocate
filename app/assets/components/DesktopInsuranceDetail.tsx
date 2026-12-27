@@ -386,7 +386,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12,
                   padding: '9px 12px', background: 'var(--c-pos-tint)',
-                  borderRadius: 10, border: '1px solid rgba(5,150,105,0.15)',
+                  borderRadius: 10, border: '1px solid color-mix(in srgb, var(--c-pos) 22%, transparent)',
                 }}>
                   <div style={{
                     width: 20, height: 20, borderRadius: 10, background: 'var(--c-pos-fill)', color: '#fff',
@@ -460,7 +460,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
               <div style={{
                 display: 'flex', gap: 8, alignItems: 'flex-start',
                 padding: '10px 12px', background: 'var(--c-navy-tint)',
-                borderRadius: 10, marginTop: 12, border: '1px solid rgba(15,42,74,0.08)',
+                borderRadius: 10, marginTop: 12, border: '1px solid rgba(18,43,69,0.08)',
               }}>
                 <Calendar size={13} color="var(--c-navy)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <p style={{ margin: 0, fontSize: 11, color: 'var(--c-navy)', lineHeight: 1.5 }}>

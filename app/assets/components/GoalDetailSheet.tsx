@@ -256,7 +256,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         aria-labelledby={TITLE_ID}
         style={{
           position: 'fixed', inset: 0, zIndex: 40,
-          background: 'var(--c-canvas,#faf9f7)',
+          background: 'var(--c-canvas)',
           animation: open
             ? 'pop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1)'
             : 'fade-out 180ms ease forwards',
@@ -266,7 +266,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         {/* Header */}
         <div style={{
           position: 'sticky', top: 0, zIndex: 10,
-          background: 'var(--c-canvas,#faf9f7)',
+          background: 'var(--c-canvas)',
           padding: '14px 16px 10px',
           borderBottom: '1px solid transparent',
         }}>

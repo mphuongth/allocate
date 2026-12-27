@@ -157,8 +157,8 @@ export function SalarySheet({
           placeholder={isVI ? 'VD: 45.000.000' : 'e.g. 45.000.000'}
           style={{
             width: '100%', padding: '10px 12px', fontSize: 16, fontVariantNumeric: 'tabular-nums',
-            border: '1px solid var(--c-line)', borderRadius: 10,
-            background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
+            border: '1px solid var(--c-field-line)', borderRadius: 10,
+            background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box',
           }}
           aria-label={isVI ? 'Thu nhập tháng (VND)' : 'Monthly income (VND)'}
           data-testid="mobile-salary-input"
@@ -326,8 +326,8 @@ export function OtherExpenseSheet({
             placeholder={isVI ? 'VD. Mua laptop...' : 'e.g. Buy laptop...'}
             style={{
               width: '100%', padding: '10px 12px', fontSize: 16,
-              border: '1px solid var(--c-line)', borderRadius: 10,
-              background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
+              border: '1px solid var(--c-field-line)', borderRadius: 10,
+              background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box',
             }}
             autoFocus
           />
@@ -344,8 +344,8 @@ export function OtherExpenseSheet({
             placeholder="0"
             style={{
               width: '100%', padding: '10px 12px', fontSize: 16, fontVariantNumeric: 'tabular-nums',
-              border: '1px solid var(--c-line)', borderRadius: 10,
-              background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
+              border: '1px solid var(--c-field-line)', borderRadius: 10,
+              background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box',
             }}
           />
         </div>
@@ -427,8 +427,8 @@ export function SimpleOverrideSheet({
           onChange={(e) => setValue(parseIntVN(e.target.value))}
           style={{
             width: '100%', padding: '10px 12px', fontSize: 16,
-            border: '1px solid var(--c-line)', borderRadius: 10,
-            background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
+            border: '1px solid var(--c-field-line)', borderRadius: 10,
+            background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box',
           }}
           autoFocus
         />

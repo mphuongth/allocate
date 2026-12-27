@@ -8,15 +8,7 @@ import { LandingAppMockup } from '@/features/landing/LandingAppMockup'
 import { LandingPhoneMockup } from '@/features/landing/LandingPhoneMockup'
 import { LandingPlanMockup } from '@/features/landing/LandingPlanMockup'
 import { LandingProductTour } from '@/features/landing/LandingProductTour'
-
-const NAVY = '#0F2A4A'
-const LINE = '#e9e5dc'
-const CANVAS = '#faf8f4'
-const POS = '#047857'
-const POS_TINT = '#ecfdf5'
-const MUTED = '#57534e'
-const INK = '#18181b'
-const INK_2 = '#3f3f46'
+import { NAVY, NAVY_TINT, LINE, CANVAS, POS, POS_TINT, MUTED, INK, INK_2 } from '@/features/landing/landingSample'
 
 function CairnLogo({ width = 26, height = 22 }: { width?: number; height?: number }) {
   return (
@@ -57,7 +49,7 @@ html, body { overflow-x: clip; }
 /* What a tour picture covers once it is there: the box is never blank meanwhile. */
 .lp-tour-frame picture {
   display: block; aspect-ratio: 1440 / 900;
-  background: linear-gradient(100deg, #f1eee7 40%, #faf8f4 50%, #f1eee7 60%) 0 0 / 300% 100%;
+  background: linear-gradient(100deg, #f0eee7 40%, #f7f6f2 50%, #f0eee7 60%) 0 0 / 300% 100%;
   animation: lp-loading 1.4s linear 20;
 }
 @keyframes lp-loading { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -93,7 +85,7 @@ html, body { overflow-x: clip; }
 
   .lp-features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .lp-steps { grid-template-columns: minmax(0, 1fr) !important; gap: 40px !important; }
-  .lp-step { padding: 0 !important; border-right: none !important; border-bottom: 1px solid #e9e5dc !important; padding-bottom: 32px !important; }
+  .lp-step { padding: 0 !important; border-right: none !important; border-bottom: 1px solid #e3e1d9 !important; padding-bottom: 32px !important; }
   .lp-step:last-child { border-bottom: none !important; padding-bottom: 0 !important; }
 
   .lp-spotlight-inner { grid-template-columns: minmax(0, 1fr) !important; gap: 48px !important; }
@@ -284,38 +276,38 @@ export default async function HomePage() {
 
   const features = [
     {
-      iconBg: '#eef2f8',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0F2A4A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#0F2A4A"/></svg>,
+      iconBg: NAVY_TINT,
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={NAVY} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#0F2A4A"/></svg>,
       title: t('feat1Title'),
       body: t('feat1Body'),
     },
     {
-      iconBg: '#ecfdf5',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#047857" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>,
+      iconBg: POS_TINT,
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={POS} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>,
       title: t('feat2Title'),
       body: t('feat2Body'),
     },
     {
-      iconBg: '#eff6ff',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5M12 16V9M16 16v-3"/></svg>,
+      iconBg: '#ebf0f7',
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2f5f9e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5M12 16V9M16 16v-3"/></svg>,
       title: t('feat3Title'),
       body: t('feat3Body'),
     },
     {
-      iconBg: '#fef7e6',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#b45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg>,
+      iconBg: '#f7f1df',
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#786618" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg>,
       title: t('feat4Title'),
       body: t('feat4Body'),
     },
     {
-      iconBg: '#f5f0ff',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6z"/></svg>,
+      iconBg: '#f1eef7',
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5d4391" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6z"/></svg>,
       title: t('feat5Title'),
       body: t('feat5Body'),
     },
     {
-      iconBg: '#fef2f2',
-      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>,
+      iconBg: '#f0eee7',
+      icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={INK_2} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>,
       title: t('feat6Title'),
       body: t('feat6Body'),
     },
@@ -370,7 +362,7 @@ export default async function HomePage() {
             {/* Copy */}
             <div className="lp-hero-copy" style={{ paddingBottom: 80 }}>
               <div className="lp-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)', marginBottom: 22 }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: POS, display: 'block', flexShrink: 0 }}/>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#8fd3b6', display: 'block', flexShrink: 0 }}/>
                 {t('eyebrow')}
               </div>
               <h1 className="lp-hero-h1" style={{ margin: '0 0 18px', fontSize: 58, fontWeight: 700, color: '#fff', letterSpacing: '-0.04em', lineHeight: 1.06 }}>
@@ -424,7 +416,7 @@ export default async function HomePage() {
           <div className="lp-features-grid" style={{ maxWidth: 1120, margin: '0 auto', padding: '0 48px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}>
             {features.map((f, i) => (
               <div key={i} className={`reveal reveal-delay-${i + 1} lp-feat`}
-                style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, padding: '26px 24px', boxShadow: '0 1px 0 rgba(15,42,74,0.04), 0 1px 2px rgba(15,42,74,0.05)', display: 'flex', flexDirection: 'column', gap: 0, transition: 'box-shadow 200ms, transform 200ms' }}
+                style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, padding: '26px 24px', boxShadow: '0 1px 0 rgba(18,43,69,0.04), 0 1px 2px rgba(18,43,69,0.05)', display: 'flex', flexDirection: 'column', gap: 0, transition: 'box-shadow 200ms, transform 200ms' }}
                 onMouseEnter={undefined}>
                 <div style={{ width: 42, height: 42, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', background: f.iconBg, marginBottom: 14, flexShrink: 0 }}>
                   {f.icon}
@@ -449,7 +441,7 @@ export default async function HomePage() {
             {steps.map((s, i) => (
               <div key={i} className={`reveal reveal-delay-${i + 1} lp-step`}
                 style={{ padding: '0 48px', borderRight: i < 2 ? `1px solid ${LINE}` : 'none', paddingLeft: i === 0 ? 0 : undefined }}>
-                <div className="lp-step-num" style={{ fontSize: 52, fontWeight: 700, letterSpacing: '-0.05em', color: '#d8d3c5', lineHeight: 1, marginBottom: 18 }}>{s.num}</div>
+                <div className="lp-step-num" style={{ fontSize: 52, fontWeight: 700, letterSpacing: '-0.05em', color: '#86837a', lineHeight: 1, marginBottom: 18 }}>{s.num}</div>
                 <h3 className="lp-step-title" style={{ fontSize: 17, fontWeight: 700, color: INK, letterSpacing: '-0.02em', margin: '0 0 9px' }}>{s.title}</h3>
                 <p className="lp-step-body" style={{ fontSize: 14, color: MUTED, lineHeight: 1.65, margin: 0 }}>{s.body}</p>
               </div>

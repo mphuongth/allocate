@@ -242,7 +242,7 @@ function FundForm({ existing, title, onClose, onSave, saving, formError }: {
   const priceFromSource = !nav && autoSync
   const incomplete = !name.trim() || !code.trim() || (!priceFromSource && (!nav || Number(nav) <= 0))
 
-  const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', fontSize: 16, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card)', color: 'var(--c-ink)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
+  const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', fontSize: 16, border: '1px solid var(--c-field-line)', borderRadius: 10, background: 'var(--c-field)', color: 'var(--c-ink)', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
   const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--c-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }
 
   return (
@@ -518,10 +518,10 @@ function FundCard({ fund, dcaEditId, dcaEditValue, togglingIds, goals, goalLabel
                 // goal name truncates with an ellipsis instead of overflowing the card
                 // and getting hard-clipped at the right edge (#363).
                 minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                border: '1px solid var(--c-line)', borderRadius: 6,
+                border: '1px solid var(--c-field-line)', borderRadius: 6,
                 // --c-ink-2 (not --c-muted): the select holds a real chosen goal, so
                 // it needs readable contrast, not faint placeholder-grey.
-                background: 'var(--c-card)', color: 'var(--c-ink-2)',
+                background: 'var(--c-field)', color: 'var(--c-ink-2)',
                 fontFamily: 'inherit', appearance: 'none', outline: 'none',
                 cursor: toggling ? 'not-allowed' : 'pointer', opacity: toggling ? 0.5 : 1,
               }}
@@ -776,7 +776,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
         {holdings}
         {holdings && <h2 style={{ margin: '6px 2px 0', fontSize: 14, fontWeight: 700, color: 'var(--c-ink)' }}>{t('libraryTitle')}</h2>}
         {/* Search */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 10 }}>
+        <div data-field style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: 'var(--c-field)', border: '1px solid var(--c-field-line)', borderRadius: 10 }}>
           <Search size={16} color="var(--c-muted)" style={{ flexShrink: 0 }} />
           <input
             value={query}
@@ -886,7 +886,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
         {/* NAV info banner */}
         {!loading && (
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-navy-tint)', border: '1px solid var(--c-line)', borderRadius: 10, marginTop: 4 }}>
-            <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-accent-fund, #2563eb)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
+            <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-accent-fund)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-navy)', marginBottom: 2 }}>{t('navInfoTitle')}</div>
               <div style={{ fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('navInfoDesc')}</div>

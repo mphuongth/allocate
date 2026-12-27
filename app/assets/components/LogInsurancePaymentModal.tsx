@@ -241,10 +241,10 @@ export default function LogInsurancePaymentModal({ open, onClose, onSaved, ins, 
               {!settle && (
               <FormField label={t.amount}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
-                  <div style={{
+                  <div data-field style={{
                     display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '10px 12px', background: 'var(--c-card)',
-                    border: '1.5px solid var(--c-btn-primary)', borderRadius: 10,
+                    padding: '10px 12px', background: 'var(--c-field)',
+                    border: '1px solid var(--c-field-line)', borderRadius: 10,
                   }}>
                     <input
                       type="text"

@@ -202,7 +202,7 @@ export default function MobilePlanningView({
             } as React.CSSProperties}>
               {[
                 { l: isVI ? 'Phân bổ dự kiến' : 'Allocated', v: fmtCompact(totalOutflow, locale), c: 'var(--c-ink)' },
-                { l: isVI ? 'Còn lại chưa phân bổ' : 'Remaining', v: fmtCompact(remaining, locale), c: remaining >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { l: isVI ? 'Còn lại chưa phân bổ' : 'Remaining', v: fmtCompact(remaining, locale), c: remaining >= 0 ? 'var(--c-ink)' : 'var(--c-neg)' },
                 { l: isVI ? 'Tỷ lệ tiết kiệm' : 'Saved %', v: savedPct != null ? `${savedPct}%` : '—', c: 'var(--c-navy)' },
               ].map((k, i) => (
                 <div key={i} style={{ background: 'var(--c-card)', padding: '10px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>

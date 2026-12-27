@@ -68,8 +68,8 @@ export default function ChallengeTodayCard({
         onClick={() => state.toggleDay(view.today as number)}
         style={{
           flexShrink: 0, minWidth: 92, padding: '10px 14px', borderRadius: 12,
-          border: `1px solid ${done ? 'var(--c-accent, #10B981)' : 'var(--c-line)'}`,
-          background: done ? 'var(--c-accent-soft, rgba(16,185,129,0.12))' : 'var(--c-btn-primary)',
+          border: `1px solid ${done ? 'var(--c-pos)' : 'var(--c-line)'}`,
+          background: done ? 'var(--c-pos-tint)' : 'var(--c-btn-primary)',
           color: done ? 'var(--c-ink)' : '#fff',
           fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
           cursor: busy ? 'default' : 'pointer',

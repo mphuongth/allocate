@@ -1596,7 +1596,7 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, linkedBookId: 't1' }} planLine={planLine} />)
     expect(await screen.findByTestId('record-waits')).toHaveTextContent('recordWaits')
     // Money that waits has no term of its own unless the user gives it one.
-    expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(screen.getByTestId('deposit-type-flex')).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(postTo(m)).toBeTruthy())
     expect(postTo(m)!.url).toBe('/api/v1/investment-transactions')

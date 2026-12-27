@@ -660,8 +660,8 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
 
   const actions = [
     ...(needsMaturity ? [{
-      icon: <RefreshCw size={18} color="var(--c-warn,#b45309)" />,
-      bg: 'var(--c-warn-tint,#fef3c7)',
+      icon: <RefreshCw size={18} color="var(--c-warn)" />,
+      bg: 'var(--c-warn-tint)',
       label: isVi ? 'Xử lý đáo hạn' : 'Handle maturity',
       sub: inv.depositGroupId
         ? (isVi ? 'Tất toán cả sổ & gửi lại' : 'Settle the book & re-deposit')
@@ -685,8 +685,8 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
     // A book withdraws as a FULL close (the sell sheet routes it through the book
     // endpoint); a single holding withdraws/sells normally.
     {
-      icon: <ArrowDownRight size={18} color="var(--c-neg)" />,
-      bg: 'var(--c-neg-tint)',
+      icon: <ArrowDownRight size={18} color="var(--c-flow)" />,
+      bg: 'var(--c-flow-tint)',
       label: isBank ? (isVi ? 'Rút tiền' : 'Withdraw') : (isVi ? 'Bán' : 'Sell'),
       sub: inv.depositGroupId
         ? (isVi ? 'Tất toán toàn bộ sổ' : 'Close the whole book')
@@ -696,8 +696,8 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
       onClick: onSell,
     },
     {
-      icon: <UnlinkSvg size={18} color="var(--c-warn,#b45309)" />,
-      bg: 'var(--c-warn-tint,#fef3c7)',
+      icon: <UnlinkSvg size={18} color="var(--c-warn)" />,
+      bg: 'var(--c-warn-tint)',
       label: isVi ? 'Bỏ gán mục tiêu' : 'Unassign from goal',
       sub: isVi ? 'Chuyển khoản đầu tư sang trạng thái chưa gán' : 'Move this investment to unassigned',
       onClick: onUnassign,
@@ -772,7 +772,7 @@ function UnassignConfirmModal({ inv, unassigning, isVi, onCancel, onConfirm }: {
     <DModal onClose={onCancel} busy={unassigning} title={isVi ? 'Bỏ gán mục tiêu?' : 'Unassign from goal?'} width={380}>
       <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--c-card-2)', borderRadius: 10 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-warn-tint,#fef3c7)', color: 'var(--c-warn,#b45309)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--c-warn-tint)', color: 'var(--c-warn)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <TypeIcon type={inv.type} size={15} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -963,12 +963,12 @@ function EditGoalModal({ open, onClose, goal, onSaved, isVi }: {
             inputMode="numeric"
             value={formatIntVN(target)}
             onChange={(e) => setTarget(parseIntVN(e.target.value))}
-            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
+            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-field-line)', borderRadius: 10, background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', fontVariantNumeric: 'tabular-nums' }} />
         </div>
         <div>
           <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 6 }}>{isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'}</label>
           <DateInput aria-label={isVi ? 'Hạn hoàn thành (không bắt buộc)' : 'Target date (optional)'} type="month" value={date} onChange={(e) => setDate(e.target.value)}
-            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-line)', borderRadius: 10, background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
+            style={{ width: '100%', padding: '10px 12px', fontSize: 14, border: '1px solid var(--c-field-line)', borderRadius: 10, background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none' }} />
         </div>
         {perMonth > 0 && (
           <div style={{ background: 'var(--c-navy-tint)', border: '1px solid var(--c-navy-tint)', borderRadius: 10, padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

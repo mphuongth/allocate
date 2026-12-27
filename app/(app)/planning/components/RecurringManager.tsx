@@ -193,7 +193,7 @@ export default function RecurringManager({ goals, year, month, lines, target, on
                 <section key={e.id} aria-label={e.name} data-testid={`rs-row-${e.id}`} style={{ padding: '12px 12px 4px', borderRadius: 10, border: '1px solid var(--c-line)', background: 'var(--c-card)' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '2px 10px' }}>
                     <span style={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{e.name}</span>
-                    <span data-testid="rs-state" style={{ fontSize: 12, fontWeight: 600, color: e.state === 'active' ? 'var(--c-pos)' : e.state === 'paused' ? 'var(--c-warn)' : 'var(--c-muted)' }}>
+                    <span data-testid="rs-state" style={{ fontSize: 12, fontWeight: 600, color: e.state === 'active' ? 'var(--c-pos)' : e.state === 'paused' ? 'var(--c-ink-2)' : 'var(--c-muted)' }}>
                       {stateText(e.state)}
                       {e.stops && (isVI ? `, ${e.stops.kind === 'paused' ? 'tạm dừng' : 'kết thúc'} từ ${ymText(e.stops.from)}` : `, ${e.stops.kind === 'paused' ? 'pauses' : 'ends'} from ${ymText(e.stops.from)}`)}
                     </span>

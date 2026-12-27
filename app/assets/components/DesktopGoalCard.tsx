@@ -38,7 +38,7 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
         border: '1px solid var(--c-line)',
         transition: 'box-shadow 120ms',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(15,42,74,0.10)' }}
+      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(18,43,69,0.10)' }}
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'var(--shadow-card)' }}
     >
       {/* Header row */}

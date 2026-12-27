@@ -18,7 +18,7 @@ export const moneyInput: React.CSSProperties = {
   display: 'block', width: '100%', boxSizing: 'border-box',
   padding: '10px 12px', fontFamily: 'inherit', fontSize: 16,
   fontVariantNumeric: 'tabular-nums', fontWeight: 600,
-  background: 'var(--c-canvas,#faf9f7)', border: '1.5px solid var(--c-line)',
+  background: 'var(--c-field)', border: '1px solid var(--c-field-line)',
   borderRadius: 10, color: 'var(--c-ink)', outline: 'none',
 }
 
@@ -121,11 +121,11 @@ export function WithdrawSection({
                 { id: 'cash' as const, icon: <ArrowDownToLine size={16} />, title: t.cashCardTitle, sub: t.cashCardSub },
               ]).map((c) => {
                 const active = holdChoice === c.id
-                const accent = c.id === 'cash' ? 'var(--c-neg)' : 'var(--c-navy)'
+                const accent = 'var(--c-navy)'
                 return (
                   <button key={c.id} type="button" data-testid={`maturity-hold-card-${c.id}`} onClick={() => setHoldChoice(c.id)} style={{
                     width: '100%', textAlign: 'left', padding: '11px 12px',
-                    background: active ? (c.id === 'cash' ? 'var(--c-neg-tint)' : 'var(--c-navy-tint)') : 'var(--c-card)',
+                    background: active ? 'var(--c-navy-tint)' : 'var(--c-card)',
                     border: `1.5px solid ${active ? accent : 'var(--c-line)'}`, borderRadius: 12, cursor: 'pointer',
                     fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 11,
                   }}>

@@ -20,7 +20,7 @@ vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m), success
 
 // The ledger ("Xem tất cả") shares txKind with the Recent activity card and the
 // goal-detail History tab. A held-for-merge settlement is parked cash, not a spend,
-// so it must read neutrally here too — never the red "−" of a withdrawal. This locks
+// so it must read neutrally here too — never the "−" of a withdrawal. This locks
 // that the LEDGER calls txKind at render time (a logic-only txKind test can't).
 // (t mock returns the key, so the direction label == the i18n key.)
 describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => {
@@ -53,12 +53,13 @@ describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => 
     expect(row.textContent).not.toContain('−')
   })
 
-  it('a plain withdrawal still reads as a red "−" (so the neutral assertion is not vacuous)', async () => {
+  it('a plain withdrawal carries the "−" but is not painted as a loss', async () => {
     mockTxs([withdrawTx])
     render(<TransactionLedgerSheet {...props} />)
     const row = await screen.findByTestId('tx-ledger-row')
     expect(screen.getByText(/withdrawal|Withdrawal|sale$/)).toBeInTheDocument()
     expect(row.textContent).toContain('−')
+    expect(row.innerHTML.split('tx-ledger-delete')[0]).not.toContain('--c-neg')
   })
 
   it('gives the row edit/delete buttons a ≥44px touch target', async () => {

@@ -17,8 +17,8 @@ import type { CSSProperties } from 'react'
 
 export const inputStyle: CSSProperties = {
   width: '100%', padding: '10px 12px', fontSize: 16,
-  border: '1px solid var(--c-line)', borderRadius: 10,
-  background: 'var(--c-card-2)', color: 'var(--c-ink)', boxSizing: 'border-box',
+  border: '1px solid var(--c-field-line)', borderRadius: 10,
+  background: 'var(--c-field)', color: 'var(--c-ink)', boxSizing: 'border-box',
 }
 export const labelStyle: CSSProperties = { fontSize: 13, color: 'var(--c-muted)', display: 'block', marginBottom: 4 }
 export const ghostBtn: CSSProperties = {

@@ -67,7 +67,7 @@ export default function DesktopInsuranceList({ insurance, locale, onOpen, onAdd 
           <div style={{
             padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 8,
             background: 'var(--c-warn-tint)', color: 'var(--c-warn)',
-            borderBottom: '1px solid rgba(180, 83, 9, 0.12)',
+            borderBottom: '1px solid color-mix(in srgb, var(--c-warn) 22%, transparent)',
             fontSize: 11, fontWeight: 600, letterSpacing: '0.03em',
           }}>
             <AlertTriangle size={13} strokeWidth={2.2} />

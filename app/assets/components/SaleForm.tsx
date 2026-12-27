@@ -176,7 +176,7 @@ function DepositFields({ item, sale, view }: { item: SaleItem; sale: Sale; view:
         )}
       </div>
       {view.early && item.expiryDate && (
-        <div data-testid="sell-bank-warning" style={{ display: 'flex', gap: 10, padding: '10px 12px', background: 'var(--c-warn-tint)', borderRadius: 10, border: '1px solid rgba(180,83,9,0.15)' }}>
+        <div data-testid="sell-bank-warning" style={{ display: 'flex', gap: 10, padding: '10px 12px', background: 'var(--c-warn-tint)', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--c-warn) 22%, transparent)' }}>
           <Shield size={16} color="var(--c-warn)" style={{ flexShrink: 0, marginTop: 1 }} />
           <p style={{ margin: 0, fontSize: 12, color: 'var(--c-warn)', lineHeight: 1.5 }}>{t('earlyWithdraw', { date: displayIsoDate(item.expiryDate) })}</p>
         </div>
