@@ -125,7 +125,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // selectedGoal automatically picks up the new GoalData with updated funds
   // so the goal detail panel/sheet shows the new investment without a hard
   // page reload.
-  const { goalId: selectedGoalId, openGoal, closeGoal, sheetGoalId, sheetKey } = useGoalUrl()
+  const { goalId: selectedGoalId, goalTab, goalTabKey, openGoal, closeGoal, sheetGoalId, sheetKey } = useGoalUrl()
   const [resolveDep, setResolveDep] = useState<MaturingDep | null>(null)
   // Goal-context withdraw triggered from the maturity flow — a dedicated
   // SellWithdrawSheet so a goal-assigned deposit withdraws in one tap (linked to
@@ -197,7 +197,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
 
   const assetChange = data && (
-    <AssetChangeSection range={timeRange} refreshKey={historyKey} totalAssets={data.netWorth.totalAssets} debts={data.debts ?? []} isVi={locale === 'vi'} />
+    <AssetChangeSection range={timeRange} refreshKey={historyKey} totalAssets={data.netWorth.totalAssets} liabilities={data.netWorth.totalLiabilities} isVi={locale === 'vi'} />
   )
 
   // The assign sheets close after a success flash, or because the user cancelled.
@@ -207,9 +207,11 @@ export default function DashboardClient({ userId }: { userId: string }) {
     assigned.current = false
   }
 
-  function addFirstInvestment() {
-    // With one goal there is no doubt which one it is for.
-    setAddTxPrefill(sortedGoals.length === 1 ? { goal_id: sortedGoals[0].goalId } : null)
+  // The goal just made here, or the only one: no doubt which it is for.
+  const [createdGoalId, setCreatedGoalId] = useState<string | null>(null)
+  function addFirstInvestment(assetType: 'fund' | 'bank' | 'gold') {
+    const goalId = sortedGoals.find((g) => g.goalId === createdGoalId)?.goalId ?? (sortedGoals.length === 1 ? sortedGoals[0].goalId : null)
+    setAddTxPrefill({ asset_type: assetType, goal_id: goalId })
     setDesktopAddTxOpen(true)
   }
 
@@ -326,7 +328,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
       case 'debt': return setOpenDebtId(item.targetId)
       case 'loan': return setOpenLoanId(item.targetId)
       case 'insurance': closeGoal(); return setSelectedInsuranceId(item.targetId)
-      case 'goal': setSelectedInsuranceId(null); return openGoal(item.targetId)
+      case 'goal': setSelectedInsuranceId(null); return openGoal(item.targetId, 'forecast')
       case 'fund_price': return router.push('/funds')
       case 'gold_price': return router.push('/settings')
       case 'estimate': return setEstimateEdit(estimateToEditable(item.purchase))
@@ -596,6 +598,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 {selectedGoal ? (
                   <DesktopGoalDetail
                     goal={selectedGoal}
+                    initialTab={goalTab}
+                    tabKey={goalTabKey}
                     locale={locale}
                     onClose={closeGoal}
                     onDataChanged={() => { closeGoal(); refreshAfterSave() }}
@@ -668,18 +672,6 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 onMergeCluster={resolveById}
               />
 
-              <MonthPlanCard refreshKey={historyKey} />
-
-              {/* Today's savings-challenge step */}
-              <ChallengeSlot
-                year={businessMonth.year}
-                month={businessMonth.month}
-                state={challenge}
-                skeleton={<div className="sk card" />}
-              >
-                {(state) => <ChallengeTodayCard state={state} />}
-              </ChallengeSlot>
-
               {/* Goals */}
               {sortedGoals.length > 0 && (
                 <section>
@@ -730,6 +722,18 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
               {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} />}
               {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} />}
+
+              <MonthPlanCard refreshKey={historyKey} />
+
+              {/* Today's savings-challenge step */}
+              <ChallengeSlot
+                year={businessMonth.year}
+                month={businessMonth.month}
+                state={challenge}
+                skeleton={<div className="sk card" />}
+              >
+                {(state) => <ChallengeTodayCard state={state} />}
+              </ChallengeSlot>
 
               {/* Completed goals — kept on the page, out of the tracked list */}
               {completedGoals.length > 0 && (
@@ -890,6 +894,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         open={showGoalForm}
         onClose={() => setShowGoalForm(false)}
         onSuccess={refreshAfterSave}
+        onCreated={setCreatedGoalId}
         desktop={isDesktop}
       />
 
@@ -949,6 +954,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
       {/* Goal Detail Sheet — mobile only; the desktop panel sits in the rail above */}
       {!isDesktop && <GoalDetailSheet
+        initialTab={goalTab}
         key={sheetKey}
         goal={sheetGoal}
         open={!!selectedGoal}

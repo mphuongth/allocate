@@ -11,6 +11,7 @@ import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
+import { OpeningBalanceNotice } from './OpeningBalance'
 import PlanMonthChoice from './PlanMonthChoice'
 import { ymOf } from '@/lib/planPeriod'
 import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, leavesPlanLine, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
@@ -437,8 +438,11 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const autoMaturity = useRef('')
   useEffect(() => {
     if (!suggestedMaturity) return
-    setMaturity((v) => (v === '' || v === autoMaturity.current ? suggestedMaturity : v))
+    // Read now: the updater may run after the ref below already holds the new date,
+    // and the old one would then pass for the user's own.
+    const filled = autoMaturity.current
     autoMaturity.current = suggestedMaturity
+    setMaturity((v) => (v === '' || v === filled ? suggestedMaturity : v))
   }, [suggestedMaturity])
 
   const effectiveRate = chosenBook && rate === '' && chosenBook.rate != null ? String(chosenBook.rate) : rate
@@ -804,6 +808,8 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
               {t('recordContext', { name: record.name, amount: formatIntVN(String(record.planned ?? record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
             </div>
           )}
+
+          {record && <OpeningBalanceNotice savingId={record.savingId} ym={countedYm || record.ym} />}
 
           {/* Asset type — not asked when recording a recurring: it is a bank
               deposit toward its own goal, so neither may change. */}

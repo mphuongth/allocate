@@ -11,6 +11,8 @@ export interface LedgerTransaction {
   asset_type: string | null
   transaction_type?: string
   investment_date: string
+  /** The plan month a contribution counts for; null for a row that is none. */
+  plan_month?: string | null
   amount_vnd: number
   unit_price: number | null
   units: number | null

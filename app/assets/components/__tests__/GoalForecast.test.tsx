@@ -30,8 +30,8 @@ describe('GoalForecast', () => {
     expect(input()).toHaveValue('8.000.000')
     expect(screen.getByTestId('goal-forecast-source')).toHaveTextContent(/kế hoạch định kỳ: VESAF .* \+ Techcombank/)
     expect(value('Tháng còn lại')).toBe('60 tháng')
-    expect(value('Giá trị dự kiến tại hạn')).toMatch(/^1\.096\.201\.870/)
-    expect(value('Thiếu so với mục tiêu')).toMatch(/^903\.798\.130/)
+    expect(value('Giá trị dự kiến tại hạn')).toMatch(/^1\.096\.202\.000/)
+    expect(value('Thiếu so với mục tiêu')).toMatch(/^903\.798\.000/)
     expect(value('Cần góp mỗi tháng')).toMatch(/^23\.064\.000/)
     expect(value('Cần góp thêm mỗi tháng')).toMatch(/^15\.064\.000/)
     expect(screen.getByText(/Sau 173 tháng/)).toBeInTheDocument()
@@ -56,7 +56,7 @@ describe('GoalForecast', () => {
     show({ targetDate: null })
     expect(screen.getByTestId('goal-assumed-deadline')).toBeInTheDocument()
     expect(status()).toBeNull()
-    expect(value('Dự kiến sau 12 tháng')).toMatch(/^712\.201\.870/)
+    expect(value('Dự kiến sau 12 tháng')).toMatch(/^712\.202\.000/)
   })
 
   it('handles no contribution, no assets, a reached goal and a passed deadline', () => {

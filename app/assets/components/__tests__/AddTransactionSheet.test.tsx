@@ -1543,6 +1543,26 @@ describe('AddTransactionSheet — "Record" a recurring saving in the same sheet 
     })
   })
 
+  it('moves the prefilled maturity with the deposit date, and leaves one typed by hand', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ code: 'VCB', name: 'Vietcombank' }]) })
+      : fetchWith([
+        anchor('last', { deposit_group_id: null, amount_vnd: 3_000_000, bank_code: 'VCB', interest_rate: 5.2, investment_date: '2025-10-04', expiry_date: '2026-10-04' }),
+      ])(url, init)))
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, name: 'VCB', linkedBookId: null }} />)
+    await screen.findByTestId('record-prefilled')
+    const [maturity, date] = [...document.querySelectorAll<HTMLInputElement>('input[type="date"]')]
+    await waitFor(() => expect(maturity).toHaveValue('2027-11-04'))
+    expect(screen.getByTestId('actual-term')).toBeInTheDocument()
+    fireEvent.change(date, { target: { value: '2026-11-20' } })
+    await waitFor(() => expect(maturity).toHaveValue('2027-11-20'))
+    fireEvent.change(date, { target: { value: '2026-11-22' } })
+    await waitFor(() => expect(maturity).toHaveValue('2027-11-22'))
+    fireEvent.change(maturity, { target: { value: '2027-05-01' } })
+    fireEvent.change(date, { target: { value: '2026-11-10' } })
+    expect(maturity).toHaveValue('2027-05-01')
+  })
+
   // A flexible deposit can carry a rate (#870), so only its maturity tells it apart.
   it('repeats a flexible deposit as flexible, with its rate', async () => {
     const m = vi.fn((url: string, init?: RequestInit) => String(url).includes('/banks')

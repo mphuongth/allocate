@@ -409,6 +409,14 @@ export function sameTermMaturity(last: { date: string; expiry: string }, date: s
   return months > 0 && addMonths(last.date, months) === last.expiry ? addMonths(date, months) : addDaysIso(date, days)
 }
 
+/** How long a deposit really runs: whole months, else days. Null until both dates make a term. */
+export function depositTerm(date: string, expiry: string): { unit: 'months' | 'days'; n: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{4}-\d{2}-\d{2}$/.test(expiry) || expiry <= date) return null
+  const days = daysUntilIso(expiry, date)
+  const months = Math.round(days / 30.44)
+  return months > 0 && addMonths(date, months) === expiry ? { unit: 'months', n: months } : { unit: 'days', n: days }
+}
+
 // Paying the month into the book the recurring is linked to goes through the
 // recurring's own top-up endpoint, which adds the tranche AND files the month's
 // fulfillment in one RPC — so the month counts once, at whatever amount. Null

@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { AlertTriangle, Building2, CalendarDays, CheckCircle2, Coins, CreditCard, GitMerge, HandCoins, PiggyBank, Shield, Target, TrendingUp } from 'lucide-react'
 import { fmt } from '@/lib/formatters'
 import { daysUntilIso } from '@/lib/dates'
+import { forecastVnd, perMonthVnd } from '@/lib/goalForecast'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import type { AttentionItem, AttentionLevel } from '@/features/dashboard/attention'
 import { fmtIsoDate } from './debtShared'
@@ -26,7 +27,7 @@ const ICON = {
 }
 
 /** More than this and the rest fold away, so the first ones stay in sight. */
-const SHOWN = 4
+const SHOWN = 2
 
 function dueText(date: string, isVi: boolean): string {
   const n = daysUntilIso(date)
@@ -48,8 +49,8 @@ function wording(item: AttentionItem, isVi: boolean): { title: string; lines: st
       ? { title: `Kế hoạch tháng này thiếu ${amount}`, lines: ['Đã phân bổ nhiều hơn thu nhập'], action: 'Điều chỉnh' }
       : { title: `This month’s plan is ${amount} short`, lines: ['More is allocated than comes in'], action: 'Adjust' }
     case 'contribution': return isVi
-      ? { title: `Còn ${item.count} khoản góp chưa ghi nhận`, lines: [`${amount} · hết tháng ${fmtIsoDate(item.date!)}`, listed(item.names, true)], action: 'Ghi nhận' }
-      : { title: `${item.count} contribution${item.count === 1 ? '' : 's'} not recorded yet`, lines: [`${amount} · month ends ${fmtIsoDate(item.date!)}`, listed(item.names, false)], action: 'Record' }
+      ? { title: item.partly ? `Còn ${item.count} khoản chưa góp đủ` : `Còn ${item.count} khoản góp chưa ghi nhận`, lines: [`${amount} · hết tháng ${fmtIsoDate(item.date!)}`, listed(item.names, true)], action: 'Ghi nhận' }
+      : { title: item.partly ? `${item.count} contribution${item.count === 1 ? '' : 's'} not complete yet` : `${item.count} contribution${item.count === 1 ? '' : 's'} not recorded yet`, lines: [`${amount} · month ends ${fmtIsoDate(item.date!)}`, listed(item.names, false)], action: 'Record' }
     case 'deposit': return {
       title: item.dep.inv.name, lines: [`${amount} · ${isVi ? due.replace('Đến hạn', 'Đáo hạn') : due}`,
         // Renew or move is decided on today's 12-month rate (Settings threshold) — a book has no such choice.
@@ -65,7 +66,7 @@ function wording(item: AttentionItem, isVi: boolean): { title: string; lines: st
       return {
         title: `${item.name} ${state}`,
         lines: [item.deadlinePassed ? (isVi ? `Còn thiếu ${amount}` : `${amount} still missing`)
-          : isVi ? `Dự kiến thiếu ${amount} · cần ${fmt(Math.ceil(item.needed))}/tháng` : `${amount} short at the deadline · needs ${fmt(Math.ceil(item.needed))}/month`],
+          : isVi ? `Dự kiến thiếu ${fmt(forecastVnd(item.amount))} · cần ${fmt(perMonthVnd(item.needed))}/tháng` : `${fmt(forecastVnd(item.amount))} short at the deadline · needs ${fmt(perMonthVnd(item.needed))}/month`],
         action: isVi ? 'Xem' : 'Open',
       }
     }
@@ -112,6 +113,8 @@ export default function AttentionCard({ items, isVi, clear = false, onAct, clust
   }
   const head = LEVEL[items[0].level === 'watch' ? 'soon' : items[0].level]
   const shown = all ? items : items.slice(0, SHOWN)
+  // Folded away is not out of sight: how many of the rest cannot wait is on the button.
+  const urgent = items.slice(SHOWN).filter((i) => i.level === 'now').length
 
   return (
     <section data-testid="maturity-action-card" aria-label={isVi ? 'Cần xử lý' : 'Needs attention'} className="cn-card" style={{ overflow: 'hidden', ...style }}>
@@ -171,7 +174,7 @@ export default function AttentionCard({ items, isVi, clear = false, onAct, clust
       </ul>
       {items.length > SHOWN && (
         <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="cn-btn ghost" style={{ width: '100%', minHeight: 44, fontSize: 12.5, borderRadius: 0, borderTop: '1px solid var(--c-line)' }}>
-          {all ? (isVi ? 'Thu gọn' : 'Show less') : (isVi ? `Xem thêm ${items.length - SHOWN} việc` : `Show ${items.length - SHOWN} more`)}
+          {all ? (isVi ? 'Thu gọn' : 'Show less') : (isVi ? `Xem thêm ${items.length - SHOWN} việc${urgent ? ` (${urgent} việc cần làm ngay)` : ''}` : `Show ${items.length - SHOWN} more${urgent ? ` (${urgent} to act on now)` : ''}`)}
         </button>
       )}
     </section>

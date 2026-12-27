@@ -53,6 +53,14 @@ describe('TransactionLedgerSheet — held-for-merge rows read neutrally', () => 
     expect(row.textContent).not.toContain('−')
   })
 
+  it('labels a contribution that counts for another month than its date, and only that one', async () => {
+    const buy = { ...base, transaction_type: 'investment' }
+    mockTxs([{ ...buy, transaction_id: 'p1', plan_month: '2026-05-01' }, { ...buy, transaction_id: 'p2', plan_month: '2026-06-01' }])
+    render(<TransactionLedgerSheet {...props} />)
+    expect(await screen.findAllByTestId('tx-ledger-row')).toHaveLength(2)
+    expect(screen.getAllByTestId('plan-month-label')).toHaveLength(1)
+  })
+
   it('a plain withdrawal carries the "−" but is not painted as a loss', async () => {
     mockTxs([withdrawTx])
     render(<TransactionLedgerSheet {...props} />)

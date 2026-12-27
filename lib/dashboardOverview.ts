@@ -11,6 +11,7 @@
 import { isFundSoldOut } from '@/lib/fundWithdrawal'
 import type { createSupabaseServerClient } from '@/lib/supabase-server'
 import type { DashboardData } from '@/features/dashboard/contracts'
+import { OPENING_BALANCE_COLUMNS, openingContributions } from '@/lib/openingBalances'
 import { isNavStale, insuranceStatus, insuranceNextDueDate, insurancePaidPeriod, currentCycleSavings, realizedRecurringContributions } from '@/lib/finance'
 import { buildWithdrawalMaps } from '@/lib/withdrawalProgress'
 import { heldForMergeContributions } from '@/lib/heldForMerge'
@@ -128,7 +129,7 @@ export async function buildDashboardOverview(
   // fresh fetch returns a different value (issue #402).
   const valuationAsOf = new Date(today).getTime()
 
-  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes, dcaFundsRes, historyRes, offRes] = await timing.measure('reads', () => Promise.all([
+  const [plansRes, goalsRes, txRes, insuranceRes, insuranceSavingsRes, recSavingsRes, goldPriceRes, snapshotRes, debtsRes, loansGivenRes, closedCyclesRes, dcaFundsRes, historyRes, offRes, openingRes] = await timing.measure('reads', () => Promise.all([
     supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId),
     supabase
       .from('savings_goals')
@@ -192,6 +193,7 @@ export async function buildDashboardOverview(
       .eq('is_dca', true),
     supabase.from('recurring_amount_history').select('saving_id, fund_id, until_month, amount_vnd').eq('user_id', userId),
     supabase.from('recurring_off_periods').select('saving_id, fund_id, kind, from_month, to_month').eq('user_id', userId),
+    supabase.from('recurring_opening_balances').select(OPENING_BALANCE_COLUMNS).eq('user_id', userId).is('removed_at', null),
   ]))
 
   const plans = (plansRes.data ?? []) as { id: string; month: number; year: number }[]
@@ -231,6 +233,7 @@ export async function buildDashboardOverview(
     closedCyclesRes.error,
     recOverridesRes.error,
     recFulfillmentsRes.error,
+    tableMissing(openingRes.error) ? null : openingRes.error,
   ]
   // gold_price_settings uses .single(): a missing row surfaces as PGRST116 and
   // is legitimate (the user simply hasn't set a gold price → null, valued as 0).
@@ -533,16 +536,17 @@ export async function buildDashboardOverview(
 
   // Recurring savings count once recorded, and a recorded one is a real deposit
   // already in the holdings above. What is added here is only the months counted
-  // before that rule existed (auto_counted_through). There is no
+  // before that rule existed, frozen as opening balances: whatever is recorded or
+  // planned since adds to them and never replaces them. There is no
   // investment_transactions row for these, so add them straight to the running totals. Equal amounts go to value
   // and invested (no growth modeled), keeping P&L neutral. They count toward net
   // worth (totalAssets, the bank asset-type bucket, and global invested) and,
   // when allocated, toward their goal. They are intentionally NOT added to the
   // Unallocated "available to assign" card — these are plan-driven balances, not
   // loose holdings that can be assigned or sold from there.
-  // Real bank deposits already counted via the holdings aggregation above. When
-  // one matches a recurring saving (month + goal + amount), suppress the
-  // synthesized contribution so it isn't double-counted into net worth / goals.
+  // The real bank deposits are read only while the table is still on its way, when
+  // the months are worked out from the plan and one that a deposit matches is not
+  // to be counted twice.
   const loggedRecurringDeposits = investments
     .filter((tx) => tx.asset_type === 'bank')
     .map((tx) => ({
@@ -551,7 +555,8 @@ export async function buildDashboardOverview(
       goalId: tx.goal_id,
       amount: tx.amount_vnd,
     }))
-  const recContributions = realizedRecurringContributions(
+  const completedGoalIds = new Set(goals.filter((g) => g.completed_at).map((g) => g.goal_id))
+  const recContributions = openingRes.data ? openingContributions(openingRes.data, completedGoalIds) : realizedRecurringContributions(
     recSavingsRes.data ?? [],
     plans,
     recOverridesRes.data ?? [],
@@ -559,7 +564,7 @@ export async function buildDashboardOverview(
     recFulfillmentsRes.data ?? [],
     // A finished goal is no longer fed: its completion snapshot already froze
     // these months into what it achieved (#722).
-    new Set(goals.filter((g) => g.completed_at).map((g) => g.goal_id)),
+    completedGoalIds,
   )
   for (const c of recContributions) {
     totalAssets += c.amount

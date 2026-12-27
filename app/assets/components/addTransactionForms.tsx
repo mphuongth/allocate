@@ -14,7 +14,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { unitsMismatch, type FundPurchase } from '@/lib/trade'
 import { useFormField } from './formFieldError'
 import type { Fund, Bank } from './AddTransactionSheet'
-import { displayIsoDate, type AssetType, type TopUpBook } from './addTransactionModel'
+import { depositTerm, displayIsoDate, type AssetType, type TopUpBook } from './addTransactionModel'
 import { NavField } from './SaleForm'
 import { Hint, LinkButton, NumberField, Pair, Segmented, type Summary } from './tradeUi'
 import DateInput from '@/components/ui/DateInput'
@@ -191,6 +191,7 @@ export function BuyBankFields({
   const amountField = useFormField('amount')
   const rateField = useFormField('rate')
   const maturityField = useFormField('maturity')
+  const term = depositTerm(date, maturity)
   return (
     <>
       {/* Structured bank (FK) — the deposit points at a real bank, and the
@@ -291,6 +292,7 @@ export function BuyBankFields({
             style={inputStyle}
           />
           {maturityField.error}
+          {term && <div data-testid="actual-term" style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 4 }}>{t('actualTerm', { term: t(term.unit === 'months' ? 'termMonths' : 'termDays', { n: term.n }) })}</div>}
         </div>
       )}
       {depositType === 'term' && !joining && setTargetFundId && (

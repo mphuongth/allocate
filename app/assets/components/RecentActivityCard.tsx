@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { displayYm, otherPlanYm } from '@/lib/planPeriod'
 import { useTranslations } from 'next-intl'
 import { Calendar, ArrowUpRight, ArrowDownRight, ArrowRight, PiggyBank, GitMerge, RefreshCw } from 'lucide-react'
 import { fmtCompact } from '@/lib/formatters'
@@ -136,7 +137,7 @@ export default function RecentActivityCard({ locale, desktop, refreshKey, onChan
               </span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
-              {goalName} · {fmtTxDate(tx.investment_date, locale)}{isClosedCycle(tx) && ` · ${closedCycleLabel(locale === 'vi')}`}
+              {goalName} · {fmtTxDate(tx.investment_date, locale)}{otherPlanYm(tx) && ` · ${tt('planMonthShort', { month: displayYm(otherPlanYm(tx)) })}`}{isClosedCycle(tx) && ` · ${closedCycleLabel(locale === 'vi')}`}
             </div>
             <RenewalLines tx={tx} isVi={locale === 'vi'} />
           </div>

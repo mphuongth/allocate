@@ -142,6 +142,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
                 <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{historyLoading ? (isVi ? 'Đang tải…' : 'Loading…') : (isVi ? 'Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên' : 'The chart appears once there are 2 days of data')}</span>
               </div>
           }
+          {history.length > 1 && data.netWorth.totalLiabilities > 0 && <div data-testid="chart-is-assets" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>{isVi ? 'Biểu đồ: tổng tài sản, chưa trừ nợ' : 'Chart: total assets, before debts'}</div>}
         </div>
 
         {/* Range pills */}

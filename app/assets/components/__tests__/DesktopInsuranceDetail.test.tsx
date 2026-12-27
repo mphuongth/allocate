@@ -307,9 +307,10 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
     vi.setSystemTime(new Date(2026, 4, 28))
   })
 
-  it('shows a "Paid for <period>" status badge instead of the computed status', () => {
+  it('shows a "Paid" status instead of the computed one, and names the period once', () => {
     render(<DesktopInsuranceDetail ins={paidIns} locale="en" onClose={vi.fn()} />)
-    expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Paid for 15/06/2026')
+    expect(screen.getByText('Paid')).toBeInTheDocument()
+    expect(screen.getAllByText('Paid for 15/06/2026')).toHaveLength(1)
     // on_track now renders "Not due"; the paid badge replaces it.
     expect(screen.queryByText('Not due')).not.toBeInTheDocument()
   })
@@ -334,7 +335,7 @@ describe('DesktopInsuranceDetail — paid-for-the-year state (issue #227)', () =
   it('names the period, not the year of the payment, when paid early', () => {
     vi.setSystemTime(new Date(2026, 11, 26))
     render(<DesktopInsuranceDetail ins={{ ...paidIns, lastPaymentDate: '2026-12-26', paidPeriod: '2027-04-15', nextPaymentDate: '2028-04-15', dueDate: '2028-04-15' }} locale="vi" onClose={vi.fn()} />)
-    expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Đã đóng kỳ 15/04/2027')
+    expect(screen.getByTestId('insurance-paid-period')).toHaveTextContent('Đã đóng kỳ 15/04/2027')
     expect(screen.getByTestId('insurance-heading')).toHaveTextContent('Hạn đóng 15/04/2028')
     expect(screen.getByTestId('insurance-next-cycle')).toHaveTextContent('Dự phòng cho kỳ 15/04/2028')
     expect(screen.getByTestId('insurance-undo-mark-paid')).toBeInTheDocument()

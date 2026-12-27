@@ -68,15 +68,15 @@ export function OverviewEmptyState({ onAddGoal, onAddAsset, onAddInsurance }: { 
   const t = useTranslations('dashboard')
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 16px' }}>
+    <div className="py-4 md:py-16" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingInline: 16 }}>
       {/* Hero icon */}
-      <div style={{ width: 80, height: 80, borderRadius: 20, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+      <div className="hidden md:flex" style={{ width: 80, height: 80, borderRadius: 20, background: 'var(--c-navy-tint)', color: 'var(--c-navy)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
         <BarChart3 size={36} strokeWidth={1.5} />
       </div>
 
       {/* Title & description */}
       <h2 style={{ fontSize: 24, fontWeight: 700, color: 'var(--c-ink)', margin: '0 0 8px', textAlign: 'center' }}>{t('empty')}</h2>
-      <p style={{ color: 'var(--c-muted)', textAlign: 'center', maxWidth: 360, margin: '0 0 40px', lineHeight: 1.5 }}>{t('emptyDesc')}</p>
+      <p className="mb-5 md:mb-10" style={{ color: 'var(--c-muted)', textAlign: 'center', maxWidth: 360, lineHeight: 1.5 }}>{t('emptyDesc')}</p>
 
       {/* The three things people come for, in the user's words. */}
       <div style={{ width: '100%', maxWidth: 420, display: 'grid', gap: 12, marginBottom: 20 }}>

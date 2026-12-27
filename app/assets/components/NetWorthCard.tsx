@@ -213,6 +213,8 @@ export default function NetWorthCard({
               <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t(historyLoading ? 'historyLoading' : 'noHistoryYet')}</span>
             </div>
         }
+        {/* Only the day's total is kept, so the line is not the figure above it. */}
+        {history.length > 1 && totalLiabilities > 0 && <div data-testid="chart-is-assets" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 4 }}>{t('chartIsAssets')}</div>}
       </div>
 
       {/* Range pills */}

@@ -17,7 +17,7 @@
 // Interest falls due on each installment date that passes; a payment settles
 // interest due first and the rest goes to principal. Money is whole VND.
 
-import { addDaysIso, addMonths, daysUntilIso } from './dates'
+import { addDaysIso, addMonths, daysUntilIso, todayIso } from './dates'
 import type { DebtData } from '@/features/dashboard/contracts'
 import type { DebtInstallment } from '@/features/planning/contracts'
 import { ValidationError, validateAmount, validateDate, validateEnum, validateInteger, validateText } from './validation'
@@ -293,6 +293,34 @@ export function buildDebtsOverview(rows: readonly DebtRow[], today: string): Deb
     if ((a.nextDueDate === null) !== (b.nextDueDate === null)) return a.nextDueDate === null ? 1 : -1
     return (a.nextDueDate ?? '').localeCompare(b.nextDueDate ?? '')
   })
+}
+
+export interface DebtChange {
+  /** Owed at the end of the opening day. */
+  owed: number
+  /** Principal of the debts begun since. */
+  borrowed: number
+  /** Principal repaid since. Interest is what is left of the difference to today. */
+  repaid: number
+}
+
+/**
+ * What was owed on an opening day and what moved it since. A debt has no start
+ * date of its own: it began a month before its first installment, or when it was
+ * recorded if that was earlier. One written down late was owed all the same.
+ */
+export function debtChange(rows: readonly (DebtRow & { created_at: string })[], openingDate: string): DebtChange {
+  const out: DebtChange = { owed: 0, borrowed: 0, repaid: 0 }
+  for (const row of rows) {
+    const terms = debtTermsOf(row)
+    const payments = debtPaymentsOf(row)
+    const began = addMonths(terms.firstDueDate, -1) <= openingDate || todayIso(new Date(row.created_at)) <= openingDate
+    if (began) out.owed += replayPayments(terms, payments.filter((p) => p.paidDate <= openingDate), openingDate).outstanding
+    else out.borrowed += terms.principal
+    const { splits } = replayPayments(terms, payments, openingDate)
+    out.repaid += splits.filter((s) => !began || s.paidDate > openingDate).reduce((sum, s) => sum + s.principal, 0)
+  }
+  return out
 }
 
 // ── the monthly plan's view of the debts ─────────────────────────────────────

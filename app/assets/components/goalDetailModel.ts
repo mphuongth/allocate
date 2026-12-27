@@ -4,6 +4,7 @@
 // its own.
 import { RefreshCw, PiggyBank, GitMerge, ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react'
 import { txActionLabel, txKind, withdrawalSourceName, fundNameOf, type TxKind, type TxKindFields } from '@/features/dashboard/transactionUtils'
+import { perMonthVnd } from '@/lib/goalForecast'
 import { isPastYm, monthsUntilYm, businessYearMonth } from '@/lib/dates'
 
 export interface HistoryRowDescriptor {
@@ -44,6 +45,7 @@ export function describeHistoryRow(
     parentNotes?: string | null
     parentAmount?: number | null
     principal_withdrawn?: number | null
+    is_recurring?: boolean
   },
   isRenewed: boolean,
   isVi: boolean,
@@ -61,7 +63,7 @@ export function describeHistoryRow(
     || (isWithdraw ? withdrawalSourceName(tx.notes, tx.parentNotes) : tx.notes?.trim())
     || (tx.asset_type ? ASSET_LABELS[tx.asset_type]?.[isVi ? 'vi' : 'en'] : null)
     || (isVi ? 'Khoản đầu tư' : 'Investment')
-  return { kind, ink, fill, Icon, sign, name, label: txActionLabel(tx, isVi) }
+  return { kind, ink, fill, Icon, sign, name, label: tx.is_recurring ? (isVi ? 'Số dư đầu kỳ' : 'Opening balance') : txActionLabel(tx, isVi) }
 }
 
 /**
@@ -153,7 +155,7 @@ export function computeGoalCalculator(
   // The amount offered as "minimum", rounded UP to 1,000₫. Rounding to the nearest
   // đồng could land just short of the target after the last month, so paying
   // exactly the suggested minimum was reported a month late (#816).
-  const minPerMonth = Math.ceil(neededPerMonth / 1000) * 1000
+  const minPerMonth = perMonthVnd(neededPerMonth)
   const input = Math.max(0, monthlyInput || 0)
   const monthsToGoal = input > 0 && remaining > 0 ? Math.ceil(remaining / input) : null
   // Anchored to the FIRST of the month, because this date is only ever rendered as

@@ -11,6 +11,7 @@ import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
 import LoadError from './LoadError'
 import ImportForm from './ImportForm'
+import { displayYm, otherPlanYm, ymOf } from '@/lib/planPeriod'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, closedCycleLabel, isClosedCycle, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate, renewalLines } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
@@ -623,6 +624,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const units = unitsOf(tx)
     const rows: [string, string | false][] = [
       [t('colDate'), fmtTxDate(tx.investment_date, locale)],
+      [t('countsToward'), !!tx.plan_month && t('planMonth', { month: displayYm(ymOf(tx.plan_month)) })],
       [t('colGoal'), tx.savings_goals?.goal_name ?? t('noGoal')],
       [t(tx.asset_type !== 'fund' ? 'unitPrice' : isWithdrawal(tx) ? 'navAtSale' : 'navAtBuy'), tx.unit_price != null && fmtNav(tx.unit_price)],
       [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && (tx.asset_type === 'fund' ? fmtFundUnits(units, fundUnitRule(fundKindOf(tx))) : fmtUnits(units))],
@@ -775,7 +777,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                     <tbody>
                       {shown.map((tx, i) => (
                         <tr key={tx.transaction_id} data-testid="tx-ledger-row" style={{ borderBottom: i < shown.length - 1 ? '1px solid var(--c-line)' : 'none' }}>
-                          <td className="tabular" style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{fmtTxDate(tx.investment_date, locale)}</td>
+                          <td className="tabular" style={{ padding: '11px 14px', fontSize: 12, color: 'var(--c-muted)', whiteSpace: 'nowrap' }}>{fmtTxDate(tx.investment_date, locale)}{otherPlanYm(tx) && <div data-testid="plan-month-label" style={{ fontSize: 11 }}>{t('planMonthShort', { month: displayYm(otherPlanYm(tx)) })}</div>}</td>
                           <td style={{ padding: '11px 14px' }}><TxBadge tx={tx} /></td>
                           <td style={{ padding: '11px 14px', fontSize: 13, fontWeight: 500, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             <button type="button" data-testid="tx-ledger-open" onClick={() => setPicked(tx)} title={t('detailTitle')} className="hit-44" style={{ maxWidth: '100%', padding: 0, border: 'none', background: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'var(--c-line-strong)', textUnderlineOffset: 3 }}>{txPrimaryName(tx, assetLabelOf(tx.asset_type))}</button>
@@ -811,6 +813,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                               <span style={{ flex: 1, minWidth: 0 }}>
                                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortName(tx)}</span>
                                 <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}{isClosedCycle(tx) && ` (${closedCycleLabel(locale === 'vi').toLowerCase()})`} · {tx.savings_goals?.goal_name ?? t('noGoal')}</span>
+                                {otherPlanYm(tx) && <span data-testid="plan-month-label" style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>{t('planMonthShort', { month: displayYm(otherPlanYm(tx)) })}</span>}
                               </span>
                               {amountCell(tx)}
                               <ChevronRight size={16} color="var(--c-muted-2)" style={{ flexShrink: 0 }} />

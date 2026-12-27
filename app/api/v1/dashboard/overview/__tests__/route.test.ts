@@ -56,6 +56,7 @@ vi.mock('@/lib/supabase-server', () => {
       select: (cols?: string) => { if (cols) h.selects[name] = cols; return chain },
       eq: () => chain,
       in: () => chain,
+      is: () => chain,
       not: () => chain,
       single: async () => result(),
       maybeSingle: async () => result(),
@@ -133,6 +134,8 @@ describe('GET /api/v1/dashboard/overview — partial reads never corrupt snapsho
     'insurance_savings',
     'recurring_savings',
     'recurring_saving_fulfillments',
+    // Without it net worth drops by every month saved before months had to be recorded.
+    'recurring_opening_balances',
     'net_worth_snapshots',
     // A failed debts read would show net worth without its liabilities — an
     // overstated headline, so it fails the request like any other source.
@@ -836,5 +839,55 @@ describe('GET /api/v1/dashboard/overview — a goal counts the rows of its histo
     expect(await count([gold, planned])).toBe(2)
     expect(h.selects.active_investment_transactions).toContain('is_dca_seeded')
     expect(h.selects.investment_transactions).toContain('goal_id')
+  })
+})
+
+// Months of a recurring saving counted before they had to be recorded are balances
+// of their own. Recording 1M of a 5M month used to take the whole 5M away.
+describe('GET /api/v1/dashboard/overview — opening balances of recurring savings', () => {
+  const balance = (month: string, amount_vnd = 5_000_000) => ({ id: `b-${month}`, saving_id: 's1', goal_id: 'g1', name: 'TCB', month: `${month}-01`, amount_vnd })
+  const deposit = (amount_vnd: number) => ({
+    transaction_id: 'd1', goal_id: 'g1', asset_type: 'bank', transaction_type: 'investment', amount_vnd, interest_rate: 0,
+    investment_date: '2026-11-27', affects_progress: true, plan_id: 'p11', recurring_saving_id: 's1',
+  })
+  const figures = async () => {
+    const d = await (await GET()).json() as { netWorth: { netWorth: number }; byType: { bank: number }; goals: { currentValue: number; progressValue: number; transactionCount: number }[] }
+    return { net: d.netWorth.netWorth, bank: d.byType.bank, goal: d.goals[0].currentValue, bar: d.goals[0].progressValue, count: d.goals[0].transactionCount }
+  }
+
+  beforeEach(() => {
+    h.tables.savings_goals = { data: [{ goal_id: 'g1', goal_name: 'Mua nhà', target_amount: 100_000_000, target_date: null }], error: null }
+    h.tables.monthly_plans = { data: [{ id: 'p10', month: 10, year: 2026 }, { id: 'p11', month: 11, year: 2026 }], error: null }
+    h.tables.recurring_savings = { data: [{ saving_id: 's1', goal_id: 'g1', name: 'TCB', amount_vnd: 5_000_000, effective_from: null, effective_to: null, auto_counted_through: '2026-11-01' }], error: null }
+    h.tables.recurring_opening_balances = { data: [balance('2026-10'), balance('2026-11')], error: null }
+  })
+
+  it.each([[1_000_000], [5_000_000], [7_000_000]])('a recorded %i adds itself, and takes nothing away', async (amount) => {
+    expect(await figures()).toEqual({ net: 10_000_000, bank: 10_000_000, goal: 10_000_000, bar: 10_000_000, count: 2 })
+    h.tables.active_investment_transactions = { data: [deposit(amount)], error: null }
+    h.tables.recurring_saving_fulfillments = { data: [{ recurring_saving_id: 's1', ym: '2026-11', amount_vnd: 5_000_000, deposit_tx_id: 'd1' }], error: null }
+    const total = 10_000_000 + amount
+    expect(await figures()).toEqual({ net: total, bank: total, goal: total, bar: total, count: 3 })
+  })
+
+  it('does not move with the plan: another amount, a skipped month, a deleted saving', async () => {
+    h.tables.recurring_savings.data = [{ ...(h.tables.recurring_savings.data as object[])[0], amount_vnd: 9_000_000 }]
+    h.tables.recurring_saving_overrides = { data: [{ plan_id: 'p11', recurring_saving_id: 's1', monthly_amount_override_vnd: 0 }], error: null }
+    expect((await figures()).net).toBe(10_000_000)
+    h.tables.recurring_savings = { data: [], error: null }
+    expect((await figures()).net).toBe(10_000_000)
+  })
+
+  it('a plan of 5M with nothing recorded and no opening balance is no asset', async () => {
+    h.tables.recurring_opening_balances = { data: [], error: null }
+    expect((await figures()).net).toBe(0)
+  })
+
+  it('leaves out a finished goal, and works from the plan while the table is on its way', async () => {
+    h.tables.recurring_opening_balances = { data: null, error: { code: 'PGRST205' } }
+    expect((await figures()).net).toBe(10_000_000)
+    h.tables.recurring_opening_balances = { data: [balance('2026-10')], error: null }
+    h.tables.savings_goals = { data: [{ goal_id: 'g1', goal_name: 'Mua nhà', target_amount: 1, target_date: null, completed_at: '2026-12-01' }], error: null }
+    expect((await figures()).net).toBe(0)
   })
 })

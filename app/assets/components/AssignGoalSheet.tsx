@@ -18,6 +18,8 @@ interface GoalOption {
   id: string
   name: string
   currentValue: number
+  /** What the bar is filled by; money withdrawn for the goal still counts in it. */
+  progressValue: number
   targetAmount: number | null
   progressPercent: number | null
 }
@@ -70,12 +72,13 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
     setGoalsError(false)
     fetch('/api/v1/savings-goals?stats=true')
       .then((r) => { if (!r.ok) throw new Error('load failed'); return r.json() })
-      .then((res: { goals?: Array<{ goal_id: string; goal_name: string; current_value?: number; target_amount?: number | null; progress_percentage?: number | null }> }) => {
+      .then((res: { goals?: Array<{ goal_id: string; goal_name: string; current_value?: number; progress_value?: number; target_amount?: number | null; progress_percentage?: number | null }> }) => {
         const rows = res.goals ?? []
         setGoals(rows.map((g) => ({
           id: g.goal_id,
           name: g.goal_name,
           currentValue: g.current_value ?? 0,
+          progressValue: g.progress_value ?? g.current_value ?? 0,
           targetAmount: g.target_amount ?? null,
           progressPercent: g.progress_percentage ?? null,
         })))
@@ -196,7 +199,7 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
           {!goalsLoading && !goalsError && goals.map((g) => {
             const isSel = selected === g.id
             const isComplete = g.progressPercent != null && g.progressPercent >= 100
-            const remaining = g.targetAmount != null ? Math.max(0, g.targetAmount - g.currentValue) : null
+            const remaining = g.targetAmount != null ? Math.max(0, g.targetAmount - g.progressValue) : null
             return (
               <button
                 key={g.id}

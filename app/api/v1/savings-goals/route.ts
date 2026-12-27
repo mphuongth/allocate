@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateEnum, validateText, validateYearMonth } from '@/lib/validation'
-// Shared bank-deposit valuation (simple interest, capped at maturity) so the
-// goals list matches the dashboard and goal detail.
-import { calcProjectedInterest } from '@/lib/finance'
+import { buildDashboardOverview } from '@/lib/dashboardOverview'
 import { readJsonBody } from '@/lib/apiBody'
 import { isPastYm } from '@/lib/dates'
 
@@ -37,57 +35,19 @@ export async function GET(request: NextRequest) {
 
   if (!withStats) return NextResponse.json({ goals })
 
-  // Fetch transactions with fund NAV in parallel with goals already done
-  const { data: transactions, error: txError } = await supabase
-    // Snapshot-free view so renewal history rows can't reach per-goal stats.
-    .from('active_investment_transactions')
-    .select('transaction_id, goal_id, asset_type, transaction_type, amount_vnd, units, unit_price, interest_rate, investment_date, expiry_date, funds!fund_id(id, name, nav)')
-    .eq('user_id', user.id)
-    .not('goal_id', 'is', null)
-    .is('renewed_from_transaction_id', null) // defence; the active_* view already excludes snapshots
-
-  if (txError) return NextResponse.json({ error: 'Failed to fetch transactions' }, { status: 500 })
-
-  type TxRow = {
-    transaction_id: string
-    goal_id: string | null
-    asset_type: string | null
-    transaction_type: string
-    amount_vnd: number
-    units: number | null
-    unit_price: number | null
-    interest_rate: number | null
-    investment_date: string
-    expiry_date: string | null
-    funds?: { id: string; name: string; nav: number } | { id: string; name: string; nav: number }[] | null
-  }
-
-  const statsMap = new Map<string, { invested: number; interest: number }>()
-  ;(transactions as TxRow[]).forEach((tx) => {
-    if (!tx.goal_id) return
-    const existing = statsMap.get(tx.goal_id) ?? { invested: 0, interest: 0 }
-    if (tx.transaction_type === 'withdrawal') {
-      statsMap.set(tx.goal_id, { invested: existing.invested - tx.amount_vnd, interest: existing.interest })
-      return
-    }
-    let gain: number
-    if (tx.asset_type === 'fund' && tx.units) {
-      const fund = Array.isArray(tx.funds) ? tx.funds[0] : tx.funds
-      const currentNav = fund?.nav ?? tx.unit_price ?? 0
-      gain = tx.units * currentNav - tx.amount_vnd
-    } else {
-      gain = calcProjectedInterest(tx.amount_vnd, tx.interest_rate, tx.investment_date, tx.expiry_date)
-    }
-    statsMap.set(tx.goal_id, { invested: existing.invested + tx.amount_vnd, interest: existing.interest + gain })
-  })
-
+  // The dashboard's own figures: worked out apart, a picker said 30.9% of a goal the
+  // dashboard called 29.7%, for want of its recurring savings, sales and gold prices.
+  const overview = await buildDashboardOverview(supabase, user.id)
+  if (!overview.ok) return NextResponse.json({ error: 'Failed to fetch goal figures' }, { status: 500 })
+  const figures = new Map(overview.data.goals.map((g) => [g.goalId, g]))
   const goalsWithStats = (goals ?? []).map((g) => {
-    const stats = statsMap.get(g.goal_id) ?? { invested: 0, interest: 0 }
-    const current_value = stats.invested + stats.interest
-    const progress_percentage = g.target_amount && g.target_amount > 0
-      ? Math.min(100, (current_value / g.target_amount) * 100)
-      : null
-    return { ...g, totalInvested: stats.invested, projectedInterest: stats.interest, current_value, progress_percentage }
+    const f = figures.get(g.goal_id)
+    return {
+      ...g,
+      current_value: f?.currentValue ?? 0,
+      progress_value: f?.progressValue ?? f?.currentValue ?? 0,
+      progress_percentage: f?.progressPercentage ?? null,
+    }
   })
 
   return NextResponse.json({ goals: goalsWithStats })

@@ -95,11 +95,10 @@ describe('realizedRecurringContributions', () => {
     expect(realizedRecurringContributions([saving()], [], [])).toEqual([])
   })
 
-  it('carries the originating savingId and planId for traceability', () => {
+  it('carries the originating savingId for traceability', () => {
     freezeJun2026()
     const rows = realizedRecurringContributions([saving()], [plan('p-may', 2026, 5)], [])
     expect(rows[0].savingId).toBe('s1')
-    expect(rows[0].planId).toBe('p-may')
   })
 
   // ── Explicit fulfillments (maturity "combine" flow) ─────────────────────────

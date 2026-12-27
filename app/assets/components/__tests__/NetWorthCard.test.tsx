@@ -40,6 +40,14 @@ describe('NetWorthCard — compact by default', () => {
 })
 
 describe('NetWorthCard — what the figure covers', () => {
+  it('says the chart is of assets when debts make it another figure', () => {
+    const history = [{ label: 'a', value: 1 }, { label: 'b', value: 2 }]
+    const { rerender } = render(<NetWorthCard {...baseProps} history={history} />)
+    expect(screen.queryByTestId('chart-is-assets')).not.toBeInTheDocument()
+    rerender(<NetWorthCard {...baseProps} history={history} totalLiabilities={5} />)
+    expect(screen.getByTestId('chart-is-assets')).toBeInTheDocument()
+  })
+
   it('does not call money lent out invested, and says the chart leaves it out', () => {
     render(<NetWorthCard {...baseProps} totalInvested={410_000_000} totalLent={10_000_000} allocationBar={{ fund: 490_000_000, bank: 0, gold: 0, stock: 0 }} />)
     expect(screen.getByText('invested').parentElement).toHaveTextContent('400.0M')
