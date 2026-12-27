@@ -6,7 +6,8 @@ import viMessages from '@/messages/vi.json'
 import DemoBanner from '../DemoBanner'
 
 const { push, signOut, clearAppCaches } = vi.hoisted(() => ({ push: vi.fn(), signOut: vi.fn(), clearAppCaches: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
+let path = '/dashboard'
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => path }))
 vi.mock('@supabase/ssr', () => ({ createBrowserClient: () => ({ auth: { signOut } }) }))
 vi.mock('@/lib/clientCache', () => ({ clearAppCaches }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
@@ -44,5 +45,22 @@ describe('DemoBanner', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Quay lại trang giới thiệu' })).toBeEnabled())
     expect(push).not.toHaveBeenCalled()
     expect(clearAppCaches).not.toHaveBeenCalled()
+  })
+
+  it('folds to one line on the next page, never away, and opens again', async () => {
+    const ui = () => <NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh"><DemoBanner email="demo@example.com" /></NextIntlClientProvider>
+    localStorage.clear()
+    vi.resetModules()
+    const { rerender } = render(ui())
+    // Wide screens always show it in full (md:); this is the phone's half.
+    const oneLine = () => screen.getByText('Dữ liệu mẫu').parentElement!.className
+    path = '/planning'
+    rerender(ui())
+    expect(oneLine()).toMatch(/^flex /)
+    await userEvent.click(screen.getByRole('button', { name: 'Xem thêm' }))
+    expect(oneLine()).toMatch(/^hidden /)
+    await userEvent.click(screen.getByRole('button', { name: 'Thu gọn' }))
+    expect(oneLine()).toMatch(/^flex /)
+    path = '/dashboard'
   })
 })

@@ -127,7 +127,10 @@ export function isPlanMonthRealized(year: number, month: number): boolean {
 // only once the user records it — as a real deposit, which the holdings already
 // carry, so nothing is synthesized here for it. The exception is what was counted
 // before that rule existed (auto_counted_through): dropping it would lower the
-// net worth of accounts that relied on it. This
+// net worth of accounts that relied on it. Those months are rows of their own now
+// (recurring_opening_balances, lib/openingBalances), so the plan no longer moves
+// them. What follows is how they were worked out, used only until that table is
+// there: a release is live a few minutes before its migration. This
 // expands those into one contribution per (realized plan-month × active
 // saving), so the same result feeds both the goal progress (dashboard) and the
 // goal history (synthesized read-only rows). A month qualifies only when a monthly
@@ -162,7 +165,8 @@ export interface RealizedRecurringContribution {
   name: string
   amount: number
   date: string // 'YYYY-MM-01' — the realized month
-  planId: string
+  /** The recurring_opening_balances row it is; none from a release still waiting for that table. */
+  balanceId?: string
 }
 
 // A real bank deposit logged toward a goal for a given month (from the Plan
@@ -283,7 +287,6 @@ export function matchRecurringDeposits<D extends LoggedRecurringDeposit>(
         name: s.name,
         amount,
         date: `${ym}-01`,
-        planId: p.id,
       })
     }
   }

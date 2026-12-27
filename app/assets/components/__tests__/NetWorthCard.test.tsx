@@ -37,9 +37,31 @@ describe('NetWorthCard — compact by default', () => {
     expect(screen.getByTestId('allocation-bar')).toBeInTheDocument()
     expect(screen.getByTestId('net-worth-details-toggle')).toHaveAttribute('aria-expanded', 'true')
   })
+
+  it('offers no period to choose before there is anything to draw', () => {
+    const { rerender } = renderCollapsed(<NetWorthCard {...baseProps} totalAssets={0} netWorth={0} currentValue={0} change={<p>why it changed</p>} />)
+    expect(screen.getByTestId('trend-empty')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '1Y' })).not.toBeInTheDocument()
+    expect(screen.queryByText('why it changed')).not.toBeInTheDocument()
+    rerender(<NetWorthCard {...baseProps} change={<p>why it changed</p>} />)
+    expect(screen.getByRole('button', { name: '1Y' })).toBeInTheDocument()
+    expect(screen.getByText('why it changed')).toBeInTheDocument()
+  })
 })
 
 describe('NetWorthCard — what the figure covers', () => {
+  it('says where the profit comes from, and how much was put in from outside', () => {
+    const profit = { contributed: 42_000_000, withdrawn: 0, costHeld: 43_450_000, realized: 1_450_000, unrealized: 5_800_000, total: 7_250_000, percentage: 17.26 }
+    render(<NetWorthCard {...baseProps} profit={profit} />)
+    expect(screen.getByText('moneyPutIn').parentElement).toHaveTextContent('42.0M')
+    expect(screen.getByTestId('profit-realized')).toHaveTextContent('+1.450.000 ₫')
+  })
+
+  it('never cuts a long figure: it shows whole, smaller', () => {
+    render(<NetWorthCard {...baseProps} netWorth={123_456_789_012} />)
+    expect(parseFloat(screen.getByText('123.456.789.012 ₫').parentElement!.style.fontSize)).toBeLessThan(32)
+  })
+
   it('does not call money lent out invested, and says the chart leaves it out', () => {
     render(<NetWorthCard {...baseProps} totalInvested={410_000_000} totalLent={10_000_000} allocationBar={{ fund: 490_000_000, bank: 0, gold: 0, stock: 0 }} />)
     expect(screen.getByText('invested').parentElement).toHaveTextContent('400.0M')

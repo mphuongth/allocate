@@ -117,6 +117,16 @@ describe('DashboardClient — a goal has its own address (#867)', () => {
     expect(screen.queryByTestId('desktop-goal-detail')).not.toBeInTheDocument()
   })
 
+  it('opens on the forecast from a link that asks for it, in both layouts', async () => {
+    for (const layout of [desktop, mobile]) {
+      layout()
+      window.history.replaceState(null, '', '/dashboard?goal=g1&tab=forecast')
+      const { unmount } = render(<DashboardClient userId="u1" />)
+      expect(await screen.findByTestId('goal-forecast')).toBeInTheDocument()
+      unmount()
+    }
+  })
+
   it('reopens a goal without the sheet that Back closed along with it', async () => {
     mobile()
     render(<DashboardClient userId="u1" />)

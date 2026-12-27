@@ -54,7 +54,7 @@ function useGoalOrder(ym: string, plans: GoalPlan[]) {
 }
 
 /** The plan by goal with everything its lines can do, for either layout. */
-export function useGoalPlan({ desktop, isVI, year, month, ready, byGoal, goals, actions, contribution, park, onAdjust, onManage, onChanged }: {
+export function useGoalPlan({ desktop, isVI, year, month, ready, byGoal, goals, actions, contribution, park, onAdjust, onManage, onChanged, onCreateGoal }: {
   desktop: boolean
   isVI: boolean
   year: number
@@ -69,6 +69,7 @@ export function useGoalPlan({ desktop, isVI, year, month, ready, byGoal, goals, 
   onAdjust: (item: GoalItem) => void
   onManage: (target: RecurringTarget) => void
   onChanged: () => void
+  onCreateGoal: () => void
 }) {
   const now = businessYearMonth()
   const future = year * 12 + month > now.year * 12 + now.month
@@ -88,7 +89,7 @@ export function useGoalPlan({ desktop, isVI, year, month, ready, byGoal, goals, 
     <GoalPlanSection
       desktop={desktop} isVI={isVI} when={when} future={future}
       plans={ordered} noPlan={ready ? goalsWithoutPlan(goals, byGoal) : []}
-      isOpen={isOpen} onToggle={toggle}
+      isOpen={isOpen} onToggle={toggle} onCreateGoal={onCreateGoal}
       h={{
         record: contribution.openLine,
         contribute: contribution.openContribution,

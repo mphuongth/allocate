@@ -52,6 +52,12 @@ export function plannedLinesByGoal(
 
 export const plannedMonthly = (lines: PlannedLine[]): number => lines.reduce((s, l) => s + l.amount, 0)
 
+/** A forecast is no exact figure: to the nearest 1,000₫ wherever one is shown. */
+export const forecastVnd = (n: number): number => Math.round(n / 1000) * 1000
+
+/** What to put in each month, rounded up: paying it always reaches the target. */
+export const perMonthVnd = (n: number): number => Math.ceil(n / 1000) * 1000
+
 export type GoalStatus = 'reached' | 'on_track' | 'at_risk' | 'behind'
 
 /** Below this share of the target at the deadline, a goal is behind, not at risk. */

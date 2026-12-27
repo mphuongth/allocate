@@ -24,7 +24,10 @@ interface InvestmentTx {
   units_withdrawn: number | null
   renewed_from_transaction_id?: string | null
   interest_earned_vnd?: number | null
+  plan_month?: string | null
   is_recurring?: boolean
+  /** Its recurring_opening_balances row, which can be taken out. */
+  opening_balance_id?: string | null
   held_for_merge?: boolean | null
   consumed_by_inv_id?: string | null
   top_up_lock_days?: number | null

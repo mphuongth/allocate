@@ -3,12 +3,14 @@
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ChevronDown, TrendingUp, TrendingDown } from 'lucide-react'
-import { fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtShare } from '@/lib/formatters'
+import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtShare } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { CairnLoader } from '@/components/ui/CairnLoader'
-import { TIME_RANGES, type TimeRange, type ChartPoint } from './netWorthHistory'
+import { TIME_RANGES, type ChartScope, type TimeRange, type ChartPoint } from './netWorthHistory'
+import type { Profit } from '@/lib/profit'
 import NetWorthScope from './NetWorthScope'
-import Sparkline from './Sparkline'
+import NetWorthTrend from './NetWorthTrend'
+import ProfitDetails from './ProfitDetails'
 
 // Shorter than the desktop panel's — this card sits in a denser mobile stack.
 const SPARKLINE_HEIGHT = 36
@@ -118,6 +120,12 @@ interface Props {
   historyLoading?: boolean
   timeRange?: TimeRange
   onRangeChange?: (range: TimeRange) => void
+  /** What the chart draws; the explanation under it follows. */
+  chartScope?: ChartScope
+  onChartScope?: (scope: ChartScope) => void
+  /** What the overall figure is made of; absent in a payload cached before it. */
+  profit?: Profit
+  unknownInterestCycles?: number
   /** Why the total moved over the range (AssetChangeSection). */
   change?: React.ReactNode
 }
@@ -125,7 +133,7 @@ interface Props {
 export default function NetWorthCard({
   totalAssets, totalLiabilities, totalLent = 0, netWorth, totalInvested, currentValue,
   overallProfitLoss, overallProfitLossPercentage, allocationBar, refreshing,
-  history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change,
+  history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change, chartScope, onChartScope, profit, unknownInterestCycles,
 }: Props) {
   const locale = useLocale()
   const t = useTranslations('dashboard')
@@ -135,10 +143,11 @@ export default function NetWorthCard({
   // pushed what needs doing below the fold.
   const [detailsOpen, setDetailsOpen] = useState(false)
 
+  const nothingYet = totalAssets === 0 && history.length === 0 && !historyLoading
   // The API reports one figure under both names, so the grid says it once (#852).
   const sameValue = Math.round(currentValue) === Math.round(totalAssets)
   const kpis = [
-    { label: t('invested'),     value: totalInvested - totalLent },
+    { label: t(profit ? 'moneyPutIn' : 'invested'), value: profit ? profit.contributed : totalInvested - totalLent },
     ...(sameValue ? [] : [{ label: t('currentValue'), value: currentValue }]),
     { label: t('totalAssets'),  value: totalAssets },
     ...(sameValue ? [] : [{ label: t('liabilities'), value: totalLiabilities }]),
@@ -156,7 +165,7 @@ export default function NetWorthCard({
       border: '1px solid var(--c-line)',
       borderRadius: 'var(--r-card)',
       boxShadow: 'var(--shadow-card)',
-      padding: '20px 18px 18px',
+      padding: '16px 18px',
     }}>
       {/* Label */}
       <div style={{
@@ -169,13 +178,13 @@ export default function NetWorthCard({
       {/* Hero number — pulses + shows an XS Cairn while re-fetching (value stays visible).
           The `num-refresh` wrapper is what scopes the `.num` pulse animation. */}
       <div className={refreshing ? 'num-refresh' : undefined} style={{
-        fontSize: 32, fontWeight: 600, letterSpacing: '-0.025em',
+        fontSize: heroSize(fmt(netWorth), 32), fontWeight: 600, letterSpacing: '-0.025em',
         fontVariantNumeric: 'tabular-nums', color: 'var(--c-ink)',
         lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: 8,
       }}>
         <span
           className={refreshing ? 'num' : undefined}
-          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+          style={{ overflowWrap: 'anywhere', minWidth: 0 }}
         >
           {fmt(netWorth)}
         </span>
@@ -205,18 +214,12 @@ export default function NetWorthCard({
         <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('overall')}</span>
       </div>
 
-      {/* Sparkline */}
-      <div style={{ marginTop: 16, paddingBottom: 6 }}>
-        {history.length > 1
-          ? <Sparkline data={history} positive={plPositive} height={SPARKLINE_HEIGHT} />
-          : <div style={{ height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t(historyLoading ? 'historyLoading' : 'noHistoryYet')}</span>
-            </div>
-        }
+      <div style={{ marginTop: 14 }}>
+        <NetWorthTrend history={history} loading={historyLoading} totalAssets={totalAssets} totalLiabilities={totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
       </div>
 
-      {/* Range pills */}
-      <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+      {/* Range pills: nothing to choose a period of before the first asset */}
+      {!nothingYet && <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
         {TIME_RANGES.map((r) => (
           <button
             key={r}
@@ -236,9 +239,9 @@ export default function NetWorthCard({
             {r}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {change}
+      {!nothingYet && change}
 
       <button
         type="button"
@@ -279,6 +282,8 @@ export default function NetWorthCard({
           </div>
         ))}
       </div>
+
+      {profit && <ProfitDetails profit={profit} isVi={isVi} unknownInterest={unknownInterestCycles} />}
 
       {/* Allocation bar */}
       {allocationBar && <AllocationBar {...allocationBar} locale={locale} />}

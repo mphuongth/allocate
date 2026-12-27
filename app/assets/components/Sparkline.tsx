@@ -1,5 +1,3 @@
-import type { ChartPoint } from './netWorthHistory'
-
 // A fixed-width viewBox scaled to the container by `preserveAspectRatio="none"`,
 // so the only thing a caller varies is the height.
 export const SPARKLINE_WIDTH = 100
@@ -41,7 +39,7 @@ export default function Sparkline({
   positive,
   height,
 }: {
-  data: ChartPoint[]
+  data: { value: number }[]
   positive: boolean
   height: number
 }) {

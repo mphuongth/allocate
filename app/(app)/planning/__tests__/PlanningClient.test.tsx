@@ -808,3 +808,27 @@ describe('PlanningClient — stepping quickly through months', () => {
     } finally { tearDown() }
   })
 })
+
+describe('PlanningClient — a first goal made from the plan', () => {
+  it('saves it, re-reads the month and keeps the plan on screen', async () => {
+    let goals: { goal_id: string; goal_name: string }[] = []
+    const posts: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { posts.push(String(url)); goals = [{ goal_id: 'g1', goal_name: 'House' }]; return { ok: true, status: 201, json: async () => goals[0] } }
+      if (String(url).includes('/monthly-plans?')) return { ok: true, status: 200, json: async () => ({ ...FULL_PLAN, goals }) }
+      return { ok: true, status: 200, json: async () => ({}) }
+    }))
+    try {
+      render(<PlanningClient />)
+      await userEvent.click(within((await screen.findAllByTestId('plan-no-goals'))[0]).getByRole('button', { name: 'Create a goal' }))
+      await userEvent.type(screen.getByLabelText('nameLabelSheet'), 'House')
+      await userEvent.type(screen.getByLabelText('targetLabelSheet'), '100000000')
+      await userEvent.click(screen.getByRole('button', { name: 'createBtn' }))
+      expect((await screen.findAllByRole('button', { name: 'Plan contributions for House' })).length).toBeGreaterThan(0)
+      // A goal only: no asset, no transaction, and the income is where it was.
+      expect(posts).toEqual(['/api/v1/savings-goals'])
+      expect(screen.queryByTestId('planning-empty-state')).not.toBeInTheDocument()
+      expect(screen.getAllByText(/45[.,]000[.,]000/).length).toBeGreaterThan(0)
+    } finally { vi.unstubAllGlobals() }
+  })
+})

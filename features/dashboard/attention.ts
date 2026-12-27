@@ -13,7 +13,7 @@ export type AttentionLevel = 'now' | 'soon' | 'watch'
 
 export type AttentionItem = { id: string; level: AttentionLevel; date: string | null; amount: number } & (
   | { kind: 'plan_deficit' }
-  | { kind: 'contribution'; count: number; names: string[] }
+  | { kind: 'contribution'; count: number; names: string[]; partly: boolean }
   | { kind: 'deposit'; dep: MaturingDep }
   | { kind: 'debt' | 'loan' | 'insurance'; targetId: string; name: string }
   | { kind: 'goal'; targetId: string; name: string; status: 'at_risk' | 'behind'; deadlinePassed: boolean; needed: number }
@@ -57,6 +57,7 @@ export function attentionItems(data: DashboardData | null, month: MonthStanding 
     if (open.length > 0) {
       items.push({
         id: 'contributions', kind: 'contribution', level: 'soon', date: monthEnd, count: open.length,
+        partly: open.some((i) => (i.contributed ?? 0) > 0),
         names: open.map((i) => i.name), amount: open.reduce((s, i) => s + i.amount - (i.contributed ?? 0), 0),
       })
     }

@@ -372,9 +372,8 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
                   <span style={{ width: 7, height: 7, borderRadius: 999, background: dotColor }} />
                   <span style={{ fontSize: 11, fontWeight: 600, color: dotColor }}>
-                    {showsPaid
-                      ? insurancePaidLabel(paidPeriod, isVi)
-                      : insuranceStatusLabel(ins.status, isVi)}
+                    {/* Which period is in the box right below. */}
+                    {insuranceStatusLabel(showsPaid ? 'completed' : ins.status, isVi)}
                   </span>
                 </div>
               </div>

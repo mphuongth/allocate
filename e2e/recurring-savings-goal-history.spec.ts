@@ -4,7 +4,7 @@ import { makeCleanupStack } from './helpers/cleanup'
 
 // A recurring saving is a plan. A month of it counts toward the goal and net worth
 // once it is recorded, and exactly once — never just because the month arrived.
-// Months counted under the earlier rule (auto_counted_through) still surface.
+// Months counted under the earlier rule are kept as opening balances and still surface.
 
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
@@ -98,7 +98,6 @@ test('a fulfilled recurring month is hidden from goal history (already folded in
 
   const saving = await api.createRecurringSaving({
     name: 'E2E Folded Recurring', goal_id: goal.goal_id, amount_vnd: 5_000_000, effective_from: MONTH_START,
-    auto_counted_through: MONTH_START,
   })
   cleanup.add(() => api.deleteRecurringSaving(saving.saving_id))
 
@@ -164,9 +163,12 @@ test('a closed-cycle snapshot deposit does not suppress a realized recurring con
   // NOT fulfilled — the recurring must still surface; the snapshot must not consume it.
   const saving = await api.createRecurringSaving({
     name: 'E2E Snapshot Recurring', goal_id: goal.goal_id, amount_vnd: AMOUNT, effective_from: MONTH_START,
-    auto_counted_through: MONTH_START,
   })
   cleanup.add(() => api.deleteRecurringSaving(saving.saving_id))
+  const opening = await api.createOpeningBalance({
+    saving_id: saving.saving_id, goal_id: goal.goal_id, name: 'E2E Snapshot Recurring', month: MONTH_START, amount_vnd: AMOUNT,
+  })
+  cleanup.add(() => api.deleteOpeningBalance(opening.id))
 
   const res = await page.request.get(`/api/v1/savings-goals/${goal.goal_id}/recurring-contributions`)
   expect(res.ok()).toBeTruthy()

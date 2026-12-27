@@ -12,6 +12,7 @@ import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
 import type { GoalData } from '@/features/dashboard/contracts'
+import { HoldingProfit } from './ProfitDetails'
 import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSummaryLine, type InvRow } from './goalDetailShared'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
 import { buildRenewalSummary } from './goalDetailRows'
@@ -567,6 +568,7 @@ export function InvestmentActionSheet({
                   </span>
                 )}
               </div>
+              <HoldingProfit gain={inv.gain ?? null} realized={inv.realized} isVi={isVI} style={{ marginTop: 4 }} />
             </div>
           </div>
 

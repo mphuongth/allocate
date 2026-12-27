@@ -64,6 +64,12 @@ export default function FundHoldings({ state, funds }: { state: HoldingsState; f
               <span>{t('heldProfit')}</span>
               <span style={{ fontVariantNumeric: 'tabular-nums', color: h.profitLoss >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{h.profitLoss >= 0 ? '+' : '−'}{fmt(Math.abs(h.profitLoss))}</span>
             </li>
+            {Math.round(h.realized) !== 0 && (
+              <li data-testid="fund-realized" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: 'var(--c-muted)' }}>
+                <span>{t('heldRealized')}</span>
+                <span style={{ fontVariantNumeric: 'tabular-nums', color: h.realized >= 0 ? 'var(--c-pos)' : 'var(--c-neg)' }}>{h.realized >= 0 ? '+' : '−'}{fmt(Math.abs(h.realized))}</span>
+              </li>
+            )}
           </ul>
         </details>
       ))}

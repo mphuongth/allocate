@@ -314,3 +314,64 @@ describe('DELETE /api/v1/debts/[id]/payments/[paymentId]', () => {
     expect((await payment.DELETE(req('DELETE'), params({ id: DEBT, paymentId: PAY }))).status).toBe(500)
   })
 })
+
+describe('PATCH /api/v1/debts/[id]/payments/[paymentId]', () => {
+  const row = (amount_vnd: number) => ({
+    debt_id: DEBT, ...validDebt, lender: null, annual_rate_pct: 0, first_due_date: '2026-01-05',
+    debt_payments: [{ payment_id: PAY, paid_date: '2026-02-05', amount_vnd, created_at: '2026-02-05T00:00:00Z' }],
+  })
+  const patch = (body: unknown = { paid_date: '2026-02-06', amount_vnd: 3_000_000 }, id = DEBT) => payment.PATCH(req('PATCH', body), params({ id, paymentId: PAY }))
+  const written = () => h.ops.filter((o) => o.op === 'update').map((o) => o.payload)
+
+  it('401s without a session, 400s on a malformed id, a bad amount or a future date', async () => {
+    h.user = null
+    expect((await patch()).status).toBe(401)
+    h.user = { id: 'user-1' }
+    expect((await patch(undefined, 'nope')).status).toBe(400)
+    expect((await patch({ paid_date: '2026-02-06', amount_vnd: 0 })).status).toBe(400)
+    expect((await patch({ paid_date: addDaysIso(todayIso(), 1), amount_vnd: 1 })).status).toBe(400)
+    expect(written()).toEqual([])
+  })
+
+  it('corrects the payment only within the caller\'s debt', async () => {
+    h.results['debts:select'] = { data: row(2_000_000), error: null }
+    h.results['debt_payments:update'] = { data: [{ payment_id: PAY }], error: null }
+    expect((await patch()).status).toBe(200)
+    expect(h.ops[0].filters).toEqual([['debt_id', DEBT], ['user_id', 'user-1']])
+    const op = h.ops.find((o) => o.op === 'update')!
+    expect(op.payload).toEqual({ paid_date: '2026-02-06', amount_vnd: 3_000_000 })
+    expect(op.filters).toEqual([['payment_id', PAY], ['debt_id', DEBT]])
+  })
+
+  it('404s for a payment that is not there, and 400s above what is owed, writing nothing', async () => {
+    expect((await patch()).status).toBe(404)
+    h.results['debts:select'] = { data: { ...row(1), debt_payments: [] }, error: null }
+    expect((await patch()).status).toBe(404)
+    h.results['debts:select'] = { data: row(2_000_000), error: null }
+    const res = await patch({ paid_date: '2026-02-06', amount_vnd: 25_000_000 })
+    expect([res.status, (await res.json()).excess_vnd]).toEqual([400, 1_000_000])
+    expect(written()).toEqual([])
+    h.results['debt_payments:update'] = { data: [], error: null }
+    expect((await patch()).status).toBe(404)
+  })
+
+  it('puts the old figures back when a payment recorded meanwhile overpays, or it cannot be told', async () => {
+    const old = { paid_date: '2026-02-05', amount_vnd: 2_000_000 }
+    h.results['debt_payments:update'] = { data: [{ payment_id: PAY }], error: null }
+    h.results['debts:select'] = [{ data: row(2_000_000), error: null }, { data: row(25_000_000), error: null }]
+    expect((await patch()).status).toBe(409)
+    expect(written().at(-1)).toEqual(old)
+    h.ops = []
+    h.results['debts:select'] = [{ data: row(2_000_000), error: null }, { data: null, error: { code: 'X' } }]
+    expect((await patch()).status).toBe(500)
+    expect(written().at(-1)).toEqual(old)
+  })
+
+  it('500s when the lookup or the update fails', async () => {
+    h.results['debts:select'] = { data: null, error: { code: 'X' } }
+    expect((await patch()).status).toBe(500)
+    h.results['debts:select'] = { data: row(2_000_000), error: null }
+    h.results['debt_payments:update'] = { data: null, error: { code: 'X' } }
+    expect((await patch()).status).toBe(500)
+  })
+})

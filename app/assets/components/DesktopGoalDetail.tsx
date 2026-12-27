@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownRight, Target, CalendarDays, RefreshCw, PiggyBank, Plus, CheckCircle2, RotateCcw } from 'lucide-react'
+import ProfitDetails, { HoldingProfit } from './ProfitDetails'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
 import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
@@ -13,6 +14,8 @@ import { GD_COLORS, TypeIcon, UnlinkSvg, BankInfoStrip, TopUpControl, RenewalSum
 import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
+import { displayYm, otherPlanYm } from '@/lib/planPeriod'
+import { RemoveOpeningBalance } from './OpeningBalance'
 import { deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
 import GoalForecast from './GoalForecast'
@@ -63,14 +66,17 @@ interface Props {
    *  contribution is logged straight to it (the goal detail was otherwise a
    *  dead end — no way to add money from here). */
   onAddToGoal?: () => void
+  /** The tab it opens on; holdings when not said. `tabKey` changes each time it is asked for. */
+  initialTab?: 'calculator'
+  tabKey?: number
   /** Opens the edit form of a holding's own transaction (#858). */
   onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal, onEditHolding }: Props) {
+export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged, onRenewed, refreshKey, onAddToGoal, initialTab, tabKey = 0, onEditHolding }: Props) {
   const isVi = locale === 'vi'
   const td = useTranslations('deleteTransaction')
-  const [tab, setTab] = useState<'investments' | 'calculator' | 'history'>('investments')
+  const [tab, setTab] = useState<'investments' | 'calculator' | 'history'>(initialTab ?? 'investments')
   // Bumped by the retry button to re-run the transactions fetch.
   const [txReload, setTxReload] = useState(0)
   const [actionsOpen, setActionsOpen] = useState(false)
@@ -103,7 +109,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
 
   // Reset the tab when the selected goal changes. During render, so switching
   // goals never paints the previous goal's tab for a frame.
-  useResetOnChange(goal.goalId, () => setTab('investments'))
+  useResetOnChange(`${goal.goalId}:${tabKey}`, () => setTab(initialTab ?? 'investments'))
 
   async function handleDelete() {
     setIsDeleting(true)
@@ -278,8 +284,8 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           {!completion && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
             {[
-              { l: isVi ? 'Vốn đã góp' : 'Invested', v: fmtCompact(goal.totalInvested, locale), c: 'var(--c-ink)' },
-              { l: isVi ? 'Lãi/Lỗ' : 'P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
+              { l: isVi ? 'Vốn đưa vào' : 'Put in', v: fmtCompact(goal.profit?.contributed ?? goal.totalInvested, locale), c: 'var(--c-ink)' },
+              { l: isVi ? 'Tổng lãi/lỗ' : 'Total P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
               { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage, isVi), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
@@ -289,6 +295,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
             ))}
           </div>
           )}
+          {!completion && goal.profit && <ProfitDetails profit={goal.profit} isVi={isVi} goal />}
         </div>
 
         {/* Add to this goal — turns the detail panel from a dead end into a place
@@ -386,7 +393,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                       {inv.units != null
                         ? fmtHoldingUnits(inv.units, inv.type, isVi, { code: inv.fund?.fundCode, type: inv.fund?.fundType })
                         : inv.isRecurring
-                          ? (isVi ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
+                          ? (isVi ? 'Số dư đầu kỳ · từng tháng ở mục Lịch sử' : 'Opening balance · each month is in History')
                           : inv.principal != null
                             ? `${isVi ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal, locale)}`
                             : ''}
@@ -471,11 +478,12 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
-                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, locale)}
+                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, locale)}{otherPlanYm(tx) && ` · ${isVi ? 'Kế hoạch' : 'Plan'} ${displayYm(otherPlanYm(tx))}`}
                       </div>
                       {/* Which book paid for this cycle (#656) — see the mobile
                           sheet for why it takes a line rather than a third pill. */}
                       <RenewalLines tx={tx} isVi={isVi} />
+                      {tx.opening_balance_id && <RemoveOpeningBalance id={tx.opening_balance_id} amount={tx.amount_vnd} onChanged={onRenewed ?? onDataChanged} />}
                       {mergedFromLabel(tx, bookNames, isVi, transactions) && (
                         <div data-testid="history-merged-from" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1 }}>
                           {mergedFromLabel(tx, bookNames, isVi, transactions)}
@@ -725,6 +733,7 @@ function InvOptionsModal({ inv, isVi, renewalSummary, onClose, onHistory, onReso
                 </span>
               )}
             </div>
+            <HoldingProfit gain={inv.gain ?? null} realized={inv.realized} isVi={isVi} style={{ marginTop: 4 }} />
           </div>
         </div>
 

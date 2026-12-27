@@ -19,6 +19,10 @@ describe('fundHoldings', () => {
       { goalId: null, goalName: null, units: 50, value: 1500 },
     ])
   })
+  it('takes what a fund’s sales have made from every goal at once', () => {
+    const d = { ...data([{ goalId: 'a', goalName: 'House', funds: [f('X', 1, 10)] }]), realizedByFund: { X: 7, Gone: 3 } } as unknown as DashboardData
+    expect(fundHoldings(d).holdings.map((h) => [h.fundId, h.realized])).toEqual([['X', 7]])
+  })
   it('joins two rows of the same fund in one goal, and leaves out what was sold', () => {
     const { holdings } = fundHoldings(data([{ goalId: 'a', goalName: 'House', funds: [f('X', 1, 10), f('X', 2, 20), f('Y', 0, 0)] }]))
     expect(holdings).toHaveLength(1)

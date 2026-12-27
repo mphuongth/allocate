@@ -8,12 +8,11 @@ import { businessYearMonth } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
 
 /**
- * This month's plan on the phone dashboard: whether there is one, and the way to it.
+ * This month's income in the plan; null without one, undefined while not known.
  * It asks for the plan row only. The full plan would also create the month's
  * planned DCA buys, and looking at the dashboard must not write anything.
  */
-export default function MonthPlanCard({ refreshKey }: { refreshKey?: number | string }) {
-  const t = useTranslations('dashboard')
+export function useMonthIncome(refreshKey?: number | string): number | null | undefined {
   const { year, month } = businessYearMonth()
   // undefined: not known, or it could not be read — then nothing is claimed.
   const [salary, setSalary] = useState<number | null | undefined>(undefined)
@@ -31,7 +30,17 @@ export default function MonthPlanCard({ refreshKey }: { refreshKey?: number | st
       .catch(() => {})
     return () => { current = false }
   }, [month, year, refreshKey])
+  return salary
+}
 
+/** This month's plan on the phone dashboard: whether there is one, and the way to it. */
+export default function MonthPlanCard({ refreshKey }: { refreshKey?: number | string }) {
+  const { year, month } = businessYearMonth()
+  return <MonthPlanLink salary={useMonthIncome(refreshKey)} year={year} month={month} />
+}
+
+export function MonthPlanLink({ salary, year, month }: { salary: number | null | undefined; year: number; month: number }) {
+  const t = useTranslations('dashboard')
   if (salary === undefined) return null
   return (
     <Link

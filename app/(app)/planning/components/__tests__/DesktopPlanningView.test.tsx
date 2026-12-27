@@ -92,7 +92,7 @@ const defaultProps = {
   onToday: vi.fn(),
   onPlanCreated: vi.fn(),
   onPlanDeleted: vi.fn(), onIncomeSaved: vi.fn(), onOtherExpenseSaved: vi.fn(), onOtherExpenseDeleted: vi.fn(),
-  onRefresh: vi.fn(),
+  onRefresh: vi.fn(), onCreateGoal: vi.fn(),
   onToast: vi.fn(),
 }
 

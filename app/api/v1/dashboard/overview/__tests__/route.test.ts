@@ -56,6 +56,7 @@ vi.mock('@/lib/supabase-server', () => {
       select: (cols?: string) => { if (cols) h.selects[name] = cols; return chain },
       eq: () => chain,
       in: () => chain,
+      is: () => chain,
       not: () => chain,
       single: async () => result(),
       maybeSingle: async () => result(),
@@ -133,6 +134,8 @@ describe('GET /api/v1/dashboard/overview — partial reads never corrupt snapsho
     'insurance_savings',
     'recurring_savings',
     'recurring_saving_fulfillments',
+    // Without it net worth drops by every month saved before months had to be recorded.
+    'recurring_opening_balances',
     'net_worth_snapshots',
     // A failed debts read would show net worth without its liabilities — an
     // overstated headline, so it fails the request like any other source.
@@ -329,9 +332,64 @@ describe('GET /api/v1/dashboard/overview — a renewed deposit keeps its earned 
       amount_vnd: 5_250_000, principal_withdrawn: 5_250_000, investment_date: todayIso(), affects_progress: true,
     }
     const d = await overview([{ ...RENEWED, goal_id: null }, half], [SNAPSHOT])
-    expect(d.netWorth).toMatchObject({ currentValue: 5_250_000, totalInvested: 5_000_000, overallProfitLoss: 250_000 })
-    const settled = await overview([{ ...RENEWED, goal_id: null }, { ...half, principal_withdrawn: 10_500_000 }], [SNAPSHOT])
-    expect(settled.netWorth).toMatchObject({ currentValue: 0, totalInvested: 0, overallProfitLoss: 0 })
+    expect(d.netWorth).toMatchObject({ currentValue: 5_250_000, totalInvested: 5_000_000, overallProfitLoss: 500_000 })
+    const settled = await overview([{ ...RENEWED, goal_id: null }, { ...half, amount_vnd: 10_500_000, principal_withdrawn: 10_500_000 }], [SNAPSHOT])
+    expect(settled.netWorth).toMatchObject({ currentValue: 0, totalInvested: 0, overallProfitLoss: 500_000 })
+  })
+})
+
+// A sale used to take its profit with it: overall and goal profit were worked out on
+// what was still held, and the money put into the next asset read as new capital.
+describe('GET /api/v1/dashboard/overview — profit already made', () => {
+  const GOLD = { transaction_id: 'gold', goal_id: 'g1', asset_type: 'gold', transaction_type: 'investment', amount_vnd: 42_000_000, units: 5, unit_price: 8_400_000, investment_date: '2026-02-01', affects_progress: true }
+  const SALE = { transaction_id: 'sale', goal_id: 'g1', asset_type: 'gold', transaction_type: 'withdrawal', parent_transaction_id: 'gold', amount_vnd: 9_850_000, principal_withdrawn: 8_400_000, units_withdrawn: 1, investment_date: todayIso(), affects_progress: true, moved_to_fund_tx_id: 'bank' }
+  const BANK = { transaction_id: 'bank', goal_id: 'g1', asset_type: 'bank', transaction_type: 'investment', amount_vnd: 9_850_000, units: null, interest_rate: null, investment_date: todayIso() }
+  async function overview(rows: unknown[]): Promise<DashboardData> {
+    h.tables.savings_goals = { data: [{ goal_id: 'g1', goal_name: 'Dự phòng', target_amount: 100_000_000 }, { goal_id: 'g2', goal_name: 'Nhà', target_amount: null }], error: null }
+    h.tables.gold_price_settings = { data: { price_per_chi: 9_850_000, updated_at: '2026-12-01' }, error: null }
+    h.tables.active_investment_transactions = { data: rows, error: null }
+    return (await GET()).json()
+  }
+
+  it('stays when the money moves to another asset: same worth, same profit, no new capital', async () => {
+    const before = await overview([GOLD])
+    const after = await overview([GOLD, SALE, BANK])
+    for (const d of [before, after]) {
+      expect(d.netWorth).toMatchObject({ netWorth: 49_250_000, overallProfitLoss: 7_250_000 })
+      expect(d.netWorth.profit).toMatchObject({ contributed: 42_000_000, withdrawn: 0, total: 7_250_000 })
+      expect(d.goals[0]).toMatchObject({ currentValue: 49_250_000, progressValue: 49_250_000, profitLoss: 7_250_000 })
+    }
+    expect(before.netWorth.profit).toMatchObject({ costHeld: 42_000_000, realized: 0, unrealized: 7_250_000 })
+    expect(after.goals[0].profit).toMatchObject({ costHeld: 43_450_000, realized: 1_450_000, unrealized: 5_800_000 })
+    expect(after.goals[0].nonFunds!.map((n) => [n.transactionId, n.realized])).toEqual([['gold', 1_450_000], ['bank', 0]])
+    expect(h.selects.active_investment_transactions).toContain('moved_to_fund_tx_id')
+  })
+
+  it('goes back to what it was when the linked pair is undone', async () => {
+    const before = await overview([GOLD])
+    await overview([GOLD, SALE, BANK])
+    expect((await overview([GOLD])).netWorth).toEqual(before.netWorth)
+  })
+
+  it('stays when the money leaves, and follows it to another goal', async () => {
+    const gone = await overview([GOLD, { ...SALE, moved_to_fund_tx_id: null }])
+    expect(gone.netWorth).toMatchObject({ netWorth: 39_400_000, overallProfitLoss: 7_250_000 })
+    expect(gone.netWorth.profit).toMatchObject({ withdrawn: 9_850_000, realized: 1_450_000 })
+    const moved = await overview([GOLD, SALE, { ...BANK, goal_id: 'g2' }])
+    expect(moved.netWorth.profit).toMatchObject({ contributed: 42_000_000, withdrawn: 0, realized: 1_450_000 })
+    expect(moved.goals.map((g) => [g.profitLoss, g.profit!.contributed])).toEqual([[7_250_000, 42_000_000], [0, 9_850_000]])
+  })
+
+  it('keeps what a fund made after its last unit is sold', async () => {
+    const fund = { fund_id: 'f1', asset_type: 'fund', goal_id: null, investment_date: '2026-02-01', funds: { id: 'f1', name: 'F', code: 'F', nav: 12_000, fund_type: 'equity', updated_at: '2026-12-01' } }
+    const d = await overview([
+      { ...fund, transaction_id: 'b', transaction_type: 'investment', units: 100, unit_price: 10_000, amount_vnd: 1_005_000 },
+      { ...fund, transaction_id: 's', transaction_type: 'withdrawal', units_withdrawn: 100, principal_withdrawn: 1_005_000, amount_vnd: 1_198_800 },
+    ])
+    expect(d.unallocated.funds).toEqual([])
+    expect(d.realizedByFund).toEqual({ f1: 193_800 })
+    expect(d.unallocated.profit).toMatchObject({ realized: 193_800, total: 193_800 })
+    expect(d.netWorth.overallProfitLoss).toBe(193_800)
   })
 })
 
@@ -836,5 +894,55 @@ describe('GET /api/v1/dashboard/overview — a goal counts the rows of its histo
     expect(await count([gold, planned])).toBe(2)
     expect(h.selects.active_investment_transactions).toContain('is_dca_seeded')
     expect(h.selects.investment_transactions).toContain('goal_id')
+  })
+})
+
+// Months of a recurring saving counted before they had to be recorded are balances
+// of their own. Recording 1M of a 5M month used to take the whole 5M away.
+describe('GET /api/v1/dashboard/overview — opening balances of recurring savings', () => {
+  const balance = (month: string, amount_vnd = 5_000_000) => ({ id: `b-${month}`, saving_id: 's1', goal_id: 'g1', name: 'TCB', month: `${month}-01`, amount_vnd })
+  const deposit = (amount_vnd: number) => ({
+    transaction_id: 'd1', goal_id: 'g1', asset_type: 'bank', transaction_type: 'investment', amount_vnd, interest_rate: 0,
+    investment_date: '2026-11-27', affects_progress: true, plan_id: 'p11', recurring_saving_id: 's1',
+  })
+  const figures = async () => {
+    const d = await (await GET()).json() as { netWorth: { netWorth: number }; byType: { bank: number }; goals: { currentValue: number; progressValue: number; transactionCount: number }[] }
+    return { net: d.netWorth.netWorth, bank: d.byType.bank, goal: d.goals[0].currentValue, bar: d.goals[0].progressValue, count: d.goals[0].transactionCount }
+  }
+
+  beforeEach(() => {
+    h.tables.savings_goals = { data: [{ goal_id: 'g1', goal_name: 'Mua nhà', target_amount: 100_000_000, target_date: null }], error: null }
+    h.tables.monthly_plans = { data: [{ id: 'p10', month: 10, year: 2026 }, { id: 'p11', month: 11, year: 2026 }], error: null }
+    h.tables.recurring_savings = { data: [{ saving_id: 's1', goal_id: 'g1', name: 'TCB', amount_vnd: 5_000_000, effective_from: null, effective_to: null, auto_counted_through: '2026-11-01' }], error: null }
+    h.tables.recurring_opening_balances = { data: [balance('2026-10'), balance('2026-11')], error: null }
+  })
+
+  it.each([[1_000_000], [5_000_000], [7_000_000]])('a recorded %i adds itself, and takes nothing away', async (amount) => {
+    expect(await figures()).toEqual({ net: 10_000_000, bank: 10_000_000, goal: 10_000_000, bar: 10_000_000, count: 2 })
+    h.tables.active_investment_transactions = { data: [deposit(amount)], error: null }
+    h.tables.recurring_saving_fulfillments = { data: [{ recurring_saving_id: 's1', ym: '2026-11', amount_vnd: 5_000_000, deposit_tx_id: 'd1' }], error: null }
+    const total = 10_000_000 + amount
+    expect(await figures()).toEqual({ net: total, bank: total, goal: total, bar: total, count: 3 })
+  })
+
+  it('does not move with the plan: another amount, a skipped month, a deleted saving', async () => {
+    h.tables.recurring_savings.data = [{ ...(h.tables.recurring_savings.data as object[])[0], amount_vnd: 9_000_000 }]
+    h.tables.recurring_saving_overrides = { data: [{ plan_id: 'p11', recurring_saving_id: 's1', monthly_amount_override_vnd: 0 }], error: null }
+    expect((await figures()).net).toBe(10_000_000)
+    h.tables.recurring_savings = { data: [], error: null }
+    expect((await figures()).net).toBe(10_000_000)
+  })
+
+  it('a plan of 5M with nothing recorded and no opening balance is no asset', async () => {
+    h.tables.recurring_opening_balances = { data: [], error: null }
+    expect((await figures()).net).toBe(0)
+  })
+
+  it('leaves out a finished goal, and works from the plan while the table is on its way', async () => {
+    h.tables.recurring_opening_balances = { data: null, error: { code: 'PGRST205' } }
+    expect((await figures()).net).toBe(10_000_000)
+    h.tables.recurring_opening_balances = { data: [balance('2026-10')], error: null }
+    h.tables.savings_goals = { data: [{ goal_id: 'g1', goal_name: 'Mua nhà', target_amount: 1, target_date: null, completed_at: '2026-12-01' }], error: null }
+    expect((await figures()).net).toBe(0)
   })
 })

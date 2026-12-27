@@ -7,6 +7,7 @@ import type { DashboardData, DebtData } from '@/features/dashboard/contracts'
 import { fmt, fmtNav, fmtPct } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
+import type { Profit } from '@/lib/profit'
 import { fmtProgressPct } from '@/lib/goalProgress'
 import { assetTypeName } from '@/lib/assetTypeName'
 import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
@@ -47,6 +48,15 @@ const labels = {
     page: 'Trang',
     scopeNote: 'Báo cáo này chỉ gồm tài sản và nợ, không gồm bảo hiểm và kế hoạch tháng.',
     netWorthSection: 'Tổng quan tài sản',
+    contributed: 'Vốn góp thực tế',
+    goalContributed: 'Vốn đưa vào mục tiêu',
+    withdrawn: 'Đã rút ra ngoài',
+    goalWithdrawn: 'Đã chuyển ra khỏi mục tiêu',
+    costHeld: 'Giá vốn còn nắm giữ',
+    realized: 'Lãi/lỗ đã thực hiện',
+    unrealized: 'Lãi/lỗ chưa thực hiện',
+    totalProfit: 'Tổng lãi/lỗ',
+    profitNote: 'Tỷ lệ = tổng lãi/lỗ chia cho vốn góp, không phải lãi suất theo năm. Bán một khoản để mua khoản khác không tính là vốn mới. Lãi/lỗ của từng tài sản bên dưới chỉ tính trên phần đang giữ.',
     totalInvested: 'Tổng đầu tư',
     currentValue: 'Giá trị hiện tại',
     profitLoss: 'Lãi / Lỗ',
@@ -90,6 +100,15 @@ const labels = {
     page: 'Page',
     scopeNote: 'This report covers assets and debts only. It does not include insurance or the monthly plan.',
     netWorthSection: 'Net Worth Overview',
+    contributed: 'Money put in',
+    goalContributed: 'Money put into this goal',
+    withdrawn: 'Taken out',
+    goalWithdrawn: 'Taken out of this goal',
+    costHeld: 'Cost of what is held',
+    realized: 'Realised gain/loss',
+    unrealized: 'Unrealised gain/loss',
+    totalProfit: 'Total gain/loss',
+    profitNote: 'Percentage = total gain/loss divided by money put in, not a yearly rate. Selling one asset to buy another is not new money. The gain or loss of each asset below is on what is still held.',
     totalInvested: 'Total Invested',
     currentValue: 'Current Value',
     profitLoss: 'Profit / Loss',
@@ -241,6 +260,25 @@ function LabelRow({ label, value, profitValue }: { label: string; value: string;
   )
 }
 
+const signedVnd = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${fmt(value)}`
+
+/** The total, taken apart: made already, on paper, and on how much money. */
+function ProfitRows({ profit, total, percentage, locale, goal = false }: { profit?: Profit; total: number; percentage: number; locale: Locale; goal?: boolean }) {
+  const l = labels[locale]
+  if (!profit) return <LabelRow label={l.profitLoss} value={profitText(total, percentage, locale)} profitValue={total} />
+  return (
+    <>
+      <LabelRow label={goal ? l.goalContributed : l.contributed} value={fmt(profit.contributed)} />
+      {Math.round(profit.withdrawn) > 0 && <LabelRow label={goal ? l.goalWithdrawn : l.withdrawn} value={fmt(profit.withdrawn)} />}
+      <LabelRow label={l.costHeld} value={fmt(profit.costHeld)} />
+      <LabelRow label={l.realized} value={signedVnd(profit.realized)} profitValue={profit.realized} />
+      <LabelRow label={l.unrealized} value={signedVnd(profit.unrealized)} profitValue={profit.unrealized} />
+      <LabelRow label={l.totalProfit} value={profitText(total, percentage, locale)} profitValue={total} />
+      {!goal && <Text style={styles.note}>{l.profitNote}</Text>}
+    </>
+  )
+}
+
 function AllocationLine({ label, percentage, value, isTotal = false }: { label: string; percentage: string; value: string; isTotal?: boolean }) {
   return (
     <View style={isTotal ? [styles.row, styles.allocationTotal] : styles.row}>
@@ -333,13 +371,9 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{l.netWorthSection}</Text>
-          <LabelRow label={l.totalInvested} value={fmt(netWorth.totalInvested)} />
+          {!netWorth.profit && <LabelRow label={l.totalInvested} value={fmt(netWorth.totalInvested)} />}
           <LabelRow label={l.currentValue} value={fmt(netWorth.currentValue)} />
-          <LabelRow
-            label={l.profitLoss}
-            value={profitText(netWorth.overallProfitLoss, netWorth.overallProfitLossPercentage, loc)}
-            profitValue={netWorth.overallProfitLoss}
-          />
+          <ProfitRows profit={netWorth.profit} total={netWorth.overallProfitLoss} percentage={netWorth.overallProfitLossPercentage} locale={loc} />
           {/* Money lent out is inside the current value (lib/loansGiven) —
               named only when there is some. */}
           {(netWorth.totalLent ?? 0) > 0 && (
@@ -382,8 +416,8 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
               // Every holding under the goal, plus what was spent for it, so the
               // printed figures reconcile with the goal card's value and bar.
               const held = goalHoldingsSummary(goal, isVi)
-              // 8 = the most label rows a goal prints, plus the recurring line.
-              const height = cardHeight(goal.goalName, 8, held.items.map((item) => item.name))
+              // The most label rows a goal prints, plus the recurring line.
+              const height = cardHeight(goal.goalName, goal.profit ? 12 : 8, held.items.map((item) => item.name))
               return (
               <Fragment key={goal.goalId}>
               {i === 0 && <Text style={styles.sectionTitle} minPresenceAhead={Math.min(height, PAGE_ROOM / 2)}>{l.goalsSection}</Text>}
@@ -402,13 +436,9 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                     </>
                   ) : (
                     <>
-                      <LabelRow label={l.invested} value={fmt(goal.totalInvested)} />
+                      {!goal.profit && <LabelRow label={l.invested} value={fmt(goal.totalInvested)} />}
                       <LabelRow label={l.currentValue} value={fmt(goal.currentValue)} />
-                      <LabelRow
-                        label={l.profitLoss}
-                        value={profitText(goal.profitLoss, goal.profitLossPercentage, loc)}
-                        profitValue={goal.profitLoss}
-                      />
+                      <ProfitRows profit={goal.profit} total={goal.profitLoss} percentage={goal.profitLossPercentage} locale={loc} goal />
                       {held.spentForGoal > 0 && (
                         <>
                           <LabelRow label={l.spentForGoal} value={fmt(held.spentForGoal)} />
@@ -457,7 +487,7 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
                   {termsText(item, loc) !== '' && <Text style={[styles.label, styles.terms]}>{termsText(item, loc)}</Text>}
                   <LabelRow label={l.currentValue} value={fmt(item.currentValue)} />
                   <LabelRow
-                    label={l.profitLoss}
+                    label={l.unrealized}
                     value={profitText(item.profitLoss, item.profitLossPercentage, loc)}
                     profitValue={item.profitLoss}
                   />
@@ -466,10 +496,13 @@ export function PortfolioReport({ data, locale = 'vi', ownerName, transactions }
             ))}
             <LabelRow label={l.total} value={fmt(unallocated.currentValue)} />
             <LabelRow
-              label={l.profitLoss}
+              label={l.unrealized}
               value={profitText(unallocated.profitLoss, unallocated.profitLossPercentage, loc)}
               profitValue={unallocated.profitLoss}
             />
+            {Math.round(data.unallocated.profit?.realized ?? 0) !== 0 && (
+              <LabelRow label={l.realized} value={signedVnd(data.unallocated.profit!.realized)} profitValue={data.unallocated.profit!.realized} />
+            )}
           </View>
         )}
 

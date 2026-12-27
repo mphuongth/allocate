@@ -9,6 +9,9 @@ const DONG = `${NBSP}₫`
 // "+ 0" turns the -0 a small negative rounds to into 0.
 export const fmt = (n: number) => (Math.round(n) + 0).toLocaleString('vi-VN') + DONG
 
+/** The size a headline amount fits its card at, whole: shorter figures keep `base`. */
+export const heroSize = (text: string, base: number) => (text.length <= 15 ? base : text.length <= 19 ? base * 0.8 : base * 0.62)
+
 export const fmtNav = (n: number) =>
   n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + DONG
 

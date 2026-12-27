@@ -93,7 +93,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     return () => { current = false }
   }, [question, kind, fundId, from, to, attempt])
 
-  const duplicates = findDuplicates(rows, question && !checking ? recorded?.rows ?? [] : [])
+  const duplicates = findDuplicates(rows, question && !checking ? recorded?.rows ?? [] : [], 10 ** -unitRule.decimals)
   const isChosen = (i: number) => !rows[i].error && (chosen[i] ?? !duplicates[i])
   const toImport = rows.filter((_, i) => isChosen(i))
   const duplicateCount = duplicates.filter(Boolean).length

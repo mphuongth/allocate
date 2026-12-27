@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import Sparkline, { SPARKLINE_WIDTH, sparklinePoints } from '../Sparkline'
-import type { ChartPoint } from '../netWorthHistory'
 
 // The point maths and the SVG were copied byte-for-byte between NetWorthCard and
 // DesktopNetWorthPanel, differing only in height, so neither copy was covered
@@ -54,9 +53,9 @@ describe('sparklinePoints', () => {
 })
 
 describe('Sparkline', () => {
-  const data: ChartPoint[] = [
-    { label: 'a', value: 1 },
-    { label: 'b', value: 2 },
+  const data = [
+    { value: 1 },
+    { value: 2 },
   ]
 
   it('renders nothing for a single point — a line needs two', () => {

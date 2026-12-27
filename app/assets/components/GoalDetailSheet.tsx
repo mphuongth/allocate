@@ -5,6 +5,7 @@ import {
   ChevronLeft, MoreHorizontal,
   Target, PiggyBank, Plus,
 } from 'lucide-react'
+import ProfitDetails from './ProfitDetails'
 import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -15,6 +16,8 @@ import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
+import { displayYm, otherPlanYm } from '@/lib/planPeriod'
+import { RemoveOpeningBalance } from './OpeningBalance'
 import TransactionHistorySheet, { type PurchaseHistoryRow } from './TransactionHistorySheet'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
 import { MaturityResolveSheet } from './MaturityResolveSheet'
@@ -57,17 +60,19 @@ interface Props {
   /** Opens the Add-transaction flow prefilled with this goal, so a new
    *  contribution is logged straight to it (the sheet was otherwise a dead end). */
   onAddToGoal?: () => void
+  /** The tab it opens on; holdings when not said. */
+  initialTab?: 'calculator'
   /** Opens the edit form of a holding's own transaction (#858). */
   onEditHolding?: (target: EditHoldingTarget) => void
 }
 
-export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal, onEditHolding }: Props) {
+export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, refreshKey, onAddToGoal, initialTab, onEditHolding }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
   const locale = useLocale()
   const isVI = locale === 'vi'
   const td = useTranslations('deleteTransaction')
   const [mounted, setMounted] = useState(false)
-  const [activeTab, setActiveTab] = useState<'investments' | 'calculator' | 'history'>('investments')
+  const [activeTab, setActiveTab] = useState<'investments' | 'calculator' | 'history'>(initialTab ?? 'investments')
   // Bumped by the retry button to re-run the transactions fetch.
   const [txReload, setTxReload] = useState(0)
   const [actionsOpen, setActionsOpen] = useState(false)
@@ -103,13 +108,13 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
   useEffect(() => {
     if (open) {
       setMounted(true)
-      setActiveTab('investments')
+      setActiveTab(initialTab ?? 'investments')
       setConfirmDeleteOpen(false)
     } else {
       const t = setTimeout(() => setMounted(false), 220)
       return () => clearTimeout(t)
     }
-  }, [open])
+  }, [open, initialTab])
 
   async function handleReopen() {
     if (!goal) return
@@ -368,8 +373,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               marginTop: 16, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden',
             }}>
               {[
-                { label: isVI ? 'Vốn đã góp' : 'Invested', value: fmtCompact(goal.totalInvested, locale), color: 'var(--c-ink)' },
-                { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { label: isVI ? 'Vốn đưa vào' : 'Put in', value: fmtCompact(goal.profit?.contributed ?? goal.totalInvested, locale), color: 'var(--c-ink)' },
+                { label: isVI ? 'Tổng lãi/lỗ' : 'Total P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
                 { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage, isVI), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
@@ -379,6 +384,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               ))}
             </div>
             )}
+            {!completion && goal.profit && <ProfitDetails profit={goal.profit} isVi={isVI} goal />}
           </div>
 
           {/* Add to this goal — opens the Add-transaction flow prefilled, so the
@@ -475,7 +481,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 const meta = inv.units != null
                   ? fmtHoldingUnits(inv.units, inv.type, isVI, { code: inv.fund?.fundCode, type: inv.fund?.fundType })
                   : readOnly
-                    ? (isVI ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
+                    ? (isVI ? 'Số dư đầu kỳ · từng tháng ở mục Lịch sử' : 'Opening balance · each month is in History')
                     : inv.principal != null
                       ? `${isVI ? 'Gốc' : 'Principal'} ${fmtCompact(inv.principal, locale)}`
                       : ''
@@ -605,12 +611,13 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
-                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, isVI ? 'vi' : 'en')}
+                        {kind !== 'held' && kind !== 'consumed' && `${label} · `}{fmtTxDate(tx.investment_date, isVI ? 'vi' : 'en')}{otherPlanYm(tx) && ` · ${isVI ? 'Kế hoạch' : 'Plan'} ${displayYm(otherPlanYm(tx))}`}
                       </div>
                       {/* Which book paid for this cycle (#656). Its own line rather
                           than a pill: the name line is nowrap + ellipsis, so a third
                           chip there would clip the book's own name first. */}
                       <RenewalLines tx={tx} isVi={isVI} />
+                      {tx.opening_balance_id && <RemoveOpeningBalance id={tx.opening_balance_id} amount={tx.amount_vnd} onChanged={onDataChanged} />}
                       {mergedFromLabel(tx, bookNames, isVI, transactions) && (
                         <div data-testid="history-merged-from" style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 2 }}>
                           {mergedFromLabel(tx, bookNames, isVI, transactions)}
@@ -779,6 +786,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         quantity={detailFund?.quantity ?? 0}
         currentValue={detailFund?.currentValue ?? 0}
         purchasePrice={detailFund?.purchasePrice ?? 0}
+        costBasis={detailFund?.costBasis}
+        realized={detailFund?.realized}
         profitLoss={detailFund?.profitLoss ?? 0}
         profitLossPercentage={detailFund?.profitLossPercentage ?? 0}
         purchaseHistory={purchaseHistory}

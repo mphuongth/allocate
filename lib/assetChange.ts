@@ -48,13 +48,15 @@ export interface AssetChange {
   /** Principal lent less principal collected: still the user's, only owed. */
   lent: number
   interest: number
+  /** Made on what was sold, withdrawn or settled in the period, since it was bought. */
+  realized: number
   /** Entries recorded since, for days up to the opening one, which its total could not hold. */
   lateEntries: number
 }
 
 /** `opening` is a recorded day's total; the period runs from the end of that day to `today`. */
 export function assetChange(rows: ChangeRow[], loans: ChangeLoan[], opening: { date: string; createdAt: string }, today: string): AssetChange {
-  const out: AssetChange = { moneyIn: 0, countIn: 0, moneyOut: 0, countOut: 0, lent: 0, interest: 0, lateEntries: 0 }
+  const out: AssetChange = { moneyIn: 0, countIn: 0, moneyOut: 0, countOut: 0, lent: 0, interest: 0, realized: 0, lateEntries: 0 }
   const at = (iso: string) => new Date(iso).getTime()
 
   // Recorded on a later day than the opening total, so that total was without it.
@@ -90,6 +92,7 @@ export function assetChange(rows: ChangeRow[], loans: ChangeLoan[], opening: { d
     if (w.consumed_by_inv_id && isNew(foldedOn, w.created_at)) {
       folded.set(w.consumed_by_inv_id, (folded.get(w.consumed_by_inv_id) ?? 0) + w.amount_vnd)
     }
+    if (w.principal_withdrawn != null && w.investment_date > opening.date) out.realized += w.amount_vnd - w.principal_withdrawn
     if (!isNew(w.investment_date, w.created_at)) continue
     if (!w.held_for_merge && !w.consumed_by_inv_id) add(w.investment_date, (movedIn.get(w.moved_to_fund_tx_id ?? '') ?? 0) - w.amount_vnd)
     const parent = w.parent_transaction_id ? byId.get(w.parent_transaction_id) : undefined

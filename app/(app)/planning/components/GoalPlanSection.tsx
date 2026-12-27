@@ -72,7 +72,7 @@ function Bar({ pct, done, label }: { pct: number; done: boolean; label: string }
   )
 }
 
-export default function GoalPlanSection({ plans, noPlan, isOpen, onToggle, future, ...shared }: Shared & {
+export default function GoalPlanSection({ plans, noPlan, isOpen, onToggle, future, onCreateGoal, ...shared }: Shared & {
   plans: GoalPlan[]
   /** Goals with nothing planned: named apart, so they never read as unfinished work. */
   noPlan: Goal[]
@@ -80,21 +80,30 @@ export default function GoalPlanSection({ plans, noPlan, isOpen, onToggle, futur
   onToggle: (goalId: string) => void
   /** The month on screen has not come yet. */
   future: boolean
+  /** Create a goal without leaving the plan. */
+  onCreateGoal: () => void
 }) {
   const { desktop, isVI } = shared
   return (
     <div>
-      {plans.length === 0 && (
+      {plans.length === 0 && noPlan.length === 0 && (
+        <div data-testid="plan-no-goals" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: desktop ? 16 : 14, background: 'var(--c-card)' }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>{isVI ? 'Bạn muốn dành tiền cho mục tiêu nào?' : 'What are you saving for?'}</div>
+            <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--c-muted)', marginTop: 2 }}>{isVI ? 'Tạo mục tiêu để lên kế hoạch tiết kiệm hoặc đầu tư hàng tháng.' : 'Create a goal to plan what you save or invest each month.'}</div>
+          </div>
+          <button type="button" className="cn-btn primary" onClick={onCreateGoal} style={{ minHeight: 44, gap: 6 }}><Plus size={14} strokeWidth={2.4} />{isVI ? 'Tạo mục tiêu' : 'Create a goal'}</button>
+        </div>
+      )}
+      {plans.length === 0 && noPlan.length > 0 && (
         <p style={{ margin: 0, padding: 14, fontSize: 13, lineHeight: 1.5, color: 'var(--c-muted)', background: 'var(--c-card)' }}>
-          {noPlan.length > 0
-            ? (isVI ? 'Chưa có khoản góp nào trong kế hoạch.' : 'No allocations yet')
-            : (isVI ? 'Chưa có mục tiêu nào. Tạo mục tiêu ở Tổng quan để lập kế hoạch góp.' : 'No goals yet. Create one on the Dashboard to plan contributions.')}
+          {isVI ? 'Chưa có khoản góp nào trong kế hoạch.' : 'No allocations yet'}
         </p>
       )}
       {plans.map((p, i) => (
         <GoalBlock key={p.goal.goalId} p={p} first={i === 0} open={isOpen(p.goal.goalId)} onToggle={() => onToggle(p.goal.goalId)} future={future} {...shared} />
       ))}
-      {noPlan.length > 0 && <NoPlanGoals goals={noPlan} desktop={desktop} isVI={isVI} setUp={shared.h.setUp} />}
+      {noPlan.length > 0 && <NoPlanGoals key={plans.length === 0 ? 'only' : 'rest'} startOpen={plans.length === 0} goals={noPlan} desktop={desktop} isVI={isVI} setUp={shared.h.setUp} />}
     </div>
   )
 }
@@ -307,8 +316,8 @@ function LineMenu({ desktop, ...rest }: Shared & { goal: GoalRow; item: GoalItem
   )
 }
 
-function NoPlanGoals({ goals, desktop, isVI, setUp }: { goals: Goal[]; desktop: boolean; isVI: boolean; setUp: (goal: Goal) => void }) {
-  const [open, setOpen] = useState(false)
+function NoPlanGoals({ startOpen, goals, desktop, isVI, setUp }: { startOpen: boolean; goals: Goal[]; desktop: boolean; isVI: boolean; setUp: (goal: Goal) => void }) {
+  const [open, setOpen] = useState(startOpen)
   const pad = desktop ? '0 16px' : '0 14px'
   return (
     <section data-testid="goals-without-plan" style={{ background: 'var(--c-card)', borderTop: '1px solid var(--c-line)' }}>

@@ -5,7 +5,7 @@ import { Target } from 'lucide-react'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { fmtProgressPct } from '@/lib/goalProgress'
-import { AT_RISK_FROM, plannedMonthly, statusFor, type GoalStatus } from '@/lib/goalForecast'
+import { AT_RISK_FROM, forecastVnd, perMonthVnd, plannedMonthly, statusFor, type GoalStatus } from '@/lib/goalForecast'
 import { progressCredit } from '@/lib/withdrawalProgress'
 import type { GoalInflationOutlook } from '@/lib/inflation'
 import type { GoalData } from '@/features/dashboard/contracts'
@@ -50,7 +50,7 @@ export default function GoalForecast({ goal, inflation, isVi }: {
   const difference = target ? projected - target : 0
   // See goalOutlook: a bar filled by money already withdrawn has no status.
   const status: GoalStatus | null = !target ? null : reached ? 'reached' : !goal.targetDate || (goal.progressPercentage ?? 0) >= 100 ? null : overdue ? 'behind' : statusFor(projected, target)
-  const extra = Math.ceil((neededPerMonth - monthly) / 1000) * 1000
+  const extra = perMonthVnd(neededPerMonth - monthly)
   const late = monthsToGoal !== null && goal.targetDate && !overdue ? monthsToGoal - monthsLeft : null
   // The projection keeps paying to the deadline; a line that ends before it will not.
   const endsEarly = simulating || !goal.targetDate ? [] : (lines ?? []).filter((l) => l.until && l.until < goal.targetDate!.slice(0, 7))
@@ -62,10 +62,10 @@ export default function GoalForecast({ goal, inflation, isVi }: {
       row(isVi ? 'Còn thiếu hiện nay' : 'Still needed today', fmt(remaining)),
       row(goal.targetDate ? (isVi ? 'Tháng còn lại' : 'Months left') : (isVi ? 'Thời gian giả định' : 'Assumed period'), isVi ? `${monthsLeft} tháng` : `${monthsLeft} months`),
       ...(overdue ? [] : [
-        row(goal.targetDate ? (isVi ? 'Giá trị dự kiến tại hạn' : 'Projected at the deadline') : (isVi ? `Dự kiến sau ${monthsLeft} tháng` : `Projected after ${monthsLeft} months`), fmt(projected)),
+        row(goal.targetDate ? (isVi ? 'Giá trị dự kiến tại hạn' : 'Projected at the deadline') : (isVi ? `Dự kiến sau ${monthsLeft} tháng` : `Projected after ${monthsLeft} months`), fmt(forecastVnd(projected))),
         difference < 0
-          ? row(isVi ? 'Thiếu so với mục tiêu' : 'Short of the target', fmt(-difference), 'var(--c-neg)')
-          : row(isVi ? 'Dư so với mục tiêu' : 'Above the target', fmt(difference), 'var(--c-pos)'),
+          ? row(isVi ? 'Thiếu so với mục tiêu' : 'Short of the target', fmt(forecastVnd(-difference)), 'var(--c-neg)')
+          : row(isVi ? 'Dư so với mục tiêu' : 'Above the target', fmt(forecastVnd(difference)), 'var(--c-pos)'),
         row(isVi ? 'Cần góp mỗi tháng' : 'Needed per month', fmt(minPerMonth)),
         ...(extra > 0 ? [row(isVi ? 'Cần góp thêm mỗi tháng' : 'More needed per month', fmt(extra), 'var(--c-neg)')] : []),
       ]),

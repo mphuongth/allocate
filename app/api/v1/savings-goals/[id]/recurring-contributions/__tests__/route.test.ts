@@ -73,7 +73,8 @@ function seedHappyPath() {
 describe('GET /api/v1/savings-goals/[id]/recurring-contributions', () => {
   beforeEach(() => {
     h.user = { id: 'user-1' }
-    h.results = {}
+    // These months are worked out from the plan only until their table is there.
+    h.results = { recurring_opening_balances: { data: null, error: { code: 'PGRST205' } } }
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -226,5 +227,16 @@ describe('GET /api/v1/savings-goals/[id]/recurring-contributions', () => {
     }
     const res = await call()
     expect(JSON.stringify(await res.json())).not.toContain('does not exist')
+  })
+
+  it('gives the frozen months as they are, whatever was planned or recorded since', async () => {
+    seedHappyPath()
+    h.results.recurring_opening_balances = { data: [{ id: 'b1', saving_id: SAVING_ID, goal_id: GOAL_ID, name: 'Monthly transfer', month: '2026-01-01', amount_vnd: AMOUNT }], error: null }
+    h.results.recurring_saving_fulfillments = { data: [{ recurring_saving_id: SAVING_ID, ym: '2026-01', amount_vnd: 1_000_000 }], error: null }
+    h.results.recurring_savings = { data: [], error: null }
+    const { contributions } = await (await call()).json()
+    expect(contributions).toEqual([expect.objectContaining({ transaction_id: `recurring:${SAVING_ID}:2026-01-01`, amount_vnd: AMOUNT, opening_balance_id: 'b1', is_recurring: true })])
+    h.results.recurring_opening_balances = { data: null, error: { code: 'XX000' } }
+    expect((await call()).status).toBe(500)
   })
 })

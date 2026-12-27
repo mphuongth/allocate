@@ -12,6 +12,12 @@ export const monthStart = (ym: string): string => `${ym}-01`
 /** 'YYYY-MM' the way it is read out: 11/2026. */
 export const displayYm = (ym: string): string => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`
 
+/** The month a row counts for when that is not the month of its day; '' otherwise. */
+export function otherPlanYm(row: { plan_month?: string | null; investment_date: string }): string {
+  const ym = ymOf(row.plan_month)
+  return ym && ym !== ymOf(row.investment_date) ? ym : ''
+}
+
 /** The month a new contribution counts for: the one named, else its day's. */
 export function creditedYm(date: string, named?: string | null): string {
   return named || ymOf(date)

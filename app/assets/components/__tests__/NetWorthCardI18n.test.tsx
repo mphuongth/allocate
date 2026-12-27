@@ -54,12 +54,12 @@ describe('NetWorthCard — name', () => {
 describe('NetWorthCard — chart states (#832)', () => {
   it('says it is loading while the history is on its way, and "no data" only after', () => {
     const { unmount } = renderVi({ history: [], historyLoading: true })
-    expect(screen.getByText('Đang tải…')).toBeInTheDocument()
-    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
+    expect(screen.getByText('Đang tải biểu đồ…')).toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên.')).not.toBeInTheDocument()
     unmount()
 
     renderVi({ history: [], historyLoading: false })
-    expect(screen.getByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).toBeInTheDocument()
-    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
+    expect(screen.getByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên.')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải biểu đồ…')).not.toBeInTheDocument()
   })
 })

@@ -280,7 +280,10 @@ export interface GoalDetailTx {
   // goal's recurring savings. They have no investment_transactions row behind
   // them — `transaction_id` is a `recurring:<savingId>:<date>` label, not an id
   // anything may be posted against (#640).
+  plan_month?: string | null
   is_recurring?: boolean
+  /** Its recurring_opening_balances row, which can be taken out. */
+  opening_balance_id?: string | null
   // The name of the row parent_transaction_id points at — the deposit a
   // withdrawal drew from. Attached by the API for withdrawal rows (#713).
   parentNotes?: string | null

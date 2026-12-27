@@ -566,13 +566,11 @@ const recurringRows = await insert(
     amount_vnd: r.amount_vnd,
     effective_from: null,
     effective_to: null,
-    // The months behind us stand as saved without a deposit each; this one is still to record.
-    auto_counted_through: iso(monthsAgo(1)).slice(0, 8) + '01',
   })),
 )
 
-// Monthly plans, oldest first. Every past plan month realizes its recurring savings, which is
-// why PLAN_MONTHS is modelled in valueAsOf above.
+// Monthly plans, oldest first. Every past plan month holds its recurring savings in the opening
+// balance below, which is why PLAN_MONTHS is modelled in valueAsOf above.
 const planRows = await insert(
   'monthly_plans',
   Array.from({ length: PLAN_MONTHS }, (_, i) => {
@@ -584,6 +582,22 @@ const planIdByYm = new Map(
   planRows.map((p) => [`${p.year}-${String(p.month).padStart(2, '0')}`, p.id]),
 )
 const currentPlanId = planIdByYm.get(ym(TODAY))
+
+// The months behind us stand as saved in an opening balance, not as a deposit each; this
+// month is still to record.
+await insert(
+  'recurring_opening_balances',
+  RECURRING_SAVINGS.flatMap((r) =>
+    planRows.filter((p) => p.id !== currentPlanId).map((p) => ({
+      user_id: userId,
+      saving_id: recurringRows.find((x) => x.name === copy.recurring[r.key]).saving_id,
+      goal_id: goalId.get(r.goal),
+      name: copy.recurring[r.key],
+      month: `${p.year}-${String(p.month).padStart(2, '0')}-01`,
+      amount_vnd: r.amount_vnd,
+    })),
+  ),
+)
 
 await insert(
   'plan_other_expenses',

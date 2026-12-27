@@ -3,6 +3,7 @@
 import { fmtProgressPct } from '@/lib/goalProgress'
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, Edit2, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
+import { HoldingProfit } from './ProfitDetails'
 import { iconHit } from './iconHit'
 import PendingButton from '@/components/ui/PendingButton'
 import { SUCCESS_FLASH_MS } from '../successFlash'
@@ -10,7 +11,7 @@ import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct, fmtRate } from '@/lib/formatters'
-import { nonFundGainPct } from '@/lib/unallocatedSummary'
+import { investedIn, nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import AssignGoalSheet from './AssignGoalSheet'
 import NoGoalsYet from './NoGoalsYet'
@@ -88,7 +89,7 @@ function DesktopAssignPicker({
           {!loading && goals.map((g) => {
             const isSel = selected === g.id
             const isComplete = g.progressPercent != null && g.progressPercent >= 100
-            const remaining = g.targetAmount != null ? Math.max(0, g.targetAmount - g.currentValue) : null
+            const remaining = g.targetAmount != null ? Math.max(0, g.targetAmount - g.progressValue) : null
             return (
               <button key={g.id} onClick={() => onSelect(g.id)} style={{ width: '100%', textAlign: 'left', padding: '12px 14px', background: isSel ? 'var(--c-navy-tint)' : 'var(--c-card)', border: `1.5px solid ${isSel ? 'var(--c-navy)' : 'var(--c-line)'}`, borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', transition: 'border-color 120ms, background 120ms' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -129,6 +130,8 @@ interface GoalOption {
   id: string
   name: string
   currentValue: number
+  /** What the bar is filled by; money withdrawn for the goal still counts in it. */
+  progressValue: number
   targetAmount: number | null
   progressPercent: number | null
 }
@@ -252,12 +255,13 @@ export default function UnallocatedSection({
     setAssignSuccess(false)
     fetch('/api/v1/savings-goals?stats=true')
       .then((r) => r.ok ? r.json() : { goals: [] })
-      .then((res: { goals?: Array<{ goal_id: string; goal_name: string; current_value?: number; target_amount?: number | null; progress_percentage?: number | null }> }) => {
+      .then((res: { goals?: Array<{ goal_id: string; goal_name: string; current_value?: number; progress_value?: number; target_amount?: number | null; progress_percentage?: number | null }> }) => {
         const rows = res.goals ?? []
         setAssignGoals(rows.map((g) => ({
           id: g.goal_id,
           name: g.goal_name,
           currentValue: g.current_value ?? 0,
+          progressValue: g.progress_value ?? g.current_value ?? 0,
           targetAmount: g.target_amount ?? null,
           progressPercent: g.progress_percentage ?? null,
         })))
@@ -538,6 +542,11 @@ export default function UnallocatedSection({
               </span>
             )}
           </div>
+          <HoldingProfit
+            gain={actionTarget?.kind === 'fund' ? actionTarget.fund.profitLoss : actionTarget && actionTarget.item.type !== 'stock' ? actionTarget.item.currentValue - investedIn(actionTarget.item) : null}
+            realized={actionTarget?.kind === 'fund' ? actionTarget.fund.realized : actionTarget?.item.realized}
+            isVi={isVI} style={{ marginTop: 4 }}
+          />
         </div>
       </div>
 
