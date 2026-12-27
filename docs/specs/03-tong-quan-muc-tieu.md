@@ -61,7 +61,12 @@ Nhãn: "Tài sản ròng đang theo dõi".
 - Không lưu lãi/lỗ vào giao dịch. Sửa hoặc xoá giao dịch thì các số tự tính lại.
 - Giới hạn: kỳ tái tục không ghi tiền lãi thì phần tăng thêm bị tính là vốn góp. App báo có bao nhiêu kỳ như vậy.
 
-**Hiển thị:** số lớn (luôn viết đầy đủ, số dài thì chữ nhỏ lại), % và số tiền lãi/lỗ tổng thể, biểu đồ, 5 mốc (mặc định 1Y), KPI ("Vốn góp thực tế" không gồm tiền cho vay, "Tổng tài sản", dòng "Nợ", dòng "Đang cho vay" nếu > 0), thanh phân bổ (Quỹ đầu tư, ETF, Tiết kiệm, Vàng kèm số chỉ, Cổ phiếu). Gốc cho vay không nằm trong thanh phân bổ.
+**Hiển thị:** số lớn (luôn viết đầy đủ, số dài thì chữ nhỏ lại), lãi/lỗ (xem dưới), biểu đồ, 5 mốc (mặc định 1Y), KPI ("Vốn góp thực tế" không gồm tiền cho vay, "Tổng tài sản", dòng "Nợ", dòng "Đang cho vay" nếu > 0), thanh phân bổ (Quỹ đầu tư, ETF, Tiết kiệm, Vàng kèm số chỉ, Cổ phiếu). Gốc cho vay không nằm trong thanh phân bổ.
+- Lãi/lỗ ngay dưới số lớn (`ProfitSummary.tsx`, PR #957), giống nhau trên mobile và desktop:
+  - "Lãi/lỗ đang giữ": lãi/lỗ chưa thực hiện, chỉ của phần còn giữ. Không kèm %.
+  - "Lãi/lỗ từ trước đến nay": tổng lãi/lỗ, kèm tỷ lệ %. Hai dòng có thể ngược dấu.
+  - Lãi/lỗ đã thực hiện bằng 0 thì hai số như nhau, chỉ hiện dòng "từ trước đến nay".
+  - Không đổi theo mốc thời gian của biểu đồ.
 - "Chi tiết lãi/lỗ và vốn" (`ProfitDetails.tsx`, mở/đóng được): đã thực hiện, chưa thực hiện, tổng, vốn góp thực tế, đã rút ra ngoài (nếu có), giá vốn còn nắm giữ, và giải thích cách tính.
 - Chưa có tài sản và lịch sử nào thì mobile ẩn 5 mốc thời gian và phần giải thích thay đổi.
 - Desktop: panel hẹp thì viết gọn các số phụ, rộng thì viết đầy đủ.
