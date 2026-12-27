@@ -55,6 +55,8 @@ Spec viết từ code. Tên artboard là file `.dc.html` trong prototype. Artboa
 - "Gửi vào": chỉ hiện khi mục tiêu có sổ tích luỹ. Có 1 sổ mở → chọn sẵn. 0 sổ → mở sổ mới. Nhiều hơn 1 → không chọn sẵn. Tải danh sách lỗi thì có "Thử lại".
 - Sổ đang khoá nạp hoặc đã đáo hạn: hiện lý do và nút "Mở sổ kế nhiệm".
 - Ngân hàng, Loại tiết kiệm (Có kỳ hạn / Tích luỹ / Không kỳ hạn), Số tiền, Lãi suất, Ngày đáo hạn.
+- Chọn ngân hàng từ danh sách, hoặc bấm nút tìm và gõ tên hay mã, không cần dấu; hiện tối đa 6 kết quả (`BankSelect.tsx`). Form "Chuyển sang tài sản khác" dùng cùng ô này.
+- Dưới ngày đáo hạn có "Kỳ hạn thực tế": số tháng nếu tròn tháng, nếu không là số ngày.
 - Có kỳ hạn: thêm "Quỹ đầu tư nhận tiền (khi không gửi lại)". Mặc định là quỹ DCA của mục tiêu.
 - Tích luỹ: thêm "Ngừng nhận nạp trước đáo hạn (ngày)".
 - Không kỳ hạn: không có ngày đáo hạn, lãi suất không bắt buộc.
@@ -73,7 +75,8 @@ Spec viết từ code. Tên artboard là file `.dc.html` trong prototype. Artboa
 - Ghi nhận vào sổ liên kết: `POST /api/v1/recurring-savings/{id}/topup`.
 - Khoản định kỳ liên kết với sổ có kỳ hạn: tiền được ghi thành một khoản không kỳ hạn riêng, chờ đến khi sổ đáo hạn.
 - Sổ mới lớn hơn khoản định kỳ: chỉ phần theo kế hoạch được tính cho tháng (`folds_recurring_saving_id`). Có ô để tính cả số tiền.
-- Lần ghi trước được dùng để điền sẵn ngân hàng, lãi suất, kỳ hạn.
+- Lần ghi trước được dùng để điền sẵn ngân hàng, lãi suất, kỳ hạn. Đổi ngày gửi thì ngày đáo hạn điền sẵn đổi theo; ngày do người dùng tự nhập được giữ.
+- Tháng đang ghi đã có trong số dư đầu kỳ của khoản đó thì form cảnh báo: tiền ghi bây giờ được cộng thêm. Nếu là cùng một số tiền, lưu xong hãy bỏ nó khỏi số dư đầu kỳ trong Lịch sử của mục tiêu (spec 03).
 - **DCA đã lên kế hoạch** chỉ thành giao dịch khi bấm "Xác nhận đã mua". Trước đó nó không vào tài sản, sổ giao dịch, số đếm hay kiểm tra trùng.
 - Ghi nhận cho một dòng kế hoạch: form cho xem trước dự kiến tháng, đã góp, sau khi lưu, còn thiếu hoặc vượt. Chọn quỹ hay mục tiêu khác thì báo khoản này không tính vào dòng đó.
 
@@ -81,6 +84,7 @@ Spec viết từ code. Tên artboard là file `.dc.html` trong prototype. Artboa
 
 - Mặc định khoản góp tính vào tháng của ngày giao dịch.
 - Ngày giao dịch khác tháng của kế hoạch đang ghi thì form hỏi "Tính vào kế hoạch tháng nào?": theo ngày giao dịch (mặc định) hoặc giữ cho kế hoạch này.
+- Khoản được tính cho tháng khác thì có nhãn "Kế hoạch {tháng}" ở sổ giao dịch, hoạt động gần đây và lịch sử mục tiêu. Chi tiết giao dịch có dòng "Tính vào kế hoạch".
 - Khi sửa ngày, tháng góp đổi theo ngày. Nếu người dùng đã chọn tháng khác thì tháng đó được giữ.
 
 ### Kiểm tra dữ liệu
@@ -143,7 +147,7 @@ Vàng thiếu số lượng/giá, bán thiếu khoản, thiếu ngày cũng có 
 
 ### Chi tiết, sửa, xoá
 
-- **Chi tiết** (`txDetail`, rộng 420): ngày, mục tiêu, giá, số đơn vị, trạng thái (tạm tính / đã ghi nhận / theo NAV khớp lệnh), phí, thuế, giá vốn, lãi/lỗ thực hiện, tiền đi đâu, loại vàng, lãi suất, đáo hạn, ghi chú, nút Xoá/Sửa. Mở từ hoạt động gần đây và từ sổ giao dịch.
+- **Chi tiết** (`txDetail`, rộng 420): ngày, mục tiêu, giá, số đơn vị, trạng thái (tạm tính / đã ghi nhận / theo NAV khớp lệnh), phí, thuế, giá vốn, lãi/lỗ đã thực hiện, tiền đi đâu, loại vàng, lãi suất, đáo hạn, ghi chú, nút Xoá/Sửa. Mở từ hoạt động gần đây và từ sổ giao dịch.
 - **Lần tái tục** (`lib/renewals.ts`): chi tiết ghi gốc chuyển tiếp, lãi nhập gốc, lãi nhận về, gốc rút ra, tiền thêm vào, gốc kỳ mới. Kỳ đã đóng không sửa, không xoá được.
 - **Sửa khoản rút** (`txEditWithdraw`): chỉ sửa số tiền thực nhận, ngày, ghi chú, tính vào tiến độ; bán quỹ thêm phí và thuế. Gốc hoặc số CCQ đã rút giữ nguyên.
 - **Dòng Chờ gộp / Đã gộp:** không sửa được.
@@ -155,7 +159,7 @@ Vàng thiếu số lượng/giá, bán thiếu khoản, thiếu ngày cũng có 
 
 ### Lịch sử một quỹ
 
-`TransactionHistorySheet.tsx` (`M-txHistory`): giá trị hiện tại, lãi/lỗ, đã đầu tư, số CCQ, NAV, danh sách lần mua (số CCQ ước tính có ghi rõ), nút thêm giao dịch.
+`TransactionHistorySheet.tsx` (`M-txHistory`): giá trị hiện tại, lãi/lỗ chưa thực hiện và đã thực hiện (nếu đã bán một phần), "Giá vốn còn giữ" (gồm phí), số CCQ, NAV, danh sách lần mua (số CCQ ước tính có ghi rõ), nút thêm giao dịch.
 
 ## 4. Dán từ Excel
 
@@ -175,7 +179,9 @@ Vàng thiếu số lượng/giá, bán thiếu khoản, thiếu ngày cũng có 
 - Số: kiểu Việt hoặc Anh. Không rõ dấu chấm/phẩy là gì thì báo lỗi. Số tiền, giá, số lượng lệch quá 5% thì báo lỗi.
 - Số CCQ trong file được giữ đủ chữ số; lẻ hơn quy tắc của quỹ thì gắn "Cần đối chiếu".
 - Đáo hạn phải đủ ngày và sau ngày gửi. Có đáo hạn mà thiếu lãi suất là lỗi.
-- Trùng = cùng ngày, số tiền (làm tròn), số đơn vị (4 số lẻ). So với sổ giao dịch và với các dòng trên. Dòng trùng không được tích sẵn. Không kiểm tra được trùng thì chưa cho nhập, có nút thử lại.
+- Trùng = cùng ngày, số tiền (làm tròn), số đơn vị (4 số lẻ). So với sổ giao dịch và với các dòng trên. Dòng trùng không được tích sẵn.
+- Có thể trùng: cùng ngày và 2 trong 3 số (số tiền, số CCQ, NAV) khớp trong mức làm tròn. Dòng ghi "Có thể trùng, số liệu lệch do làm tròn" và cũng không được tích sẵn.
+- Không kiểm tra được trùng thì chưa cho nhập, có nút thử lại.
 - Nhập xong: toast có "Hoàn tác" trong 15 giây.
 - **API:** `POST /api/v1/investment-transactions/batch`, tối đa 500 dòng.
 

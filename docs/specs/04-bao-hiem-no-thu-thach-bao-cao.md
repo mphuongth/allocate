@@ -9,7 +9,7 @@ Artboard: `asInsuranceDetail[M]`, `asInsurancePaid`, `asInsuranceAdd[M]`, `asIns
 Khi trống: "Chưa theo dõi hợp đồng bảo hiểm nào" + "Thêm thành viên" / "Để sau" (nhớ trong localStorage). Đã bấm "Để sau" thì hiện "Chưa có thành viên nào".
 
 **Trạng thái** (`insuranceStatus`, `lib/finance.ts`): Quá hạn (đã qua hạn), Sắp đến hạn (≤ 30 ngày), Chưa đến hạn. Đúng ngày hạn: "Đến hạn hôm nay".
-Đã đóng: "Đã đóng kỳ {ngày}". Kỳ gọi theo ngày đến hạn, không theo năm trả tiền. Khi hạn tiếp theo đã gần, nhãn quay về trạng thái theo hạn (`insurancePaidState`, `app/assets/components/insuranceShared.ts`).
+Đã đóng: "Đã đóng kỳ {ngày}". Kỳ gọi theo ngày đến hạn, không theo năm trả tiền. Trên desktop, nhãn trạng thái ở chi tiết ghi "Đã thanh toán"; tên kỳ nằm ở khung ngay dưới. Khi hạn tiếp theo đã gần, nhãn quay về trạng thái theo hạn (`insurancePaidState`, `app/assets/components/insuranceShared.ts`).
 
 **Thêm / sửa thành viên:** Họ tên (bắt buộc), Mối quan hệ (Bản thân, Vợ/Chồng, Con, Cha/Mẹ, Khác), Phí bảo hiểm năm, "Ngày đến hạn đóng phí" (form sửa ghi "Ngày đóng phí"). Ô "Kỳ này đã đóng" chỉ có khi thêm và ngày đến hạn đã tới; đánh dấu thì hạn chuyển sang năm sau. "Cần để dành mỗi tháng" = phí năm / 12.
 API: `POST /api/v1/insurance-members`, `PUT/DELETE …/{id}`.
@@ -47,8 +47,17 @@ Artboard: `asDebtForm[M]`, `asDebtDetail[M]`, `asDebtPay[M]`, `asDebtDelete[M]`.
 - Mỗi lần trả: trừ lãi trước, rồi gốc.
 - Trạng thái: Quá hạn, Sắp đến hạn (≤ 7 ngày), Đúng hạn, Đã trả xong.
 
-**Chi tiết:** còn nợ, gốc đã trả, lãi đã trả, lãi chưa trả, lịch sử (xoá được từng lần, không hỏi lại).
-**Ghi nhận trả kỳ:** ngày không ở tương lai, không trả vượt số nợ. App không theo dõi tiền mặt, nên trả nợ làm tài sản ròng **tăng** (form có cảnh báo).
+**Chi tiết:** còn nợ, gốc đã trả, lãi đã trả, lãi chưa trả, lịch sử (sửa và xoá được từng lần).
+**Ghi nhận trả kỳ** (`DebtDetailDialog.tsx`, `previewPayment` trong `lib/debts.ts`)
+- Ngày không ở tương lai. Vượt số còn nợ thì khoá nút lưu và báo số vượt.
+- Trước khi lưu, form hiện: tổng tiền trả, phần gốc, phần lãi, còn nợ trước và sau, kỳ tới, thay đổi của tài sản ròng đang theo dõi.
+- Có ghi chú khi trả ít hơn hoặc nhiều hơn số mỗi kỳ, trả sớm, trả muộn, hoặc trả hết nợ. Luôn nhắc phần gốc và lãi là ước tính, cần so với sao kê.
+- **Sửa một lần trả** (nút bút chì): đổi ngày hoặc số tiền, form so "Còn nợ hiện tại" với "Còn nợ sau khi sửa". Các lần trả sau được chia lại gốc và lãi.
+- **Xoá một lần trả:** có hỏi lại, kèm số còn nợ sau khi xoá.
+- App không theo dõi tiền mặt, nên trả nợ làm tài sản ròng **tăng** (form có cảnh báo).
+
+**Giới hạn:** mỗi lần trả được đếm là một kỳ, dù trả thiếu. Không có ô phí. Không tính lãi phạt hay lãi lẻ ngày. Trả trước ngày đến hạn thì lãi của kỳ đó chưa phát sinh trong app, nên tiền trừ vào lãi còn thiếu (nếu có) rồi vào gốc.
+
 API: `/api/v1/debts`, `…/{id}`, `…/{id}/payments[/{paymentId}]`. Kỳ trả nợ cũng hiện ở trang Kế hoạch.
 
 ## 3. Cho vay
@@ -100,6 +109,7 @@ API: `GET/POST /api/v1/savings-challenges`, `PATCH/DELETE …/{id}`, `…/{id}/d
 - Số liệu đang cũ: khoá nút xuất, yêu cầu tải lại. Lỗi: "Không thể xuất báo cáo…".
 - `POST /api/v1/report {locale}`: server tự tính lại số liệu, render PDF, tối đa 10 lần/phút (429 có Retry-After). Không kiểm tra được giới hạn thì từ chối (503).
 - PDF gồm: tổng quan, phân bổ, từng mục tiêu, khoản chưa phân bổ, nợ và cho vay, lịch sử giao dịch (`components/report/PortfolioReport.tsx`). Không gồm bảo hiểm và kế hoạch tháng.
+- Phần tổng quan ghi vốn góp thực tế, đã rút ra ngoài (nếu có), giá vốn còn nắm giữ, lãi/lỗ đã và chưa thực hiện, tổng và %, kèm ghi chú cách tính (công thức ở spec 03). Từng mục tiêu cũng vậy, với "Vốn đưa vào mục tiêu". Lãi/lỗ của từng tài sản chỉ tính trên phần đang giữ.
 - Lịch sử giao dịch in tối đa 500 dòng mới nhất, dùng tên hành động như trong app, gồm cả các kỳ sổ đã đóng (`lib/reportTransactions.ts`).
 
 ## Chưa chắc / cần xác nhận

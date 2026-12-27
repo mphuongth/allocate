@@ -72,7 +72,8 @@ Artboard: `planMenus`, `planMenusM`.
 - Mục tiêu còn thiếu đứng trước và mở sẵn. Lựa chọn mở/gập được nhớ trong phiên trình duyệt, theo tháng.
 - Có tiền ngoài hoặc vượt kế hoạch: "Đã góp gồm X ngoài hoặc vượt kế hoạch. Số này không bù cho khoản còn thiếu."
 - "Đóng góp ngoài kế hoạch": ghi tiền cho mục tiêu mà không thuộc khoản nào.
-- Mục tiêu chưa có khoản nào nằm trong nhóm gập riêng, có nút "Lập kế hoạch".
+- Mục tiêu chưa có khoản nào nằm trong nhóm gập riêng, có nút "Lập kế hoạch". Nếu chưa mục tiêu nào có khoản góp thì nhóm này mở sẵn.
+- Chưa có mục tiêu nào: "Bạn muốn dành tiền cho mục tiêu nào?" với nút "Tạo mục tiêu". Form tạo mục tiêu mở ngay trên trang Kế hoạch; tạo xong, mục tiêu hiện trong nhóm trên.
 
 ### Khoản tiết kiệm định kỳ và đầu tư định kỳ (DCA)
 
@@ -97,7 +98,7 @@ Artboard: `planMenus`, `planMenusM`.
 | Bỏ qua {khi} | Chưa góp đồng nào |
 
 - Một khoản có thể ghi nhận nhiều lần trong tháng, số tiền bất kỳ.
-- Khoản định kỳ chỉ được tính khi đã ghi nhận.
+- Khoản định kỳ chỉ được tính khi đã ghi nhận. Các tháng cũ từng được tính mà không ghi nhận nay là số dư đầu kỳ cố định (spec 01): ghi nhận, điều chỉnh, bỏ qua hay xoá khoản định kỳ không làm đổi số này.
 - Nút ghi nhận mở form Thêm giao dịch (spec 05), điền sẵn phần còn thiếu. Form cho xem trước: dự kiến, "Đã góp trước đó", "Sau khi lưu", "Còn thiếu" hoặc "Vượt kế hoạch".
 - Nhãn "Sổ đã tất toán" / "Sổ đã bị xoá" hiện khi khoản định kỳ mất liên kết sổ. Bấm để xem giải thích.
 
@@ -165,10 +166,11 @@ Artboard: `planMenus`, `planMenusM`.
 | Tạm dừng | "Tạm dừng từ tháng". Khoản nghỉ cho đến khi bấm "Tiếp tục" |
 | Kết thúc | "Kết thúc từ tháng". Từ đó không còn trong kế hoạch |
 | Tiếp tục | "Tiếp tục từ tháng". Các tháng đã nghỉ vẫn để trống |
-| "Xóa khoản tạo nhầm" | Chỉ có khi chưa ghi nhận tiền nào. Khoản biến khỏi mọi tháng |
+| "Xóa" | Chỉ có khi chưa ghi nhận tiền nào. Khoản biến khỏi mọi tháng |
 
 - Trạng thái: "Đang hoạt động", "Chưa bắt đầu", "Đang tạm dừng", "Đã kết thúc".
 - Tháng tạm dừng hoặc kết thúc sớm nhất là tháng sau lần ghi nhận cuối ("Sớm nhất là …"). Server cũng chặn: 409 `month_recorded`.
+- "Đã ghi nhận" gồm cả khoản gửi cũ không ghi tên khoản định kỳ, nhận ra theo tháng, mục tiêu và số tiền (`savingPeriods.ts`). Hai khoản định kỳ cùng mục tiêu và số tiền mà chỉ có một khoản gửi thì chỉ một khoản được coi là đã ghi nhận.
 - Giao dịch, sổ tiết kiệm và tiến độ đã ghi nhận giữ nguyên.
 
 ### Form tiết kiệm

@@ -51,6 +51,7 @@ Artboard: `publicOffline.dc.html`. Chữ tiếng Anh viết cứng. Nút "Go bac
 
 ### C6. Tài khoản dùng thử (`components/layout/DemoBanner.tsx`)
 - Thanh này hiện trong app khi email đang đăng nhập trùng biến `NEXT_PUBLIC_DEMO_EMAIL`. Không đặt biến thì không hiện.
+- Mobile: lần đầu hiện đầy đủ, có nút "Thu gọn". Khi sang trang khác hoặc ở lần mở sau thì chỉ còn một dòng "Dữ liệu mẫu" và nút "Xem thêm". Không tắt hẳn được. Đã xem hay chưa lưu ở `localStorage` (`cairn-demo-seen`). Desktop luôn hiện đầy đủ.
 - Câu chữ: "Bạn đang dùng dữ liệu mẫu. Hãy khám phá Cairn mà không cần nhập thông tin tài chính thật."
 - "Tạo tài khoản của tôi" tới `/auth/signup`; "Quay lại trang giới thiệu" tới `/`. Cả hai đăng xuất trình duyệt này (`scope: local`) và xóa cache trước khi chuyển. Lỗi: toast "Đăng xuất thất bại", ở lại trang.
 

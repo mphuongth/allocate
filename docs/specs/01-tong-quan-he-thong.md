@@ -105,6 +105,7 @@ Chế độ tối: class `.dark` trên `<html>`. Lựa chọn lưu ở `localSto
 - Ngày hiện dạng dd/mm/yyyy, tháng dạng mm/yyyy. Ô chọn ngày (`components/ui/DateInput.tsx`) luôn hiện dạng này, dù trình duyệt dùng ngôn ngữ nào; giá trị lưu là ISO. Khi gõ phím, ô hiện các phần nhập của trình duyệt.
 - Số và tiền (`lib/formatters.ts`): tiền dạng "1.000.000 ₫"; dạng gọn "15,5 triệu ₫", "1,2 tỷ ₫" (tiếng Anh "15.5M ₫"); NAV 2 số lẻ; phần trăm lãi/lỗ có dấu và 2 số lẻ; vàng tối đa 3 số lẻ, ví dụ "0,25 chỉ". Tiếng Việt dùng dấu phẩy thập phân, tiếng Anh dùng dấu chấm.
 - Số chứng chỉ quỹ (CCQ) làm tròn theo từng quỹ (`lib/fundUnits.ts`): mặc định 2 số lẻ, làm tròn gần nhất; ETF là số nguyên; SSISCA và quỹ của VCBF 2 số lẻ, làm tròn xuống.
+- Lãi/lỗ tính từ dòng tiền thật (`lib/profit.ts`, công thức ở spec 03).
 - Một khoản định kỳ chỉ được tính cho tháng khi đã ghi nhận. Khoản góp được tính cho tháng của ngày giao dịch, trừ khi người dùng chọn tháng khác (`plan_month`, `lib/planPeriod.ts`).
 - Ngôn ngữ lưu ở cookie `locale` (1 năm). Giá trị lạ thì về `vi`.
 - Tỉ lệ lạm phát mặc định 4%/năm (`lib/inflation.ts`). Ngưỡng gửi lại sổ mặc định 8%/năm (`lib/renewThreshold.ts`).
@@ -116,7 +117,7 @@ Chế độ tối: class `.dark` trên `<html>`. Lựa chọn lưu ở `localSto
 | --- | --- |
 | Mục tiêu, giao dịch | `savings_goals`, `investment_transactions` (loại `fund/bank/stock/gold`), view `active_investment_transactions`, view kiểm toán rút `withdrawal_ledger_audit`, `withdrawal_ledger_replay` |
 | Quỹ, giá | `funds` (NAV, tự đồng bộ), `gold_price_settings`, `banks` |
-| Kế hoạch tháng | `monthly_plans` (lương), `fixed_expenses`, `fixed_expense_overrides`, `plan_other_expenses`, `recurring_savings`, `recurring_saving_overrides`, `recurring_saving_fulfillments`, `recurring_amount_history` (mức tiền các tháng cũ), `recurring_off_periods` (tháng chưa bắt đầu, tạm dừng, đã kết thúc), `plan_dca_skips`, `plan_dca_amounts` (số tiền đầu tư định kỳ dự kiến theo tháng và quỹ) |
+| Kế hoạch tháng | `monthly_plans` (lương), `fixed_expenses`, `fixed_expense_overrides`, `plan_other_expenses`, `recurring_savings`, `recurring_saving_overrides`, `recurring_saving_fulfillments`, `recurring_amount_history` (mức tiền các tháng cũ), `recurring_off_periods` (tháng chưa bắt đầu, tạm dừng, đã kết thúc), `recurring_opening_balances` (số dư đầu kỳ của khoản định kỳ, xem dưới), `plan_dca_skips`, `plan_dca_amounts` (số tiền đầu tư định kỳ dự kiến theo tháng và quỹ) |
 | Bảo hiểm | `insurance_members`, `insurance_savings`, `plan_excluded_insurance_members`, `plan_insurance_member_overrides` |
 | Nợ, cho vay | `debts`, `debt_payments`, `loans_given`, `loan_receipts` |
 | Thử thách tiết kiệm | `savings_challenges`, `savings_challenge_days` |
@@ -124,8 +125,13 @@ Chế độ tối: class `.dark` trên `<html>`. Lựa chọn lưu ở `localSto
 
 Cột đáng chú ý:
 - `investment_transactions`: `plan_month` (tháng được tính), `recurring_saving_id` (khoản định kỳ), `fee_vnd`, `tax_vnd`, `gold_kind` (`bar/ring/other`), `moved_to_fund_tx_id` (lệnh mua được trả bằng tiền bán này).
-- `recurring_savings`: `product`, `auto_counted_through`.
+- `recurring_savings`: `product`, `auto_counted_through` (chỉ còn được đọc khi bảng `recurring_opening_balances` chưa có).
 - `loan_receipts`: `principal_vnd` (phần gốc của lần nhận, cố định từ lúc ghi).
+
+**Số dư đầu kỳ** (`recurring_opening_balances`, `lib/openingBalances.ts`). Trước đây, các tháng cũ của khoản tiết kiệm định kỳ được tính là đã để dành mà không cần giao dịch. Migration `20270102000001` ghi mỗi tháng đó thành một dòng cố định, một lần duy nhất.
+- Ghi nhận, sửa, bỏ qua hoặc xoá khoản định kỳ không làm đổi số này. Tiền ghi nhận sau được cộng thêm.
+- Người dùng chỉ đọc được, và bỏ ra hoặc đưa lại từng tháng (`removed_at`). Không tạo, xoá hay sửa số tiền được: RLS và trigger trong database chặn.
+- Xoá khoản định kỳ hoặc mục tiêu thì dòng này vẫn còn.
 
 Hàm trong database: `record_transfer` ghi lệnh bán và lệnh mua cùng lúc, hoặc không ghi gì. `set_recurring_off` và `resume_recurring` dừng và mở lại khoản định kỳ.
 
@@ -133,7 +139,10 @@ API về thay đổi tài sản và kế hoạch:
 
 | API | Việc |
 | --- | --- |
-| `GET /api/v1/dashboard/change?range=` | Vì sao tổng tài sản thay đổi trong kỳ. Không có số liệu đầu kỳ thì `opening` là `null` (`lib/assetChange.ts`) |
+| `GET /api/v1/dashboard/change?range=` | Vì sao tài sản ròng (hoặc tổng tài sản) thay đổi trong kỳ. Không có số liệu đầu kỳ thì `opening` là `null` (`lib/assetChange.ts`) |
+| `GET /api/v1/dashboard/history?range=` | Các ngày đã ghi lại: tổng tài sản, và tài sản ròng nếu đọc được nợ. Không dựng thêm ngày |
+| `GET /api/v1/recurring-opening-balances?month=`, `PATCH …/{id}` | Số dư đầu kỳ của một tháng; bỏ ra (`removed: true`) hoặc đưa lại |
+| `PATCH /api/v1/debts/{id}/payments/{paymentId}` | Sửa ngày hoặc số tiền của một lần trả nợ. Trả quá số nợ thì 400 |
 | `GET /api/v1/dca-plans`, `PUT/DELETE …/{fundId}` | Kế hoạch đầu tư định kỳ của từng quỹ. Xoá khi đã có lệnh mua ghi nhận thì trả 409 `has_records` |
 | `/api/v1/monthly-plans/{id}/dca-amounts[/{fundId}]` | Số tiền dự kiến của riêng một tháng |
 | `POST /api/v1/recurring-off` | Tạm dừng, kết thúc hoặc mở lại khoản định kỳ. Trả 409 `month_recorded` khi tháng đã ghi nhận |

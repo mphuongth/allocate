@@ -15,7 +15,7 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 
 - Mỗi quỹ hiện một lần, cộng từ mọi mục tiêu và phần chưa phân bổ. Quỹ có giá trị lớn nhất đứng đầu.
 - Mỗi dòng: mã, giá trị, số CCQ, "N nơi giữ", tỷ trọng (% trên tổng giá trị quỹ). Đầu phần có tổng giá trị.
-- Bấm để mở: giá trị và số CCQ ở từng mục tiêu, "Lãi/lỗ chưa bán".
+- Bấm để mở: giá trị và số CCQ ở từng mục tiêu, "Lãi/lỗ chưa thực hiện", và "Lãi/lỗ đã thực hiện" nếu đã bán (tính cả phần đã bán ở mọi mục tiêu).
 - Hiện 4 quỹ đầu. Còn nữa thì có "Xem thêm N quỹ" / "Thu gọn".
 - Số CCQ viết theo số lẻ của quỹ (`lib/fundUnits.ts`, quy tắc đầy đủ ở spec 05). Số ghi nhận lẻ hơn mức đó thì giữ nguyên và có nhãn "Cần đối chiếu"; mở dòng ra để đọc lý do.
 - Dữ liệu lấy từ API tổng quan. Tự đọc lại khi giá quỹ đổi hoặc khi có giao dịch mới được lưu.
