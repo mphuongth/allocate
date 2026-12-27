@@ -93,7 +93,7 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
               {debt.nextDueDate && ` · ${t('nextDue', { date: fmtIsoDate(debt.nextDueDate) })}`}
             </span>
           </div>
-          <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 10 }}>
+          <div style={{ height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 10 }}>
             <div style={{ height: '100%', width: `${Math.min(debt.progressPct, 100)}%`, background: color }} />
           </div>
         </div>

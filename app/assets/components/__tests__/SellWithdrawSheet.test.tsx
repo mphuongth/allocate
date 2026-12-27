@@ -54,7 +54,7 @@ describe('selling a fund', () => {
     show(vesaf)
     expect(screen.getByRole('dialog', { name: 'Ghi nhận bán quỹ' })).toBeInTheDocument()
     const card = screen.getByTestId('sell-item')
-    for (const text of ['VESAF — VinaCapital VESAF', 'Mua nhà', '1.778,9 CCQ', '55.572.920']) expect(card).toHaveTextContent(text)
+    for (const text of ['VESAF — VinaCapital VESAF', 'Mua nhà', '1.778,90 CCQ', '55.572.920']) expect(card).toHaveTextContent(text)
     expect(screen.getByTestId('sell-confirm-btn')).toHaveTextContent('Lưu giao dịch bán')
   })
 
@@ -137,7 +137,7 @@ describe('selling a fund', () => {
   it('refuses more than is held, at the field and at once', () => {
     show(vesaf)
     type('sell-units-input', '1780')
-    expect(screen.getByTestId('field-error-sellUnits')).toHaveTextContent('Tối đa 1.778,9 CCQ')
+    expect(screen.getByTestId('field-error-sellUnits')).toHaveTextContent('Tối đa 1.778,90 CCQ')
     // There is no such sale, so nothing is said of what it would bring.
     expect(screen.queryByTestId('trade-summary')).toBeNull()
     expect(blocked()).toBe(true)
@@ -500,5 +500,46 @@ describe('the sheet itself', () => {
     const { addTx, transactions, goals, terms, ...rest } = viMessages
     for (const label of [addTx.sellUnits, addTx.unitsReceived, transactions.unitsFund, transactions.unitsDefault, goals.unitsShort, goals.unitsDefaultLabel, goals.unitsToSellFund, terms.ccq,
       rest.dashboard.unitsHeld, rest.funds.colPricePerUnit, rest.planning.unitsLabel]) expect(label).toContain('CCQ')
+  })
+})
+
+describe('the units of a fund (2 decimals)', () => {
+  const held = (units: number): SellItem => ({ ...vesaf, units, currentValue: Math.round(units * 31_240) })
+
+  it('leaves 329,04 after 500,12 of 829,16, and 0,00 after all of it', async () => {
+    show(held(829.16))
+    type('sell-units-input', '500,12')
+    expect(details()).toHaveTextContent('Còn lại329,04 CCQ')
+    click('sell-all-btn')
+    expect(value('sell-units-input')).toBe('829,16')
+    expect(screen.getByTestId('trade-summary-rows')).toHaveTextContent('Còn lại0,00 CCQ')
+    expect(screen.queryByTestId('units-check')).toBeNull()
+    save()
+    save()
+    expect((await posted()).body.units_withdrawn).toBe(829.16)
+  })
+
+  it('sells an older, finer balance to its last digit and asks to check it', async () => {
+    show(held(995.7266))
+    expect(screen.getByTestId('sell-item')).toHaveTextContent('995,7266 CCQ')
+    expect(screen.getByTestId('units-check')).toHaveTextContent('Cần đối chiếu')
+    click('sell-share-50')
+    expect(value('sell-units-input')).toBe('497,86')
+    click('sell-all-btn')
+    expect(value('sell-units-input')).toBe('995,7266')
+    save()
+    save()
+    expect((await posted()).body.units_withdrawn).toBe(995.7266)
+  })
+
+  it('leaves NAV, fee and tax as they are', async () => {
+    show(held(829.16))
+    type('sell-units-input', '500,12')
+    type('sell-nav-input', '31240,4567')
+    type('sell-fee-input', '12345')
+    save()
+    const gross = Math.round(500.12 * 31_240.4567)
+    const tax = Math.round(gross * 0.001)
+    expect((await posted()).body).toMatchObject({ unit_price: 31_240.4567, fee_vnd: 12_345, tax_vnd: tax, amount_vnd: gross - 12_345 - tax })
   })
 })

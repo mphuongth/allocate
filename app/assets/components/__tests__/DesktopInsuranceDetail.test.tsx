@@ -219,8 +219,8 @@ describe('DesktopInsuranceDetail — coverage round-trips through relationship',
     expect(screen.queryByRole('button', { name: 'Husband' })).not.toBeInTheDocument()
 
     // The member's current coverage (Parent) is the selected/active option.
-    expect(screen.getByRole('button', { name: 'Parent' })).toHaveStyle({ color: 'rgb(255, 255, 255)' })
-    expect(screen.getByRole('button', { name: 'Self' })).not.toHaveStyle({ color: 'rgb(255, 255, 255)' })
+    expect(screen.getByRole('button', { name: 'Parent' })).toHaveStyle({ color: 'var(--c-btn-ink)' })
+    expect(screen.getByRole('button', { name: 'Self' })).not.toHaveStyle({ color: 'var(--c-btn-ink)' })
   })
 })
 

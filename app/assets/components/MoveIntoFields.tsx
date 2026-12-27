@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Building2, Coins, TrendingUp } from 'lucide-react'
 import DateInput from '@/components/ui/DateInput'
-import { priceTerm } from '@/features/funds/fundListModel'
 import { fmt, fmtNav } from '@/lib/formatters'
 import AssetPicker from './AssetPicker'
 import { useFormField } from './formFieldError'
 import { fundTitle } from './holdings'
 import type { DestState, DestView } from './saleModel'
 import { GoldAmountFields, GoldKindFields, Hint, NumberField, Pair, Segmented, inputStyle, labelStyle } from './tradeUi'
+import { fundUnitRule, unitsInputText } from '@/lib/fundUnits'
 
 interface Lists {
   funds: { id: string; name: string; code: string | null; nav: number; fund_type?: string }[]
@@ -26,6 +26,7 @@ export default function MoveIntoFields({ value: d, view, received, onChange, sou
   onChange: (p: Partial<DestState>) => void
   sourceFundId?: string
 }) {
+  const rule = fundUnitRule(d.fund)
   const t = useTranslations('addTx')
   const tc = useTranslations('common')
   const typeField = useFormField('destType')
@@ -76,14 +77,17 @@ export default function MoveIntoFields({ value: d, view, received, onChange, sou
         <>
           <AssetPicker
             field="fund" label={t('destFund')} testId="dest-fund" value={d.fundId}
-            onChange={(id) => onChange({ fundId: id, nav: '', units: '', whole: priceTerm(funds.find((f) => f.id === id)?.fund_type) === 'marketPrice' })}
+            onChange={(id) => {
+              const picked = funds.find((f) => f.id === id)
+              onChange({ fundId: id, nav: '', units: '', fund: { code: picked?.code, type: picked?.fund_type } })
+            }}
             options={funds.map((f) => ({ key: f.id, name: fundTitle(f.code, f.name), goal: null, held: t('pickNavLine', { nav: fmtNav(f.nav) }) }))}
             state={lists ? undefined : <p role="status" style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</p>}
           />
           {amount}
           <Pair>
-            <NumberField field="nav" label={t(d.whole ? 'buyPrice' : 'buyNav')} decimal value={d.nav} onChange={(v) => onChange({ nav: v })} testId="dest-nav-input" />
-            <NumberField field="units" label={t('unitsReceived')} decimal value={d.units !== '' ? d.units : view.units ? String(view.units) : ''} onChange={(v) => onChange({ units: v })} origin={d.units !== '' ? 'entered' : view.units ? 'calculated' : undefined} placeholder="0,00" testId="dest-units-input" />
+            <NumberField field="nav" label={t(rule.decimals === 0 ? 'buyPrice' : 'buyNav')} decimal value={d.nav} onChange={(v) => onChange({ nav: v })} testId="dest-nav-input" />
+            <NumberField field="units" label={t('unitsReceived')} decimal value={d.units !== '' ? d.units : view.units ? unitsInputText(view.units, rule) : ''} onChange={(v) => onChange({ units: v })} origin={d.units !== '' ? 'entered' : view.units ? 'calculated' : undefined} placeholder="0,00" testId="dest-units-input" />
           </Pair>
           <Hint>{t('destNavHint')}</Hint>
         </>

@@ -184,9 +184,9 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
       if (!res.ok) throw new Error('load failed')
       const items = await res.json()
       setPurchaseHistory(
-        (items as Array<{ nav_at_purchase: number | null; units_purchased: number | null; investment_date: string | null; created_at: string; is_dca_seeded?: boolean }>)
+        (items as Array<{ nav_at_purchase: number | null; units_purchased: number | null; units_estimated?: boolean | null; investment_date: string | null; created_at: string; is_dca_seeded?: boolean }>)
           .filter((i) => !(i.is_dca_seeded && i.units_purchased == null))
-          .map((i) => ({ purchase_date: i.investment_date ?? i.created_at, units: i.units_purchased, nav_at_purchase: i.nav_at_purchase }))
+          .map((i) => ({ purchase_date: i.investment_date ?? i.created_at, units: i.units_purchased, units_estimated: i.units_estimated, nav_at_purchase: i.nav_at_purchase }))
           .sort((a, b) => new Date(b.purchase_date).getTime() - new Date(a.purchase_date).getTime())
       )
     } catch {
@@ -335,11 +335,11 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
             )}
             {goal.targetAmount && (
               <>
-                <div style={{ height: 8, background: 'var(--c-line)', borderRadius: 999, overflow: 'hidden', marginBottom: 6 }}>
+                <div style={{ height: 8, background: 'var(--c-track)', borderRadius: 999, overflow: 'hidden', marginBottom: 6 }}>
                   <div style={{
                     height: '100%', borderRadius: 999,
                     width: `${progress}%`,
-                    background: exceededTarget ? 'var(--c-pos)' : 'var(--c-navy)',
+                    background: exceededTarget ? 'var(--c-pos)' : 'var(--c-progress)',
                     transition: 'width 0.4s ease',
                   }} />
                 </div>
@@ -473,7 +473,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
                 // reads as intent rather than a gap.
                 const readOnly = !!inv.isRecurring
                 const meta = inv.units != null
-                  ? fmtHoldingUnits(inv.units, inv.type, isVI)
+                  ? fmtHoldingUnits(inv.units, inv.type, isVI, { code: inv.fund?.fundCode, type: inv.fund?.fundType })
                   : readOnly
                     ? (isVI ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                     : inv.principal != null
@@ -774,6 +774,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         open={!!(fundDetailId && detailFund)}
         onClose={() => { setFundDetailId(null); setPurchaseHistory([]); setHistoryLoading(false); setHistoryError(false) }}
         fundName={detailFund?.fundName ?? ''}
+        fund={{ code: detailFund?.fundCode, type: detailFund?.fundType }}
         currentNAV={detailFund?.currentNAV ?? 0}
         quantity={detailFund?.quantity ?? 0}
         currentValue={detailFund?.currentValue ?? 0}

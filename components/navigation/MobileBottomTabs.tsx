@@ -110,7 +110,7 @@ export default function MobileBottomTabs({ onAdd, onTransactions }: { onAdd: () 
         style={{
           left: '50%', top: 0, transform: 'translate(-50%, -50%)',
           width: 52, height: 52, borderRadius: 26,
-          background: 'var(--c-btn-primary)', color: '#fff', border: '3px solid var(--c-tab-bg)',
+          background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', border: '3px solid var(--c-tab-bg)',
           boxShadow: '0 6px 16px rgba(18, 43, 69, 0.30)',
           cursor: 'pointer', zIndex: 1,
         }}

@@ -7,6 +7,7 @@ import { addDaysIso, addMonths, daysUntilIso } from '@/lib/dates'
 import { fundPurchase, type FundPurchase } from '@/lib/trade'
 import type { GoldKind } from '@/lib/tradeInput'
 import type { TxField } from './formFieldError'
+import type { UnitRule } from '@/lib/fundUnits'
 
 export type AssetType = 'fund' | 'bank' | 'gold'
 
@@ -47,8 +48,8 @@ export interface TxForm {
   navConfirmed: boolean
   fee: string
   feeIncluded: boolean
-  /** An ETF, which trades in whole units. */
-  wholeUnits?: boolean
+  /** How finely the fund counts its units. */
+  unitRule?: UnitRule
   bankCode: string
   selectedBankName: string
   depositType: 'term' | 'flex' | 'accumulating'
@@ -130,10 +131,10 @@ function targetFund(form: TxForm): string | null {
 }
 
 /** What the fund fields add up to: what was typed, and what it leaves to work out. */
-export function readPurchase(form: Pick<TxForm, 'amount' | 'units' | 'nav' | 'selectedFundNav' | 'fee' | 'feeIncluded' | 'wholeUnits'>): FundPurchase {
+export function readPurchase(form: Pick<TxForm, 'amount' | 'units' | 'nav' | 'selectedFundNav' | 'fee' | 'feeIncluded' | 'unitRule'>): FundPurchase {
   return fundPurchase({
     amount: Number(form.amount) || null, units: Number(form.units) || null, nav: Number(form.nav) || form.selectedFundNav || null,
-    fee: Number(form.fee) || 0, feeIncluded: form.feeIncluded, whole: form.wholeUnits,
+    fee: Number(form.fee) || 0, feeIncluded: form.feeIncluded, rule: form.unitRule,
   })
 }
 

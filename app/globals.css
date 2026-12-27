@@ -78,6 +78,11 @@
   /* Primary button fill — stays dark navy in both modes so white text is always legible */
   --c-btn-primary: #122b45;
   --c-btn-primary-hover: #24476b;
+  --c-btn-ink: #ffffff;        /* text and icons on a main button */
+  --c-panel: #122b45;          /* the navy card; stays navy in dark mode */
+  --c-progress: #122b45;       /* the part done of a progress or share bar */
+  --c-track: #e3e1d9;          /* the rest of the bar */
+  --c-track-soft: #f0eee7;
   /* On that navy (allocation card): the same meanings, light enough to see. */
   --c-on-navy-muted: #b7c1cc;
   --c-on-navy-pos: #8fd3b6;
@@ -197,7 +202,13 @@
   --c-ink-2: #d4d4d4;
   --c-muted: #a3a3a3;
   --c-muted-2: #949494;
-  --c-navy: #f8fafc;
+  --c-navy: #8ab4e8;           /* links, selection, focus: a soft blue */
+  --c-btn-primary: #8ab4e8;
+  --c-btn-primary-hover: #a6c6ee;
+  --c-btn-ink: #0b1a2b;        /* dark text: white on this blue is only 2.1:1 */
+  --c-progress: #7ed9b8;
+  --c-track: #404040;
+  --c-track-soft: #404040;
   --c-navy-tint: #1a2540;
   --c-field: #1c1c1c;
   --c-field-line: #757575;
@@ -232,8 +243,8 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  --primary: var(--c-btn-primary);
+  --primary-foreground: var(--c-btn-ink);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -243,7 +254,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: var(--c-navy);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -357,7 +368,7 @@ html:has(.lp-root) { color-scheme: light; }
 }
 .cn-btn:hover { background: var(--c-card-2); }
 .cn-btn:disabled { color: var(--c-disabled-ink); cursor: not-allowed; }
-.cn-btn.primary { background: var(--c-btn-primary); color: #fff; border-color: var(--c-btn-primary); }
+.cn-btn.primary { background: var(--c-btn-primary); color: var(--c-btn-ink); border-color: var(--c-btn-primary); }
 .cn-btn.primary:hover { background: var(--c-btn-primary-hover); border-color: var(--c-btn-primary-hover); }
 .cn-btn.ghost { border: none; background: transparent; }
 .cn-btn.ghost:hover { background: var(--c-card-2); }

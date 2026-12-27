@@ -134,7 +134,7 @@ export default function AddInsuranceMemberModal({ open, onClose, onCreated, loca
                 style={{
                   flex: 1, padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 600,
                   background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                  color: active ? '#fff' : 'var(--c-muted)',
+                  color: active ? 'var(--c-btn-ink)' : 'var(--c-muted)',
                   border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`,
                   cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
                 }}

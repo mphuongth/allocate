@@ -74,12 +74,12 @@ export default function DesktopGoalCard({ goal, locale, onClick }: Props) {
 
       {/* Progress bar */}
       {(goal.progressPercentage !== null || completion) && (
-        <div style={{ height: 5, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden', marginTop: 10 }}>
+        <div style={{ height: 5, borderRadius: 999, background: 'var(--c-track)', overflow: 'hidden', marginTop: 10 }}>
           <div style={{
             height: '100%',
             width: `${Math.min(progress, 100)}%`,
             borderRadius: 999,
-            background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+            background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
             transition: 'width 400ms ease',
           }} />
         </div>

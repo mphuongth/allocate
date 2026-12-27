@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { fmt, fmtShare, fmtUnits } from '@/lib/formatters'
+import UnitsCheck from '@/app/assets/components/UnitsCheck'
+import { fmt, fmtShare } from '@/lib/formatters'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 import type { Fund } from '@/features/funds/contracts'
 import type { HoldingsState } from './useFundHoldings'
 
@@ -24,7 +26,9 @@ export default function FundHoldings({ state, funds }: { state: HoldingsState; f
   if (state === 'error') return quiet(t('heldError'))
   if (state.holdings.length === 0) return quiet(t('heldEmpty'))
 
-  const code = new Map(funds.map((f) => [f.id, f.code]))
+  const byId = new Map(funds.map((f) => [f.id, f]))
+  const kind = (id: string) => ({ code: byId.get(id)?.code, type: byId.get(id)?.fund_type })
+  const units = (h: { fundId: string; units: number }, n = h.units) => fmtFundUnits(n, fundUnitRule(kind(h.fundId)))
   const shown = all ? state.holdings : state.holdings.slice(0, SHOWN)
   return box(
     <>
@@ -37,22 +41,23 @@ export default function FundHoldings({ state, funds }: { state: HoldingsState; f
         <details key={h.fundId} data-testid={`fund-holding-${h.fundId}`} style={{ borderTop: '1px solid var(--c-line)' }}>
           <summary style={{ cursor: 'pointer', padding: '10px 0', listStyle: 'none' }}>
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, fontWeight: 600 }}>
-              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{code.get(h.fundId) ?? h.name}</span>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{byId.get(h.fundId)?.code ?? h.name}</span>
               <span style={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmt(h.value)}</span>
             </span>
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 2, fontSize: 12, color: 'var(--c-muted)', fontVariantNumeric: 'tabular-nums' }}>
-              <span>{t('heldUnits', { units: fmtUnits(h.units) })} · <span style={{ color: 'var(--c-navy)', fontWeight: 600 }}>{t('heldPlaces', { count: h.goals.length })} ▾</span></span>
+              <span>{t('heldUnits', { units: units(h) })} · <span style={{ color: 'var(--c-navy)', fontWeight: 600 }}>{t('heldPlaces', { count: h.goals.length })} ▾</span> <UnitsCheck units={h.units} fund={kind(h.fundId)} brief /></span>
               <span style={{ flexShrink: 0 }}>{fmtShare(h.share, isVi)}</span>
             </span>
-            <span aria-hidden style={{ display: 'block', height: 4, marginTop: 6, borderRadius: 999, background: 'var(--c-line)' }}>
-              <span style={{ display: 'block', height: '100%', width: `${h.share}%`, borderRadius: 999, background: 'var(--c-btn-primary)' }} />
+            <span aria-hidden style={{ display: 'block', height: 4, marginTop: 6, borderRadius: 999, background: 'var(--c-track)' }}>
+              <span style={{ display: 'block', height: '100%', width: `${h.share}%`, borderRadius: 999, background: 'var(--c-progress)' }} />
             </span>
           </summary>
-          <ul style={{ margin: 0, padding: '0 0 10px 14px', listStyle: 'none', display: 'grid', gap: 6, fontSize: 12.5 }}>
+          <UnitsCheck units={h.units} fund={kind(h.fundId)} />
+          <ul style={{ margin: 0, padding: '4px 0 10px 14px', listStyle: 'none', display: 'grid', gap: 6, fontSize: 12.5 }}>
             {h.goals.map((g) => (
               <li key={g.goalId ?? 'none'} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{g.goalName ?? t('dcaGoalUnallocated')}</span>
-                <span style={{ flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(g.value)} <span style={{ color: 'var(--c-muted)' }}>· {t('heldUnits', { units: fmtUnits(g.units) })}</span></span>
+                <span style={{ flexShrink: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(g.value)} <span style={{ color: 'var(--c-muted)' }}>· {t('heldUnits', { units: units(h, g.units) })}</span></span>
               </li>
             ))}
             <li style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: 'var(--c-muted)' }}>

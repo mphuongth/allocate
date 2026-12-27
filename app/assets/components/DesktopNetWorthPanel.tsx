@@ -189,7 +189,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           <div style={{ marginTop: 16 }}>
             <div
               data-testid="allocation-bar"
-              style={{ display: 'flex', height: 7, borderRadius: 999, overflow: 'hidden', gap: 1.5, background: 'var(--c-card-2)' }}
+              style={{ display: 'flex', height: 7, borderRadius: 999, overflow: 'hidden', gap: 1.5, background: 'var(--c-track-soft)' }}
             >
               {segments.map((seg, i) => (
                 <div

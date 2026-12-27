@@ -259,10 +259,10 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           )}
 
           {goal.progressPercentage !== null && (
-            <div style={{ height: 6, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden', marginTop: 12 }}>
+            <div style={{ height: 6, borderRadius: 999, background: 'var(--c-track)', overflow: 'hidden', marginTop: 12 }}>
               <div style={{
                 height: '100%', borderRadius: 999, width: `${progress}%`,
-                background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+                background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
                 transition: 'width 400ms ease',
               }} />
             </div>
@@ -384,7 +384,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                       {inv.units != null
-                        ? fmtHoldingUnits(inv.units, inv.type, isVi)
+                        ? fmtHoldingUnits(inv.units, inv.type, isVi, { code: inv.fund?.fundCode, type: inv.fund?.fundType })
                         : inv.isRecurring
                           ? (isVi ? 'Góp theo kế hoạch — sửa ở mục Kế hoạch' : 'Plan-driven — manage it in Planning')
                           : inv.principal != null

@@ -103,7 +103,7 @@ export function OverviewEmptyState({ onAddGoal, onAddAsset, onAddInsurance }: { 
       </div>
       <a
         href="/settings"
-        style={{ padding: '10px 24px', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, borderRadius: 10, textDecoration: 'none' }}
+        style={{ padding: '10px 24px', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, borderRadius: 10, textDecoration: 'none' }}
       >
         {t('settingsLink')}
       </a>

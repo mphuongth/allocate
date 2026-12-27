@@ -6,14 +6,15 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Shield } from 'lucide-react'
-import { priceTerm } from '@/features/funds/fundListModel'
-import { fmt, fmtHoldingUnits, fmtNav, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtHoldingUnits, fmtNav } from '@/lib/formatters'
+import { fmtFundUnits, fundUnitRule, unitsInputText } from '@/lib/fundUnits'
 import { formatBusinessDate, todayIso } from '@/lib/dates'
 import { shareOfUnits, unitsForGross } from '@/lib/trade'
 import { displayIsoDate } from './addTransactionModel'
 import { FormErrorProvider } from './formFieldError'
 import MoveIntoFields from './MoveIntoFields'
 import { EMPTY_DEST, buildSale, isBankLike, principalOf, readDest, readSale, startSale, type DestState, type SaleItem, type SaleState, type SaleView, type TxProblem } from './saleModel'
+import UnitsCheck from './UnitsCheck'
 import { GoldAmountFields, Hint, LinkButton, NumberField, Pair, type Summary } from './tradeUi'
 
 type T = (key: string, values?: Record<string, string>) => string
@@ -46,7 +47,7 @@ export type Sale = ReturnType<typeof useSale>
 
 /** A refusal in words, with the limit it ran into. */
 export function saleMessage(p: TxProblem, item: SaleItem | null, t: T, isVi: boolean): string {
-  const max = !item ? '' : isBankLike(item) ? fmt(principalOf(item)) : fmtHoldingUnits(item.units ?? 0, item.type, isVi)
+  const max = !item ? '' : isBankLike(item) ? fmt(principalOf(item)) : fmtHoldingUnits(item.units ?? 0, item.type, isVi, { code: item.fundCode, type: item.fundType })
   return t(p.key, { max })
 }
 
@@ -54,7 +55,9 @@ function FundSaleFields({ item, sale, view }: { item: SaleItem; sale: Sale; view
   const t = useTranslations('addTx')
   const { state: s, patch } = sale
   const held = item.units ?? 0
-  const whole = priceTerm(item.fundType) === 'marketPrice'
+  const fund = { code: item.fundCode, type: item.fundType }
+  const rule = fundUnitRule(fund)
+  const whole = rule.decimals === 0
   const nav = s.nav === '' ? item.navPerUnit ?? 0 : Number(s.nav)
   const some = view.units > 0
   return (
@@ -69,19 +72,20 @@ function FundSaleFields({ item, sale, view }: { item: SaleItem; sale: Sale; view
           <NumberField
             field="sellAmount" label={t('sellGross')} value={s.gross !== '' ? s.gross : some ? String(view.gross) : ''} testId="sell-amount-input"
             origin={!some ? undefined : s.gross !== '' ? 'entered' : 'calculated'} hint={t('sellGrossHint')}
-            onChange={(v) => patch({ gross: v, units: v ? String(unitsForGross(Number(v), nav, held, whole)) : '' })}
+            onChange={(v) => patch({ gross: v, units: v ? unitsInputText(unitsForGross(Number(v), nav, held, rule), rule) : '' })}
           />
         </Pair>
         <div role="group" aria-label={t('sellUnits')} style={{ display: 'flex', gap: 6 }}>
           {[25, 50, 75, 100].map((pct) => (
             <button
               key={pct} type="button" data-testid={pct === 100 ? 'sell-all-btn' : `sell-share-${pct}`}
-              onClick={() => patch({ units: String(shareOfUnits(held, pct, whole)), gross: '' })}
+              onClick={() => patch({ units: unitsInputText(shareOfUnits(held, pct, rule), rule), gross: '' })}
               style={{ flex: pct === 100 ? 1.6 : 1, minHeight: 40, padding: '0 4px', background: 'var(--c-navy-tint)', color: 'var(--c-navy)', border: '1px solid var(--c-navy-tint)', borderRadius: 9, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}
             >{pct === 100 ? t('all') : `${pct}%`}</button>
           ))}
         </div>
         {whole && <Hint>{t('unitsWhole')}</Hint>}
+        <UnitsCheck units={held} fund={fund} />
       </div>
       <NavField
         label={t(whole ? 'sellPrice' : 'sellNav')} value={s.nav} current={item.navPerUnit} updatedAt={item.navUpdatedAt} confirmed={s.navConfirmed} testId="sell-nav-input"
@@ -254,7 +258,8 @@ export function saleSummary(sale: Sale, t: T, isVi: boolean): Summary | null {
   }
   if (!(v.units > 0)) return null
   const isFund = item.type === 'fund'
-  const left = fmtHoldingUnits(v.remainingUnits, item.type, isVi)
+  const fund = { code: item.fundCode, type: item.fundType }
+  const left = fmtHoldingUnits(v.remainingUnits, item.type, isVi, fund)
   const nav = s.nav === '' ? item.navPerUnit ?? 0 : Number(s.nav)
   return {
     label: t('sumNet'), value: fmt(v.net), estimate: isFund && !s.navConfirmed,
@@ -264,7 +269,7 @@ export function saleSummary(sale: Sale, t: T, isVi: boolean): Summary | null {
     ],
     rows: [
       ...(isFund ? [
-        { label: t('sumUnits'), value: fmtUnits(v.units) },
+        { label: s.gross !== '' && !s.navConfirmed ? `${t('sumUnits')} (${t('unitStateEstimate')})` : t('sumUnits'), value: fmtFundUnits(v.units, fundUnitRule(fund)) },
         { label: `${t('sumNav')} (${t(s.navConfirmed ? 'navStateMatched' : 'navStateReference')})`, value: fmtNav(nav) },
         money('sumGross', v.gross), money('sumFee', -v.fee), money('sumTax', -v.tax),
       ] : [{ label: t('sumQty'), value: fmtHoldingUnits(v.units, item.type, isVi) }]),

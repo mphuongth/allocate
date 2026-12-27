@@ -137,7 +137,7 @@ export function AllocationCard({ month, salary, totalGoalAmount, fixedTotal, ins
   ]
 
   return (
-    <div data-testid="planning-alloc-card" style={{ padding: '18px 20px', background: 'var(--c-btn-primary)', color: '#fff', borderRadius: 16, boxShadow: 'var(--shadow-card)' }}>
+    <div data-testid="planning-alloc-card" style={{ padding: '18px 20px', background: 'var(--c-panel)', color: '#fff', borderRadius: 16, boxShadow: 'var(--shadow-card)' }}>
       <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c-on-navy-muted)', marginBottom: 4 }}>
         {isVI ? `Phân bổ ${month}` : `${month} allocation`}
       </div>

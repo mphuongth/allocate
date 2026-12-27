@@ -4,17 +4,21 @@ import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import { useRef } from 'react'
 import { ChevronLeft, ArrowUpRight, ArrowDownRight, Plus } from 'lucide-react'
 import { useLocale } from 'next-intl'
-import { fmtCompact, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
+import { fmtCompact, fmtNav, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { PAGE_FILL } from '@/components/ui/sheetFill'
+import { fmtFundUnits, fundUnitRule, isFinerThanRule, type FundKind } from '@/lib/fundUnits'
+import UnitsCheck from './UnitsCheck'
 
 export interface PurchaseHistoryRow {
   purchase_date: string
   units: number | null
+  /** Worked out from a reference NAV, not read off the confirmation. */
+  units_estimated?: boolean | null
   nav_at_purchase: number | null
 }
 
@@ -24,6 +28,8 @@ interface Props {
   open: boolean
   onClose: () => void
   fundName: string
+  /** Decides how finely its units are written. */
+  fund?: FundKind
   currentNAV: number
   quantity: number
   currentValue: number
@@ -40,7 +46,7 @@ interface Props {
 
 export default function TransactionHistorySheet({
   open, onClose,
-  fundName, currentNAV, quantity, currentValue, purchasePrice,
+  fundName, fund = {}, currentNAV, quantity, currentValue, purchasePrice,
   profitLoss, profitLossPercentage, purchaseHistory, loading, error, onRetry, onAddTransaction,
 }: Props) {
   const locale = useLocale()
@@ -55,6 +61,7 @@ export default function TransactionHistorySheet({
 
   if (!mounted) return null
 
+  const rule = fundUnitRule(fund)
   const isPositive = profitLoss >= 0
   const totalInvested = quantity * purchasePrice
 
@@ -154,7 +161,7 @@ export default function TransactionHistorySheet({
         }}>
           {[
             { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(totalInvested, locale) },
-            { label: isVI ? 'Số CCQ' : 'Units', value: fmtUnits(quantity) },
+            { label: isVI ? 'Số CCQ' : 'Units', value: fmtFundUnits(quantity, rule) },
             { label: 'NAV', value: fmtNav(currentNAV) },
           ].map(({ label, value }) => (
             <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
@@ -163,6 +170,8 @@ export default function TransactionHistorySheet({
             </div>
           ))}
         </div>
+
+        <UnitsCheck units={quantity} fund={fund} />
 
         {/* Transaction history */}
         <div>
@@ -221,7 +230,7 @@ export default function TransactionHistorySheet({
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>
                       {fmtTxDate(row.purchase_date, locale)}
-                      {row.units != null && <>{' · '}{fmtUnits(row.units)} {isVI ? 'CCQ' : 'units'}</>}
+                      {row.units != null && <>{' · '}{fmtFundUnits(row.units, rule)} {isVI ? 'CCQ' : 'units'}{row.units_estimated && (isVI ? ' (ước tính)' : ' (estimated)')}{isFinerThanRule(row.units, rule) && ' · '}<UnitsCheck units={row.units} fund={fund} brief /></>}
                     </div>
                   </div>
                   <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-pos)', fontVariantNumeric: 'tabular-nums' }}>

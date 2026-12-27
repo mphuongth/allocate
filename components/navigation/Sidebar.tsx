@@ -226,7 +226,7 @@ export default function Sidebar({ email, initials, onNavClick, hideLogo = false 
           <div style={{
             width: 30, height: 30, borderRadius: 15,
             background: 'var(--c-btn-primary)',
-            color: '#fff',
+            color: 'var(--c-btn-ink)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 11, fontWeight: 700, flexShrink: 0,
             letterSpacing: '0.02em',

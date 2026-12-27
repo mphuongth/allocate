@@ -23,7 +23,7 @@ export async function LegalPage({ page }: { page: LegalPageName }) {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--c-canvas)', color: 'var(--c-ink)' }}>
-      <header style={{ background: 'var(--c-btn-primary)' }}>
+      <header style={{ background: 'var(--c-panel)' }}>
         <div style={{ maxWidth: 720, margin: '0 auto', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Link href="/" style={{ padding: '6px 0', fontSize: 18, fontWeight: 700, color: '#fff', textDecoration: 'none' }}>Cairn</Link>
           <LandingLangToggle />

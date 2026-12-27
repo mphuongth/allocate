@@ -67,7 +67,7 @@ function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       }}
     >
       <span style={{
-        width: knob, height: knob, borderRadius: 999, background: '#fff',
+        width: knob, height: knob, borderRadius: 999, background: checked ? 'var(--c-btn-ink)' : '#fff',
         boxShadow: '0 1px 3px rgba(15,23,42,0.3)',
         transform: checked ? `translateX(${w - knob - 4}px)` : 'translateX(0)',
         transition: 'transform 180ms cubic-bezier(0.2,0.8,0.2,1)',
@@ -161,7 +161,7 @@ export function AffectsProgressControl({
             {/* Faded slice being relinquished, shown only when progress drops */}
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${curPct}%`, background: willDrop ? 'var(--c-neg-tint)' : 'transparent' }} />
             {/* Solid resulting progress */}
-            <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fillPct}%`, background: fillPct >= 100 ? 'var(--c-pos)' : 'var(--c-navy)', borderRadius: 999, transition: 'width 320ms ease' }} />
+            <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${fillPct}%`, background: fillPct >= 100 ? 'var(--c-pos)' : 'var(--c-progress)', borderRadius: 999, transition: 'width 320ms ease' }} />
           </div>
           {willDrop && (
             <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 6 }}>−{fmtCompact(drop, locale)} {t.offGoalValue}</div>
@@ -481,7 +481,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
               {eligibility.status !== 'allowed' ? (
                 <button type="button" data-testid="open-successor-btn" disabled={!(amt > 0)}
                   onClick={() => setSuccessor({ bookId: inv.id, bookName: inv.name, amount: Math.round(amt), date, rate: inv.interestRate ?? null, lockDays: inv.topUpLockDays ?? null, sourceExpiry: inv.expiryDate ?? null })}
-                  style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: amt > 0 ? 1 : 0.6 }}>
+                  style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: amt > 0 ? 1 : 0.6 }}>
                   {isVi ? 'Mở sổ kế nhiệm' : 'Open successor book'}
                 </button>
               ) : (
@@ -493,7 +493,7 @@ export function TopUpControl({ inv, isVi, onDone }: { inv: InvRow; isVi: boolean
                 data-testid="top-up-submit"
                 onClick={submit}
                 disabled={!(amt > 0) || eligibility.status !== 'allowed'}
-                style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || eligibility.status !== 'allowed' ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || eligibility.status !== 'allowed' ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
               >
                 {isVi ? 'Nạp thêm' : 'Top up'}
               </PendingButton>

@@ -8,7 +8,8 @@ import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { TermHints } from '@/components/ui/TermHint'
-import { fmt, fmtNav, fmtRate, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtNav, fmtRate } from '@/lib/formatters'
+import { fmtFundUnits, unitsInputText, type UnitRule } from '@/lib/fundUnits'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { unitsMismatch, type FundPurchase } from '@/lib/trade'
 import { useFormField } from './formFieldError'
@@ -23,7 +24,7 @@ export const NEW_FUND_ID = 'new'
 
 /** What was paid and what it bought. A figure typed stays as typed; one left empty is worked out. */
 export function BuyFundFields({
-  fund, amount, setAmount, units, setUnits, nav, navConfirmed, setNav, fee, setFee, feeIncluded, setFeeIncluded, purchase, whole,
+  fund, amount, setAmount, units, setUnits, nav, navConfirmed, setNav, fee, setFee, feeIncluded, setFeeIncluded, purchase, rule,
 }: {
   /** The fund chosen, for its current price. */
   fund: Pick<Fund, 'nav' | 'nav_updated_at'> | undefined
@@ -39,14 +40,14 @@ export function BuyFundFields({
   feeIncluded: boolean
   setFeeIncluded: (v: boolean) => void
   purchase: FundPurchase
-  /** An ETF, which trades in whole units. */
-  whole: boolean
+  rule: UnitRule
 }) {
   const t = useTranslations('addTx')
+  const whole = rule.decimals === 0
   const navNum = Number(nav) || fund?.nav || 0
   const numFee = Number(fee) || 0
   const differs = amount && units
-    ? unitsMismatch({ money: Number(amount) - (feeIncluded ? numFee : 0), nav: navNum, units: Number(units) })
+    ? unitsMismatch({ money: Number(amount) - (feeIncluded ? numFee : 0), nav: navNum, units: Number(units), rule })
     : null
   return (
     <>
@@ -59,14 +60,15 @@ export function BuyFundFields({
       <Pair>
         <NumberField
           field="units" label={t('unitsReceived')} decimal testId="buy-units-input" placeholder="0,00"
-          value={units !== '' ? units : purchase.units ? String(purchase.units) : ''} onChange={setUnits}
+          value={units !== '' ? units : purchase.units ? unitsInputText(purchase.units, rule) : ''} onChange={setUnits}
           origin={units !== '' ? 'entered' : purchase.units ? 'calculated' : undefined}
           hint={units !== '' && amount !== '' ? <LinkButton testId="buy-units-auto" onClick={() => setUnits('')}>{t('recalculate')}</LinkButton> : undefined}
         />
         <NumberField field="fee" label={t('purchaseFee')} value={fee} onChange={setFee} testId="buy-fee-input" />
       </Pair>
-      {differs != null && !whole && <Hint testId="buy-units-differ">{t('unitsDiffer', { units: fmtUnits(differs) })}</Hint>}
+      {differs != null && !whole && <Hint testId="buy-units-differ">{t('unitsDiffer', { units: fmtFundUnits(differs, rule) })}</Hint>}
       {whole && <Hint>{t('unitsWhole')}</Hint>}
+      {!whole && fund && units === '' && !!purchase.units && <Hint testId="buy-units-rule">{t(`unitsRule_${rule.source as 'fund' | 'manager' | 'regulation'}`, { count: rule.decimals })}</Hint>}
       {numFee > 0 && (
         <Segmented
           label={t('feePlacement')} value={feeIncluded ? 'in' : 'extra'} onChange={(v) => setFeeIncluded(v === 'in')}
@@ -346,6 +348,7 @@ export function buySummary(d: {
   nav: number
   navConfirmed: boolean
   unitsTyped: boolean
+  unitRule: UnitRule
   goldUnit: 'chi' | 'luong'
   goldQty: string
   goldPrice: string
@@ -357,13 +360,15 @@ export function buySummary(d: {
     const { total, units, amount } = d.purchase
     if (!total) return null
     const navRow = { label: `${t('sumNav')} (${t(d.navConfirmed ? 'navStateMatched' : 'navStateReference')})`, value: fmtNav(d.nav) }
-    const unitText = units ? `${fmtUnits(units)} ${isVI ? 'CCQ' : 'units'}` : '—'
+    const unitText = units ? `${fmtFundUnits(units, d.unitRule)} ${isVI ? 'CCQ' : 'units'}` : '—'
+    // Worked out from the money, or the figure the user read off the confirmation.
+    const unitState = t(d.unitsTyped ? 'unitStateEntered' : d.navConfirmed ? 'unitStateMatched' : 'unitStateEstimate')
     return {
       label: t('totalPaid'), value: fmt(total),
       facts: [{ text: `${unitText}${units && !d.navConfirmed && !d.unitsTyped ? ` (${t('sumEstimate')})` : ''}` }, { text: `NAV ${fmtNav(d.nav)}` }],
       rows: [
         { label: t('sumAmount'), value: fmt(amount! - (total === amount ? d.fee : 0)) }, { label: t('sumFee'), value: fmt(d.fee) },
-        { label: t('totalPaid'), value: fmt(total) }, navRow, { label: t('sumUnits'), value: unitText },
+        { label: t('totalPaid'), value: fmt(total) }, navRow, { label: `${t('sumUnits')} (${unitState})`, value: unitText },
       ],
     }
   }

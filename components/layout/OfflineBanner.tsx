@@ -57,7 +57,7 @@ export default function OfflineBanner() {
       // In the page's flow on a phone: at the bottom it covered the tab bar for as
       // long as the phone was offline (#945).
       className={`shrink-0 md:fixed md:bottom-0 md:inset-x-0 md:z-50 px-4 py-3 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${
-        isOnline ? 'bg-[var(--c-pos-fill)] text-white' : 'bg-[var(--c-btn-primary)] text-white'
+        isOnline ? 'bg-[var(--c-pos-fill)] text-white' : 'bg-[var(--c-panel)] text-white'
       }`}
     >
       {isOnline ? (

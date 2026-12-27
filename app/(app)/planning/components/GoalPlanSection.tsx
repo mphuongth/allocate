@@ -66,8 +66,8 @@ function StatusPill({ status, isVI, when }: { status: LineStatus; isVI: boolean;
 function Bar({ pct, done, label }: { pct: number; done: boolean; label: string }) {
   return (
     <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}
-      style={{ display: 'block', flex: 1, minWidth: 40, height: 5, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden' }}>
-      <span style={{ display: 'block', height: '100%', width: `${pct}%`, borderRadius: 999, background: done ? 'var(--c-pos)' : 'var(--c-btn-primary)', transition: 'width 200ms' }} />
+      style={{ display: 'block', flex: 1, minWidth: 40, height: 5, borderRadius: 999, background: 'var(--c-track)', overflow: 'hidden' }}>
+      <span style={{ display: 'block', height: '100%', width: `${pct}%`, borderRadius: 999, background: done ? 'var(--c-pos)' : 'var(--c-progress)', transition: 'width 200ms' }} />
     </span>
   )
 }

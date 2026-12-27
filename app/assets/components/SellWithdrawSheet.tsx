@@ -206,7 +206,7 @@ export function SellWithdrawSheet({ item, open, context, goalId, goalProgressVal
                         said to be there, with the current value beside it (#578). */}
                     <span className="tabular">
                       {[
-                        isBank ? t('pickPrincipal', { amount: fmt(principalOf(item)) }) : `${t('held')} ${fmtHoldingUnits(item.units ?? 0, item.type, isVI)}`,
+                        isBank ? t('pickPrincipal', { amount: fmt(principalOf(item)) }) : `${t('held')} ${fmtHoldingUnits(item.units ?? 0, item.type, isVI, { code: item.fundCode, type: item.fundType })}`,
                         t('pickValue', { amount: fmt(item.currentValue) }),
                         ...(isBank && item.interestRate ? [fmtRate(item.interestRate, isVI)] : []),
                       ].join(' · ')}

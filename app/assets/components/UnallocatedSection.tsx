@@ -19,6 +19,7 @@ import type { EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
 function DesktopAssignPicker({
   goals, loading, selected, onSelect, confirming, error, success, successName,
@@ -98,11 +99,11 @@ function DesktopAssignPicker({
                     </div>
                   </div>
                   {g.progressPercent != null && <div style={{ fontSize: 12, fontWeight: 600, color: isSel ? 'var(--c-navy)' : 'var(--c-ink)', flexShrink: 0 }}>{fmtProgressPct(g.progressPercent, isVI)}</div>}
-                  {isSel && <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Check size={12} strokeWidth={2.5} color="#fff" /></div>}
+                  {isSel && <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Check size={12} strokeWidth={2.5} color="var(--c-btn-ink)" /></div>}
                 </div>
                 {g.progressPercent != null && (
-                  <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
-                    <div style={{ height: '100%', borderRadius: 999, width: `${Math.min(100, Math.max(0, g.progressPercent))}%`, background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)' }} />
+                  <div style={{ height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
+                    <div style={{ height: '100%', borderRadius: 999, width: `${Math.min(100, Math.max(0, g.progressPercent))}%`, background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)' }} />
                   </div>
                 )}
               </button>
@@ -339,7 +340,7 @@ export default function UnallocatedSection({
         background: on ? 'var(--c-btn-primary)' : 'transparent',
         border: `1.5px solid ${on ? 'var(--c-btn-primary)' : 'var(--c-line-strong)'}`,
       }}>
-        {on && <Check size={12} strokeWidth={3} color="#fff" />}
+        {on && <Check size={12} strokeWidth={3} color="var(--c-btn-ink)" />}
       </span>
     )
   }
@@ -431,10 +432,7 @@ export default function UnallocatedSection({
                       that way), and the price beside it is the exchange's, not
                       the NAV its manager publishes — two different numbers on
                       the same day, so the NAV label belongs only to a fund. */}
-                  {fund.quantity.toLocaleString('vi-VN', {
-                    minimumFractionDigits: fund.fundType === 'etf' ? 0 : 2,
-                    maximumFractionDigits: 2,
-                  })} {tt('unitsDefault')} · {fund.fundType === 'etf' ? '' : 'NAV '}{fmtNav(fund.currentNAV)}
+                  {fmtFundUnits(fund.quantity, fundUnitRule({ code: fund.fundCode, type: fund.fundType }))} {tt('unitsDefault')} · {fund.fundType === 'etf' ? '' : 'NAV '}{fmtNav(fund.currentNAV)}
                 </div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>

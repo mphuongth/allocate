@@ -7,11 +7,12 @@
 
 import { useState } from 'react'
 import { AlertTriangle, Building2, CalendarDays, CheckCircle2, Coins, CreditCard, GitMerge, HandCoins, PiggyBank, Shield, Target, TrendingUp } from 'lucide-react'
-import { fmt, fmtUnits } from '@/lib/formatters'
+import { fmt } from '@/lib/formatters'
 import { daysUntilIso } from '@/lib/dates'
 import { fmtTxDate } from '@/features/dashboard/transactionUtils'
 import type { AttentionItem, AttentionLevel } from '@/features/dashboard/attention'
 import { fmtIsoDate } from './debtShared'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
 const LEVEL: Record<AttentionLevel, { vi: string; en: string; color: string; bg: string }> = {
   now: { vi: 'Cần làm ngay', en: 'Act now', color: 'var(--c-neg)', bg: 'var(--c-neg-tint)' },
@@ -79,8 +80,8 @@ function wording(item: AttentionItem, isVi: boolean): { title: string; lines: st
       return {
         title: p.fundCode || p.fundName,
         lines: [isVi
-          ? `Cập nhật số CCQ khớp lệnh · ${fmtUnits(p.units)} CCQ ước tính · mua ${fmtTxDate(p.investmentDate, 'vi')}`
-          : `Update the filled units · ${fmtUnits(p.units)} estimated · bought ${fmtTxDate(p.investmentDate, 'en')}`],
+          ? `Cập nhật số CCQ khớp lệnh · ${fmtFundUnits(p.units, fundUnitRule({ code: p.fundCode }))} CCQ ước tính · mua ${fmtTxDate(p.investmentDate, 'vi')}`
+          : `Update the filled units · ${fmtFundUnits(p.units, fundUnitRule({ code: p.fundCode }))} estimated · bought ${fmtTxDate(p.investmentDate, 'en')}`],
         action: isVi ? 'Cập nhật' : 'Update',
       }
     }

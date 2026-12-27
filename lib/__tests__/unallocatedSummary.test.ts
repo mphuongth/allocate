@@ -98,7 +98,7 @@ describe('unallocatedSummary — per-holding rows', () => {
         currentValue: 1_200_000,
         profitLoss: 200_000,
         profitLossPercentage: 20,
-        fund: { units: 100, nav: 12_000 },
+        fund: expect.objectContaining({ units: 100, nav: 12_000 }),
       },
       {
         id: 't9',

@@ -27,7 +27,7 @@ export default function GoalAssumedDeadline({ value, onChange, isVi }: {
               minHeight: 36, padding: '4px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
               border: '1px solid var(--c-line)',
               background: value === m ? 'var(--c-btn-primary)' : 'var(--c-card)',
-              color: value === m ? '#fff' : 'var(--c-muted)',
+              color: value === m ? 'var(--c-btn-ink)' : 'var(--c-muted)',
             }}
           >
             {isVi ? `${m} tháng` : `${m} months`}

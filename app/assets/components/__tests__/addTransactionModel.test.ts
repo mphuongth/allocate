@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { fundUnitRule } from '@/lib/fundUnits'
 import {
   buildBuyPayload, buildEditPayload, isBankLabel, readPurchase, errorField, listTopUpBooks, defaultBookChoice, matchingRecurring, displayIsoDate, buildRecordTopUp, recordDefaultChoice, recordFolds, leavesPlanLine, lastRecording, sameTermMaturity,
   type TxForm, type BookCandidateRow,
@@ -37,7 +38,7 @@ describe('buildBuyPayload', () => {
 
   it('fund: a fee that eats the amount, or money that buys no whole unit, is refused', () => {
     expect(buildBuyPayload(form({ fundId: 'f1', amount: '5000', nav: '20000', fee: '5000', feeIncluded: true }), null)).toEqual({ ok: false, errorKey: 'feeTooLarge' })
-    expect(buildBuyPayload(form({ fundId: 'f1', amount: '5000', nav: '20000', wholeUnits: true }), null)).toEqual({ ok: false, errorKey: 'unitsRequired' })
+    expect(buildBuyPayload(form({ fundId: 'f1', amount: '5000', nav: '20000', unitRule: fundUnitRule({ type: 'etf' }) }), null)).toEqual({ ok: false, errorKey: 'unitsRequired' })
     expect(['feeTooLarge', 'unitsRequired', 'goldKindRequired', 'amountRequired'].map(errorField)).toEqual(['fee', 'units', 'goldKind', 'amount'])
   })
 

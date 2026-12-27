@@ -184,7 +184,7 @@ export function SalarySheet({
             onClick={handleSave}
             style={{
               flex: 2, padding: '10px 0', borderRadius: 10, border: 'none',
-              background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600,
+              background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600,
               cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             }}
@@ -366,7 +366,7 @@ export function OtherExpenseSheet({
             onClick={handleSave}
             style={{
               flex: 2, padding: '10px 0', borderRadius: 10, border: 'none',
-              background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600,
+              background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600,
               cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             }}
@@ -450,7 +450,7 @@ export function SimpleOverrideSheet({
             pending={saving}
             pendingLabel={isVI ? 'Đang lưu...' : 'Saving...'}
             onClick={handleSave}
-            style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
           >
             {isVI ? 'Lưu' : 'Save'}
           </PendingButton>

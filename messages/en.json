@@ -258,7 +258,13 @@
     "salePricePerUnit": "Sale price",
     "destTypeFund": "Fund",
     "destTypeBank": "Bank",
-    "destTypeGold": "Gold"
+    "destTypeGold": "Gold",
+    "unitsRule_fund": "Worked out to {count} decimals, rounded down, as the fund publishes.",
+    "unitsRule_manager": "Worked out to {count} decimals, rounded down, as the fund manager publishes.",
+    "unitsRule_regulation": "Worked out to {count} decimals under the general rule. Cairn has no rule from this fund itself, so check your confirmation.",
+    "unitStateEntered": "you entered",
+    "unitStateMatched": "from the matched NAV",
+    "unitStateEstimate": "estimate"
   },
   "common": {
     "save": "Save",
@@ -669,7 +675,9 @@
     "moneyWent": "Where the money went",
     "movedInside": "Into another tracked asset",
     "deletePair": "This is one move between two assets. Deleting it removes both the sale or withdrawal and the purchase.",
-    "editSaleHint": "Changing the fee or tax changes the money received with it. Units sold and their cost stay."
+    "editSaleHint": "Changing the fee or tax changes the money received with it. Units sold and their cost stay.",
+    "unitsRecorded": "Units as recorded, not an estimate",
+    "saleRecorded": "At the matched NAV"
   },
   "expenses": {
     "title": "Fixed Expenses",
@@ -1465,5 +1473,10 @@
     "splitFixed": "The principal and interest split is fixed once recorded.",
     "extendKeepsPast": "Past receipts keep their principal and interest. New interest is only on the principal still out.",
     "deleteReceiptConfirm": "Delete the {amount} received on {date}? What is still owed goes back up."
+  },
+  "fundUnits": {
+    "check": "Check this",
+    "checkWhy": "These units have more than the fund’s {count} decimals. Cairn keeps them as they are; compare with your confirmation.",
+    "checkWhyWhole": "An ETF trades in whole units. Cairn keeps this figure as it is; compare with your confirmation."
   }
 }

@@ -7,6 +7,7 @@ import { estimateReceivedForPrincipal } from '@/lib/bankWithdrawal'
 import { exceedsUnits, fundPurchase, fundSale, goldSale, isEarlyWithdrawal } from '@/lib/trade'
 import type { GoldKind } from '@/lib/tradeInput'
 import type { TxField } from './formFieldError'
+import { fundUnitRule, type FundKind } from '@/lib/fundUnits'
 
 export type SaleItem = SellItem
 type GoldUnit = 'chi' | 'luong'
@@ -158,8 +159,8 @@ export interface DestState {
   fundId: string
   nav: string
   units: string
-  /** An ETF, bought in whole units. */
-  whole: boolean
+  /** What kind of fund it is, which decides how finely its units are counted. */
+  fund: FundKind
   goldProvider: string
   goldKind: GoldKind | ''
   goldUnit: GoldUnit
@@ -171,7 +172,7 @@ export interface DestState {
   maturity: string
 }
 export const EMPTY_DEST: DestState = {
-  type: '', goalId: '', amount: '', fundId: '', nav: '', units: '', whole: false, goldProvider: '', goldKind: '', goldUnit: 'chi', goldQty: '', goldPrice: '',
+  type: '', goalId: '', amount: '', fundId: '', nav: '', units: '', fund: {}, goldProvider: '', goldKind: '', goldUnit: 'chi', goldQty: '', goldPrice: '',
   bankCode: '', bankName: '', rate: '', maturity: '',
 }
 
@@ -188,7 +189,7 @@ export function readDest(d: DestState, { received, date }: { received: number; d
   const gold = inChi(d.goldQty, d.goldPrice, d.goldUnit)
   const amount = d.type === 'gold' ? Math.round(gold.units * gold.price) : d.amount === '' ? received : num(d.amount)
   const nav = num(d.nav)
-  const { units } = fundPurchase({ amount, nav: nav || null, units: d.units === '' ? null : num(d.units), fee: 0, feeIncluded: false, whole: d.whole })
+  const { units } = fundPurchase({ amount, nav: nav || null, units: d.units === '' ? null : num(d.units), fee: 0, feeIncluded: false, rule: fundUnitRule(d.fund) })
   const missing = (field: TxField, key: string, live?: boolean): TxProblem => ({ field, key, dest: true, ...(live ? { live } : {}) })
 
   const find = (): TxProblem | null => {

@@ -216,7 +216,7 @@ function DcaToggle({ fund, editId, editValue, toggling, goals, goalLabel, unallo
         <span style={{
           position: 'absolute', top: 2,
           left: fund.is_dca ? 17 : 2, width: 15, height: 15, borderRadius: 999,
-          background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+          background: fund.is_dca ? 'var(--c-btn-ink)' : '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
           transition: 'left 180ms',
         }} />
       </button>
@@ -757,7 +757,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
 
         {/* NAV info banner */}
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', background: 'var(--c-navy-tint)', border: '1px solid var(--c-line)', borderRadius: 10, marginTop: 16 }}>
-          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
+          <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund)', color: 'var(--c-btn-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
             <span style={{ fontWeight: 600, color: 'var(--c-navy)' }}>{t('navInfoTitle')}: </span>
             {t('navInfoDesc')}

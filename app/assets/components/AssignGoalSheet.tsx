@@ -229,16 +229,16 @@ export default function AssignGoalSheet({ open, onClose, onConfirm, item, deskto
                   )}
                   {isSel && (
                     <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <Check size={12} strokeWidth={2.5} color="#fff" />
+                      <Check size={12} strokeWidth={2.5} color="var(--c-btn-ink)" />
                     </div>
                   )}
                 </div>
                 {g.progressPercent != null && (
-                  <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
+                  <div style={{ height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 8 }}>
                     <div style={{
                       height: '100%', borderRadius: 999,
                       width: `${Math.min(100, Math.max(0, g.progressPercent))}%`,
-                      background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+                      background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
                     }} />
                   </div>
                 )}

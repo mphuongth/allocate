@@ -258,7 +258,13 @@
     "salePricePerUnit": "Giá bán",
     "destTypeFund": "Quỹ",
     "destTypeBank": "Ngân hàng",
-    "destTypeGold": "Vàng"
+    "destTypeGold": "Vàng",
+    "unitsRule_fund": "CCQ tự tính lấy {count} số lẻ, làm tròn xuống, theo tài liệu của quỹ.",
+    "unitsRule_manager": "CCQ tự tính lấy {count} số lẻ, làm tròn xuống, theo công ty quản lý quỹ.",
+    "unitsRule_regulation": "CCQ tự tính lấy {count} số lẻ theo quy định chung. Cairn chưa có quy tắc riêng của quỹ này, hãy đối chiếu với xác nhận giao dịch.",
+    "unitStateEntered": "bạn nhập",
+    "unitStateMatched": "tính từ NAV khớp lệnh",
+    "unitStateEstimate": "tạm tính"
   },
   "common": {
     "save": "Lưu",
@@ -669,7 +675,9 @@
     "moneyWent": "Tiền đi đâu",
     "movedInside": "Chuyển sang tài sản khác đang theo dõi",
     "deletePair": "Đây là một lần chuyển giữa hai tài sản. Xoá sẽ bỏ cả khoản bán/rút lẫn khoản mua.",
-    "editSaleHint": "Sửa phí hoặc thuế thì tiền thực nhận tự đổi theo. Số CCQ đã bán và giá vốn giữ nguyên."
+    "editSaleHint": "Sửa phí hoặc thuế thì tiền thực nhận tự đổi theo. Số CCQ đã bán và giá vốn giữ nguyên.",
+    "unitsRecorded": "CCQ đã ghi nhận, không phải ước tính",
+    "saleRecorded": "Theo NAV khớp lệnh"
   },
   "expenses": {
     "title": "Chi phí Cố định",
@@ -1467,5 +1475,10 @@
     "splitFixed": "Tỷ lệ gốc và lãi được giữ cố định từ lúc ghi nhận.",
     "extendKeepsPast": "Các lần đã nhận giữ nguyên phần gốc và lãi. Lãi thêm chỉ tính trên gốc còn lại.",
     "deleteReceiptConfirm": "Xoá lần nhận {amount} ngày {date}? Khoản phải thu sẽ tăng lại."
+  },
+  "fundUnits": {
+    "check": "Cần đối chiếu",
+    "checkWhy": "Số CCQ này có nhiều hơn {count} số lẻ của quỹ. Cairn giữ nguyên, hãy so với xác nhận giao dịch.",
+    "checkWhyWhole": "ETF giao dịch theo đơn vị nguyên. Cairn giữ nguyên số này, hãy so với xác nhận giao dịch."
   }
 }

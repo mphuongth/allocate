@@ -1,5 +1,6 @@
 import { calcProjectedInterest } from './finance'
 import { daysUntilIso, todayIso } from './dates'
+import { fundUnitRule, roundUnits, type UnitRule } from './fundUnits'
 
 // What a matured term deposit pays out, and the fund units that payout buys
 // when it moves to the deposit's target fund instead of being renewed
@@ -22,14 +23,14 @@ export function interestAtMaturity(dep: {
 }
 
 /**
- * The fund units a payout buys at a NAV, to 2 decimal places — the precision
- * the add-transaction form records units at. Null when there is nothing to
- * price. units × NAV stays within half a hundredth of a unit of the payout, so
- * the goal's value does not move when the money does.
+ * The fund units a payout buys at a NAV, as finely as the fund counts them (the
+ * add-transaction form's rule). Null when there is nothing to price. units × NAV
+ * stays within one last decimal of a unit of the payout, so the goal's value does
+ * not move when the money does.
  */
-export function fundUnitsFor(receivedVnd: number, nav: number | null): number | null {
+export function fundUnitsFor(receivedVnd: number, nav: number | null, rule: UnitRule = fundUnitRule({})): number | null {
   if (!(receivedVnd > 0) || !nav || !(nav > 0)) return null
-  return Math.round((receivedVnd / nav) * 100) / 100
+  return roundUnits(receivedVnd / nav, rule)
 }
 
 /**

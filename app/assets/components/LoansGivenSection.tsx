@@ -87,7 +87,7 @@ export default function LoansGivenSection({ loans, desktop, onChanged, openId = 
                         : t('dueOn', { date: fmtIsoDate(l.dueDate) })}
                     </span>
                   )}
-                  <span style={{ display: 'block', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
+                  <span style={{ display: 'block', height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.min(l.progressPct, 100)}%`, background: color }} />
                   </span>
                 </span>

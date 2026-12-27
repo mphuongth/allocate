@@ -4,7 +4,7 @@ import path from 'path'
 import enMessages from '@/messages/en.json'
 import viMessages from '@/messages/vi.json'
 import type { DashboardData, DebtData } from '@/features/dashboard/contracts'
-import { fmt, fmtNav, fmtPct, fmtUnits } from '@/lib/formatters'
+import { fmt, fmtNav, fmtPct } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
 import { fmtProgressPct } from '@/lib/goalProgress'
@@ -13,6 +13,7 @@ import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSu
 import { goalHoldingsSummary } from '@/lib/goalHoldingsSummary'
 import type { ReportTransactions } from '@/lib/reportTransactions'
 import { reportAllocation, type AllocationKind } from '@/lib/reportAllocation'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
 Font.register({
   family: 'Roboto',
@@ -200,7 +201,7 @@ const plainDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/
 /** "1.000 CCQ · NAV ₫ 30.000,00", or "Lãi suất 6%/năm · Đáo hạn 01/04/2027". */
 function termsText({ fund, deposit }: UnallocatedHolding, locale: Locale) {
   const l = labels[locale]
-  if (fund) return `${fmtUnits(fund.units)} ${l.units} · NAV ${fmtNav(fund.nav)}`
+  if (fund) return `${fmtFundUnits(fund.units, fundUnitRule(fund))} ${l.units} · NAV ${fmtNav(fund.nav)}`
   return [
     deposit?.interestRate != null && `${l.rate} ${localizePct(`${Number(deposit.interestRate.toFixed(2))}%`, locale)}/${l.perYear}`,
     deposit?.expiryDate && `${l.matures} ${plainDate(deposit.expiryDate)}`,

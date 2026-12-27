@@ -85,7 +85,7 @@ export default function DebtsSection({ debts, desktop, onChanged, openId = null,
                     <span>{t('period', { paid: d.paidCount, total: d.termMonths })}</span>
                     {d.nextDueDate && <span> · {t('nextDue', { date: fmtIsoDate(d.nextDueDate) })}</span>}
                   </span>
-                  <span style={{ display: 'block', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
+                  <span style={{ display: 'block', height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 6 }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.min(d.progressPct, 100)}%`, background: color }} />
                   </span>
                 </span>

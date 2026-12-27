@@ -9,7 +9,7 @@ import DialogShell from '@/components/ui/DialogShell'
 import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
-import { fundSaveErrorKey, priceTerm } from '@/features/funds/fundListModel'
+import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
 import PlanMonthChoice from './PlanMonthChoice'
 import { ymOf } from '@/lib/planPeriod'
@@ -23,6 +23,7 @@ import { DateAndNote, GoldAmountFields, GoldKindFields, Segmented, TradeFooter, 
 import { isBankLike, type TxProblem } from './saleModel'
 import { savedToast } from './savedToast'
 import { fmt, fmtNav } from '@/lib/formatters'
+import { fundUnitRule } from '@/lib/fundUnits'
 import { GOLD_KINDS, type GoldKind } from '@/lib/tradeInput'
 import NewFundFields, { EMPTY_NEW_FUND, type NewFund } from './NewFundFields'
 import { apiErrorText, isFutureDateError } from '@/lib/apiErrors'
@@ -557,7 +558,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const selectedFund: Fund | undefined = addingFund && newFund.listedNav != null
     ? { id: NEW_FUND_ID, name: newFund.code, code: newFund.code, nav: newFund.listedNav }
     : funds.find(f => f.id === fundId)
-  const wholeUnits = priceTerm(addingFund ? newFund.type : selectedFund?.fund_type) === 'marketPrice'
+  const unitRule = fundUnitRule(addingFund ? newFund : { code: selectedFund?.code, type: selectedFund?.fund_type })
 
   async function submitTransaction({ url, method, payload, summary }: Request) {
     // The button only turns off on the next render; two taps in one frame both get
@@ -646,7 +647,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     }
     const form: TxForm = {
       assetType, date, goalId, note: shownNote,
-      fundId, amount, units, nav, selectedFundNav: selectedFund?.nav, navConfirmed, fee, feeIncluded, wholeUnits,
+      fundId, amount, units, nav, selectedFundNav: selectedFund?.nav, navConfirmed, fee, feeIncluded, unitRule,
       bankCode, selectedBankName, depositType, bankAmount, rate: effectiveRate, maturity, topUpLockDays, topUpBookId: asksTarget && chosenBook ? chosenBook.id : '', targetFundId,
       goldProvider, goldKind, goldUnit, goldQty, goldPrice,
     }
@@ -759,10 +760,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     if (held) { goalBeforePick.current ??= goalId; setGoalId(held.goalId ?? '') }
     setError('')
   }
-  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, wholeUnits })
+  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, unitRule })
   const traded = dir === 'sell' ? saleSummary(sale, t, isVI) : buySummary({
     assetType, purchase, fee: Number(fee) || 0, nav: Number(nav) || selectedFund?.nav || 0, navConfirmed, unitsTyped: units !== '',
-    goldUnit, goldQty, goldPrice, bankAmount: Number(bankAmount) || 0, rate: effectiveRate, maturity: chosenBook ? chosenBook.expiryDate ?? '' : depositType === 'flex' ? '' : maturity,
+    unitRule, goldUnit, goldQty, goldPrice, bankAmount: Number(bankAmount) || 0, rate: effectiveRate, maturity: chosenBook ? chosenBook.expiryDate ?? '' : depositType === 'flex' ? '' : maturity,
   }, t, isVI)
   // Beside Save, whatever part of the form is on screen: what the plan line comes to.
   const feedsLine = planLine && dir === 'buy' && countedNow > 0
@@ -851,7 +852,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
                 fund={selectedFund} amount={amount} setAmount={setAmount} units={units} setUnits={setUnits}
                 nav={nav} navConfirmed={navConfirmed} setNav={(v, confirmed) => { setNav(v); setNavConfirmed(confirmed) }}
                 fee={fee} setFee={setFee} feeIncluded={feeIncluded} setFeeIncluded={setFeeIncluded}
-                purchase={purchase} whole={wholeUnits}
+                purchase={purchase} rule={unitRule}
               />
             </>
           )}

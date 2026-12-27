@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { exceedsUnits, fundPurchase, fundSale, goldSale, isEarlyWithdrawal, shareOfUnits, unitsForGross, unitsMismatch } from '../trade'
 
+import { fundUnitRule } from '../fundUnits'
+
+const etf = fundUnitRule({ type: 'etf' })
+
 describe('fundPurchase', () => {
   it('buys 3 million at 92.450 as 32,45 units', () => {
     expect(fundPurchase({ amount: 3_000_000, nav: 92_450, units: null, fee: 0, feeIncluded: false }))
@@ -71,9 +75,9 @@ describe('unitsForGross', () => {
 
 describe('a listed ETF trades in whole units', () => {
   it('drops the fraction wherever units are worked out', () => {
-    expect(fundPurchase({ amount: 3_000_000, nav: 25_300, units: null, fee: 0, feeIncluded: false, whole: true }).units).toBe(118)
-    expect(unitsForGross(1_000_000, 25_300, 400, true)).toBe(39)
-    expect(shareOfUnits(401, 50, true)).toBe(200)
+    expect(fundPurchase({ amount: 3_000_000, nav: 25_300, units: null, fee: 0, feeIncluded: false, rule: etf }).units).toBe(118)
+    expect(unitsForGross(1_000_000, 25_300, 400, etf)).toBe(39)
+    expect(shareOfUnits(401, 50, etf)).toBe(200)
   })
 })
 
@@ -109,5 +113,45 @@ describe('isEarlyWithdrawal', () => {
     expect(isEarlyWithdrawal('2026-12-31', '2026-12-30')).toBe(true)
     expect(isEarlyWithdrawal('2026-12-31', '2026-12-31')).toBe(false)
     expect(isEarlyWithdrawal(null, '2026-12-31')).toBe(false)
+  })
+})
+
+describe('the balance of a fund that trades in 2 decimals', () => {
+  const sale = (heldUnits: number, units: number) =>
+    fundSale({ heldUnits, totalBasis: 10_000_000, units, nav: 23_417.36, gross: null, fee: 10_000, tax: null, valuationNav: 23_417.36 })
+
+  it('leaves 329,04 after 500,12 of 829,16', () => {
+    expect(sale(829.16, 500.12)).toMatchObject({ units: 500.12, remainingUnits: 329.04, isAll: false })
+  })
+  it('leaves nothing after all of it, float dust included', () => {
+    expect(sale(829.16, shareOfUnits(829.16, 100))).toMatchObject({ units: 829.16, remainingUnits: 0, remainingValue: 0, isAll: true })
+    const left = 829.16 - 500.12 // 329.03999999999996
+    expect(shareOfUnits(left, 100)).toBe(329.04)
+    expect(sale(left, 329.04)).toMatchObject({ units: 329.04, remainingUnits: 0, isAll: true })
+  })
+  it('sells every digit of an older, finer balance', () => {
+    expect(shareOfUnits(995.7266, 100)).toBe(995.7266)
+    expect(sale(995.7266, 995.7266)).toMatchObject({ units: 995.7266, remainingUnits: 0 })
+    expect(sale(995.7266, 108.17).remainingUnits).toBe(887.5566)
+  })
+  it('does not apply the rule for units to NAV, fee or tax', () => {
+    const s = fundSale({ heldUnits: 829.16, totalBasis: null, units: 500.12, nav: 23_417.3642, gross: null, fee: 12_345, tax: null, valuationNav: null })
+    expect(s.gross).toBe(Math.round(500.12 * 23_417.3642))
+    expect(s.tax).toBe(Math.round(s.gross * 0.001))
+    expect(s.net).toBe(s.gross - 12_345 - s.tax)
+  })
+})
+
+describe('the rounding a manager publishes', () => {
+  const vcbf = fundUnitRule({ code: 'VCBF-BCF' })
+  it('cuts off the units bought', () => {
+    expect(fundPurchase({ amount: 50_000_000, nav: 27_999.9, units: null, fee: 0, feeIncluded: false, rule: vcbf }).units).toBe(1785.72)
+    expect(fundPurchase({ amount: 50_000_000, nav: 28_000, units: null, fee: 0, feeIncluded: false, rule: vcbf }).units).toBe(1785.71)
+    expect(fundPurchase({ amount: 1_999, nav: 1_000, units: null, fee: 0, feeIncluded: false, rule: vcbf }).units).toBe(1.99)
+    expect(fundPurchase({ amount: 1_999, nav: 1_000, units: null, fee: 0, feeIncluded: false }).units).toBe(2)
+  })
+  it('does not cut the last decimal off a balance sold by its value', () => {
+    expect(unitsForGross(Math.round(500.12 * 23_417.36), 23_417.36, 829.16, vcbf)).toBe(500.12)
+    expect(unitsForGross(Math.round(829.16 * 23_417.36), 23_417.36, 829.16, vcbf)).toBe(829.16)
   })
 })

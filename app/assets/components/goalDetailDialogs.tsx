@@ -436,7 +436,7 @@ export function EditGoalSheet({
               onClick={handleSave}
               style={{
                 flex: 1, padding: '12px 0', borderRadius: 10, border: 'none',
-                background: 'var(--c-btn-primary)', color: '#fff', fontSize: 15,
+                background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 15,
                 cursor: saving ? 'default' : 'pointer',
                 fontFamily: 'inherit',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

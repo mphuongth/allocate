@@ -33,7 +33,7 @@ const authStyles = `
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--c-navy);
+  color: var(--brand);
 }
 .cn-auth-card {
   width: 100%;

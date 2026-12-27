@@ -171,7 +171,7 @@ function ProfileSheet({ open, onClose, onSave, displayName, email }: {
                 minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: 'var(--c-btn-primary)', border: 'none',
                 borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
-                color: '#fff',
+                color: 'var(--c-btn-ink)',
               }}
             >
               {t('save')}
@@ -230,7 +230,7 @@ function AppearanceSheet({ open, onClose, onApply, current }: {
             </span>
             {selected === opt.value && (
               <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Check size={12} strokeWidth={2.5} color="#fff" />
+                <Check size={12} strokeWidth={2.5} color="var(--c-btn-ink)" />
               </div>
             )}
           </button>
@@ -244,7 +244,7 @@ function AppearanceSheet({ open, onClose, onApply, current }: {
           minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'var(--c-btn-primary)', border: 'none',
           borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
-          color: '#fff',
+          color: 'var(--c-btn-ink)',
         }}
       >
         {t('apply')}
@@ -299,7 +299,7 @@ function LanguageSheet({ open, onClose, onApply, currentLocale }: {
             </span>
             {selected === opt.value && (
               <div style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--c-btn-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Check size={12} strokeWidth={2.5} color="#fff" />
+                <Check size={12} strokeWidth={2.5} color="var(--c-btn-ink)" />
               </div>
             )}
           </button>
@@ -313,7 +313,7 @@ function LanguageSheet({ open, onClose, onApply, currentLocale }: {
           minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'var(--c-btn-primary)', border: 'none',
           borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
-          color: '#fff',
+          color: 'var(--c-btn-ink)',
         }}
       >
         {t('apply')}
@@ -408,7 +408,7 @@ export default function MobileSettingsView({ email, initials, displayName, canCh
           {/* Avatar */}
           <div style={{
             width: 48, height: 48, borderRadius: 24,
-            background: 'var(--c-btn-primary)', color: '#fff',
+            background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 16, fontWeight: 700, flexShrink: 0,
           }}>
@@ -494,7 +494,7 @@ export default function MobileSettingsView({ email, initials, displayName, canCh
                   padding: '7px 14px', fontSize: 12, fontWeight: 600,
                   minHeight: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                   background: 'var(--c-btn-primary)', border: 'none', borderRadius: 8,
-                  color: '#fff', cursor: isSyncing ? 'default' : 'pointer',
+                  color: 'var(--c-btn-ink)', cursor: isSyncing ? 'default' : 'pointer',
                   fontFamily: 'inherit',
                   transition: 'opacity 150ms',
                 }}

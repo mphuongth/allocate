@@ -56,7 +56,7 @@ export function NoPlanState({ monthLabel, onSetSalary, isVI }: { monthLabel: str
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,
           padding: '9px 16px', borderRadius: 10, border: 'none',
-          background: 'var(--c-btn-primary)', color: '#fff', fontSize: 13, fontWeight: 600,
+          background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 13, fontWeight: 600,
           cursor: 'pointer', fontFamily: 'inherit',
         }}
       >
@@ -92,7 +92,7 @@ export function PlanErrorState({ isVI, onRetry }: { isVI: boolean; onRetry?: () 
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,
           padding: '9px 16px', borderRadius: 10, border: 'none',
-          background: 'var(--c-btn-primary)', color: '#fff', fontSize: 13, fontWeight: 600,
+          background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 13, fontWeight: 600,
           cursor: 'pointer', fontFamily: 'inherit',
         }}
       >
@@ -177,7 +177,7 @@ export function AllocationSummaryCard({
 
   return (
     <div data-testid="planning-alloc-card" style={{
-      background: 'var(--c-btn-primary)', color: '#fff',
+      background: 'var(--c-panel)', color: '#fff',
       borderRadius: 16, border: '1px solid var(--c-line)', boxShadow: 'var(--shadow-card)', overflow: 'hidden',
     }}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}

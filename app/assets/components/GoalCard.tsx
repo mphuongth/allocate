@@ -107,12 +107,12 @@ export default function GoalCard({
         <div style={{ marginTop: 10 }}>
           <div style={{
             width: '100%', height: 6,
-            background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden',
+            background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden',
           }}>
             <div style={{
               height: '100%', borderRadius: 999,
               width: `${progress}%`,
-              background: isComplete ? 'var(--c-pos)' : 'var(--c-navy)',
+              background: isComplete ? 'var(--c-pos)' : 'var(--c-progress)',
               transition: 'width 400ms ease',
             }} />
           </div>

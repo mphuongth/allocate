@@ -302,7 +302,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                     style={{
                       flex: '1 1 auto', whiteSpace: 'nowrap', padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 600,
                       background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                      color: active ? '#fff' : 'var(--c-muted)',
+                      color: active ? 'var(--c-btn-ink)' : 'var(--c-muted)',
                       border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`,
                       cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
                     }}
@@ -348,7 +348,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 data-testid="insurance-avatar"
                 style={{
                   width: 42, height: 42, borderRadius: 21,
-                  background: 'var(--c-btn-primary)', color: '#fff',
+                  background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 13, fontWeight: 700, flexShrink: 0,
                   letterSpacing: '0.02em',
@@ -435,7 +435,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
             )}
 
             {/* Progress */}
-            <div style={{ width: '100%', height: 6, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: 6, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden' }}>
               <div style={{ height: '100%', width: `${progress}%`, background: barColor, borderRadius: 999, transition: 'width 400ms ease' }} />
             </div>
 
@@ -480,7 +480,7 @@ export default function DesktopInsuranceDetail({ ins, locale, onClose, onChanged
                 padding: 10, borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600,
                 ...(paysEarly
                   ? { background: 'transparent', color: 'var(--c-ink-2)', border: '1px solid var(--c-line)' }
-                  : { background: 'var(--c-btn-primary)', color: '#fff', border: 'none' }),
+                  : { background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', border: 'none' }),
                 display: 'flex', alignItems: 'center', transition: 'opacity 120ms',
               }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = '0.85' }}

@@ -136,7 +136,7 @@ export default function PercentSettingCard({
           style={{ marginLeft: 'auto',
             padding: '7px 14px', fontSize: 12, fontWeight: 600,
             background: 'var(--c-btn-primary)', border: 'none', borderRadius: 8,
-            color: '#fff', cursor: invalid || saving ? 'not-allowed' : 'pointer',
+            color: 'var(--c-btn-ink)', cursor: invalid || saving ? 'not-allowed' : 'pointer',
             fontFamily: 'inherit', opacity: invalid || saving ? 0.6 : 1, transition: 'opacity 150ms',
           }}
         >

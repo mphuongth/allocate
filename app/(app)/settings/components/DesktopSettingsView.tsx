@@ -176,7 +176,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
               <div data-testid="desktop-profile-card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{
                   width: 52, height: 52, borderRadius: 26,
-                  background: 'var(--c-btn-primary)', color: '#fff',
+                  background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 16, fontWeight: 700, letterSpacing: '0.02em', flexShrink: 0,
                 }}>
@@ -214,7 +214,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                       style={{
                         padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 500,
                         background: locale === o.value ? 'var(--c-btn-primary)' : 'var(--c-card-2)',
-                        color: locale === o.value ? '#fff' : 'var(--c-muted)',
+                        color: locale === o.value ? 'var(--c-btn-ink)' : 'var(--c-muted)',
                         border: `1px solid ${locale === o.value ? 'var(--c-btn-primary)' : 'var(--c-line)'}`,
                         cursor: 'pointer', fontFamily: 'inherit', transition: 'all 120ms',
                       }}
@@ -313,7 +313,7 @@ export default function DesktopSettingsView({ email, initials, displayName, canC
                   style={{
                     padding: '7px 14px', fontSize: 12, fontWeight: 600,
                     background: 'var(--c-btn-primary)', border: 'none', borderRadius: 8,
-                    color: '#fff', cursor: isSyncing ? 'default' : 'pointer',
+                    color: 'var(--c-btn-ink)', cursor: isSyncing ? 'default' : 'pointer',
                     fontFamily: 'inherit', transition: 'opacity 150ms',
                     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                   }}

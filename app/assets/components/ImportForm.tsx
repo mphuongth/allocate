@@ -11,9 +11,11 @@ import { downloadTemplate, templateText } from '@/lib/importTemplate'
 import { findDuplicates } from '@/lib/importDuplicates'
 import LoadError from './LoadError'
 import type { LedgerTransaction } from '@/features/dashboard/transactionUtils'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
+import UnitsCheck from './UnitsCheck'
 
 interface Props {
-  funds: { id: string; name: string; code: string }[]
+  funds: { id: string; name: string; code: string; fund_type?: string }[]
   /** Active goals only: a finished one takes no new money. */
   goals: { goal_id: string; goal_name: string }[]
   locale: string
@@ -114,6 +116,8 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     setChosen({})
   }
 
+  const picked = funds.find((f) => f.id === fundId)
+  const fundKind = { code: picked?.code, type: picked?.fund_type }
   const label = (field: ImportField) => t(`importField_${kind === 'gold' && (field === 'price' || field === 'units' || field === 'note') ? `gold_${field}` : field}` as 'importField_date')
   const header = IMPORT_FIELDS[kind].map(label)
 
@@ -123,7 +127,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
       date: row.investment_date,
       amount: isNaN(row.amount_vnd) ? '' : Math.round(row.amount_vnd).toLocaleString('vi-VN'),
       price: row.unit_price == null || isNaN(row.unit_price) ? '' : fmtNav(row.unit_price),
-      units: row.units == null || isNaN(row.units) ? '' : fmtUnits(row.units),
+      units: row.units == null || isNaN(row.units) ? '' : kind === 'fund' ? fmtFundUnits(row.units, fundUnitRule(fundKind)) : fmtUnits(row.units),
       rate: row.interest_rate == null ? '' : `${row.interest_rate.toLocaleString('vi-VN')}%`,
       maturity: row.expiry_date ?? '',
       note: row.notes ?? '',
@@ -170,7 +174,7 @@ export default function ImportForm({ funds, goals, locale, onCancel, onImported 
     const { error: reason } = rows[i]
     if (reason) return <div style={{ color: reason === 'header' ? 'var(--c-muted)' : 'var(--c-neg)', fontSize: 11, whiteSpace: 'normal' }}>{t(`importError_${reason}`)}</div>
     if (duplicates[i]) return <div style={{ color: 'var(--c-warn)', fontSize: 11, whiteSpace: 'normal' }}>{t(`importDuplicate_${duplicates[i]}`)}</div>
-    return <span style={{ color: 'var(--c-pos)', marginLeft: 6 }}>✓</span>
+    return <><span style={{ color: 'var(--c-pos)', marginLeft: 6 }}>✓</span>{kind === 'fund' && <> <UnitsCheck units={rows[i].units} fund={fundKind} brief /></>}</>
   }
   const cell = { padding: '7px 10px', textAlign: 'right' } as const
 

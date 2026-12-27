@@ -46,7 +46,7 @@ function AllocationBar({ fund, bank, gold, stock, etf = 0, goldUnits, locale }: 
   return (
     <div data-testid="allocation-bar" style={{ marginTop: 14 }}>
       {/* Bar */}
-      <div style={{ height: 8, borderRadius: 999, overflow: 'hidden', display: 'flex', gap: 1, background: 'var(--c-card-2)' }}>
+      <div style={{ height: 8, borderRadius: 999, overflow: 'hidden', display: 'flex', gap: 1, background: 'var(--c-track-soft)' }}>
         {segments.map((s, i) => (
           <div
             key={s.key}

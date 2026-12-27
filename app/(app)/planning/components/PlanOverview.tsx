@@ -25,8 +25,8 @@ export default function PlanOverview({ totals, savedNote, isVI, pad }: {
           </div>
           {totals.planned > 0 && <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div role="progressbar" aria-label={isVI ? 'Tiến độ góp cho mục tiêu' : 'Goal contributions'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(totals.pct)}
-              style={{ flex: 1, height: 6, borderRadius: 999, background: 'var(--c-line)', overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${totals.pct}%`, borderRadius: 999, background: totals.missing > 0 ? 'var(--c-btn-primary)' : 'var(--c-pos)', transition: 'width 200ms' }} />
+              style={{ flex: 1, height: 6, borderRadius: 999, background: 'var(--c-track)', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${totals.pct}%`, borderRadius: 999, background: totals.missing > 0 ? 'var(--c-progress)' : 'var(--c-pos)', transition: 'width 200ms' }} />
             </div>
             <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{percentText(totals.pct, isVI)}</span>
           </div>}

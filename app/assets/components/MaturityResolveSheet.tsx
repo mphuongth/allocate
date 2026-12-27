@@ -27,7 +27,7 @@ import { fieldLabel, moneyInput, dateInput, MoneyField, WithdrawSection, HeldPoo
 import { MergeSourcesSection } from './maturityResolveMergeSources'
 import { RecurringRedepositSection } from './maturityResolveRecurring'
 import { CombineNewCycleSection } from './maturityResolveNewCycle'
-import { RenewOrMoveAdvisor, MoveToFundSection, MultiMoveToFundSection, fundLabel, type MoveFund, type MoveLeg } from './maturityResolveMoveToFund'
+import { RenewOrMoveAdvisor, MoveToFundSection, MultiMoveToFundSection, fundLabel, moveUnitRule, type MoveFund, type MoveLeg } from './maturityResolveMoveToFund'
 import { interestAtMaturity, fundUnitsFor, splitByShares, splitRemainder } from '@/lib/depositMove'
 import { resolveRenewThreshold, suggestMaturityAction } from '@/lib/renewThreshold'
 import DecimalInput from '@/components/ui/DecimalInput'
@@ -338,7 +338,7 @@ export function MaturityResolveBody({
   const targetFund = funds.find((f) => f.id === inv.targetFundId) ?? null
   const moveNav = moveNavOverride ?? (moveFund ? String(moveFund.nav) : '')
   const moveReceivedNum = moveReceived.trim() === '' ? 0 : Number(moveReceived)
-  const moveUnits = fundUnitsFor(moveReceivedNum, Number(moveNav) || null)
+  const moveUnits = fundUnitsFor(moveReceivedNum, Number(moveNav) || null, moveUnitRule(moveFund))
 
   const parkedFunds = parkedLines.flatMap((l) => {
     const fund = funds.find((f) => f.id === l.fund_id)
@@ -349,7 +349,7 @@ export function MaturityResolveBody({
   const moveLegs: MoveLeg[] = parkedFunds.map((p, i) => {
     const received = legReceivedOverride[p.fund.id] ?? String(suggestedParts[i] ?? 0)
     const nav = legNavOverride[p.fund.id] ?? String(p.fund.nav)
-    return { fund: p.fund, received, nav, units: fundUnitsFor(Number(received) || 0, Number(nav) || null) }
+    return { fund: p.fund, received, nav, units: fundUnitsFor(Number(received) || 0, Number(nav) || null, moveUnitRule(p.fund)) }
   })
   const moveRemainder = splitRemainder(moveReceivedNum, moveLegs.map((l) => Number(l.received) || 0))
   const legsReady = moveRemainder === 0 && moveLegs.every((l) => Number(l.received) > 0 && l.units != null)
@@ -863,7 +863,7 @@ export function MaturityResolveBody({
             data-testid="merge-successor-submit"
             disabled={!mergeReady}
             onClick={handleMergeIntoSuccessor}
-            style={{ padding: '11px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !mergeReady ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+            style={{ padding: '11px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !mergeReady ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
           >
             {isVi ? 'Gộp vào sổ kế nhiệm' : 'Merge into the successor'}
           </PendingButton>
@@ -1212,7 +1212,7 @@ export function MaturityResolveBody({
               style={{
                 flex: 2, justifyContent: 'center', gap: 7, padding: '10px 14px', borderRadius: 10, border: 'none',
                 fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
-                cursor: disabled || saving ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, color: '#fff',
+                cursor: disabled || saving ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1, color: 'var(--c-btn-ink)',
                 background: 'var(--c-btn-primary)',
                 display: 'flex', alignItems: 'center',
               }}

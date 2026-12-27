@@ -120,7 +120,7 @@ export default function LoanGivenDetailDialog({ loan, desktop, onClose, onEdit, 
               </span>
             )}
           </div>
-          <div style={{ height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden', marginTop: 10 }}>
+          <div style={{ height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden', marginTop: 10 }}>
             <div style={{ height: '100%', width: `${Math.min(loan.progressPct, 100)}%`, background: color }} />
           </div>
           <div style={{ fontSize: 11, color: 'var(--c-muted)', marginTop: 8 }}>

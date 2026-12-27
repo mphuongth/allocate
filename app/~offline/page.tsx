@@ -19,7 +19,7 @@ export default function OfflinePage() {
         </p>
         <a
           href="/dashboard"
-          className="inline-flex items-center px-5 py-2.5 bg-[var(--c-btn-primary)] hover:bg-[var(--c-btn-primary-hover)] text-white text-sm font-medium rounded-lg transition-colors"
+          className="inline-flex items-center px-5 py-2.5 bg-[var(--c-btn-primary)] hover:bg-[var(--c-btn-primary-hover)] text-[var(--c-btn-ink)] text-sm font-medium rounded-lg transition-colors"
         >
           Go back
         </a>

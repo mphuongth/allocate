@@ -844,6 +844,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         open={!!(fundHistory.fundId && detailFund)}
         onClose={fundHistory.close}
         fundName={detailFund?.fundName ?? ''}
+        fund={{ code: detailFund?.fundCode, type: detailFund?.fundType }}
         currentNAV={detailFund?.currentNAV ?? 0}
         quantity={detailFund?.quantity ?? 0}
         currentValue={detailFund?.currentValue ?? 0}

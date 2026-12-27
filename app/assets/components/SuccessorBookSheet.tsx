@@ -199,7 +199,7 @@ export default function SuccessorBookSheet({
             data-testid="successor-submit"
             onClick={submit}
             disabled={!(amt > 0) || !datesOk || !rateOk || sourceStillOpen}
-            style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || !datesOk || !rateOk || sourceStillOpen ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            style={{ flex: 2, padding: '10px 0', borderRadius: 10, border: 'none', background: 'var(--c-btn-primary)', color: 'var(--c-btn-ink)', fontSize: 14, fontWeight: 600, cursor: saving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: !(amt > 0) || !datesOk || !rateOk || sourceStillOpen ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
           >
             {isVi ? 'Mở sổ mới' : 'Open the new book'}
           </PendingButton>

@@ -11,11 +11,14 @@
 // NAV the units are priced at. The units are an estimate until the order fills;
 // the purchase is flagged so the user can correct it later.
 
-import { fmt, fmtUnits } from '@/lib/formatters'
+import { fmt } from '@/lib/formatters'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { fieldLabel, moneyInput, MoneyField } from './maturityResolveFields'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
 
-export interface MoveFund { id: string; name: string; code: string | null; nav: number }
+export interface MoveFund { id: string; name: string; code: string | null; nav: number; fund_type?: string }
+
+export const moveUnitRule = (f: MoveFund | null | undefined) => fundUnitRule({ code: f?.code, type: f?.fund_type })
 
 export const fundLabel = (f: MoveFund) => f.code || f.name
 
@@ -112,7 +115,7 @@ export function MoveToFundSection({
           {isVi ? 'Số CCQ (ước tính)' : 'Units (estimated)'}{fund ? ` · ${fundLabel(fund)}` : ''}
         </span>
         <span data-testid="move-units" style={{ fontSize: 15, fontWeight: 700, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-          {units != null ? fmtUnits(units) : '—'}
+          {units != null ? fmtFundUnits(units, moveUnitRule(fund)) : '—'}
         </span>
       </div>
       <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.45 }}>
@@ -157,7 +160,7 @@ export function MultiMoveToFundSection({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <span style={{ fontSize: 13, fontWeight: 600 }}>{fundLabel(l.fund)}</span>
               <span data-testid={`move-leg-units-${l.fund.id}`} style={{ fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>
-                {l.units != null ? `${fmtUnits(l.units)} ${isVi ? 'CCQ' : 'units'}` : '—'}
+                {l.units != null ? `${fmtFundUnits(l.units, moveUnitRule(l.fund))} ${isVi ? 'CCQ (ước tính)' : 'units (estimated)'}` : '—'}
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8 }}>

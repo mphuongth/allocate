@@ -286,7 +286,7 @@ function Progress({
         aria-valuenow={Math.round(view.pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        style={{ marginTop: 7, height: 7, borderRadius: 999, background: 'var(--c-card-2)', overflow: 'hidden' }}
+        style={{ marginTop: 7, height: 7, borderRadius: 999, background: 'var(--c-track-soft)', overflow: 'hidden' }}
       >
         <div
           style={{

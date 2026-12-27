@@ -10,6 +10,7 @@ import { NavigationProvider } from '@/components/navigation/NavigationContext'
 import { BuyBankFields, BuyFundFields } from '../assets/components/addTransactionForms'
 import AssetPicker from '../assets/components/AssetPicker'
 import { MoveToFundSection } from '../assets/components/maturityResolveMoveToFund'
+import { fundUnitRule } from '@/lib/fundUnits'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/funds' }))
 vi.mock('@/components/navigation/useMaturingDepositsCount', () => ({ useMaturingDepositsCount: () => 0 }))
@@ -35,7 +36,7 @@ describe('Vietnamese wording for investment funds', () => {
       setTopUpLockDays: noop, setTargetFundId: noop, inputStyle: {}, labelStyle: {},
     } as unknown as ComponentProps<typeof BuyBankFields>
     const buy = {
-      fund: undefined, amount: '', units: '', nav: '', navConfirmed: false, fee: '', feeIncluded: false, whole: false,
+      fund: undefined, amount: '', units: '', nav: '', navConfirmed: false, fee: '', feeIncluded: false, rule: fundUnitRule({}),
       purchase: { amount: null, units: null, total: null, unitsAreCalculated: false, amountIsCalculated: false },
       setAmount: noop, setUnits: noop, setNav: noop, setFee: noop, setFeeIncluded: noop,
     } satisfies ComponentProps<typeof BuyFundFields>

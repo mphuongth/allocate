@@ -41,7 +41,7 @@ export function holdingOption(h: Holding, t: T, isVi: boolean): AssetOption {
     key: h.key,
     name: h.type === 'fund' ? fundTitle(h.fundCode, h.name) : h.name,
     goal: h.source ?? t('pickNoGoal'),
-    held: isBankLike(h) ? [t('pickPrincipal', { amount: fmt(principalOf(h)) }), h.interestRate != null && fmtRate(h.interestRate, isVi)].filter(Boolean).join(' · ') : fmtHoldingUnits(h.units ?? 0, h.type, isVi),
+    held: isBankLike(h) ? [t('pickPrincipal', { amount: fmt(principalOf(h)) }), h.interestRate != null && fmtRate(h.interestRate, isVi)].filter(Boolean).join(' · ') : fmtHoldingUnits(h.units ?? 0, h.type, isVi, { code: h.fundCode, type: h.fundType }),
     value: t('pickValue', { amount: fmt(h.currentValue) }),
   }
 }

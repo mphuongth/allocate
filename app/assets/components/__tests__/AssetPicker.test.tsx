@@ -28,9 +28,9 @@ const rows = () => screen.getAllByTestId('p-option').map((r) => r.textContent)
 it('one fund held for two goals is two rows, told apart by goal, units and value', () => {
   render(<Picker />)
   expect(rows()).toEqual([
-    'VESAF — VinaCapital VESAFMua nhà · 100 CCQGiá trị 3.000.000 ₫',
+    'VESAF — VinaCapital VESAFMua nhà · 100,00 CCQGiá trị 3.000.000 ₫',
     'VietcombankMua nhà · Gốc 5.000.000 ₫ · 6%/nămGiá trị 5.200.000 ₫',
-    'VESAF — VinaCapital VESAFNghỉ hưu · 40,5 CCQGiá trị 1.215.000 ₫',
+    'VESAF — VinaCapital VESAFNghỉ hưu · 40,50 CCQGiá trị 1.215.000 ₫',
     `PNJ${t('pickNoGoal')} · 1 chỉGiá trị 10.000.000 ₫`,
   ].map((s) => expect.stringMatching(s.replace(/ /g, '\\s').replace(/[.()]/g, '\\$&'))))
   // Nothing is chosen for the user.

@@ -21,9 +21,11 @@ import { AffectsProgressControl } from './goalDetailShared'
 import { clearOverviewCache } from '@/features/dashboard/overviewData'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
 import DateInput from '@/components/ui/DateInput'
+import { fmtFundUnits, fundUnitRule } from '@/lib/fundUnits'
+import UnitsCheck from './UnitsCheck'
 
 interface Goal { goal_id: string; goal_name: string; completed_at?: string | null }
-interface Fund { id: string; name: string; code: string; nav: number }
+interface Fund { id: string; name: string; code: string; nav: number; fund_type?: string }
 
 // Asset-type pill colors — match RecentActivityCard.
 const ASSET_BADGE: Record<AssetType, string> = {
@@ -612,14 +614,19 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const filterCount = Object.values(filters).filter(Boolean).length
 
   // Only what this row has: a deposit has no units, a fund has no maturity.
+  const fundKindOf = (tx: LedgerTransaction) => {
+    const fund = funds.find((f) => f.id === tx.fund_id)
+    return { code: fund?.code, type: fund?.fund_type }
+  }
+  const unitsOf = (tx: LedgerTransaction) => (isWithdrawal(tx) ? tx.units_withdrawn : tx.units)
   const detailRows = (tx: LedgerTransaction): [string, string][] => {
-    const units = isWithdrawal(tx) ? tx.units_withdrawn : tx.units
+    const units = unitsOf(tx)
     const rows: [string, string | false][] = [
       [t('colDate'), fmtTxDate(tx.investment_date, locale)],
       [t('colGoal'), tx.savings_goals?.goal_name ?? t('noGoal')],
       [t(tx.asset_type !== 'fund' ? 'unitPrice' : isWithdrawal(tx) ? 'navAtSale' : 'navAtBuy'), tx.unit_price != null && fmtNav(tx.unit_price)],
-      [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && fmtUnits(units)],
-      [t('lblStatus'), !!tx.units_estimated && t('estimated')],
+      [t(tx.asset_type === 'fund' ? 'unitsFund' : tx.asset_type === 'gold' ? 'unitsGold' : 'unitsStock'), units != null && (tx.asset_type === 'fund' ? fmtFundUnits(units, fundUnitRule(fundKindOf(tx))) : fmtUnits(units))],
+      [t('lblStatus'), tx.units_estimated ? t('estimated') : tx.asset_type === 'fund' && units != null && t(isWithdrawal(tx) ? 'saleRecorded' : 'unitsRecorded')],
       [t('fee'), !!tx.fee_vnd && fmt(tx.fee_vnd)],
       [t('tax'), !!tx.tax_vnd && fmt(tx.tax_vnd)],
       [t('principalOut'), isWithdrawal(tx) && tx.principal_withdrawn != null && fmt(tx.principal_withdrawn)],
@@ -851,6 +858,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 </Fragment>
               ))}
             </dl>
+            {detail.asset_type === 'fund' && <UnitsCheck units={unitsOf(detail)} fund={fundKindOf(detail)} />}
             {!isClosedCycle(detail) && <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={() => askDelete(detail)} className="cn-btn" style={{ flex: 1, justifyContent: 'center', color: 'var(--c-neg)' }}><Trash size={14} />{tc('delete')}</button>
               {editorOf(detail) && (
@@ -870,7 +878,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 const active = txForm.asset_type === v
                 return (
                   <button key={v} type="button" onClick={() => setTxForm((f) => ({ ...f, asset_type: v, fund_id: '', unit_price: '', units: '', interest_rate: '', expiry_date: '' }))}
-                    style={{ padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)', color: active ? '#fff' : 'var(--c-muted)', border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`, transition: 'all 120ms' }}>
+                    style={{ padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: active ? 'var(--c-btn-primary)' : 'var(--c-card-2)', color: active ? 'var(--c-btn-ink)' : 'var(--c-muted)', border: `1px solid ${active ? 'var(--c-btn-primary)' : 'var(--c-line)'}`, transition: 'all 120ms' }}>
                     {assetLabelOf(v)}
                   </button>
                 )

@@ -311,7 +311,7 @@ export function TradeFooter({ summary, compact, desktop, error, missing, confirm
       disabled={off} aria-disabled={blocked || undefined}
       style={{
         flex: 2, minWidth: 0, minHeight: 46, padding: '8px 14px', borderRadius: 10, lineHeight: 1.25,
-        background: 'var(--c-btn-primary)', border: 'none', color: '#fff',
+        background: 'var(--c-btn-primary)', border: 'none', color: 'var(--c-btn-ink)',
         fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: pending || off ? 'not-allowed' : 'pointer',
         opacity: blocked || off ? 0.55 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
       }}

@@ -10,6 +10,9 @@ const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
 const light = css.slice(css.indexOf(':root {'), css.indexOf('@theme inline'))
 const tokens = Object.fromEntries([...light.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2].toLowerCase()]))
 
+const darkCss = css.slice(css.indexOf('\n.dark {'), css.indexOf('}', css.indexOf('\n.dark {')))
+const dark = Object.fromEntries([...darkCss.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2].toLowerCase()]))
+
 const channel = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255))
@@ -64,5 +67,29 @@ describe('colour tokens — one meaning each', () => {
   it('the landing page, which is light in both modes, uses the same values', () => {
     const same = { NAVY: 'c-navy', LINE: 'c-line', CANVAS: 'c-canvas', NAVY_TINT: 'c-navy-tint', POS: 'c-pos', POS_TINT: 'c-pos-tint', MUTED: 'c-muted', INK: 'c-ink', INK_2: 'c-ink-2' }
     for (const [name, t] of Object.entries(same)) expect((landing as Record<string, unknown>)[name], name).toBe(token(t))
+  })
+})
+
+describe('dark mode — progress, main actions and focus', () => {
+  const d = (name: string) => {
+    expect(dark[name], `--${name} has no value of its own in .dark`).toBeDefined()
+    return dark[name]
+  }
+  it.each(['c-track', 'c-track-soft'])('the part done stands out on the %s', (track) => {
+    expect(contrast(d('c-progress'), d(track))).toBeGreaterThanOrEqual(3)
+    expect(contrast(d('c-pos'), d(track))).toBeGreaterThanOrEqual(3)
+  })
+  it.each(SURFACES)('the main button, its focus ring and a selection stand out on %s', (s) => {
+    expect(contrast(d('c-btn-primary'), d(s))).toBeGreaterThanOrEqual(3)
+    expect(contrast(d('c-navy'), d(s))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(d('c-field-line'), d(s))).toBeGreaterThanOrEqual(3)
+    expect(contrast(d('c-muted'), d(s))).toBeGreaterThanOrEqual(4.5)
+  })
+  it.each(['c-btn-primary', 'c-btn-primary-hover', 'c-accent-fund'])('text on %s reads', (fill) =>
+    expect(contrast(d('c-btn-ink'), d(fill))).toBeGreaterThanOrEqual(4.5))
+  it('a selected chip reads on its tint', () => expect(contrast(d('c-navy'), d('c-navy-tint'))).toBeGreaterThanOrEqual(4.5))
+  it('light mode keeps navy with white text, and its own tracks', () => {
+    expect([token('c-btn-primary'), token('c-btn-ink'), token('c-progress'), token('c-panel')]).toEqual(['#122b45', '#ffffff', '#122b45', '#122b45'])
+    expect([token('c-track'), token('c-track-soft')]).toEqual([token('c-line'), token('c-card-2')])
   })
 })

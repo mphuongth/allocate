@@ -1,3 +1,4 @@
+import { fmtFundUnits, fundUnitRule, type FundKind } from './fundUnits'
 import { isZeroPct } from './gainTone'
 
 // A number, its unit and ₫ never split across two lines, so they are joined with
@@ -21,11 +22,11 @@ export const fmtGoldUnits = (units: number, isVi: boolean) => {
   return `${u} chỉ`
 }
 
-/** A holding's quantity: gold in chỉ, a fund in CCQ, a share in CP. */
-export const fmtHoldingUnits = (units: number, type: string, isVi: boolean) =>
+/** A holding's quantity: gold in chỉ, a fund in CCQ as finely as it trades, a share in CP. */
+export const fmtHoldingUnits = (units: number, type: string, isVi: boolean, fund: FundKind = {}) =>
   type === 'gold'
     ? fmtGoldUnits(units, isVi)
-    : `${units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
+    : `${type === 'fund' ? fmtFundUnits(units, fundUnitRule(fund)) : units.toLocaleString('vi-VN')} ${isVi ? (type === 'stock' ? 'CP' : 'CCQ') : units === 1 ? 'unit' : 'units'}`
 
 // Signed, except that anything rounding to zero is plain "0.00%".
 export const fmtPct = (n: number, isVi = false) =>

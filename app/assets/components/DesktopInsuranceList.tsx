@@ -157,7 +157,7 @@ export default function DesktopInsuranceList({ insurance, locale, onOpen, onAdd 
                 )}
               </div>
               <div style={{ marginTop: 6 }}>
-                <div style={{ width: '100%', height: 4, background: 'var(--c-card-2)', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: 4, background: 'var(--c-track-soft)', borderRadius: 999, overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: `${progress}%`, background: barColor, borderRadius: 999, transition: 'width 400ms ease' }} />
                 </div>
               </div>
