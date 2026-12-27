@@ -3,20 +3,73 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { Toaster } from 'sonner'
 import vi_ from '../../../../messages/vi.json'
-import { OpeningBalanceNotice, RemoveOpeningBalance } from '../OpeningBalance'
+import { useState } from 'react'
+import { NO_ANSWER, OpeningBalanceChoice, openingBalanceProblem, RemoveOpeningBalance, useOpeningBalance } from '../OpeningBalance'
 
 const wrap = (node: React.ReactNode) => <NextIntlClientProvider locale="vi" messages={vi_}><Toaster />{node}</NextIntlClientProvider>
 afterEach(() => vi.unstubAllGlobals())
 
-describe('OpeningBalanceNotice', () => {
-  it('says what the month already counts for, for this saving only', async () => {
-    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ balances: [{ saving_id: 's1', amount_vnd: 5_000_000 }, { saving_id: 's2', amount_vnd: 9_000_000 }] }) }))
-    vi.stubGlobal('fetch', fetch)
-    const { rerender } = render(wrap(<OpeningBalanceNotice savingId="s1" ym="2026-11" />))
-    expect(await screen.findByTestId('opening-balance-notice')).toHaveTextContent(/Tháng 11\/2026 đã có 5\.000\.000.*được cộng thêm/)
-    expect(fetch).toHaveBeenCalledWith('/api/v1/recurring-opening-balances?month=2026-11', { cache: 'no-store' })
-    rerender(wrap(<OpeningBalanceNotice savingId="s3" ym="2026-11" />))
-    await waitFor(() => expect(screen.queryByTestId('opening-balance-notice')).not.toBeInTheDocument())
+const row = (over = {}) => ({ id: 'b1', saving_id: 's1', goal_id: 'g1', name: 'TCB', month: '2026-11-01', amount_vnd: 5_000_000, ...over })
+function Form({ savingId = 's1', ym = '2026-11', amount = 5_000_000 }) {
+  const balance = useOpeningBalance(savingId, ym)
+  const [answer, setAnswer] = useState(NO_ANSWER)
+  return balance && <OpeningBalanceChoice balance={balance} ym={ym} countedYm={ym} amount={amount} contributed={0} answer={answer} onChange={setAnswer} />
+}
+
+describe('OpeningBalanceChoice', () => {
+  const serve = () => { const f = vi.fn(async () => ({ ok: true, json: async () => ({ balances: [row(), row({ id: 'b2', saving_id: 's2', amount_vnd: 9_000_000 })] }) })); vi.stubGlobal('fetch', f); return f }
+
+  it('asks which money it is, for this saving and month only, and explains the three terms', async () => {
+    const f = serve()
+    const { rerender } = render(wrap(<Form />))
+    const box = await screen.findByTestId('opening-balance-choice')
+    expect(box).toHaveTextContent(/Tháng 11\/2026 đã có 5\.000\.000/)
+    expect(f).toHaveBeenCalledWith('/api/v1/recurring-opening-balances?month=2026-11', { cache: 'no-store' })
+    for (const term of ['Số dư đầu kỳ: ', 'Đã góp trong tháng: ', 'Khoản góp mới: ']) expect(box).toHaveTextContent(term)
+    expect(screen.getAllByRole('radio').every((r) => !(r as HTMLInputElement).checked)).toBe(true)
+    expect(screen.getByTestId('opening-balance-check')).toHaveAttribute('href', '/dashboard?goal=g1&tab=history')
+    rerender(wrap(<Form savingId="s3" />))
+    await waitFor(() => expect(screen.queryByTestId('opening-balance-choice')).not.toBeInTheDocument())
+  })
+
+  it('new money raises assets; money already there does not, and needs a yes', async () => {
+    serve()
+    render(wrap(<Form />))
+    fireEvent.click(await screen.findByRole('radio', { name: /khoản tiền mới/ }))
+    const effect = () => screen.getByTestId('opening-balance-effect').textContent!.replace(/\s/g, ' ')
+    expect(effect()).toContain('Số dư đầu kỳ tháng 11/20265.000.000 ₫')
+    expect(effect()).toContain('Đã góp tháng 11/20260 ₫ → 5.000.000 ₫')
+    expect(effect()).toContain('Tổng tài sản tăng thêm+5.000.000 ₫')
+    expect(screen.queryByTestId('opening-balance-agree')).toBeNull()
+
+    fireEvent.click(screen.getByRole('radio', { name: /đã có trong số dư đầu kỳ/ }))
+    expect(effect()).toContain('5.000.000 ₫ → 0 ₫')
+    expect(effect()).toContain('Tổng tài sản tăng thêm0 ₫, vì tiền này đã được tính')
+    expect(screen.getByTestId('opening-balance-agree')).not.toBeChecked()
+  })
+
+  it('an amount that cannot be matched is refused, with the way to do it by hand', async () => {
+    serve()
+    render(wrap(<Form amount={2_000_000} />))
+    fireEvent.click(await screen.findByRole('radio', { name: /đã có trong số dư đầu kỳ/ }))
+    expect(screen.getByTestId('opening-balance-small')).toHaveTextContent(/nhỏ hơn 5\.000\.000/)
+    expect(screen.getByRole('link', { name: 'Mở phần đối chiếu số dư đầu kỳ' })).toHaveAttribute('href', '/dashboard?goal=g1&tab=history')
+    expect(screen.queryByTestId('opening-balance-agree')).toBeNull()
+  })
+
+  it('names what still stops the save', () => {
+    expect(openingBalanceProblem(row(), NO_ANSWER, 5_000_000)).toBe('needChoice')
+    expect(openingBalanceProblem(row(), { same: false, agreed: false }, 1)).toBeNull()
+    expect(openingBalanceProblem(row(), { same: true, agreed: true }, 4_999_999)).toBe('tooSmall')
+    expect(openingBalanceProblem(row(), { same: true, agreed: false }, 5_000_000)).toBe('needConfirm')
+    expect(openingBalanceProblem(row(), { same: true, agreed: true }, 6_000_000)).toBeNull()
+  })
+
+  it('stays away when the balance cannot be read', async () => {
+    const f = vi.fn(async () => { throw new Error('offline') }); vi.stubGlobal('fetch', f)
+    render(wrap(<Form />))
+    await waitFor(() => expect(f).toHaveBeenCalled())
+    expect(screen.queryByTestId('opening-balance-choice')).toBeNull()
   })
 })
 

@@ -282,6 +282,24 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
   const isEmpty = isDashboardEmpty(data)
   const soldEverything = !!data && hasSoldEverything(data)
+  // The last asset has just gone: what the zero means is told by one card, which may
+  // be far above where the sale was made. No other save moves the page.
+  const soldCard = useRef<HTMLElement>(null)
+  const heldSomething = useRef(false)
+  useEffect(() => {
+    if (!data) return
+    const justSold = heldSomething.current && soldEverything
+    heldSomething.current = !soldEverything && !isEmpty
+    if (!justSold) return
+    if (!isDesktop && selectedGoalId) closeGoal()
+    // After the sheet is gone and the page behind it can move again. Not cancelled by
+    // the next set of figures: a save can bring two in a row.
+    setTimeout(() => {
+      soldCard.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      soldCard.current?.focus({ preventScroll: true })
+    }, 350)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per set of figures
+  }, [data])
   // Completed goals leave the tracked list (#650): they are archives, not
   // something to fund, and leaving them in the grid makes "3 goals tracked" a
   // lie. They keep their own section below — and every transaction they ever
@@ -463,7 +481,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <DashboardColumns
                 revealKey={selectedGoal?.goalId ?? (selectedInsurance ? `ins:${selectedInsurance.insuranceId}` : null)}
                 main={<>
-                {soldEverything && data.netWorth.profit && <SoldEverythingCard profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} style={{ marginBottom: 24 }} />}
+                {soldEverything && data.netWorth.profit && <SoldEverythingCard ref={soldCard} profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} style={{ marginBottom: 24 }} />}
                 {/* Everything that needs doing, most pressing first */}
                 <AttentionCard
                   items={attention}
@@ -673,7 +691,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 />
               </div>
 
-              {soldEverything && data.netWorth.profit && <SoldEverythingCard profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} />}
+              {soldEverything && data.netWorth.profit && <SoldEverythingCard ref={soldCard} profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} />}
               {/* Everything that needs doing, most pressing first */}
               <AttentionCard
                 items={attention}

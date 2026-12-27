@@ -46,7 +46,7 @@ export async function GET(_request: NextRequest, params: Params) {
   const { netWorth, goals } = overview.data
   return NextResponse.json({
     sale: opened.ctx,
-    undo: { blocked: opened.undoBlocked, impact: undoImpact(opened.ctx, todayIso()) },
+    undo: { blocked: opened.undoBlocked, impact: undoImpact(opened.ctx, todayIso(), netWorth.netWorth) },
     now: {
       netWorth: netWorth.netWorth, profit: netWorth.profit,
       goals: goals.filter((g) => !g.completedAt).map((g) => ({ goalId: g.goalId, name: g.goalName, value: g.progressValue ?? g.currentValue, target: g.targetAmount })),

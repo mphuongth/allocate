@@ -196,6 +196,14 @@ describe('undoing a move', () => {
       goals: [{ goalId: 'g1', value: 2_000_000 }],
     })
   })
+  it('adds up with the net worth on screen to the đồng, whatever the fractions', () => {
+    const at = (now: number, price: number) => {
+      const i = undoImpact(gold({ legs: [leg({ type: 'fund', units: 100.01, unitPrice: 98_500, price, expiry: null, rate: null })] }), TODAY, now)
+      expect(i.source + i.destination).toBe(i.netWorth)
+      expect(Math.round(now) + i.netWorth).toBe(Math.round(now + 9_800_000 - 100.01 * price))
+    }
+    for (const now of [1e9, 1e9 + 0.2, 1e9 + 0.49, 1e9 + 0.5, 1e9 + 0.8]) for (const price of [98_450, 98_437, 98_461.3]) at(now, price)
+  })
   it('money taken out, or added from outside, was never moved', () => {
     expect(undoImpact(gold({}, { received: 10_000_000 }), TODAY)).toMatchObject({ withdrawn: -150_000, contributed: 0 })
     expect(undoImpact(gold({ legs: [leg({ amount: 10_000_000 })] }), TODAY)).toMatchObject({ withdrawn: 0, contributed: -150_000 })

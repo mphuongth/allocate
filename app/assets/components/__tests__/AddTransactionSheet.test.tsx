@@ -1907,3 +1907,114 @@ describe('AddTransactionSheet — a purchase a move paid for', () => {
     }
   })
 })
+
+describe('AddTransactionSheet — recording a month the opening balance already counts', () => {
+  const record = { savingId: 's1', name: 'TCB', amount: 5_000_000, ym: '2026-11', planId: 'plan-1', linkedBookId: null }
+  const prefill = { asset_type: 'bank' as const, goal_id: 'g1', amount_vnd: 5_000_000, investment_date: '2026-11-04', plan_id: 'plan-1' }
+  const balance = { id: 'ob1', saving_id: 's1', goal_id: 'g1', name: 'TCB', month: '2026-11-01', amount_vnd: 5_000_000 }
+  const start = async (over: Partial<typeof record> | { linkedBookId: string } = {}, books: unknown[] = [], refusal?: string) => {
+    const sent: { url: string; body: Record<string, unknown> }[] = []
+    let asked = 0
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        sent.push({ url, body: JSON.parse(String(init.body)) })
+        if (refusal) return Promise.resolve({ ok: false, status: 409, json: async () => ({ code: refusal, error: 'x' }) })
+      }
+      if (url.includes('recurring-opening-balances')) asked++
+      const body = url.includes('recurring-opening-balances') ? { balances: [balance] } : url.includes('/investment-transactions?') ? { transactions: books } : url.includes('/banks') ? [{ code: 'TCB', name: 'Techcombank' }] : {}
+      return Promise.resolve({ ok: true, status: 200, json: async () => body })
+    }))
+    const onClose = vi.fn()
+    render(<AddTransactionSheet open onClose={onClose} onSaved={vi.fn()} prefill={prefill} depositOnly record={{ ...record, ...over }} planLine={{ name: 'TCB', planned: 5_000_000, contributed: 0 }} />)
+    await screen.findByTestId('opening-balance-choice')
+    if (!books.length) {
+      fireEvent.click(await screen.findByTestId('deposit-type-flex'))
+    }
+    return { sent, onClose, asked: () => asked }
+  }
+  const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
+  const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }))
+
+  it('saves nothing until the user says which money it is; new money is an ordinary deposit', async () => {
+    const { sent } = await start()
+    save()
+    expect(screen.getByTestId('field-error-openingBalance')).toHaveTextContent('needChoice')
+    expect(sent).toEqual([])
+    pick('isNew'); save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ recurring_saving_id: 's1', amount_vnd: 5_000_000 })
+    expect(sent[0].body).not.toHaveProperty('replaces_opening_balance_id')
+  })
+
+  it('money already there replaces the month, after a yes, and is never folded', async () => {
+    const { sent } = await start()
+    fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: '6000000' } })
+    pick('isSame')
+    expect(screen.queryByTestId('record-folds')).toBeNull()
+    save()
+    expect(screen.getByTestId('field-error-openingBalance')).toHaveTextContent('needConfirm')
+    fireEvent.click(screen.getByTestId('opening-balance-agree')); save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ replaces_opening_balance_id: 'ob1', recurring_saving_id: 's1', amount_vnd: 6_000_000 })
+    expect(sent[0].body).not.toHaveProperty('folds_recurring_saving_id')
+  })
+
+  it('does the same into the linked book', async () => {
+    const book = { transaction_id: 'b1', goal_id: 'g1', asset_type: 'bank', transaction_type: 'investment', deposit_group_id: 'b1', successor_deposit_tx_id: null, expiry_date: '2099-01-01', top_up_lock_days: null, notes: 'Book b1', interest_rate: 5, investment_date: '2026-01-01' }
+    const { sent } = await start({ linkedBookId: 'b1' }, [book])
+    pick('isSame'); fireEvent.click(screen.getByTestId('opening-balance-agree')); save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ url: '/api/v1/recurring-savings/s1/topup', body: { book_id: 'b1', replaces_opening_balance_id: 'ob1' } })
+  })
+
+  it('a balance changed elsewhere is read and asked about again', async () => {
+    const { asked } = await start({}, [], 'opening_balance_changed')
+    pick('isSame'); fireEvent.click(screen.getByTestId('opening-balance-agree')); save()
+    expect(await screen.findByText('changed')).toBeInTheDocument()
+    await waitFor(() => expect(asked()).toBe(2))
+    expect(screen.getByRole('radio', { name: 'isSame' })).not.toBeChecked()
+  })
+
+  it('leaving to check asks first when something is typed', async () => {
+    const { onClose } = await start()
+    fireEvent.input(screen.getByPlaceholderText('10.000.000'), { target: { value: '6000000' } })
+    fireEvent.click(screen.getByTestId('opening-balance-check'))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('link', { name: 'discard' })).toHaveAttribute('href', '/dashboard?goal=g1&tab=history')
+    fireEvent.click(screen.getByRole('button', { name: 'keepEditing' }))
+    expect(screen.queryByTestId('addtx-discard')).toBeNull()
+  })
+
+  it('opens from closed, and an answer given before is not kept', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({ ok: true, status: 200, json: async () => url.includes('recurring-opening-balances') ? { balances: [balance] } : url.includes('/banks') ? [] : {} })))
+    const sheet = (open: boolean) => <AddTransactionSheet open={open} onClose={vi.fn()} prefill={prefill} depositOnly record={record} />
+    const { rerender } = render(sheet(false))
+    rerender(sheet(true))
+    fireEvent.click(await screen.findByRole('radio', { name: 'isSame' }))
+    rerender(sheet(false))
+    rerender(sheet(true))
+    expect(await screen.findByRole('radio', { name: 'isSame' })).not.toBeChecked()
+  })
+
+  it('asks about the plan month too when the day files the money under another, and files the same money where it is', async () => {
+    const sent: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)))
+      return Promise.resolve({ ok: true, status: 200, json: async () => url.includes('month=2026-11') ? { balances: [balance] } : url.includes('/banks') ? [] : {} })
+    }))
+    render(<AddTransactionSheet open onClose={vi.fn()} planYm="2026-11" prefill={{ ...prefill, investment_date: '2026-12-05' }} depositOnly record={record} planLine={{ name: 'TCB', planned: 5_000_000, contributed: 0 }} />)
+    fireEvent.click(await screen.findByTestId('deposit-type-flex'))
+    await screen.findByTestId('opening-balance-choice')
+    save()
+    expect(screen.getByTestId('field-error-openingBalance')).toHaveTextContent('needChoice')
+    pick('isSame')
+    const months = screen.getAllByRole('radio').filter((r) => !screen.getByTestId('opening-balance-choice').contains(r))
+    expect(months[1]).toBeChecked()
+    // Filed under the day's month it is no longer that money: asked again.
+    fireEvent.click(months[0])
+    expect(screen.getByRole('radio', { name: 'isSame' })).not.toBeChecked()
+    pick('isSame'); fireEvent.click(screen.getByTestId('opening-balance-agree')); save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ replaces_opening_balance_id: 'ob1', plan_month: '2026-11' })
+  })
+})

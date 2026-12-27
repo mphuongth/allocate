@@ -13,7 +13,7 @@ import ProfitSummary from './ProfitSummary'
 import { fmtFundPriceTime } from '@/lib/priceSource'
 
 // Taller than the mobile card's — the desktop panel has the room for it.
-const SPARKLINE_HEIGHT = 40
+const SPARKLINE_HEIGHT = 140
 
 const ALLOC_COLORS: Record<string, { color: string; label: string; labelVi: string }> = {
   fund:  { color: 'var(--c-accent-fund)', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
@@ -132,7 +132,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         </div>
 
         {/* Range pills */}
-        <div style={{ display: 'flex', gap: 3, marginTop: 6 }}>
+        <div style={{ display: 'flex', gap: 3, marginTop: 10 }}>
           {TIME_RANGES.map((r) => (
             <button
               key={r}

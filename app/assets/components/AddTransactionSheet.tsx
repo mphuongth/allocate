@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef, useId } from 'react'
+import Link from 'next/link'
 import { X, TrendingUp, Building2, Coins, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
@@ -11,7 +12,7 @@ import { todayIso } from '@/lib/dates'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
-import { OpeningBalanceNotice } from './OpeningBalance'
+import { NO_ANSWER, OpeningBalanceChoice, openingBalanceProblem, useOpeningBalance } from './OpeningBalance'
 import PlanMonthChoice from './PlanMonthChoice'
 import { ymOf } from '@/lib/planPeriod'
 import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, outsideMove, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, leavesPlanLine, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
@@ -145,6 +146,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
   const tFunds = useTranslations('funds')
   const tc = useTranslations('common')
   const ts = useTranslations('saleEdit')
+  const tb = useTranslations('openingBalance')
   const isVI = useLocale() === 'vi'
 
   const [mounted, setMounted] = useState(open)
@@ -175,6 +177,23 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
   const dateYm = ymOf(date)
   const otherMonth = dir === 'buy' && !!planYm && !!dateYm && dateYm !== planYm
   const countedYm = otherMonth && !keepsPlanYm ? dateYm : planYm
+  // The month may already count money of this saving that was never recorded.
+  const [balanceReload, setBalanceReload] = useState(0)
+  const savingId = open && record ? record.savingId : null
+  const recordedYm = countedYm || record?.ym || ''
+  const datesBalance = useOpeningBalance(savingId, recordedYm !== record?.ym ? recordedYm : '', balanceReload)
+  // The plan's own month is asked about too when the day files the money elsewhere:
+  // the day offered is today's, and a past month's money would count twice.
+  const plansBalance = useOpeningBalance(savingId, record?.ym ?? '', balanceReload)
+  const opening = datesBalance ?? plansBalance
+  const openingYm = ymOf(opening?.month)
+  // The answer is about one month's balance; another month asks again. Money already
+  // there belongs to the month it is in, so filing it elsewhere takes that answer back.
+  const [openingAnswer, setOpeningAnswer] = useState<{ id: string } & typeof NO_ANSWER | null>(null)
+  const answer = opening && openingAnswer?.id === opening.id && !(openingAnswer.same && openingYm !== recordedYm) ? openingAnswer : NO_ANSWER
+  // The page asked for from this form, held until the user agrees to lose what is typed.
+  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  useResetOnOpen(open, () => { setOpeningAnswer(null); setLeaveTo(null) })
   const [note, setNote] = useState('')
   const [noteTouched, setNoteTouched] = useState(false)
 
@@ -617,7 +636,8 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
       if (!res.ok) {
         const d = await res.json()
         if (d.code === 'part_of_sale') setPaidFor(existingId ?? null)
-        const text = d.code === 'transfer_refused' ? t('transferRefused') : d.code === 'part_of_sale' ? ts('linkedNote') : apiErrorText(d.error, isVI) ?? tc('error')
+        if (d.code === 'opening_balance_changed') { setOpeningAnswer(null); setBalanceReload((n) => n + 1) }
+        const text = d.code === 'opening_balance_changed' ? tb('changed') : d.code === 'transfer_refused' ? t('transferRefused') : d.code === 'part_of_sale' ? ts('linkedNote') : apiErrorText(d.error, isVI) ?? tc('error')
         if (isFutureDateError(d.error)) setError(text, 'date')
         else setError(text)
         return
@@ -694,17 +714,23 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
       return { request: { url: `/api/v1/investment-transactions/${existing.transaction_id}`, method: 'PUT', payload: inMove ? outsideMove(r.payload, provisional) : r.payload } }
     }
 
+    // Which money it is comes before how it is filed. Last to be asked for: the
+    // answer depends on the amount.
+    const asked = record && opening ? openingBalanceProblem(opening, answer, Number(bankAmount.replace(/\./g, ''))) : null
+    const undecided = asked && { problem: { field: 'openingBalance' as const, key: asked } }
+    const replaces = opening && answer.same ? { replaces_opening_balance_id: opening.id } : null
+
     const summary = assetType === 'bank' ? { amount: Number(bankAmount), bookName: chosenBook ? (chosenBook.name || null) : null } : undefined
     // Recording a recurring into its linked book: the recurring's own top-up.
     if (record && asksTarget) {
       const rt = buildRecordTopUp({ ...record, ym: countedYm || record.ym }, bookChoice, { bankAmount, rate: effectiveRate, date })
-      if (rt) return !rt.ok ? lacks(rt.errorKey) : wrongDate ?? { request: { url: rt.url, method: 'POST', payload: rt.payload, summary } }
+      if (rt) return !rt.ok ? lacks(rt.errorKey) : wrongDate ?? undecided ?? { request: { url: rt.url, method: 'POST', payload: { ...rt.payload, ...replaces }, summary } }
     }
 
     // Recording a recurring into a new deposit that holds more than the month:
     // the month is folded in, and the deposit is not tied to the plan — only the
     // folded part is this month's saving (lib/recurringFold).
-    const folds = !!record && asksTarget && recordFolds(record, bookChoice, bankAmount, wholeCounts)
+    const folds = !!record && asksTarget && !replaces && recordFolds(record, bookChoice, bankAmount, wholeCounts)
 
     const createsFund = assetType === 'fund' && addingFund
     if (createsFund) {
@@ -715,15 +741,19 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
     const r = buildBuyPayload(form, folds ? null : prefill?.plan_id ?? null)
     if (!r.ok) return lacks(r.errorKey)
     if (wrongDate) return wrongDate
+    if (undecided) return undecided
     if (prefill?.plan_id && countedYm) r.payload.plan_month = countedYm
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     // Any other deposit is tied to the saving it is recorded for, so it counts
     // toward the month at whatever amount.
-    else if (record?.planId && asksTarget) r.payload.recurring_saving_id = record.savingId
+    else if (record?.planId && asksTarget) {
+      r.payload.recurring_saving_id = record.savingId
+      Object.assign(r.payload, replaces)
+    }
     return { request: { url: '/api/v1/investment-transactions', method: 'POST', payload: r.payload, summary }, createsFund }
   }
 
-  const problemText = (p: TxProblem) => (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
+  const problemText = (p: TxProblem) => p.field === 'openingBalance' ? tb(p.key, { amount: fmt(opening?.amount_vnd ?? 0) }) : (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
 
   async function handleSave() {
     setError('')
@@ -755,7 +785,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
   // same-amount deposit would count as.
   const recurringMatch = asksTarget && !record ? matchingRecurring(pendingRecurring, bankAmount) : null
   // Larger than planned, into a deposit of its own: how much of it is the month's?
-  const recordAsksWhole = !!record && asksTarget && bankFormReady && recordFolds(record, bookChoice, bankAmount)
+  const recordAsksWhole = !!record && !answer.same && asksTarget && bankFormReady && recordFolds(record, bookChoice, bankAmount)
   const entered = Number((assetType === 'bank' ? bankAmount : amount).replace(/\./g, '')) || 0
   const countedNow = recordAsksWhole && !wholeCounts && record ? record.amount : entered
   // A planned DCA buy that was never recorded: the row exists, the purchase does not.
@@ -861,8 +891,6 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
               {t('recordContext', { name: record.name, amount: formatIntVN(String(record.planned ?? record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
             </div>
           )}
-
-          {record && <OpeningBalanceNotice savingId={record.savingId} ym={countedYm || record.ym} />}
 
           {/* Asset type — not asked when recording a recurring: it is a bank
               deposit toward its own goal, so neither may change. */}
@@ -1015,6 +1043,19 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
             <MoneyDestination sale={sale} goalId={selectedHolding?.goalId ?? null} idPrefix={idPrefix} error={shownError?.dest && shownError.field ? { field: shownError.field, message: shownError.message } : null} />
           )}
 
+          {record && opening && bankFormReady && (
+            <OpeningBalanceChoice
+              balance={opening} ym={openingYm} countedYm={recordedYm} amount={entered}
+              contributed={recordedYm === record.ym ? record.contributed ?? 0 : null}
+              answer={answer} onChange={(next) => {
+                setOpeningAnswer({ id: opening.id, ...next })
+                if (next.same && openingYm === planYm) setKeepsPlanYm(true)
+                setError('')
+              }}
+              onCheck={(e, href) => { if (typed.current) { e.preventDefault(); setLeaveTo(href); setAsking(true) } else closeSheet() }}
+            />
+          )}
+
           {planLine && dir === 'buy' && (!record || bankFormReady) && (
             <PlanLinePreview countedYm={countedYm} line={planLine} amount={countedNow} fundId={assetType === 'fund' ? fundId : ''} goalId={goalId} isVI={isVI} />
           )}
@@ -1048,8 +1089,10 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
     }}>
       <p id={`${TITLE_ID}-discard`} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t('discardTitle')}</p>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</button>
-        <button type="button" autoFocus onClick={() => setAsking(false)} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', minHeight: 44 }}>{t('keepEditing')}</button>
+        {leaveTo
+          ? <Link href={leaveTo} onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</Link>
+          : <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</button>}
+        <button type="button" autoFocus onClick={() => { setAsking(false); setLeaveTo(null) }} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', minHeight: 44 }}>{t('keepEditing')}</button>
       </div>
     </div>
   ) : (

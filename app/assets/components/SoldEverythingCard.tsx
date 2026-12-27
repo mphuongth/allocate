@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { useTranslations } from 'next-intl'
 import { ArrowLeftRight, Plus } from 'lucide-react'
 import type { Profit } from '@/lib/profit'
@@ -8,7 +8,9 @@ import { fmt } from '@/lib/formatters'
 import AssetKindPicker, { type AssetKind } from './AssetKindPicker'
 
 /** Nothing is held any more, but what was put in, taken out and made is still known. */
-export default function SoldEverythingCard({ profit, onAdd, onHistory, style }: {
+export default function SoldEverythingCard({ ref, profit, onAdd, onHistory, style }: {
+  /** To bring it into view when the last asset has just gone. */
+  ref?: Ref<HTMLElement>
   profit: Profit
   onAdd: (assetType: AssetKind) => void
   onHistory: () => void
@@ -17,7 +19,7 @@ export default function SoldEverythingCard({ profit, onAdd, onHistory, style }: 
   const t = useTranslations('dashboard')
   const [picking, setPicking] = useState(false)
   return (
-    <section data-testid="sold-everything" aria-label={t('soldAllTitle')} className="cn-card" style={{ padding: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, ...style }}>
+    <section ref={ref} tabIndex={-1} data-testid="sold-everything" aria-label={t('soldAllTitle')} className="cn-card" style={{ padding: 16, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, outline: 'none', ...style }}>
       <div>
         <div style={{ fontSize: 14, fontWeight: 600 }}>{t('soldAllTitle')}</div>
         <div style={{ fontSize: 12, color: 'var(--c-muted)', marginTop: 2, lineHeight: 1.5 }}>{t('soldAllDesc')}</div>

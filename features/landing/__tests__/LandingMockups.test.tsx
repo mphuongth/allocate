@@ -78,9 +78,9 @@ describe('the sample figures add up', () => {
 
   it('plan: every đồng of the salary is in a row, and the total is the sum of the rows', () => {
     const { container } = renderVi(<LandingPlanMockup />)
-    expect(PLAN.goals.reduce((sum, g) => sum + g.amount, 0) + PLAN.fixedExpenses + PLAN.insurance).toBe(32_800_000)
-    expect(PLAN).toMatchObject({ salary: 45_000_000, allocated: 32_800_000, remaining: 12_200_000 })
-    for (const shown of ['Chi phí Cố định', 'Bảo hiểm', '45.000.000', amount(32_800_000), amount(12_200_000), amount(PLAN.fixedExpenses), amount(PLAN.insurance)]) {
+    expect(PLAN.goals.reduce((sum, g) => sum + g.amount, 0) + PLAN.fixedExpenses + PLAN.insurance).toBe(PLAN.allocated - PLAN.other)
+    expect(PLAN).toMatchObject({ salary: 58_000_000, allocated: 60_665_512, remaining: -2_665_512 })
+    for (const shown of ['Chi phí Cố định', 'Bảo hiểm', 'Chi phí Khác', '58.000.000', amount(60_665_512), amount(-2_665_512), 'Vượt thu nhập', amount(PLAN.fixedExpenses), amount(PLAN.insurance)]) {
       expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
     }
     expect(container).toHaveTextContent('Số liệu mẫu')
@@ -88,11 +88,12 @@ describe('the sample figures add up', () => {
 
   it('overview: net worth, gain and goal percentages follow from the parts', () => {
     expect(NET_WORTH).toBe(KPI_VALUES.assets - KPI_VALUES.liabilities)
-    expect(GAIN).toBe(KPI_VALUES.assets - KPI_VALUES.contributed)
+    // What the demo account opens on: a visitor who tries it next sees the same figures.
+    expect([NET_WORTH, GAIN]).toEqual([1_168_276_949, 88_131_123])
     expect(GOALS.reduce((sum, g) => sum + g.value, 0)).toBeLessThanOrEqual(KPI_VALUES.assets)
     for (const mockup of [<LandingAppMockup key="d" />, <LandingPhoneMockup key="m" />]) {
       const { container, unmount } = renderVi(mockup)
-      for (const shown of ['Lãi/lỗ từ trước đến nay', '(+8,77%)', amount(41_300_000), amount(471_100_000), '29%', '85%', 'Số liệu mẫu']) {
+      for (const shown of ['Lãi/lỗ từ trước đến nay', '(+6,89%)', '1.168.276.949', amount(88_131_123), amount(1_279_000_000), 'Đang cho vay', '31%', '10%', '83%', 'Số liệu mẫu']) {
         expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
       }
       unmount()

@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowLeftRight, Calendar, TrendingUp, Settings } from 'lucide-react'
-import { fmtCompact, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
 import { CANVAS, GAIN, GAIN_PCT, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, TREND } from './landingSample'
 import { lifetimeGainLabel } from '@/lib/profitLabels'
 
@@ -109,14 +109,14 @@ export function LandingAppMockup() {
         <div style={{ flex: 1, background: CANVAS, padding: '13px 15px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Page header */}
           <div style={{ marginBottom: 12, borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
-            <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{tDash('overview')} · {t('sampleFigures')}</div>
+            <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{t('mockAsOf')}</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: INK, letterSpacing: '-0.025em' }}>{tDash('greeting', { name: t('mockUserFirstName') })}</div>
           </div>
 
           {/* Net-worth card — label, value, P&L chip, sparkline, range pills, 2×2 KPI grid */}
           <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 10, padding: '11px 12px', marginBottom: 12 }}>
             <div style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED, marginBottom: 4 }}>{tDash('netWorth')}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH, locale)}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmt(NET_WORTH)}</div>
             <div style={{ fontSize: 9.5, fontWeight: 500, color: MUTED, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
               <span>{lifetimeGainLabel(isVi)}:</span>{' '}
               <span style={{ color: POS }}>+{fmtCompact(GAIN, locale)} ({fmtPct(GAIN_PCT, isVi)})</span>
@@ -144,6 +144,10 @@ export function LandingAppMockup() {
               <div style={{ gridColumn: '1 / -1', background: '#fff', padding: '6px 9px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <span style={{ fontSize: 8, color: MUTED }}>{tDash('liabilities')}</span>
                 <span style={{ fontSize: 10.5, fontWeight: 600, color: INK, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(KPI_VALUES.liabilities, locale)}</span>
+              </div>
+              <div style={{ gridColumn: '1 / -1', background: '#fff', padding: '6px 9px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontSize: 8, color: MUTED }}>{t('mockLent')}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 600, color: INK, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(KPI_VALUES.lent, locale)}</span>
               </div>
             </div>
           </div>

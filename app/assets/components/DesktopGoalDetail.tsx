@@ -16,6 +16,7 @@ import { progressCredit } from '@/lib/withdrawalProgress'
 import { buildCompositionSegments, buildInvRows, buildRenewalSummary } from './goalDetailRows'
 import { needsMaturityAction, needsBookMaturityAction } from './goalDetailMaturity'
 import { displayYm, otherPlanYm } from '@/lib/planPeriod'
+import type { LinkedGoalTab } from './useGoalUrl'
 import { RemoveOpeningBalance } from './OpeningBalance'
 import { deleteGoalWarning, describeHistoryRow, isGoalOverdue, mergedFromLabel } from './goalDetailModel'
 import { goalInflationLadder, goalInflationOutlook, goalRealReturn, resolveInflationRate } from '@/lib/inflation'
@@ -69,7 +70,7 @@ interface Props {
    *  dead end — no way to add money from here). */
   onAddToGoal?: () => void
   /** The tab it opens on; holdings when not said. `tabKey` changes each time it is asked for. */
-  initialTab?: 'calculator'
+  initialTab?: LinkedGoalTab
   tabKey?: number
   /** Opens the edit form of a holding's own transaction (#858). */
   onEditHolding?: (target: EditHoldingTarget) => void

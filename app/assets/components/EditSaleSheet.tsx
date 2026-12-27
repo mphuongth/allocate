@@ -143,7 +143,7 @@ function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loa
   const allLocked = ctx.legs.length > 0 && ctx.legs.every((l) => l.locked)
   const problem = mustChoose ? t('chooseFirst') : plan.error ? t(`err_${plan.error}`) : ''
   const figuresOk = plan.error === null || plan.error === 'unexplainedLeft' || plan.error === 'unexplainedExtra'
-  const impact = figuresOk && !mustChoose ? saleImpact(ctx, edit, today) : null
+  const impact = figuresOk && !mustChoose ? saleImpact(ctx, edit, today, now.netWorth) : null
   const label = (type: SaleContext['type'], name: string) => name || t(`asset_${type}`)
   const goalName = (name: string | null) => name ?? t('noGoal')
   const moveWord = t(`moved_${ctx.type}`)

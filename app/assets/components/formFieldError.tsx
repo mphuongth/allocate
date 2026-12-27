@@ -6,7 +6,7 @@ import { createContext, useContext } from 'react'
 export type TxField =
   | 'fund' | 'fundCode' | 'fundType' | 'nav' | 'amount' | 'bank' | 'rate' | 'maturity' | 'goldQty' | 'goldPrice'
   | 'holding' | 'sellAmount' | 'received' | 'date'
-  | 'sellUnits' | 'fee' | 'tax' | 'interest' | 'units' | 'goldKind' | 'goldProvider' | 'destType'
+  | 'sellUnits' | 'fee' | 'tax' | 'interest' | 'units' | 'goldKind' | 'goldProvider' | 'destType' | 'openingBalance'
 
 interface FormError { idPrefix: string; field: TxField | null; message: string }
 

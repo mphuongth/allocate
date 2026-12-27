@@ -8,6 +8,7 @@ import { LandingAppMockup } from '@/features/landing/LandingAppMockup'
 import { LandingPhoneMockup } from '@/features/landing/LandingPhoneMockup'
 import { LandingPlanMockup } from '@/features/landing/LandingPlanMockup'
 import { LandingProductTour } from '@/features/landing/LandingProductTour'
+import { samplePrices } from '@/lib/priceSource'
 import { NAVY, NAVY_TINT, LINE, CANVAS, POS, POS_TINT, MUTED, INK, INK_2 } from '@/features/landing/landingSample'
 
 function CairnLogo({ width = 26, height = 22 }: { width?: number; height?: number }) {
@@ -291,7 +292,7 @@ export default async function HomePage() {
       iconBg: '#ebf0f7',
       icon: <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2f5f9e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5M12 16V9M16 16v-3"/></svg>,
       title: t('feat3Title'),
-      body: t('feat3Body'),
+      body: t(samplePrices() ? 'feat3BodySample' : 'feat3Body'),
     },
     {
       iconBg: '#f7f1df',

@@ -223,7 +223,7 @@ export function GoldKindFields({ provider, setProvider, kind, setKind }: {
 
 /** Fields that belong to a whole move: shown, but changed there. */
 export function Locked({ when, children }: { when: boolean; children: ReactNode }) {
-  return <fieldset disabled={when} style={{ display: 'contents' }}>{children}</fieldset>
+  return <fieldset disabled={when} className="cn-locked" style={{ display: 'contents' }}>{children}</fieldset>
 }
 
 export function DateAndNote({ date, setDate, note, setNote, between, dateLocked = false }: {

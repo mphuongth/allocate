@@ -846,7 +846,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               />
               <span style={{ display: 'grid', gap: 2 }}>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{t(pricesAtMarket ? 'priceAutoSyncLabel' : 'navAutoSyncLabel')}</span>
-                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('navAutoSyncHint')}</span>
+                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t(samplePrices() ? 'navAutoSyncHintSample' : 'navAutoSyncHint')}</span>
               </span>
             </label>
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>

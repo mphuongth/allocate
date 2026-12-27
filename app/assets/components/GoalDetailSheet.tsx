@@ -18,6 +18,7 @@ import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
 import { displayYm, otherPlanYm } from '@/lib/planPeriod'
+import type { LinkedGoalTab } from './useGoalUrl'
 import { RemoveOpeningBalance } from './OpeningBalance'
 import TransactionHistorySheet, { type PurchaseHistoryRow } from './TransactionHistorySheet'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
@@ -63,7 +64,7 @@ interface Props {
    *  contribution is logged straight to it (the sheet was otherwise a dead end). */
   onAddToGoal?: () => void
   /** The tab it opens on; holdings when not said. */
-  initialTab?: 'calculator'
+  initialTab?: LinkedGoalTab
   /** Opens the edit form of a holding's own transaction (#858). */
   onEditHolding?: (target: EditHoldingTarget) => void
 }

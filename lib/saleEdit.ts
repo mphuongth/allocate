@@ -259,26 +259,32 @@ export interface SaleImpact {
   goals: { goalId: string; value: number }[]
 }
 
-/** How much each figure changes, from what is recorded to what is about to be. */
-export function saleImpact(ctx: SaleContext, edit: SaleEdit, today: string): SaleImpact {
+/**
+ * How much each figure changes, from what is recorded to what is about to be. `now` is
+ * the net worth on screen, unrounded: the change is told so that the two add up to the
+ * figure shown afterwards, to the đồng.
+ */
+export function saleImpact(ctx: SaleContext, edit: SaleEdit, today: string, now = 0): SaleImpact {
   const asOf = new Date(today).getTime()
   const recorded = editOf(ctx)
-  return moveFrom(standing(ctx, recorded, planSale(ctx, recorded, today), asOf), standing(ctx, edit, planSale(ctx, edit, today), asOf))
+  return moveFrom(standing(ctx, recorded, planSale(ctx, recorded, today), asOf), standing(ctx, edit, planSale(ctx, edit, today), asOf), now)
 }
 
 /** How much each figure changes when the sale and all it paid for are deleted. */
-export function undoImpact(ctx: SaleContext, today: string): SaleImpact {
+export function undoImpact(ctx: SaleContext, today: string, now = 0): SaleImpact {
   const asOf = new Date(today).getTime()
   const recorded = editOf(ctx)
   const source = sourceWorth(ctx, 0, 0, asOf)
   return moveFrom(standing(ctx, recorded, planSale(ctx, recorded, today), asOf), {
     source, destination: 0, cost: ctx.held.cost, realized: 0, contributed: 0, withdrawn: 0, byGoal: [{ goalId: ctx.goalId, value: source }],
-  })
+  }, now)
 }
 
-function moveFrom(was: ReturnType<typeof standing>, will: ReturnType<typeof standing>): SaleImpact {
+function moveFrom(was: ReturnType<typeof standing>, will: ReturnType<typeof standing>, now: number): SaleImpact {
+  const netWorth = Math.round(now + will.source - was.source + will.destination - was.destination) - Math.round(now)
   const source = Math.round(will.source - was.source)
-  const destination = Math.round(will.destination - was.destination)
+  // The rest, so the two always make the change in net worth.
+  const destination = netWorth - source
   const realized = will.realized - was.realized
   const unrealized = source + destination - (will.cost - was.cost)
   const goals = new Map<string, number>()
@@ -288,7 +294,7 @@ function moveFrom(was: ReturnType<typeof standing>, will: ReturnType<typeof stan
   return {
     source, destination, realized, unrealized,
     total: realized + unrealized,
-    netWorth: source + destination,
+    netWorth,
     contributed: will.contributed - was.contributed,
     withdrawn: will.withdrawn - was.withdrawn,
     goals: [...goals].map(([goalId, value]) => ({ goalId, value: Math.round(value) })).filter((g) => g.value !== 0),
