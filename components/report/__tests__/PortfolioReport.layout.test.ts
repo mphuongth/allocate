@@ -147,6 +147,12 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     for (const row of rows) expect(pagesWith(pages, row.name), row.name).toHaveLength(1)
   })
 
+  it('prints a profit of nothing without a sign', async () => {
+    const profit = { contributed: 100_000, withdrawn: 0, costHeld: 100_000, realized: 0, unrealized: 20_000, total: 20_000, percentage: 20 }
+    const text = (await pagesOf({ data: dataWith([{ ...goal('Nhà', 1), profit }]), locale: 'vi' })).join('\n')
+    expect(text).toMatch(/Lãi\/lỗ đã thực hiện\s+0\s₫/)
+  })
+
   it('prints a name with line breaks on one line', async () => {
     const broken = { ...goal('Nhà\n\n\nmới', 0), funds: [fund('Quỹ\n\nA.')] }
     const rows = [{ id: '1', date: '2026-12-01', kind: 'investment' as const, sign: '+' as const, assetType: 'bank', label: { vi: 'Gửi tiết kiệm', en: 'Savings deposit' }, name: 'Sổ\n\nB.', amount: 1 }]

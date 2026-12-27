@@ -1439,6 +1439,8 @@
     "previewInterest": "Trong đó: lãi",
     "previewBefore": "Còn nợ trước đó",
     "previewAfter": "Còn nợ sau đó",
+    "previewBeforeEdit": "Còn nợ hiện tại",
+    "previewAfterEdit": "Còn nợ sau khi sửa",
     "previewNext": "Kỳ tới",
     "previewDone": "Hết nợ",
     "previewNetWorth": "Tài sản ròng đang theo dõi",

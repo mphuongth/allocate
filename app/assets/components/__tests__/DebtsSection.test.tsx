@@ -131,7 +131,7 @@ describe('DebtsSection — detail and payments', () => {
     const amount = screen.getByLabelText('Số tiền (₫)')
     expect(amount).toHaveValue('2.000.000')
     await userEvent.clear(amount); await userEvent.type(amount, '3000000')
-    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Còn nợ sau đó21.000.000 ₫')
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Còn nợ sau khi sửa21.000.000 ₫')
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     const [url, init] = fetchMock.mock.calls[0]

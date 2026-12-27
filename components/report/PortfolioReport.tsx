@@ -260,7 +260,7 @@ function LabelRow({ label, value, profitValue }: { label: string; value: string;
   )
 }
 
-const signedVnd = (value: number) => `${value >= 0 ? '+' : ''}${fmt(value)}`
+const signedVnd = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${fmt(value)}`
 
 /** The total, taken apart: made already, on paper, and on how much money. */
 function ProfitRows({ profit, total, percentage, locale, goal = false }: { profit?: Profit; total: number; percentage: number; locale: Locale; goal?: boolean }) {

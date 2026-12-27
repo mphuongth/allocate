@@ -1438,6 +1438,8 @@
     "previewInterest": "Of which interest",
     "previewBefore": "Owed before",
     "previewAfter": "Owed after",
+    "previewBeforeEdit": "Owed now",
+    "previewAfterEdit": "Owed after this edit",
     "previewNext": "Next due",
     "previewDone": "Paid off",
     "previewNetWorth": "Tracked net worth",

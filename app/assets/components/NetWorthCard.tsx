@@ -143,6 +143,7 @@ export default function NetWorthCard({
   // pushed what needs doing below the fold.
   const [detailsOpen, setDetailsOpen] = useState(false)
 
+  const nothingYet = totalAssets === 0 && history.length === 0 && !historyLoading
   // The API reports one figure under both names, so the grid says it once (#852).
   const sameValue = Math.round(currentValue) === Math.round(totalAssets)
   const kpis = [
@@ -217,8 +218,8 @@ export default function NetWorthCard({
         <NetWorthTrend history={history} loading={historyLoading} totalAssets={totalAssets} totalLiabilities={totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
       </div>
 
-      {/* Range pills */}
-      <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+      {/* Range pills: nothing to choose a period of before the first asset */}
+      {!nothingYet && <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
         {TIME_RANGES.map((r) => (
           <button
             key={r}
@@ -238,9 +239,9 @@ export default function NetWorthCard({
             {r}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {change}
+      {!nothingYet && change}
 
       <button
         type="button"

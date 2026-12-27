@@ -37,6 +37,16 @@ describe('NetWorthCard — compact by default', () => {
     expect(screen.getByTestId('allocation-bar')).toBeInTheDocument()
     expect(screen.getByTestId('net-worth-details-toggle')).toHaveAttribute('aria-expanded', 'true')
   })
+
+  it('offers no period to choose before there is anything to draw', () => {
+    const { rerender } = renderCollapsed(<NetWorthCard {...baseProps} totalAssets={0} netWorth={0} currentValue={0} change={<p>why it changed</p>} />)
+    expect(screen.getByTestId('trend-empty')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '1Y' })).not.toBeInTheDocument()
+    expect(screen.queryByText('why it changed')).not.toBeInTheDocument()
+    rerender(<NetWorthCard {...baseProps} change={<p>why it changed</p>} />)
+    expect(screen.getByRole('button', { name: '1Y' })).toBeInTheDocument()
+    expect(screen.getByText('why it changed')).toBeInTheDocument()
+  })
 })
 
 describe('NetWorthCard — what the figure covers', () => {

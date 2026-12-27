@@ -165,8 +165,8 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
                 <PreviewRow label={t('previewTotal')} value={fmt(amountNum)} />
                 <PreviewRow label={t('previewPrincipal')} value={fmt(preview.principal)} />
                 <PreviewRow label={t('previewInterest')} value={fmt(preview.interest)} />
-                <PreviewRow label={t('previewBefore')} value={fmt(preview.owedBefore)} />
-                <PreviewRow label={t('previewAfter')} value={fmt(preview.owedAfter)} strong />
+                <PreviewRow label={t(editing ? 'previewBeforeEdit' : 'previewBefore')} value={fmt(preview.owedBefore)} />
+                <PreviewRow label={t(editing ? 'previewAfterEdit' : 'previewAfter')} value={fmt(preview.owedAfter)} strong />
                 <PreviewRow label={t('previewNext')} value={preview.nextDueDate ? fmtIsoDate(preview.nextDueDate) : t('previewDone')} />
                 <PreviewRow label={t('previewNetWorth')} value={signed(preview.owedBefore - preview.owedAfter)} />
                 <ul style={{ margin: '4px 0 0', paddingLeft: 16, listStyle: 'disc', display: 'grid', gap: 3, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>
@@ -218,7 +218,7 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
                       <div data-testid="payment-delete" style={{ flexBasis: '100%', display: 'grid', gap: 8, padding: 12, border: '1px solid var(--c-neg)', borderRadius: 12 }}>
                         <p style={{ margin: 0, fontSize: 12 }}>{t('deletePaymentConfirm', { amount: fmt(p.amount), date: fmtIsoDate(p.paidDate) })}</p>
                         <div style={{ fontSize: 12, fontWeight: 600 }}>{t('previewDeleteTitle')}</div>
-                        <PreviewRow label={t('previewAfter')} value={fmt(without.owedAfter)} strong />
+                        <PreviewRow label={t(editing ? 'previewAfterEdit' : 'previewAfter')} value={fmt(without.owedAfter)} strong />
                         <PreviewRow label={t('previewNetWorth')} value={signed(without.owedBefore - without.owedAfter)} />
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmPayment(null)}>
