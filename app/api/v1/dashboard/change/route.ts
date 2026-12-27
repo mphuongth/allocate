@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       .eq('user_id', user.id),
     supabase
       .from('debts')
-      .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, created_at, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
+      .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, created_at, debt_payments(*)')
       .eq('user_id', user.id),
     supabase
       .from('recurring_opening_balances')

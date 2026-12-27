@@ -22,7 +22,7 @@ export default function ProfitDetails({ profit, isVi, goal = false, unknownInter
     { id: 'unrealized', label: isVi ? 'Lãi/lỗ chưa thực hiện' : 'Unrealised gain/loss', value: signed(profit.unrealized), color: tone(profit.unrealized) },
     { id: 'total', label: isVi ? 'Tổng lãi/lỗ' : 'Total gain/loss', value: signed(profit.total), color: tone(profit.total), strong: true },
     { id: 'contributed', label: goal ? (isVi ? 'Vốn đưa vào mục tiêu' : 'Money put into this goal') : (isVi ? 'Vốn góp thực tế' : 'Money put in'), value: fmt(profit.contributed) },
-    ...(Math.round(profit.withdrawn) > 0 ? [{ id: 'withdrawn', label: goal ? (isVi ? 'Đã chuyển ra khỏi mục tiêu' : 'Taken out of this goal') : (isVi ? 'Đã rút ra ngoài' : 'Taken out'), value: fmt(profit.withdrawn) }] : []),
+    ...(Math.round(profit.withdrawn) > 0 ? [{ id: 'withdrawn', label: goal ? (isVi ? 'Đã chuyển ra khỏi mục tiêu' : 'Taken out of this goal') : (isVi ? 'Số tiền đã rút khỏi danh mục' : 'Taken out of the portfolio'), value: fmt(profit.withdrawn) }] : []),
     { id: 'cost', label: isVi ? 'Giá vốn còn nắm giữ' : 'Cost of what is held', value: fmt(profit.costHeld) },
   ]
   const pct = fmtPct(profit.percentage, isVi)

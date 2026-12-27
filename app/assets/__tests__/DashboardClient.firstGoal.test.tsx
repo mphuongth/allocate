@@ -7,9 +7,10 @@ import DashboardClient from '../DashboardClient'
 import { setCachedOverview } from '@/features/dashboard/overviewData'
 import type { DashboardData } from '@/features/dashboard/contracts'
 
+const openTransactions = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/components/navigation/NavigationContext', () => {
-  const nav = { userName: 'An', setMobileTopBar: () => {} }
+  const nav = { userName: 'An', setMobileTopBar: () => {}, openTransactions }
   return { useNavigation: () => nav }
 })
 
@@ -43,5 +44,25 @@ describe('DashboardClient with assets and no goal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tạo mục tiêu đầu tiên' }))
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
     expect(screen.queryByText(/Gán vào mục tiêu/)).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardClient once every asset is sold', () => {
+  it('keeps the figures and the history, and offers what to do next', async () => {
+    const profit = { realized: -2_000_000, unrealized: 0, total: -2_000_000, contributed: 10_000_000, withdrawn: 8_000_000, costHeld: 0, percentage: -20 }
+    setCachedOverview('u1', {
+      ...NO_GOALS, insurance: [], byType: { bank: 0, gold: 0, stock: 0 },
+      netWorth: { ...NO_GOALS.netWorth, totalAssets: 0, netWorth: 0, currentValue: 0, totalInvested: 0, overallProfitLoss: -2_000_000, overallProfitLossPercentage: -20, profit },
+    })
+    render(<NextIntlClientProvider locale="vi" messages={messages}><DashboardClient userId="u1" /></NextIntlClientProvider>)
+    const card = await screen.findByTestId('sold-everything')
+    expect(card).toHaveTextContent('Hiện bạn không còn tài sản đang theo dõi')
+    expect(card).toHaveTextContent('Vốn góp thực tế10.000.000 ₫')
+    expect(card).toHaveTextContent('Số tiền đã rút khỏi danh mục8.000.000 ₫')
+    expect(screen.queryByText('Chưa có tài sản nào')).toBeNull()
+    expect(screen.getByTestId('profit-held')).toHaveTextContent('0 ₫')
+    expect(screen.getByTestId('profit-lifetime')).toHaveTextContent('-20')
+    await userEvent.click(screen.getByRole('button', { name: 'Xem lịch sử giao dịch' }))
+    expect(openTransactions).toHaveBeenCalledWith('desktop')
   })
 })

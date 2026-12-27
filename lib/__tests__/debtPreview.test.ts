@@ -29,9 +29,25 @@ describe('previewPayment', () => {
       const p = previewPayment(before, TODAY, { paidDate, amount })
       const after = view(loan(method, [...two, pay('new', paidDate, amount, 9)]))
       const saved = after.payments.find((x) => x.paymentId === 'new')!
-      expect(p).toEqual({ interest: saved.interest, principal: saved.principal, owedBefore: before.outstanding, owedAfter: after.outstanding, nextDueDate: after.nextDueDate, excess: 0 })
+      expect(p).toMatchObject({ interest: saved.interest, principal: saved.principal, owedBefore: before.outstanding, owedAfter: after.outstanding, nextDueDate: after.nextDueDate, excess: 0 })
       expect(p.interest + p.principal).toBe(amount)
     })
+  }
+
+  for (const method of ['none', 'reducing', 'flat'] as const) {
+    for (const kind of ['installment', 'extra_principal'] as const) {
+      it.each(cases)(`${method}, ${kind}: %s is what the debt shows once saved`, (_, paidDate, amount) => {
+        for (const interest_vnd of [null, 250_000]) {
+          const before = view(loan(method, two))
+          const p = previewPayment(before, TODAY, { paidDate, amount, kind, statementInterest: interest_vnd })
+          const after = view(loan(method, [...two, { ...pay('new', paidDate, amount, 9), kind, interest_vnd }]))
+          const saved = after.payments.find((x) => x.paymentId === 'new')!
+          expect(p).toMatchObject({ interest: saved.interest, principal: saved.principal, owedAfter: after.outstanding, nextDueDate: after.nextDueDate, excess: 0 })
+          expect(p.shortAfter).toBe(p.periodDone ? 0 : after.periodShort)
+          expect(p.interest + p.principal).toBe(amount)
+        }
+      })
+    }
   }
 
   it('settles in full, and says by how much a larger one is over', () => {
@@ -45,6 +61,6 @@ describe('previewPayment', () => {
     const edited = view(loan('reducing', [pay('a', '2027-01-05', 6_000_000), two[1]]))
     expect(previewPayment(before, TODAY, { paidDate: '2027-01-05', amount: 6_000_000 }, 'a')).toMatchObject({ principal: 4_800_000, interest: 1_200_000, owedAfter: edited.outstanding })
     const without = view(loan('reducing', [two[1]]))
-    expect(previewPayment(before, TODAY, null, 'a')).toEqual({ interest: 0, principal: 0, owedBefore: before.outstanding, owedAfter: without.outstanding, nextDueDate: without.nextDueDate, excess: 0 })
+    expect(previewPayment(before, TODAY, null, 'a')).toMatchObject({ interest: 0, principal: 0, owedBefore: before.outstanding, owedAfter: without.outstanding, nextDueDate: without.nextDueDate, excess: 0 })
   })
 })

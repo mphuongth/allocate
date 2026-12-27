@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
       // them (lib/debts), never stored.
       supabase
         .from('debts')
-        .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)')
+        .select('debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(*)')
         .eq('user_id', user.id),
       // What the month plans for each DCA fund, kept apart from what was bought.
       supabase

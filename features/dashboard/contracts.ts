@@ -81,6 +81,14 @@ interface DebtPaymentData {
   interest: number
   principal: number
   balanceAfter: number
+  /** Null on a payment recorded before there were kinds. The four are absent in a
+   *  payload cached before them. */
+  kind?: 'installment' | 'extra_principal' | null
+  /** The interest by the lender's statement; null when it is an estimate. */
+  statementInterest?: number | null
+  closesPeriod?: boolean
+  /** The period it went toward; null for extra principal. */
+  period?: number | null
 }
 
 /** A loan or installment purchase and where it stands today (lib/debts). */
@@ -101,8 +109,13 @@ export interface DebtData {
   unpaidInterest: number
   principalPaid: number
   interestPaid: number
-  /** Recorded payments; each counts as one installment. */
+  /** Periods settled. A part payment settles none. */
   paidCount: number
+  /** The period being paid now, what went toward it and what it still lacks.
+   *  Absent in a payload cached before them. */
+  currentPeriod?: number
+  periodPaid?: number
+  periodShort?: number
   nextDueDate: string | null
   daysUntilDue: number | null
   status: 'on_track' | 'due_soon' | 'overdue' | 'paid_off'

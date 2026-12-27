@@ -3,11 +3,11 @@ import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
 import { todayIso } from '@/lib/dates'
-import { debtPaymentsOf, debtTermsOf, ledgerExcess, parsePaymentInput, type DebtRow } from '@/lib/debts'
+import { debtPaymentsOf, debtTermsOf, ledgerExcess, parsePaymentInput, paymentDraftOf, type DebtRow, type PaymentInput } from '@/lib/debts'
 
-const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)'
+const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(*)'
 
-// Correct a recorded payment's date or amount. The split is derived on read, so
+// Correct a recorded payment. The split is derived on read, so
 // every later one follows by itself.
 export async function PATCH(
   request: NextRequest,
@@ -35,7 +35,7 @@ export async function PATCH(
   }
 
   const readDebt = () => supabase.from('debts').select(DEBT_COLUMNS).eq('debt_id', debtId).eq('user_id', user.id).maybeSingle()
-  const write = (values: { paid_date: string; amount_vnd: number }) => supabase
+  const write = (values: Omit<PaymentInput, 'kind'> & { kind?: PaymentInput['kind'] | null }) => supabase
     .from('debt_payments').update(values).eq('payment_id', payId).eq('debt_id', debtId).select('payment_id')
   const fail = (step: string, code?: string) => {
     console.error('[debts] payment edit failed', { step, code })
@@ -48,7 +48,7 @@ export async function PATCH(
   const old = row?.debt_payments?.find((p) => p.payment_id === payId)
   if (!row || !old) return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
 
-  const excess = ledgerExcess(debtTermsOf(row), debtPaymentsOf(row).map((p) => (p.id === payId ? { ...p, paidDate: input.paid_date, amount: input.amount_vnd } : p)), today)
+  const excess = ledgerExcess(debtTermsOf(row), debtPaymentsOf(row).map((p) => (p.id === payId ? { ...p, ...(input.kind ? paymentDraftOf(input) : { paidDate: input.paid_date, amount: input.amount_vnd }) } : p)), today)
   if (excess > 0) return NextResponse.json({ error: `The payment is ${excess} more than is owed.`, excess_vnd: excess }, { status: 400 })
 
   const { data, error } = await write(input)
@@ -60,7 +60,10 @@ export async function PATCH(
   const { data: after, error: verifyError } = await readDebt()
   const over = verifyError || !after ? null : ledgerExcess(debtTermsOf(after as unknown as DebtRow), debtPaymentsOf(after as unknown as DebtRow), today)
   if (over !== 0) {
-    const { error: undoError } = await write({ paid_date: old.paid_date, amount_vnd: old.amount_vnd })
+    const { error: undoError } = await write({
+      paid_date: old.paid_date, amount_vnd: old.amount_vnd,
+      ...(input.kind && { kind: old.kind ?? null, interest_vnd: old.interest_vnd ?? null, closes_period: old.closes_period === true }),
+    })
     if (undoError || over === null) return fail('verify', undoError?.code ?? verifyError?.code)
     return NextResponse.json({ error: `Another payment was recorded at the same time; together they are ${over} more than is owed.`, excess_vnd: over }, { status: 409 })
   }

@@ -343,6 +343,14 @@ describe('PATCH /api/v1/debts/[id]/payments/[paymentId]', () => {
     expect(op.filters).toEqual([['payment_id', PAY], ['debt_id', DEBT]])
   })
 
+  it('stores what the payment is, and puts that back too when the edit cannot stand', async () => {
+    const body = { paid_date: '2026-02-06', amount_vnd: 1_000_000, kind: 'installment', interest_vnd: 100_000, closes_period: true }
+    h.results['debt_payments:update'] = { data: [{ payment_id: PAY }], error: null }
+    h.results['debts:select'] = [{ data: row(2_000_000), error: null }, { data: row(25_000_000), error: null }]
+    expect((await patch(body)).status).toBe(409)
+    expect(written()).toEqual([body, { paid_date: '2026-02-05', amount_vnd: 2_000_000, kind: null, interest_vnd: null, closes_period: false }])
+  })
+
   it('404s for a payment that is not there, and 400s above what is owed, writing nothing', async () => {
     expect((await patch()).status).toBe(404)
     h.results['debts:select'] = { data: { ...row(1), debt_payments: [] }, error: null }

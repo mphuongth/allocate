@@ -50,6 +50,7 @@ import {
   mergeClusterSummaries,
   goalSiblingInvRows,
   goalHeldSiblings,
+  hasSoldEverything,
   findFund,
   nonFundToSellItem,
   sellItemForFund,
@@ -71,6 +72,7 @@ import DesktopInsuranceDetail from './components/DesktopInsuranceDetail'
 import InsuranceEmpty from './components/InsuranceEmpty'
 import AddInsuranceMemberModal from './components/AddInsuranceMemberModal'
 import OverviewNotice from './components/OverviewNotice'
+import SoldEverythingCard from './components/SoldEverythingCard'
 import FirstInvestmentCard from './components/FirstInvestmentCard'
 import { OverviewEmptyState } from './components/OverviewEmptyState'
 import SortDropdown from './components/SortDropdown'
@@ -97,7 +99,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const t = useTranslations('dashboard')
   const tc = useTranslations('common')
   const locale = useLocale()
-  const { userName, setMobileTopBar } = useNavigation()
+  const { userName, setMobileTopBar, openTransactions } = useNavigation()
   const isDesktop = useIsDesktop()
   const router = useRouter()
   // A debt or loan opened from an alert; its section shows the dialog.
@@ -278,6 +280,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   }
 
   const isEmpty = isDashboardEmpty(data)
+  const soldEverything = !!data && hasSoldEverything(data)
   // Completed goals leave the tracked list (#650): they are archives, not
   // something to fund, and leaving them in the grid makes "3 goals tracked" a
   // lie. They keep their own section below — and every transaction they ever
@@ -459,11 +462,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <DashboardColumns
                 revealKey={selectedGoal?.goalId ?? (selectedInsurance ? `ins:${selectedInsurance.insuranceId}` : null)}
                 main={<>
+                {soldEverything && data.netWorth.profit && <SoldEverythingCard profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} style={{ marginBottom: 24 }} />}
                 {/* Everything that needs doing, most pressing first */}
                 <AttentionCard
                   items={attention}
                   isVi={isVi}
-                  clear={month !== undefined && !stale && !needsFirstInvestment(data)}
+                  clear={month !== undefined && !stale && !needsFirstInvestment(data) && !soldEverything}
                   onAct={actOn}
                   clusters={mergeClusters}
                   onMergeCluster={resolveById}
@@ -668,11 +672,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 />
               </div>
 
+              {soldEverything && data.netWorth.profit && <SoldEverythingCard profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} />}
               {/* Everything that needs doing, most pressing first */}
               <AttentionCard
                 items={attention}
                 isVi={isVi}
-                clear={month !== undefined && !stale && !needsFirstInvestment(data)}
+                clear={month !== undefined && !stale && !needsFirstInvestment(data) && !soldEverything}
                 onAct={actOn}
                 clusters={mergeClusters}
                 onMergeCluster={resolveById}

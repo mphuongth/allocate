@@ -43,16 +43,34 @@ export interface MaturingDep {
   heldSiblings?: { id: string; name: string | null; amount: number }[]
 }
 
+// Money was put in at some point, whatever is left of it now.
+const hasHistory = (data: DashboardData) => Math.round(data.netWorth.profit?.contributed ?? 0) > 0
+
+const holdsNothing = (data: DashboardData) =>
+  data.unallocated.funds.length === 0
+  && data.unallocated.nonFunds.length === 0
+  && data.goals.every((g) => g.funds.length === 0 && (g.nonFunds ?? []).length === 0)
+
 /**
- * Nothing to show yet — no goals, no holdings, no insurance. `null` data means
+ * The account had assets and sold or withdrew every one. Its history and what it
+ * made or lost are still there to show, so it is not a new account.
+ */
+export function hasSoldEverything(data: DashboardData): boolean {
+  return hasHistory(data) && holdsNothing(data)
+    // Money waiting to be merged is in no list, but it is still held.
+    && Math.round(data.netWorth.profit?.costHeld ?? 0) === 0
+}
+
+/**
+ * Nothing to show yet — nothing ever put in, no goals, no holdings, no insurance. `null` data means
  * "not known yet", which is deliberately NOT empty: treating it as empty would
  * flash the onboarding CTA at every user on every cold load.
  */
 export function isDashboardEmpty(data: DashboardData | null): boolean {
   if (!data) return false
   return data.goals.length === 0
-    && data.unallocated.funds.length === 0
-    && data.unallocated.nonFunds.length === 0
+    && holdsNothing(data)
+    && !hasHistory(data)
     && data.insurance.length === 0
     // A user who only owes money still has a net worth to show, and the debt
     // has to stay reachable to record payments against it.
@@ -68,9 +86,9 @@ export function isDashboardEmpty(data: DashboardData | null): boolean {
  */
 export function needsFirstInvestment(data: DashboardData): boolean {
   return data.goals.some((g) => !g.completedAt)
-    && data.goals.every((g) => g.transactionCount === 0 && g.funds.length === 0 && (g.nonFunds ?? []).length === 0)
-    && data.unallocated.funds.length === 0
-    && data.unallocated.nonFunds.length === 0
+    && data.goals.every((g) => g.transactionCount === 0)
+    && holdsNothing(data)
+    && !hasHistory(data)
 }
 
 // A finished goal's percentage is the one it was archived at, not the one its
