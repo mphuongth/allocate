@@ -60,6 +60,10 @@ begin
     raise exception 'a balance could be made up';
   exception when insufficient_privilege then null; end;
 
+  delete from public.recurring_opening_balances;
+  get diagnostics v_n = row_count;
+  if v_n <> 0 then raise exception 'a balance could be deleted'; end if;
+
   -- Someone else sees and moves nothing.
   perform set_config('request.jwt.claims', json_build_object('sub', v_other)::text, true);
   if exists (select 1 from public.recurring_opening_balances) then raise exception 'visible to another user'; end if;

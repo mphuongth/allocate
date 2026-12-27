@@ -34,15 +34,35 @@ comment on table public.recurring_opening_balances is
   'Past months of recurring savings that count as saved without a deposit (rule before 2026-12-29), frozen at their amount.';
 
 alter table public.recurring_opening_balances enable row level security;
-create policy "recurring_opening_balances_own" on public.recurring_opening_balances
-  for all to authenticated
+-- Read, and taken out or put back: with no policy for insert or delete, row level
+-- security refuses both. Nothing in the app writes a new one.
+create policy "recurring_opening_balances_read" on public.recurring_opening_balances
+  for select to authenticated using (user_id = (select auth.uid()));
+create policy "recurring_opening_balances_take_out" on public.recurring_opening_balances
+  for update to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
--- Read, and taken out or put back. Nothing in the app writes a new one.
 revoke all on public.recurring_opening_balances from anon, authenticated;
-grant select on public.recurring_opening_balances to authenticated;
-grant update (removed_at) on public.recurring_opening_balances to authenticated;
+grant select, update on public.recurring_opening_balances to authenticated;
 grant all on public.recurring_opening_balances to service_role;
+
+-- A trigger rather than a grant on the one column: table grants are handed out again
+-- by default privileges and by supabase/scripts/restore-dml-baseline.sql. A deleted
+-- goal or saving clears its link as the table's owner, so it passes.
+create or replace function public.protect_recurring_opening_balance()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if current_user in ('authenticated', 'anon')
+     and (to_jsonb(new) - 'removed_at') is distinct from (to_jsonb(old) - 'removed_at') then
+    raise exception 'an opening balance can only be taken out or put back' using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists recurring_opening_balances_protect on public.recurring_opening_balances;
+create trigger recurring_opening_balances_protect
+  before update on public.recurring_opening_balances
+  for each row execute function public.protect_recurring_opening_balance();
 
 drop trigger if exists recurring_opening_balances_saving_fk_ownership on public.recurring_opening_balances;
 create trigger recurring_opening_balances_saving_fk_ownership
