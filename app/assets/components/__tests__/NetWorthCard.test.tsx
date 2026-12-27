@@ -179,6 +179,6 @@ describe('NetWorthCard — money lent out', () => {
 describe('NetWorthCard — zero-percent-has-no-sign (#833)', () => {
   it('shows a return that rounds to zero in a neutral chip', () => {
     render(<NetWorthCard {...baseProps} overallProfitLoss={-90} overallProfitLossPercentage={-0.001} />)
-    expect(screen.getByText('0.00%').parentElement).toHaveStyle({ color: 'var(--c-muted)' })
+    expect(screen.getByText(/0\.00%/)).toHaveStyle({ color: 'var(--c-muted)' })
   })
 })

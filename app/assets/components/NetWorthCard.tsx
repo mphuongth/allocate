@@ -2,15 +2,15 @@
 
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { ChevronDown, TrendingUp, TrendingDown } from 'lucide-react'
-import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtShare } from '@/lib/formatters'
-import { gainTone } from '@/lib/gainTone'
+import { ChevronDown } from 'lucide-react'
+import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtShare } from '@/lib/formatters'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import { TIME_RANGES, type ChartScope, type TimeRange, type ChartPoint } from './netWorthHistory'
 import type { Profit } from '@/lib/profit'
 import NetWorthScope from './NetWorthScope'
 import NetWorthTrend from './NetWorthTrend'
 import ProfitDetails from './ProfitDetails'
+import ProfitSummary from './ProfitSummary'
 
 // Shorter than the desktop panel's — this card sits in a denser mobile stack.
 const SPARKLINE_HEIGHT = 36
@@ -138,7 +138,6 @@ export default function NetWorthCard({
   const locale = useLocale()
   const t = useTranslations('dashboard')
   const isVi = locale === 'vi'
-  const plPositive = overallProfitLoss >= 0
   // The figure, the trend and one tap for the rest: on a phone the full breakdown
   // pushed what needs doing below the fold.
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -191,28 +190,8 @@ export default function NetWorthCard({
         {refreshing && <CairnLoader label={locale === 'vi' ? 'Đang tải' : 'Loading'} size={14} variant="muted" />}
       </div>
 
-      {/* P&L row */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-          fontSize: 11, fontWeight: 500, padding: '3px 8px', borderRadius: 999,
-          ...gainTone(overallProfitLossPercentage),
-        }}>
-          {plPositive
-            ? <TrendingUp size={12} strokeWidth={2.2} />
-            : <TrendingDown size={12} strokeWidth={2.2} />}
-          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {fmtPct(overallProfitLossPercentage, isVi)}
-          </span>
-        </span>
-        <span style={{
-          fontSize: 13, fontVariantNumeric: 'tabular-nums',
-          color: plPositive ? 'var(--c-pos)' : 'var(--c-neg)',
-        }}>
-          {overallProfitLoss >= 0 ? '+' : ''}{fmtCompact(overallProfitLoss, locale)}
-        </span>
-        <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('overall')}</span>
-      </div>
+      <ProfitSummary profit={profit} total={overallProfitLoss} percentage={overallProfitLossPercentage} isVi={isVi}
+        amount={(v) => `${v >= 0 ? '+' : ''}${fmtCompact(v, locale)}`} />
 
       <div style={{ marginTop: 14 }}>
         <NetWorthTrend history={history} loading={historyLoading} totalAssets={totalAssets} totalLiabilities={totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
