@@ -81,7 +81,7 @@ function Sheet({ saleId, desktop, onClose, onSaved }: Props & { saleId: string }
         : !got.data ? <LoadError isVI={isVi} onRetry={() => { setGot(null); setAttempt((n) => n + 1) }} compact />
         : (
           <div style={{ display: 'contents' }} onInput={() => setTyped(true)} onChange={() => setTyped(true)}>
-            <Form {...got.data} busy={saving} setBusy={setSaving} onCancel={onClose} onSaved={onSaved} />
+            <Form {...got.data} desktop={desktop} busy={saving} setBusy={setSaving} onCancel={onClose} onSaved={onSaved} />
           </div>
         )}
     </DebtDialog>
@@ -100,7 +100,7 @@ const draftOf = (e: SaleEdit): Draft => ({
 const legsOf = (legs: SaleEdit['legs']) => legs.map((l) => ({ amount: text(l.amount), units: text(l.units), unitPrice: text(l.unitPrice) }))
 const orNull = (v: string) => (v === '' ? null : Number(v))
 
-function Form({ sale: ctx, now, busy, setBusy, onCancel, onSaved }: Loaded & { busy: boolean; setBusy: (v: boolean) => void; onCancel: () => void; onSaved: () => void }) {
+function Form({ sale: ctx, now, desktop, busy, setBusy, onCancel, onSaved }: Loaded & { desktop: boolean; busy: boolean; setBusy: (v: boolean) => void; onCancel: () => void; onSaved: () => void }) {
   const t = useTranslations('saleEdit')
   const ta = useTranslations('addTx')
   const tc = useTranslations('common')
@@ -286,7 +286,8 @@ function Form({ sale: ctx, now, busy, setBusy, onCancel, onSaved }: Loaded & { b
         </section>
       )}
 
-      <div style={{ display: 'grid', gap: 8, position: 'sticky', bottom: 0, background: 'var(--c-card)', padding: '10px 0 calc(4px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid var(--c-line)' }}>
+      {/* Down to the very edge, over the padding of the scrolling body. */}
+      <div style={{ display: 'grid', gap: 8, position: 'sticky', bottom: desktop ? -18 : -32, marginBottom: desktop ? -18 : -32, background: 'var(--c-card)', padding: `10px 0 ${desktop ? '16px' : 'calc(12px + env(safe-area-inset-bottom, 0px))'}`, borderTop: '1px solid var(--c-line)' }}>
         {(error || problem) && <p role={error ? 'alert' : undefined} data-testid="sale-problem" style={{ ...small, fontSize: 13, color: error ? 'var(--c-neg)' : 'var(--c-muted)' }}>{error || problem}</p>}
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" onClick={onCancel} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44 }}>{tc('cancel')}</button>
