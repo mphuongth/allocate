@@ -211,7 +211,7 @@ export default function RecurringManager({ goals, year, month, lines, target, on
                     {(e.state === 'paused' || e.state === 'ended' || e.stops?.kind === 'paused') && act(isVI ? 'Tiếp tục' : 'Resume', () => setOff({ action: 'resume', item: e }))}
                     {(e.state === 'active' || e.state === 'upcoming') && e.stops?.kind !== 'paused' && act(isVI ? 'Tạm dừng' : 'Pause', () => setOff({ action: 'pause', item: e }))}
                     {e.state !== 'ended' && act(isVI ? 'Kết thúc' : 'End', () => setOff({ action: 'end', item: e }))}
-                    {!e.lastRecorded && act(isVI ? 'Xóa khoản tạo nhầm' : 'Delete (made by mistake)', () => setMistake(e), { testId: 'rs-delete', color: 'var(--c-neg)' })}
+                    {!e.lastRecorded && act(isVI ? 'Xóa' : 'Delete', () => setMistake(e), { testId: 'rs-delete', color: 'var(--c-neg)' })}
                   </div>
                 </section>
               )
@@ -235,7 +235,7 @@ export default function RecurringManager({ goals, year, month, lines, target, on
       {mistake && (
         <DeleteConfirm
           variant={variant} testIdPrefix="rs"
-          title={isVI ? 'Xóa khoản tạo nhầm?' : 'Delete this recurring item?'}
+          title={isVI ? 'Xóa khoản định kỳ này?' : 'Delete this recurring item?'}
           description={mistake.name}
           extra={<p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
             {isVI ? 'Khoản này biến khỏi kế hoạch của mọi tháng. Chưa có giao dịch nào được ghi nhận cho nó. Nếu chỉ muốn ngừng góp, hãy chọn “Kết thúc”.' : 'It leaves the plan of every month. No transaction is recorded for it. To only stop putting money in, choose “End”.'}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateText, validateUUID, validateYearMonth } from '@/lib/validation'
-import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
+import { loadSavingPeriods } from '../savingPeriods'
 import { pinRecordedMonths } from '../pinRecordedMonths'
 import { linkRefusalMessage, validateLinkedDeposit } from '../linkValidation'
 import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
@@ -192,7 +192,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   // Deleting is for an item made by mistake. One with money recorded for it is ended
   // instead: its months, and what a maturity folded into a deposit, are read off it.
-  const periods = await loadRecurringPeriods(supabase, user.id)
+  const periods = await loadSavingPeriods(supabase, user.id)
   if (!periods) return NextResponse.json({ error: 'Failed to delete recurring saving' }, { status: 500 })
   if (periods.of(savingId).last_recorded_month) {
     return NextResponse.json({ error: 'This saving has recorded months. End it instead.', code: 'has_records' }, { status: 409 })

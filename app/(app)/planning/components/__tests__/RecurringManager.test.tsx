@@ -207,8 +207,8 @@ describe('RecurringManager — both kinds, their totals and their state', () => 
 
   it('offers deleting only for what was never recorded', async () => {
     show()
-    expect(await screen.findByRole('button', { name: 'Delete (made by mistake): VCB' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete (made by mistake): Techcombank' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Delete: VCB' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete: Techcombank' })).not.toBeInTheDocument()
   })
 
   it('ends an item from the month picked, never one with money in it', async () => {
