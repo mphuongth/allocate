@@ -12,7 +12,7 @@ const show = (state: HoldingsState) => render(
     <FundHoldings state={state} funds={[{ id: 'v', code: 'VESAF' } as Fund]} />
   </NextIntlClientProvider>,
 )
-const held = (fundId: string, value: number) => ({ fundId, name: `Quỹ ${fundId}`, fundType: 'equity', units: 10, value, profitLoss: -5, share: 50, goals: [
+const held = (fundId: string, value: number) => ({ fundId, name: `Quỹ ${fundId}`, fundType: 'equity', units: 10, value, profitLoss: -5, realized: 0, share: 50, goals: [
   { goalId: 'a', goalName: 'Mua nhà', units: 6, value: value * 0.6 }, { goalId: null, goalName: null, units: 4, value: value * 0.4 },
 ] })
 
@@ -29,6 +29,11 @@ describe('FundHoldings', () => {
     expect(parts[1]).toMatch(/Chưa phân bổ400.*4,00 CCQ/)
     expect(parts[2]).toMatch(/−5/)
     expect(screen.getByTestId('fund-holding-x')).toHaveTextContent('Quỹ x')
+  })
+
+  it('adds what sales of the fund have made, when there were any', () => {
+    show({ total: 1000, holdings: [{ ...held('v', 1000), realized: 1_450_000 }] })
+    expect(screen.getByTestId('fund-realized')).toHaveTextContent('Lãi/lỗ đã thực hiện+1.450.000 ₫')
   })
 
   it('keeps a long list short until asked', async () => {

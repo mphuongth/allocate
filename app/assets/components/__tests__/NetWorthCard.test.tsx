@@ -40,12 +40,16 @@ describe('NetWorthCard — compact by default', () => {
 })
 
 describe('NetWorthCard — what the figure covers', () => {
-  it('says the chart is of assets when debts make it another figure', () => {
-    const history = [{ label: 'a', value: 1 }, { label: 'b', value: 2 }]
-    const { rerender } = render(<NetWorthCard {...baseProps} history={history} />)
-    expect(screen.queryByTestId('chart-is-assets')).not.toBeInTheDocument()
-    rerender(<NetWorthCard {...baseProps} history={history} totalLiabilities={5} />)
-    expect(screen.getByTestId('chart-is-assets')).toBeInTheDocument()
+  it('says where the profit comes from, and how much was put in from outside', () => {
+    const profit = { contributed: 42_000_000, withdrawn: 0, costHeld: 43_450_000, realized: 1_450_000, unrealized: 5_800_000, total: 7_250_000, percentage: 17.26 }
+    render(<NetWorthCard {...baseProps} profit={profit} />)
+    expect(screen.getByText('moneyPutIn').parentElement).toHaveTextContent('42.0M')
+    expect(screen.getByTestId('profit-realized')).toHaveTextContent('+1.450.000 ₫')
+  })
+
+  it('never cuts a long figure: it shows whole, smaller', () => {
+    render(<NetWorthCard {...baseProps} netWorth={123_456_789_012} />)
+    expect(parseFloat(screen.getByText('123.456.789.012 ₫').parentElement!.style.fontSize)).toBeLessThan(32)
   })
 
   it('does not call money lent out invested, and says the chart leaves it out', () => {

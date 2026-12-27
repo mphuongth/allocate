@@ -58,7 +58,7 @@ import {
   type MaturingDep,
   estimateToEditable,
 } from '@/features/dashboard/dashboardModel'
-import { type TimeRange } from './components/netWorthHistory'
+import { type ChartScope, type TimeRange } from './components/netWorthHistory'
 import { useNetWorthHistory } from './components/useNetWorthHistory'
 import { fmtTimeAgo } from '@/lib/formatters'
 import { assignInvestmentToGoal } from '@/lib/assignToGoal'
@@ -194,10 +194,11 @@ export default function DashboardClient({ userId }: { userId: string }) {
   // cards) so the range the user picks survives a desktop↔mobile breakpoint
   // switch — each card used to own its own range and reset to 1Y on remount (#5).
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y')
+  const [chartScope, setChartScope] = useState<ChartScope>('net')
   const { history, loading: historyLoading } = useNetWorthHistory(timeRange, historyKey)
 
   const assetChange = data && (
-    <AssetChangeSection range={timeRange} refreshKey={historyKey} totalAssets={data.netWorth.totalAssets} liabilities={data.netWorth.totalLiabilities} isVi={locale === 'vi'} />
+    <AssetChangeSection range={timeRange} refreshKey={historyKey} totalAssets={data.netWorth.totalAssets} liabilities={data.netWorth.totalLiabilities} isVi={locale === 'vi'} scope={chartScope} />
   )
 
   // The assign sheets close after a success flash, or because the user cancelled.
@@ -393,7 +394,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           <>
             <OverviewEmptyState
               onAddGoal={() => setShowGoalForm(true)}
-              onAddAsset={() => { setAddTxPrefill(null); setDesktopAddTxOpen(true) }}
+              onAddAsset={addFirstInvestment}
               onAddInsurance={() => setShowAddInsurance(true)}
             />
             {/* A debt can be the first thing a user records; once it exists
@@ -462,7 +463,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 <AttentionCard
                   items={attention}
                   isVi={isVi}
-                  clear={month !== undefined && !stale}
+                  clear={month !== undefined && !stale && !needsFirstInvestment(data)}
                   onAct={actOn}
                   clusters={mergeClusters}
                   onMergeCluster={resolveById}
@@ -478,6 +479,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 >
                   {(state) => <ChallengeTodayCard state={state} style={{ marginBottom: 24 }} />}
                 </ChallengeSlot>
+                {/* The next step for a goal still empty, before the list it belongs to */}
+                {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} style={{ marginBottom: 24 }} />}
                 {/* Goals */}
                 {sortedGoals.length > 0 && (
                   <section style={{ marginBottom: 24 }}>
@@ -514,8 +517,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   </section>
                 )}
 
-                {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} style={{ marginBottom: 24 }} />}
-                {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} style={{ marginBottom: 24 }} />}
+                {sortedGoals.length === 0 && <FirstGoalCard done={data.goals.length > 0} onCreate={() => setShowGoalForm(true)} style={{ marginBottom: 24 }} />}
                 {/* Completed goals — kept on the page, out of the tracked grid */}
                 {completedGoals.length > 0 && (
                   <section data-testid="completed-goals-section" style={{ marginBottom: 24 }}>
@@ -632,6 +634,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     historyLoading={historyLoading}
                     timeRange={timeRange}
                     onRangeChange={setTimeRange}
+                    chartScope={chartScope}
+                    onChartScope={setChartScope}
                     change={assetChange}
                   />
                 )}
@@ -640,7 +644,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
             </div>
           ) : (
             /* ── Mobile layout ── */
-            <div className="space-y-8">
+            <div className="space-y-6">
               {/* Net Worth */}
               <div className="space-y-4">
                 <NetWorthCard
@@ -650,7 +654,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   historyLoading={historyLoading}
                   timeRange={timeRange}
                   onRangeChange={setTimeRange}
-                    change={assetChange}
+                  chartScope={chartScope}
+                  onChartScope={setChartScope}
+                  change={assetChange}
                   allocationBar={allocationTotals ? {
                     fund: allocationTotals.fundTotal,
                     etf: allocationTotals.etfTotal,
@@ -666,12 +672,14 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <AttentionCard
                 items={attention}
                 isVi={isVi}
-                clear={month !== undefined && !stale}
+                clear={month !== undefined && !stale && !needsFirstInvestment(data)}
                 onAct={actOn}
                 clusters={mergeClusters}
                 onMergeCluster={resolveById}
               />
 
+              {/* The next step for a goal still empty, before the list it belongs to */}
+              {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} />}
               {/* Goals */}
               {sortedGoals.length > 0 && (
                 <section>
@@ -720,8 +728,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 </section>
               )}
 
-              {data.goals.length === 0 && <FirstGoalCard onCreate={() => setShowGoalForm(true)} />}
-              {needsFirstInvestment(data) && <FirstInvestmentCard onAdd={addFirstInvestment} />}
+              {sortedGoals.length === 0 && <FirstGoalCard done={data.goals.length > 0} onCreate={() => setShowGoalForm(true)} />}
 
               <MonthPlanCard refreshKey={historyKey} />
 
@@ -853,6 +860,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
         quantity={detailFund?.quantity ?? 0}
         currentValue={detailFund?.currentValue ?? 0}
         purchasePrice={detailFund?.purchasePrice ?? 0}
+        costBasis={detailFund?.costBasis}
+        realized={detailFund?.realized}
         profitLoss={detailFund?.profitLoss ?? 0}
         profitLossPercentage={detailFund?.profitLossPercentage ?? 0}
         purchaseHistory={fundHistory.items}

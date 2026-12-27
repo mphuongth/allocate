@@ -166,3 +166,25 @@ describe('CreateGoalSheet — priority (#853)', () => {
     expect(screen.queryByText(/priority/i)).not.toBeInTheDocument()
   })
 })
+
+describe('CreateGoalSheet — leaving with something typed', () => {
+  it.each([['desktop', true], ['mobile', false]])('%s: asks first, and keeps what was typed', async (_, desktop) => {
+    const onClose = vi.fn()
+    render(<CreateGoalSheet open onClose={onClose} onSuccess={vi.fn()} desktop={desktop} />)
+    await userEvent.type(screen.getByPlaceholderText('namePlaceholderSheet'), 'House')
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'keepEditing' }))
+    expect(screen.getByPlaceholderText('namePlaceholderSheet')).toHaveValue('House')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'discard' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes at once when nothing was typed', async () => {
+    const onClose = vi.fn()
+    render(<CreateGoalSheet open onClose={onClose} onSuccess={vi.fn()} />)
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})

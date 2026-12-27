@@ -12,6 +12,7 @@ import { fmt, fmtNav, fmtRate } from '@/lib/formatters'
 import { fmtFundUnits, unitsInputText, type UnitRule } from '@/lib/fundUnits'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import { unitsMismatch, type FundPurchase } from '@/lib/trade'
+import BankSelect from './BankSelect'
 import { useFormField } from './formFieldError'
 import type { Fund, Bank } from './AddTransactionSheet'
 import { depositTerm, displayIsoDate, type AssetType, type TopUpBook } from './addTransactionModel'
@@ -187,7 +188,6 @@ export function BuyBankFields({
   const isVI = useLocale() === 'vi'
   const [ownRate, setOwnRate] = useState(false)
   const usesBookRate = joining && bookRate != null && !ownRate && Number(rate) === bookRate
-  const bankField = useFormField('bank')
   const amountField = useFormField('amount')
   const rateField = useFormField('rate')
   const maturityField = useFormField('maturity')
@@ -198,22 +198,7 @@ export function BuyBankFields({
           chosen bank's name is the deposit's name (no separate name field).
           A general "note" further down covers any extra memo. */}
       {!joining && (
-      <div>
-        <label htmlFor={bankField.id} style={labelStyle}>{t('bank')}</label>
-        <select
-          {...bankField.input}
-          data-testid="bank-select"
-          value={bankCode}
-          onChange={(e) => setBankCode(e.target.value)}
-          style={inputStyle}
-        >
-          <option value="">{t('bankNone')}</option>
-          {banks.map((b) => (
-            <option key={b.code} value={b.code}>{b.name}</option>
-          ))}
-        </select>
-        {bankField.error}
-      </div>
+      <BankSelect banks={banks} value={bankCode} onChange={setBankCode} />
       )}
       {!joining && (
       <div>

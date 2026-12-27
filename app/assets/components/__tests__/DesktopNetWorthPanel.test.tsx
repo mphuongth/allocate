@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
+import { todayIso } from '@/lib/dates'
 import DesktopNetWorthPanel from '../DesktopNetWorthPanel'
 import NetWorthCard from '../NetWorthCard'
 import viMessages from '../../../../messages/vi.json'
@@ -167,9 +168,10 @@ describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => 
     expect(screen.getByTestId('desktop-net-worth-panel').querySelector('.cn-card')).toHaveClass('@container')
   })
 
-  it('pairs the net worth with its exact amount', () => {
+  it('always shows the net worth whole', () => {
     renderPanel({ data: exact })
-    pair('945.4M ₫', '945.412.345 ₫')
+    expect(screen.getByText('945.412.345 ₫')).not.toHaveClass('hidden')
+    expect(screen.queryByText('945.4M ₫')).not.toBeInTheDocument()
   })
 
   it('pairs the overall profit or loss, sign first', () => {
@@ -191,24 +193,24 @@ describe('DesktopNetWorthPanel — exact amounts when the panel is wide', () => 
 })
 
 describe('DesktopNetWorthPanel — chart states', () => {
-  const POINTS = [{ label: 'a', value: 1 }, { label: 'b', value: 2 }]
+  const POINTS = [{ date: todayIso(), value: 2 }, { date: '2026-01-02', value: 1 }]
 
   // "No data" used to show while the history was still on its way (#832).
   it('net-worth-chart-loading-state', () => {
     const { unmount } = renderPanel({ locale: 'vi', history: [], historyLoading: true })
-    expect(screen.getByText('Đang tải…')).toBeInTheDocument()
-    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
+    expect(screen.getByText('Đang tải biểu đồ…')).toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên.')).not.toBeInTheDocument()
     unmount()
 
     const loaded = renderPanel({ locale: 'vi', history: POINTS.slice(0, 1), historyLoading: false })
-    expect(screen.getByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).toBeInTheDocument()
-    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
+    expect(screen.getByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên.')).toBeInTheDocument()
+    expect(screen.queryByText('Đang tải biểu đồ…')).not.toBeInTheDocument()
     loaded.unmount()
 
     // A refetch over a drawn line keeps the line.
     renderPanel({ locale: 'vi', history: POINTS, historyLoading: true })
-    expect(screen.queryByText('Đang tải…')).not.toBeInTheDocument()
-    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên')).not.toBeInTheDocument()
+    expect(screen.queryByText('Đang tải biểu đồ…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Biểu đồ sẽ hiện khi có dữ liệu từ 2 ngày trở lên.')).not.toBeInTheDocument()
   })
 })
 

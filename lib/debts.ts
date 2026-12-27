@@ -225,6 +225,50 @@ export function debtStatus(terms: DebtTerms, payments: readonly DebtPaymentInput
   return { outstanding, unpaidInterest, principalPaid, interestPaid, paidCount, nextDueDate, daysUntilDue, status, progressPct }
 }
 
+export interface PaymentPreview {
+  /** What this payment settles; 0 when one is taken out. */
+  interest: number
+  principal: number
+  owedBefore: number
+  owedAfter: number
+  nextDueDate: string | null
+  /** Beyond what is owed: the route refuses it. */
+  excess: number
+}
+
+/**
+ * What recording a payment would leave, by the same replay the server stores it
+ * with. `replaces` names the payment being corrected; without `next` it is taken out.
+ */
+export function previewPayment(
+  debt: DebtData, today: string, next: { paidDate: string; amount: number } | null, replaces?: string,
+): PaymentPreview {
+  const terms: DebtTerms = {
+    principal: debt.principal, method: debt.interestMethod, annualRatePct: debt.annualRatePct,
+    termMonths: debt.termMonths, monthlyPayment: debt.monthlyPayment, firstDueDate: debt.firstDueDate,
+  }
+  // Listed newest first, already in replay order: the place in the list stands in
+  // for the time of recording, which a correction keeps.
+  const all = [...debt.payments].reverse().map((p, i) => ({
+    id: p.paymentId, paidDate: p.paidDate, amount: p.amount, createdAt: String(i).padStart(6, '0'),
+  }))
+  const payments = all
+    .filter((p) => next || p.id !== replaces)
+    .map((p) => (next && p.id === replaces ? { ...p, ...next } : p))
+  const id = replaces ?? 'new'
+  if (next && !replaces) payments.push({ id, ...next, createdAt: '\uffff' })
+  const split = replayPayments(terms, payments, today).splits.find((s) => s.id === id)
+  const after = debtStatus(terms, payments, today)
+  return {
+    interest: split?.interest ?? 0,
+    principal: split?.principal ?? 0,
+    owedBefore: debtStatus(terms, all, today).outstanding,
+    owedAfter: after.outstanding,
+    nextDueDate: after.nextDueDate,
+    excess: ledgerExcess(terms, payments, today),
+  }
+}
+
 // ── the dashboard's view of the debts ────────────────────────────────────────
 
 /** A debts row as read from the database, with its payments embedded. */

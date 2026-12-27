@@ -38,7 +38,7 @@ beforeEach(() => {
 describe('GET /api/v1/dashboard/change', () => {
   it('explains the change since the first recorded day of the range', async () => {
     expect(await (await get()).json()).toEqual({
-      opening: { date: day(-20), totalAssets: 100 }, moneyIn: 40, countIn: 1, moneyOut: 0, countOut: 0, lent: 20, interest: 0, lateEntries: 0, pricedHoldings: true,
+      opening: { date: day(-20), totalAssets: 100 }, moneyIn: 40, countIn: 1, moneyOut: 0, countOut: 0, lent: 20, interest: 0, realized: 0, lateEntries: 0, pricedHoldings: true,
       debts: { owed: 9, borrowed: 0, repaid: 1 },
       countedMonths: { count: 1, amount: 5 },
     })

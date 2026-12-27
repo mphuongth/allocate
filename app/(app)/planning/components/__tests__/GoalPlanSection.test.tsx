@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Goal } from '@/features/planning/contracts'
 import GoalPlanSection, { type GoalPlanHandlers } from '../GoalPlanSection'
 import { goalPlan } from '@/features/planning/goalPlan'
 import type { GoalItem, GoalRow } from '@/lib/planning'
@@ -22,16 +23,34 @@ const house = (items: GoalItem[]): GoalRow => ({
   totalAllocated: items.reduce((s, i) => s + (i.skipped ? 0 : i.amount), 0), contributed: items.reduce((s, i) => s + (i.contributed ?? 0), 0),
 })
 
+const createGoal = vi.fn()
+
 describe.each([['desktop', true], ['mobile', false]])('goals on %s', (_n, desktop) => {
   const draw = (items: GoalItem[], over: Partial<Parameters<typeof GoalPlanSection>[0]> = {}) => {
     const goal = house(items)
-    render(<GoalPlanSection desktop={desktop} isVI when="tháng này" future={false} h={h} plans={[goalPlan(goal, over.future)]} noPlan={[]} isOpen={() => true} onToggle={vi.fn()} {...over} />)
+    render(<GoalPlanSection desktop={desktop} isVI when="tháng này" future={false} h={h} plans={[goalPlan(goal, over.future)]} noPlan={[]} isOpen={() => true} onToggle={vi.fn()} onCreateGoal={createGoal} {...over} />)
     return goal
   }
   const menu = async (name: string) => {
     await userEvent.click(screen.getByRole('button', { name: `Tùy chọn ${name}` }))
     return screen.getByRole('menu')
   }
+
+  it('creates the first goal from here, and shows a new one ready to plan', async () => {
+    draw([], { plans: [] })
+    const empty = screen.getByTestId('plan-no-goals')
+    for (const line of ['Bạn muốn dành tiền cho mục tiêu nào?', 'Tạo mục tiêu để lên kế hoạch tiết kiệm hoặc đầu tư hàng tháng.']) expect(empty).toHaveTextContent(line)
+    await userEvent.click(within(empty).getByRole('button', { name: 'Tạo mục tiêu' }))
+    expect(createGoal).toHaveBeenCalled()
+  })
+
+  it('opens the goals without a plan when there is nothing else', async () => {
+    const goal = { goal_id: 'n', goal_name: 'Du lịch' } as Goal
+    draw([], { plans: [], noPlan: [goal] })
+    expect(screen.queryByTestId('plan-no-goals')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Lập kế hoạch góp cho Du lịch' }))
+    expect(h.setUp).toHaveBeenCalledWith(goal)
+  })
 
   it('sums a goal up in one row: planned, in, missing and the share', () => {
     draw([{ ...VESAF, contributed: 3 * M, recorded: true }, TCB])

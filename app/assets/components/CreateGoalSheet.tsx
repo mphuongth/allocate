@@ -13,6 +13,7 @@ import { addMonths, isPastYm, monthsUntilYm, todayIso } from '@/lib/dates'
 import { bustPlanCaches } from '@/features/planning/planCache'
 import { newRecurringSaving, postRecurringSaving } from '@/features/planning/recurringSaving'
 import { clickAway } from '@/components/ui/clickAway'
+import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
 import DateInput from '@/components/ui/DateInput'
@@ -40,6 +41,7 @@ const TARGET_SUGGESTIONS = [50_000_000, 100_000_000, 500_000_000, 1_000_000_000]
 export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }: Props) {
   const tg = useTranslations('goals')
   const tc = useTranslations('common')
+  const tx = useTranslations('addTx')
 
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
@@ -57,7 +59,16 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
   useEffect(() => { openRef.current = open }, [open])
   const mounted = useDialogMount(open)
   const dialogRef = useRef<HTMLDivElement>(null)
-  useDialogA11y(dialogRef, open, () => { if (!saving) onClose() })
+  // A tap beside the sheet, Escape or ✕ is easy to do by accident; with something
+  // typed it asks first. "Cancel" says what it does and needs no second question.
+  const [asking, setAsking] = useState(false)
+  const leave = () => {
+    if (saving) return
+    if (!created && !asking && (name.trim() || target || targetDate)) setAsking(true)
+    else onClose()
+  }
+  useDialogA11y(dialogRef, open, leave)
+  const keyboard = useKeyboardViewport(open && !desktop)
 
   // The form used to be wiped after the exit animation finished; clearing it on
   // the way back in is equivalent to the user and doesn't need its own timer.
@@ -71,6 +82,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
     setTargetError(false)
     setAddToPlan(false)
     setCreated(null)
+    setAsking(false)
   })
 
   const perMonth = (() => {
@@ -156,7 +168,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
   if (desktop ? !open : !mounted) return null
 
   const formContent = (
-        <form onSubmit={(e) => { e.preventDefault(); if (created) handleRetry(); else handleSave() }}>
+        <form id={`${uid}-form`} onSubmit={(e) => { e.preventDefault(); if (created) handleRetry(); else handleSave() }}>
           {created && <p role="alert" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--c-ink)' }}>{tg('planAddFailed')}</p>}
           {!created && <div style={{ display: 'grid', gap: 16 }}>
             {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error}</p>}
@@ -307,8 +319,21 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
             </div>
           </div>}
 
-          {/* Buttons */}
-          <div style={{ display: 'flex', gap: 8, marginTop: 24 }}>
+        </form>
+  )
+
+  // Outside the scrolling body, so Save is in reach however long the form is.
+  const footerPad = desktop ? '12px 20px 16px' : '12px 16px calc(12px + env(safe-area-inset-bottom, 0px))'
+  const footer = asking ? (
+    <div role="alertdialog" aria-labelledby={`${uid}-discard`} style={{ flexShrink: 0, display: 'grid', gap: 10, borderTop: '1px solid var(--c-line)', padding: footerPad }}>
+      <p id={`${uid}-discard`} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{tx('discardTitle')}</p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{tx('discard')}</button>
+        <button type="button" autoFocus onClick={() => setAsking(false)} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', minHeight: 44 }}>{tx('keepEditing')}</button>
+      </div>
+    </div>
+  ) : (
+          <div data-testid="goal-form-footer" style={{ flexShrink: 0, display: 'flex', gap: 8, borderTop: '1px solid var(--c-line)', padding: footerPad }}>
             <button
               type="button"
               onClick={onClose}
@@ -324,6 +349,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
             </button>
             <PendingButton
               type="submit"
+              form={`${uid}-form`}
               pending={saving}
               pendingLabel={tc('saving')}
               style={{
@@ -337,7 +363,6 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
               {created ? tg('planAddRetry') : tg('createBtn')}
             </PendingButton>
           </div>
-        </form>
   )
 
   if (desktop) {
@@ -345,7 +370,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
       <div
         // A selection dragged out of the panel releases here; that is not a
         // click-away, and it used to close the sheet mid-edit.
-        {...clickAway(onClose)}
+        {...clickAway(leave)}
         style={{
           position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.4)', zIndex: 200,
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
@@ -367,11 +392,12 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px 14px', borderBottom: '1px solid var(--c-line)', flexShrink: 0 }}>
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{tg('newGoalTitle')}</h3>
-            <button onClick={onClose} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label={tc('close')}><X size={18} /></button>
+            <button onClick={leave} style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }} aria-label={tc('close')}><X size={18} /></button>
           </div>
           <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>
             {formContent}
           </div>
+          {footer}
         </div>
       </div>
     )
@@ -381,7 +407,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
     <div
       // A selection dragged out of the panel releases here; that is not a
       // click-away, and it used to close the sheet mid-edit.
-      {...clickAway(onClose)}
+      {...clickAway(leave)}
       style={{
         position: 'fixed', inset: 0,
         background: 'rgba(15, 23, 42, 0.45)',
@@ -389,6 +415,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
         animation: open ? 'fade-in 180ms ease' : 'fade-out 180ms ease forwards',
         pointerEvents: open ? 'auto' : 'none',
+        ...(keyboard ? { inset: `${keyboard.top}px 0 auto 0`, height: keyboard.height } : null),
       }}
     >
       <div
@@ -397,7 +424,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '100%', maxWidth: 480, maxHeight: '90dvh',
+          width: '100%', maxWidth: 480, maxHeight: keyboard ? '100%' : '90dvh',
           background: 'var(--c-card)',
           borderTopLeftRadius: 20, borderTopRightRadius: 20,
           display: 'flex', flexDirection: 'column',
@@ -412,7 +439,7 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px 20px', flexShrink: 0 }}>
           <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: 'var(--c-ink)' }}>{tg('newGoalTitle')}</h3>
           <button
-            onClick={onClose}
+            onClick={leave}
             style={{ ...iconHit, border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: 'var(--c-muted)' }}
             aria-label={tc('cancel')}
           >
@@ -421,9 +448,10 @@ export function CreateGoalSheet({ open, onClose, onSuccess, onCreated, desktop }
         </div>
 
         {/* Scrollable form body */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 16px 32px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 20px' }}>
           {formContent}
         </div>
+        {footer}
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Building2, Coins, TrendingUp } from 'lucide-react'
 import DateInput from '@/components/ui/DateInput'
 import { fmt, fmtNav } from '@/lib/formatters'
+import BankSelect from './BankSelect'
 import AssetPicker from './AssetPicker'
 import { useFormField } from './formFieldError'
 import { fundTitle } from './holdings'
@@ -30,7 +31,6 @@ export default function MoveIntoFields({ value: d, view, received, onChange, sou
   const t = useTranslations('addTx')
   const tc = useTranslations('common')
   const typeField = useFormField('destType')
-  const bankField = useFormField('bank')
   const maturityField = useFormField('maturity')
   const [lists, setLists] = useState<Lists | null>(null)
   // It opens at the foot of the form, where the footer would hide that it did.
@@ -102,14 +102,7 @@ export default function MoveIntoFields({ value: d, view, received, onChange, sou
 
       {d.type === 'bank' && (
         <>
-          <div>
-            <label htmlFor={bankField.id} style={labelStyle}>{t('bank')}</label>
-            <select {...bankField.input} data-testid="dest-bank-select" value={d.bankCode} onChange={(e) => onChange({ bankCode: e.target.value, bankName: lists?.banks.find((b) => b.code === e.target.value)?.name ?? '' })} style={inputStyle}>
-              <option value="">{t('bankNone')}</option>
-              {(lists?.banks ?? []).map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
-            </select>
-            {bankField.error}
-          </div>
+          <BankSelect testId="dest-bank-select" banks={lists?.banks ?? []} value={d.bankCode} onChange={(code) => onChange({ bankCode: code, bankName: lists?.banks.find((b) => b.code === code)?.name ?? '' })} />
           {amount}
           <Pair>
             <NumberField field="rate" label={t('rate')} decimal="rate" value={d.rate} onChange={(v) => onChange({ rate: v })} placeholder="5,5" testId="dest-rate-input" />

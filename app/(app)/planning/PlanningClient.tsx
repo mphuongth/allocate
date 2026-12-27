@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useTranslations, useLocale } from 'next-intl'
 import { useNavigation } from '@/components/navigation/NavigationContext'
 import MobilePlanningView from './components/MobilePlanningView'
+import { CreateGoalSheet } from '@/app/assets/components/CreateGoalSheet'
 import DesktopPlanningView from './components/DesktopPlanningView'
 import { useAdoptCacheOnce } from '@/lib/useHydrated'
 import { businessYearMonth } from '@/lib/dates'
@@ -45,6 +46,9 @@ export default function PlanningClient() {
   const locale = useLocale()
   const isVI = locale === 'vi'
   const { setMobileTopBar } = useNavigation()
+  const [creatingGoal, setCreatingGoal] = useState(false)
+  const [goalFormDesktop, setGoalFormDesktop] = useState(false)
+  const openGoalForm = (desktop: boolean) => { setGoalFormDesktop(desktop); setCreatingGoal(true) }
   const MONTHS = t('months').split(',')
   // The plan opens on the *business* month (see lib/dates) — deriving it from the
   // browser's local zone put a user abroad, or one loading the page between 00:00
@@ -399,6 +403,7 @@ export default function PlanningClient() {
         onOtherExpenseSaved={handleOtherExpenseSaved}
         onOtherExpenseDeleted={handleOtherExpenseDeleted}
         onRefresh={refetch}
+        onCreateGoal={() => openGoalForm(false)}
         onToast={showToast}
         challenge={challenge}
       />
@@ -435,8 +440,18 @@ export default function PlanningClient() {
         onOtherExpenseSaved={handleOtherExpenseSaved}
         onOtherExpenseDeleted={handleOtherExpenseDeleted}
         onRefresh={refetch}
+        onCreateGoal={() => openGoalForm(true)}
         onToast={showToast}
         challenge={challenge}
+      />
+
+      {/* Once for both layouts: a goal made here lands in this month's plan, with
+          everything already entered still on screen. */}
+      <CreateGoalSheet
+        open={creatingGoal}
+        desktop={goalFormDesktop}
+        onClose={() => setCreatingGoal(false)}
+        onSuccess={() => { clearOverviewCache(); void fetchPlan({ force: true, quiet: true }) }}
       />
     </>
   )

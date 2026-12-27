@@ -14,7 +14,7 @@ describe('fetchNetWorthHistory', () => {
   })
 
   it('returns the parsed points on a 200', async () => {
-    const points = [{ label: 'Jan', value: 10 }, { label: 'Feb', value: 20 }]
+    const points = [{ date: 'Jan', value: 10 }, { date: 'Feb', value: 20 }]
     const fetchFn = vi.fn().mockResolvedValue({ ok: true, json: async () => points })
     await expect(fetchNetWorthHistory('1Y', fetchFn as never)).resolves.toEqual(points)
   })

@@ -24,6 +24,7 @@ import { buildLoansGivenOverview, type LoanGivenRow } from '@/lib/loansGiven'
 import { plannedLinesByGoal } from '@/lib/goalForecast'
 import { isUnitEstimateDue } from '@/lib/depositMove'
 import { tableMissing } from '@/lib/recurringPeriods'
+import { moneyFlows, profitOf } from '@/lib/profit'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
@@ -71,6 +72,8 @@ type NonFundEntry = {
   // (20261001000001). The maturity sheet offers the move to it.
   targetFundId: string | null
   goldKind: string | null
+  /** Made by the part already sold or withdrawn (lib/profit). */
+  realized: number
 }
 
 function buildNonFund(
@@ -79,6 +82,7 @@ function buildNonFund(
   currentValue: number,
   units: number | null,
   rolledInterest: number,
+  realized: number,
 ): NonFundEntry {
   return {
     transactionId: tx.transaction_id,
@@ -98,6 +102,7 @@ function buildNonFund(
     successorDepositTxId: tx.successor_deposit_tx_id ?? null,
     targetFundId: tx.target_fund_id ?? null,
     goldKind: tx.gold_kind ?? null,
+    realized,
   }
 }
 
@@ -141,7 +146,7 @@ export async function buildDashboardOverview(
       .from('active_investment_transactions')
       // funds(*): a release is live a few minutes before its migration, and naming
       // nav_updated_at then would fail the whole dashboard (#829).
-      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, successor_deposit_tx_id, target_fund_id, units_estimated, is_dca_seeded, gold_kind, funds!fund_id(*)')
+      .select('transaction_id, goal_id, amount_vnd, interest_rate, investment_date, asset_type, transaction_type, units, unit_price, units_withdrawn, principal_withdrawn, fund_id, parent_transaction_id, renewed_from_transaction_id, deposit_group_id, expiry_date, notes, affects_progress, bank_code, currency, is_pledged, held_for_merge, merge_target_goal_id, consumed_by_inv_id, moved_to_fund_tx_id, successor_deposit_tx_id, target_fund_id, units_estimated, is_dca_seeded, gold_kind, funds!fund_id(*)')
       .eq('user_id', userId),
     supabase
       .from('insurance_members')
@@ -285,6 +290,40 @@ export async function buildDashboardOverview(
     insuranceSavingsByMember.set(s.insurance_member_id, rows)
   }
 
+  // The money behind every holding: what profit is worked out from. Goals already
+  // finished keep their snapshot, so their counted months are left out here as below.
+  const completedGoalIds = new Set(goals.filter((g) => g.completed_at).map((g) => g.goal_id))
+  // The real bank deposits are read only while the table is still on its way, when
+  // the months are worked out from the plan and one that a deposit matches is not
+  // to be counted twice.
+  const loggedRecurringDeposits = investments
+    .filter((tx) => tx.asset_type === 'bank')
+    .map((tx) => ({
+      id: tx.transaction_id,
+      month: String(tx.investment_date).slice(0, 7),
+      goalId: tx.goal_id,
+      amount: tx.amount_vnd,
+    }))
+  const recContributions = openingRes.data ? openingContributions(openingRes.data, completedGoalIds) : realizedRecurringContributions(
+    recSavingsRes.data ?? [],
+    plans,
+    recOverridesRes.data ?? [],
+    loggedRecurringDeposits,
+    recFulfillmentsRes.data ?? [],
+    // A finished goal is no longer fed: its completion snapshot already froze
+    // these months into what it achieved (#722).
+    completedGoalIds,
+  )
+  const flows = moneyFlows(
+    allTxsRaw, closedCyclesRes.data ?? [], (id) => parentWdMapAll.get(id)?.principal ?? 0,
+    recContributions.map((c) => ({ goalId: c.goalId, amount: c.amount })),
+  )
+  // What this holding has paid out beyond the cost of what left it.
+  const realizedOf = (key: string, costHeld: number) => {
+    const flow = flows.holdings.get(key)
+    return flow ? Math.round(costHeld + flow.paidOut - flow.putIn) : 0
+  }
+
   let navStale = false
   let latestNavUpdatedAt: string | null = null
 
@@ -322,6 +361,7 @@ export async function buildDashboardOverview(
       costBasis: number
       profitLoss: number
       profitLossPercentage: number
+      realized: number
       goalId: string
     }>
     nonFunds: NonFundEntry[]
@@ -461,10 +501,10 @@ export async function buildDashboardOverview(
         const goalEntry = goalMap.get(tx.goal_id)!
         goalEntry.totalInvested += invested
         goalEntry.currentValue += currentValue
-        goalEntry.nonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled))
+        goalEntry.nonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled, realizedOf(tx.transaction_id, invested)))
       } else {
         unallocatedNonFundValue += currentValue
-        unallocatedNonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled))
+        unallocatedNonFunds.push(buildNonFund(tx, effectiveAmount, currentValue, effectiveUnits, rolled, realizedOf(tx.transaction_id, invested)))
       }
     }
   }
@@ -493,11 +533,11 @@ export async function buildDashboardOverview(
   // Convert fund accumulators to breakdown items
   const unallocatedFunds: Array<{
     fundId: string; fundName: string; fundCode: string | null; fundType: string; quantity: number; currentNAV: number; navUpdatedAt: string
-    currentValue: number; purchasePrice: number; costBasis: number; profitLoss: number; profitLossPercentage: number; goalId: null
+    currentValue: number; purchasePrice: number; costBasis: number; profitLoss: number; profitLossPercentage: number; realized: number; goalId: null
   }> = []
   let unallocatedFundValue = 0
 
-  for (const [, acc] of fundAccumMap) {
+  for (const [key, acc] of fundAccumMap) {
     if (isFundSoldOut(acc.totalUnits)) continue
     const currentValue = acc.currentNAV * acc.totalUnits
     const profitLoss = currentValue - acc.totalInvested
@@ -520,6 +560,7 @@ export async function buildDashboardOverview(
       costBasis: Math.round(acc.totalInvested),
       profitLoss,
       profitLossPercentage,
+      realized: realizedOf(key, acc.totalInvested),
       goalId: acc.goalId,
     }
 
@@ -544,28 +585,6 @@ export async function buildDashboardOverview(
   // when allocated, toward their goal. They are intentionally NOT added to the
   // Unallocated "available to assign" card — these are plan-driven balances, not
   // loose holdings that can be assigned or sold from there.
-  // The real bank deposits are read only while the table is still on its way, when
-  // the months are worked out from the plan and one that a deposit matches is not
-  // to be counted twice.
-  const loggedRecurringDeposits = investments
-    .filter((tx) => tx.asset_type === 'bank')
-    .map((tx) => ({
-      id: tx.transaction_id,
-      month: String(tx.investment_date).slice(0, 7),
-      goalId: tx.goal_id,
-      amount: tx.amount_vnd,
-    }))
-  const completedGoalIds = new Set(goals.filter((g) => g.completed_at).map((g) => g.goal_id))
-  const recContributions = openingRes.data ? openingContributions(openingRes.data, completedGoalIds) : realizedRecurringContributions(
-    recSavingsRes.data ?? [],
-    plans,
-    recOverridesRes.data ?? [],
-    loggedRecurringDeposits,
-    recFulfillmentsRes.data ?? [],
-    // A finished goal is no longer fed: its completion snapshot already froze
-    // these months into what it achieved (#722).
-    completedGoalIds,
-  )
   for (const c of recContributions) {
     totalAssets += c.amount
     totalInvestedGlobal += c.amount
@@ -618,8 +637,7 @@ export async function buildDashboardOverview(
     : plannedLinesByGoal(dcaFundsRes.data ?? [], recSavingsRes.data ?? [], today.slice(0, 7), { history: historyRes.data ?? [], off: offRes.data ?? [] })
 
   const goalsOutput = Array.from(goalMap.values()).map((g) => {
-    const profitLoss = g.currentValue - g.totalInvested
-    const profitLossPercentage = g.totalInvested > 0 ? (profitLoss / g.totalInvested) * 100 : 0
+    const profit = profitOf(flows, { cost: g.totalInvested, value: g.currentValue }, g.goalId)
     // Progress runs off progressValue, not currentValue: affects_progress=false
     // withdrawals lower net worth (currentValue) but are added back here so the
     // bar holds steady (see the withdrawal-map split above).
@@ -642,8 +660,9 @@ export async function buildDashboardOverview(
       // them diverge — see ProgressCreditNote.
       progressValue: g.progressValue,
       totalInvested: g.totalInvested,
-      profitLoss,
-      profitLossPercentage,
+      profitLoss: profit.total,
+      profitLossPercentage: profit.percentage,
+      profit,
       progressPercentage,
       transactionCount: g.transactionCount,
       funds: g.funds,
@@ -688,6 +707,8 @@ export async function buildDashboardOverview(
   // profit/loss nor any goal. It is in total assets, so the snapshot keeps it.
   const loansGiven = buildLoansGivenOverview((loansGivenRes.data ?? []) as LoanGivenRow[], today)
   const totalLent = loansGiven.reduce((sum, l) => sum + l.principalOutstanding, 0)
+  // Profit is on what was invested. Lending is not investing, and made none of it.
+  const profit = profitOf(flows, { cost: totalInvestedGlobal, value: totalAssets })
   totalAssets += totalLent
   totalInvestedGlobal += totalLent
 
@@ -697,10 +718,17 @@ export async function buildDashboardOverview(
   const debts = buildDebtsOverview((debtsRes.data ?? []) as DebtRow[], today)
   const totalLiabilities = debts.reduce((sum, d) => sum + d.outstanding, 0)
   const netWorth = totalAssets - totalLiabilities
-  const overallProfitLoss = totalAssets - totalInvestedGlobal
-  const overallProfitLossPercentage = totalInvestedGlobal > 0
-    ? (overallProfitLoss / totalInvestedGlobal) * 100
-    : 0
+
+  // Whatever no goal holds, the months counted without a deposit included.
+  const inNoGoal = recContributions.filter((c) => !(c.goalId && goalMap.has(c.goalId))).reduce((sum, c) => sum + c.amount, 0)
+  const unallocatedValue = unallocatedFundValue + unallocatedNonFundValue
+  const unallocatedCost = unallocatedFunds.reduce((sum, f) => sum + f.costBasis, 0) + unallocatedNonFunds.reduce((sum, n) => sum + n.amount - n.rolledInterest, 0)
+  // A fund sold to the last unit is in no list of holdings; what it made is still here.
+  const realizedByFund: Record<string, number> = {}
+  for (const [key, acc] of fundAccumMap) {
+    const made = realizedOf(key, isFundSoldOut(acc.totalUnits) ? 0 : acc.totalInvested)
+    if (made !== 0) realizedByFund[acc.fundId] = (realizedByFund[acc.fundId] ?? 0) + made
+  }
 
   const hasGold = allTxsRaw.some((tx) => tx.asset_type === 'gold')
 
@@ -737,15 +765,18 @@ export async function buildDashboardOverview(
       netWorth,
       totalInvested: totalInvestedGlobal,
       currentValue: totalAssets,
-      overallProfitLoss,
-      overallProfitLossPercentage,
+      overallProfitLoss: profit.total,
+      overallProfitLossPercentage: profit.percentage,
+      profit,
+      unknownInterestCycles: flows.unknownInterest,
       navStale,
       hasGold,
       navUpdatedAt: latestNavUpdatedAt,
     },
     goals: goalsOutput,
     unallocated: {
-      totalValue: unallocatedFundValue + unallocatedNonFundValue,
+      totalValue: unallocatedValue,
+      profit: profitOf(flows, { cost: unallocatedCost + inNoGoal, value: unallocatedValue + inNoGoal }, null),
       funds: unallocatedFunds,
       nonFunds: unallocatedNonFunds,
     },
@@ -753,6 +784,7 @@ export async function buildDashboardOverview(
     // raw `asset_type` string, so only the three buckets the dashboard defines
     // can reach the payload (nothing else is ever added — see the `in` guard).
     byType: { bank: nonFundByType.bank, gold: nonFundByType.gold, stock: nonFundByType.stock },
+    realizedByFund,
     goldUnits,
     goldPriceUpdatedAt: goldPricePerChi ? goldPriceRes.data?.updated_at ?? null : null,
     insurance: insuranceOutput,

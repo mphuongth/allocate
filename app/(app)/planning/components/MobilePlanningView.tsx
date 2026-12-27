@@ -68,6 +68,7 @@ interface Props {
   onOtherExpenseSaved: (row: OtherExpense) => void
   onOtherExpenseDeleted: (id: string) => void
   onRefresh: () => void
+  onCreateGoal: () => void
   onToast: (msg: string) => void
   challenge: SavingsChallengeState
 }
@@ -88,7 +89,7 @@ type SheetState =
 export default function MobilePlanningView({
   month, year, plan, suggestedIncome = null, suggestedIncomeFrom = null, investments, savings, fixedExpenses, debtInstallments = [], insuranceMembers, otherExpenses,
   recurringSavings, recurringSavingOverrides, recurringFulfillments, dcaSkips, dcaPlans, funds, goals, loading, error,
-  onRetry, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onToast, challenge,
+  onRetry, onPlanCreated, onPlanDeleted, onIncomeSaved, onOtherExpenseSaved, onOtherExpenseDeleted, onRefresh: reloadPlan, onCreateGoal, onToast, challenge,
 }: Props) {
   const locale = useLocale()
   const isVI = locale === 'vi'
@@ -143,7 +144,7 @@ export default function MobilePlanningView({
 
   const goalPlan = useGoalPlan({
     desktop: false, isVI, year, month, ready: !loading && !error && !!plan, byGoal, goals, actions, contribution, park,
-    onAdjust: openOverrideLine, onManage: (target) => setSheet({ type: 'manage-recurring', target }), onChanged: onRefresh,
+    onAdjust: openOverrideLine, onManage: (target) => setSheet({ type: 'manage-recurring', target }), onChanged: onRefresh, onCreateGoal,
   })
   const { when } = goalPlan
   const ownMonth = monthInText(month, year, isVI)

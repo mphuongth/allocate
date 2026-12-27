@@ -3,6 +3,7 @@
 import { fmtProgressPct } from '@/lib/goalProgress'
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, ChevronUp, ChevronRight, Target, Building, Coins, TrendingUp, BarChart2, Clock, Edit2, ArrowDownToLine, ArrowDownRight, ArrowRight, Wallet, Check, X } from 'lucide-react'
+import { HoldingProfit } from './ProfitDetails'
 import { iconHit } from './iconHit'
 import PendingButton from '@/components/ui/PendingButton'
 import { SUCCESS_FLASH_MS } from '../successFlash'
@@ -10,7 +11,7 @@ import { useTranslations } from 'next-intl'
 import { useLocale } from 'next-intl'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
 import { fmtCompact, fmtGoldPriceSource, fmtGoldUnits, fmtNav, fmtPct, fmtRate } from '@/lib/formatters'
-import { nonFundGainPct } from '@/lib/unallocatedSummary'
+import { investedIn, nonFundGainPct } from '@/lib/unallocatedSummary'
 import { gainTone } from '@/lib/gainTone'
 import AssignGoalSheet from './AssignGoalSheet'
 import NoGoalsYet from './NoGoalsYet'
@@ -541,6 +542,11 @@ export default function UnallocatedSection({
               </span>
             )}
           </div>
+          <HoldingProfit
+            gain={actionTarget?.kind === 'fund' ? actionTarget.fund.profitLoss : actionTarget && actionTarget.item.type !== 'stock' ? actionTarget.item.currentValue - investedIn(actionTarget.item) : null}
+            realized={actionTarget?.kind === 'fund' ? actionTarget.fund.realized : actionTarget?.item.realized}
+            isVi={isVI} style={{ marginTop: 4 }}
+          />
         </div>
       </div>
 

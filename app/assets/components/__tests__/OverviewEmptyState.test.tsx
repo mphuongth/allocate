@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { OverviewEmptyState } from '../OverviewEmptyState'
 
@@ -6,6 +6,9 @@ import { OverviewEmptyState } from '../OverviewEmptyState'
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }))
+const planOf = (status: number, body: object = {}) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: status < 400, status, json: async () => body })))
+beforeEach(() => planOf(404))
+afterEach(() => vi.unstubAllGlobals())
 
 describe('OverviewEmptyState', () => {
   it('renders the three onboarding actions', () => {
@@ -58,11 +61,23 @@ describe('OverviewEmptyState', () => {
 })
 
 describe('OverviewEmptyState — three ways to start', () => {
-  it('opens the form for something already owned, and links to the month plan', () => {
+  it('asks what is owned before opening its form, and links to the month plan', () => {
     const onAddAsset = vi.fn()
     render(<OverviewEmptyState onAddGoal={() => {}} onAddAsset={onAddAsset} onAddInsurance={() => {}} />)
-    screen.getByTestId('empty-record-asset').click()
-    expect(onAddAsset).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('first-investment-gold')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('empty-record-asset'))
+    expect(onAddAsset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('first-investment-gold'))
+    expect(onAddAsset).toHaveBeenCalledWith('gold')
     expect(screen.getByTestId('empty-plan-month')).toHaveAttribute('href', '/planning')
+  })
+
+  it('says the month is planned already instead of starting over', async () => {
+    planOf(200, { salary_vnd: 30_000_000 })
+    render(<OverviewEmptyState onAddGoal={() => {}} onAddAsset={() => {}} onAddInsurance={() => {}} />)
+    expect(await screen.findByText('emptyHasPlan')).toBeInTheDocument()
+    expect(screen.getByTestId('month-plan-card')).toBeInTheDocument()
+    expect(screen.queryByTestId('empty-plan-month')).not.toBeInTheDocument()
+    expect(screen.getByText('addGoal')).toBeInTheDocument()
   })
 })

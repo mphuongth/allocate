@@ -50,9 +50,10 @@ describe('TransactionHistorySheet', () => {
     expect(screen.getByText('-1.0M ₫')).toBeInTheDocument()
   })
 
-  it('shows Invested stat', () => {
-    render(<TransactionHistorySheet {...baseProps} />)
-    expect(screen.getByText('Invested')).toBeInTheDocument()
+  it('shows what the units held cost, fees included, and what sold ones made', () => {
+    render(<TransactionHistorySheet {...baseProps} costBasis={1_234_000_000} realized={1_450_000} />)
+    expect(screen.getByText('Cost held').parentElement).toHaveTextContent('1.2B')
+    expect(screen.getByTestId('holding-profit')).toHaveTextContent('Realised +1.450.000 ₫')
   })
 
   it('shows Units stat', () => {

@@ -5,6 +5,7 @@ import {
   ChevronLeft, MoreHorizontal,
   Target, PiggyBank, Plus,
 } from 'lucide-react'
+import ProfitDetails from './ProfitDetails'
 import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -372,8 +373,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               marginTop: 16, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden',
             }}>
               {[
-                { label: isVI ? 'Vốn đã góp' : 'Invested', value: fmtCompact(goal.totalInvested, locale), color: 'var(--c-ink)' },
-                { label: isVI ? 'Lãi/Lỗ' : 'P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { label: isVI ? 'Vốn đưa vào' : 'Put in', value: fmtCompact(goal.profit?.contributed ?? goal.totalInvested, locale), color: 'var(--c-ink)' },
+                { label: isVI ? 'Tổng lãi/lỗ' : 'Total P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
                 { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage, isVI), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
@@ -383,6 +384,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
               ))}
             </div>
             )}
+            {!completion && goal.profit && <ProfitDetails profit={goal.profit} isVi={isVI} goal />}
           </div>
 
           {/* Add to this goal — opens the Add-transaction flow prefilled, so the
@@ -784,6 +786,8 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         quantity={detailFund?.quantity ?? 0}
         currentValue={detailFund?.currentValue ?? 0}
         purchasePrice={detailFund?.purchasePrice ?? 0}
+        costBasis={detailFund?.costBasis}
+        realized={detailFund?.realized}
         profitLoss={detailFund?.profitLoss ?? 0}
         profitLossPercentage={detailFund?.profitLossPercentage ?? 0}
         purchaseHistory={purchaseHistory}

@@ -10,6 +10,7 @@ vi.mock('@/lib/formatters', () => ({
   fmt: (n: number) => `${n} ₫`,
   fmtCompact: (n: number) => `${n} ₫`,
   fmtPct: (n: number) => `${n}%`,
+  heroSize: () => 32,
 }))
 
 const base = {

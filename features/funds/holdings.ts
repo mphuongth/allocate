@@ -9,14 +9,17 @@ export interface FundHolding {
   fundType: string
   units: number
   value: number
+  /** On paper, on the units held. */
   profitLoss: number
+  /** Made by units already sold, whichever goal held them. */
+  realized: number
   /** Of every fund held, in percent. */
   share: number
   /** Largest first; `goalId: null` is the part in no goal. */
   goals: { goalId: string | null; goalName: string | null; units: number; value: number }[]
 }
 
-export function fundHoldings(data: Pick<DashboardData, 'goals' | 'unallocated'>): { total: number; holdings: FundHolding[] } {
+export function fundHoldings(data: Pick<DashboardData, 'goals' | 'unallocated' | 'realizedByFund'>): { total: number; holdings: FundHolding[] } {
   const byFund = new Map<string, FundHolding>()
   const places = [
     ...data.goals.map((g) => ({ goalId: g.goalId as string | null, goalName: g.goalName as string | null, funds: g.funds })),
@@ -25,7 +28,7 @@ export function fundHoldings(data: Pick<DashboardData, 'goals' | 'unallocated'>)
   for (const place of places) {
     for (const f of place.funds) {
       if (!(f.quantity > 0)) continue
-      const h = byFund.get(f.fundId) ?? { fundId: f.fundId, name: f.fundName, fundType: f.fundType, units: 0, value: 0, profitLoss: 0, share: 0, goals: [] }
+      const h = byFund.get(f.fundId) ?? { fundId: f.fundId, name: f.fundName, fundType: f.fundType, units: 0, value: 0, profitLoss: 0, realized: data.realizedByFund?.[f.fundId] ?? 0, share: 0, goals: [] }
       h.units += f.quantity
       h.value += f.currentValue
       h.profitLoss += f.profitLoss

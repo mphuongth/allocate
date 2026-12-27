@@ -51,6 +51,16 @@ describe('AssetChangeSection', () => {
     expect(screen.getByText(/Tiền vay không phải thu nhập/)).toBeInTheDocument()
   })
 
+  it('explains total assets when the chart shows them: what is owed plays no part', async () => {
+    answer({ ...base, realized: 4, debts: { owed: 20, borrowed: 25, repaid: 7 } }); show({ liabilities: 40, scope: 'assets' })
+    expect(await text('opening')).toMatch(/Tổng tài sản đầu kỳ.*100/)
+    expect(await text('closing')).toMatch(/Tổng tài sản hiện tại.*150/)
+    expect(await text('rest')).toMatch(/\+15/)
+    expect(screen.queryByTestId('asset-change-debts')).not.toBeInTheDocument()
+    expect(screen.getByText('Vì sao tổng tài sản thay đổi?')).toBeInTheDocument()
+    expect(screen.getByText(/Trong kỳ, bạn đã chốt lãi 4 ₫/)).toBeInTheDocument()
+  })
+
   it('says when there is not enough history, or it could not be loaded', async () => {
     answer({ opening: null })
     const { unmount } = show()

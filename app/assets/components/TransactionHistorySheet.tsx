@@ -6,6 +6,7 @@ import { ChevronLeft, ArrowUpRight, ArrowDownRight, Plus } from 'lucide-react'
 import { useLocale } from 'next-intl'
 import { fmtCompact, fmtNav, fmtPct } from '@/lib/formatters'
 import { gainTone } from '@/lib/gainTone'
+import { HoldingProfit } from './ProfitDetails'
 import { TxRowsSkeleton } from './Skeletons'
 import LoadError from './LoadError'
 import { useDialogMount } from '@/components/ui/useDialogMount'
@@ -34,6 +35,10 @@ interface Props {
   quantity: number
   currentValue: number
   purchasePrice: number
+  /** What the units held cost, fees included. */
+  costBasis?: number
+  /** Made by the units already sold. */
+  realized?: number
   profitLoss: number
   profitLossPercentage: number
   purchaseHistory: PurchaseHistoryRow[]
@@ -46,7 +51,7 @@ interface Props {
 
 export default function TransactionHistorySheet({
   open, onClose,
-  fundName, fund = {}, currentNAV, quantity, currentValue, purchasePrice,
+  fundName, fund = {}, currentNAV, quantity, currentValue, purchasePrice, costBasis, realized,
   profitLoss, profitLossPercentage, purchaseHistory, loading, error, onRetry, onAddTransaction,
 }: Props) {
   const locale = useLocale()
@@ -63,7 +68,7 @@ export default function TransactionHistorySheet({
 
   const rule = fundUnitRule(fund)
   const isPositive = profitLoss >= 0
-  const totalInvested = quantity * purchasePrice
+  const totalInvested = costBasis ?? quantity * purchasePrice
 
   return (
     <div
@@ -152,6 +157,7 @@ export default function TransactionHistorySheet({
               {isPositive ? '+' : ''}{fmtCompact(profitLoss, locale)}
             </span>
           </div>
+          <HoldingProfit gain={profitLoss} realized={realized} isVi={isVI} style={{ marginTop: 6 }} />
         </div>
 
         {/* Stats — 3 cols matching design */}
@@ -160,7 +166,7 @@ export default function TransactionHistorySheet({
           background: 'var(--c-line)', borderRadius: 12, overflow: 'hidden',
         }}>
           {[
-            { label: isVI ? 'Đã đầu tư' : 'Invested', value: fmtCompact(totalInvested, locale) },
+            { label: isVI ? 'Giá vốn còn giữ' : 'Cost held', value: fmtCompact(totalInvested, locale) },
             { label: isVI ? 'Số CCQ' : 'Units', value: fmtFundUnits(quantity, rule) },
             { label: 'NAV', value: fmtNav(currentNAV) },
           ].map(({ label, value }) => (

@@ -10,6 +10,7 @@
 // Layer-neutral by construction: no React, no `'use client'`, type imports only.
 
 import type { PlannedLine } from '@/lib/goalForecast'
+import type { Profit } from '@/lib/profit'
 
 export interface FundBreakdownItem {
   fundId: string
@@ -27,6 +28,8 @@ export interface FundBreakdownItem {
   costBasis: number
   profitLoss: number
   profitLossPercentage: number
+  /** Made by the units already sold, in this goal. Optional for cached payloads. */
+  realized?: number
   goalId: string | null
 }
 
@@ -48,6 +51,8 @@ export interface GoalData {
   totalInvested: number
   profitLoss: number
   profitLossPercentage: number
+  // profitLoss and its percentage, taken apart. Optional for cached payloads.
+  profit?: Profit
   progressPercentage: number | null
   transactionCount: number
   funds: FundBreakdownItem[]
@@ -170,6 +175,8 @@ export interface NonFundUnallocatedItem {
   // lib/unallocatedSummary investedIn for profit figures. Optional for cached
   // payloads predating the field.
   rolledInterest?: number
+  /** Made by the part already sold or withdrawn. Optional for cached payloads. */
+  realized?: number
   currentValue: number
   interestRate: number | null
   expiryDate: string | null
@@ -209,13 +216,19 @@ export interface DashboardData {
     currentValue: number
     overallProfitLoss: number
     overallProfitLossPercentage: number
+    /** How the overall figure is made up (lib/profit). Optional for cached payloads. */
+    profit?: Profit
+    /** Closed deposit cycles with no recorded interest, whose growth reads as money put in. */
+    unknownInterestCycles?: number
     navStale: boolean
     hasGold: boolean
     navUpdatedAt: string | null
   }
   goals: GoalData[]
-  unallocated: { totalValue: number; funds: FundBreakdownItem[]; nonFunds: NonFundUnallocatedItem[] }
+  unallocated: { totalValue: number; profit?: Profit; funds: FundBreakdownItem[]; nonFunds: NonFundUnallocatedItem[] }
   byType: { bank: number; gold: number; stock: number }
+  /** What sales of each fund have made, funds no longer held included. */
+  realizedByFund?: Record<string, number>
   goldUnits?: number
   // When the gold price was read; null when there is none and gold sits at cost.
   // Optional for cached payloads predating the field.
@@ -257,6 +270,9 @@ export interface InvRow {
   type: string
   value: number
   gainPct: number | null
+  /** What gainPct is of, in money, and what the part already sold made. */
+  gain?: number | null
+  realized?: number
   units: number | null
   principal: number | null
   interestRate: number | null
