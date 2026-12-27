@@ -567,7 +567,7 @@ describe('DesktopGoalDetail — singular month wording (issue #262)', () => {
     render(<DesktopGoalDetail {...baseProps} onEditHolding={onEditHolding} />)
     await waitFor(() => screen.getByText('PNJ Gold'))
 
-    expect(await screen.findByText('DOJI price · 2h ago')).toBeInTheDocument()
+    expect(await screen.findByText('DOJI price · recorded 2h ago')).toBeInTheDocument()
     expect(screen.getByText('1 chỉ')).toBeInTheDocument()
     expect(screen.queryByText(/units?$/)).not.toBeInTheDocument()
 

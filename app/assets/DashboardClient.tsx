@@ -79,6 +79,7 @@ import SortDropdown from './components/SortDropdown'
 import DashboardColumns from './components/DashboardColumns'
 import DesktopGoalDetail from './components/DesktopGoalDetail'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
+import { fmtFundPriceTime } from '@/lib/priceSource'
 
 // The very query Tailwind's `md:` compiles to, so this and the CSS-toggled chrome
 // around it cannot pick different layouts. Read as a store, not in an effect: the
@@ -845,10 +846,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 onChanged={refreshAfterSave}
               />
 
-              {/* NAV updated footer */}
+              {/* How fresh the fund prices are */}
               {data.netWorth.navUpdatedAt && (
                 <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--c-muted)', marginTop: 24 }}>
-                  {t('navUpdated')} {fmtTimeAgo(data.netWorth.navUpdatedAt, locale)}
+                  {fmtFundPriceTime(data.netWorth.navUpdatedAt, isVi)}
                 </p>
               )}
             </div>
@@ -945,6 +946,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           open={!!resolveDep}
           inv={resolveDep?.inv ?? null}
           goalId={resolveDep?.goalId ?? null}
+          goalName={data?.goals.find((g) => g.goalId === resolveDep?.goalId)?.goalName}
           siblingDeposits={resolveDep?.siblings}
           heldSiblings={resolveDep?.heldSiblings}
           isVi={isVi}
@@ -957,6 +959,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         <MaturityResolveModal
           inv={resolveDep.inv}
           goalId={resolveDep.goalId ?? null}
+          goalName={data?.goals.find((g) => g.goalId === resolveDep.goalId)?.goalName}
           siblingDeposits={resolveDep.siblings}
           heldSiblings={resolveDep.heldSiblings}
           isVi={isVi}

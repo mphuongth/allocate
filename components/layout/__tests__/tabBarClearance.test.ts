@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 
-// The tab bar is ~62px and half of its 52px "+" stands above it, so a page needs
-// more than 88px under its last line, plus whatever lifts the bar on an iPhone.
+// The tab bar is ~62px and its "+" stands 12px above it, so a page needs
+// more than 74px under its last line, plus whatever lifts the bar on an iPhone.
 // It had 80px, and the "+" sat on "NAV cập nhật … trước". jsdom has no layout, so
 // this pins the numbers.
-const NEEDED = 62 + 26
+const NEEDED = 62 + 12
 
 describe('room under a page for the mobile tab bar', () => {
   it.each([

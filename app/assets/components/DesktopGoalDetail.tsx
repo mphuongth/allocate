@@ -5,7 +5,8 @@ import { ChevronLeft, X, MoreHorizontal, Edit2, Trash2, ChevronRight, ArrowDownR
 import ProfitDetails, { HoldingProfit } from './ProfitDetails'
 import { iconHit } from './iconHit'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
+import { fmtGoldPriceSource } from '@/lib/priceSource'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import PendingButton from '@/components/ui/PendingButton'
@@ -42,6 +43,7 @@ import { editTargetFor, type EditHoldingTarget } from './EditHoldingSheet'
 import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { clickAway } from '@/components/ui/clickAway'
 import DateInput from '@/components/ui/DateInput'
+import { lifetimeGainLabel } from '@/lib/profitLabels'
 
 interface Props {
   goal: GoalData
@@ -285,7 +287,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 1, marginTop: 12, background: 'var(--c-line)', borderRadius: 8, overflow: 'hidden' }}>
             {[
               { l: isVi ? 'Vốn đưa vào' : 'Put in', v: fmtCompact(goal.profit?.contributed ?? goal.totalInvested, locale), c: 'var(--c-ink)' },
-              { l: isVi ? 'Tổng lãi/lỗ' : 'Total P/L', v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
+              { l: lifetimeGainLabel(isVi), v: (isPos ? '+' : '') + fmtCompact(goal.profitLoss, locale), c: isPos ? 'var(--c-pos)' : 'var(--c-neg)' },
               { l: isVi ? 'Tỷ suất' : 'Return', v: fmtPct(goal.profitLossPercentage, isVi), c: gainTone(goal.profitLossPercentage).color },
             ].map((k, i) => (
               <div key={i} style={{ background: 'var(--c-card)', padding: '9px 10px' }}>
@@ -611,6 +613,7 @@ export default function DesktopGoalDetail({ goal, locale, onClose, onDataChanged
         <MaturityResolveModal
           inv={actionInv}
           goalId={goal.goalId}
+          goalName={goal.goalName}
           siblingDeposits={invRows.filter((r) => !r.isRecurring)}
           heldSiblings={(goal.heldForMerge ?? []).map((h) => ({ id: h.transactionId, name: h.name, amount: h.amount }))}
           isVi={isVi}

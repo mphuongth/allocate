@@ -1355,6 +1355,15 @@ describe('MaturityResolveBody — the new-cycle rate follows the rate just enter
 
 // Confirm used to be live on a preselected option before any of them was read.
 describe('MaturityResolveBody — the user picks how the deposit is settled', () => {
+  it('names the goal whose money it is', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }))
+    render(<MaturityResolveBody inv={maturedDeposit} goalId="g1" goalName="Hưu trí" isVi onClose={() => {}} onRenewed={() => {}} onWithdraw={() => {}} />)
+    await userEvent.click(screen.getByTestId('maturity-option-principal_interest'))
+    expect(screen.getByTestId('maturity-goal-effect')).toHaveTextContent('Mục tiêu: Hưu trí — không thay đổi.')
+    await userEvent.click(screen.getByTestId('maturity-option-principal_only'))
+    expect(screen.getByTestId('maturity-goal-effect')).toHaveTextContent('Mục tiêu: Hưu trí — giảm')
+  })
+
   it('suggests an option but confirms nothing until one is chosen', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
     vi.stubGlobal('fetch', fetchMock)

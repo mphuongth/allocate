@@ -14,6 +14,7 @@ import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 // the Plan feature today; reused here so Funds sheets behave the same.
 import SupportedFundSelect from '@/features/funds/SupportedFundSelect'
 import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import { samplePrices } from '@/lib/priceSource'
 import type { TypeFilter } from '@/features/funds/contracts'
 import { useCloseOnScroll, useDialogA11y } from '@/components/ui/useDialogA11y'
 import PendingButton from '@/components/ui/PendingButton'
@@ -558,7 +559,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
 
   // ── UI state ──────────────────────────────────────────────────────────────
   // The prototype has no live price feed and says so instead of naming a source.
-  const priceNote = t(process.env.NEXT_PUBLIC_SAMPLE_PRICES ? 'priceNoteSample' : 'priceNote')
+  const priceNote = t(samplePrices() ? 'priceNoteSample' : 'priceNote')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<TypeFilter>('all')
   const [sortKey, setSortKey] = useState<SortKey>('code')
@@ -615,7 +616,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
       const updated = results.filter((r: { nav?: number }) => r.nav !== undefined).length
       const failed = results.filter((r: { error?: string }) => r.error).length
       await reload()
-      addToast(t('navRefreshDone', { updated, failed }), failed > 0 && updated === 0 ? 'error' : 'success')
+      addToast(t(samplePrices() ? 'navRefreshSample' : 'navRefreshDone', { updated, failed }), failed > 0 && updated === 0 ? 'error' : 'success')
     } catch {
       addToast(t('toastRefreshFailed'), 'error')
     } finally {
@@ -761,7 +762,7 @@ export default function MobileFundLibraryView({ funds, setFunds, goals, loading,
   return (
     <div data-testid="mobile-funds" className="md:hidden" style={{ minHeight: '100dvh', background: 'var(--c-canvas)' }}>
       {/* Background-sync pill while NAV prices refresh */}
-      <SyncPill label={t('syncingPrices')} show={refreshing} />
+      <SyncPill label={t(samplePrices() ? 'syncingSample' : 'syncingPrices')} show={refreshing} />
 
       {/* Toasts */}
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 300, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none' }}>

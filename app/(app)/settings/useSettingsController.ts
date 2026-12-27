@@ -14,6 +14,7 @@ import {
   clearAppCaches, setLocaleCookie, refreshPrices, fetchOverview,
   exportPortfolioReport, fetchLastSync, formatLastSync,
 } from './settingsShared'
+import { samplePrices } from '@/lib/priceSource'
 
 // The React orchestration behind the settings page, shared by
 // DesktopSettingsView and MobileSettingsView (#570). settingsShared already owns
@@ -193,10 +194,10 @@ export function useSettingsController({ initials, displayName }: {
   const syncStatusLabel =
     syncStatus === 'syncing' ? t('syncUpdating')
     : syncStatus === 'partial' ? t('syncPartial')
-    : syncStatus === 'done' ? t('syncUpdated')
+    : syncStatus === 'done' ? t(samplePrices() ? 'syncUpdatedSample' : 'syncUpdated')
     : syncStatus === 'limited' ? t('syncRateLimited')
     : syncStatus === 'failed' ? t('syncFailed')
-    : `${t('lastSyncedPrefix')}${formatLastSync(lastSyncIso, locale)}`
+    : `${t(samplePrices() ? 'lastSyncedSample' : 'lastSyncedPrefix')}${formatLastSync(lastSyncIso, locale)}`
 
   // Rate-limited and partial are neutral, not negative: nothing is broken — the
   // user is early, or some prices moved and some didn't.

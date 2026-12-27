@@ -171,7 +171,7 @@
     "feePlacement": "How was the fee paid?",
     "feeExtra": "On top of the amount",
     "feeInside": "Already in the amount",
-    "navReference": "Reference NAV, updated {date}. Not the matched NAV yet.",
+    "navReference": "Reference NAV, recorded by Cairn {date}. Not the matched NAV yet.",
     "navReferenceUndated": "Reference NAV, not the matched NAV yet.",
     "navMatched": "NAV from the confirmation",
     "navConfirm": "This is the matched NAV on my confirmation",
@@ -326,7 +326,10 @@
     "planning": "Plan",
     "funds": "Funds",
     "settings": "Settings",
-    "addTransaction": "Add transaction"
+    "addTransaction": "Add transaction",
+    "demoTextShort": "Sample data, no real figures needed.",
+    "demoSignupShort": "Create account",
+    "demoBackShort": "Home page"
   },
   "settings": {
     "title": "Settings",
@@ -396,7 +399,11 @@
     "renewThresholdHint": "When a deposit matures you enter today's 12-month rate. At or above this threshold the app suggests you renew principal and interest; below it, it suggests moving principal + interest into the deposit's target fund. The app only suggests — you confirm.",
     "renewThresholdDefaultNote": "Leave empty to use the default of {pct}%.",
     "renewThresholdSaveFailed": "Couldn't save the renewal threshold",
-    "renewThresholdSave": "Save renewal threshold"
+    "renewThresholdSave": "Save renewal threshold",
+    "syncUpdatedSample": "✓ Sample prices loaded (simulation)",
+    "lastSyncedSample": "Sample prices, recorded: ",
+    "priceNoteSample": "The trial uses sample prices, not an outside source",
+    "goldPriceSample": "Gold price"
   },
   "goals": {
     "title": "Savings Goals",
@@ -695,7 +702,10 @@
     "movedInside": "Into another tracked asset",
     "deletePair": "This is one move between two assets. Deleting it removes both the sale or withdrawal and the purchase.",
     "unitsRecorded": "Units as recorded, not an estimate",
-    "saleRecorded": "At the matched NAV"
+    "saleRecorded": "At the matched NAV",
+    "importAll": "Select rows not seen before",
+    "importNone": "Clear all",
+    "importOk": "Valid"
   },
   "expenses": {
     "title": "Fixed Expenses",
@@ -901,7 +911,6 @@
     "insuranceDueOn": "Due {date}",
     "statusReady": "Ready to pay",
     "goldPrice": "Doji Gold Price",
-    "navUpdated": "NAV updated",
     "goldPriceNotUpdated": "Not updated",
     "goldPriceRefresh": "Refresh price",
     "goldPriceRefreshing": "Fetching...",
@@ -1016,7 +1025,7 @@
     "relMinutes": "{m}m ago",
     "relHours": "{h}h ago",
     "relDays": "{d}d ago",
-    "updatedAgo": "Updated {time}",
+    "updatedAgo": "Recorded {time}",
     "namePlaceholder": "e.g., VFMVF1 Equity Fund",
     "codePlaceholder": "e.g., VFMVF1",
     "navPlaceholder": "e.g., 36120",
@@ -1049,7 +1058,10 @@
     "priceManual": "Typed in",
     "priceOld": "old price",
     "priceNote": "Automatic prices come from Fmarket (open-ended funds) and VNDIRECT (ETFs). The time under a price is when Cairn recorded it, not the day the fund published its NAV.",
-    "priceNoteSample": "Prices in this trial are fixed samples, not from a live source. The time under a price is when it was recorded, not the day the fund published its NAV."
+    "priceNoteSample": "Prices in this trial are fixed samples, not from a live source. The time under a price is when it was recorded, not the day the fund published its NAV.",
+    "priceSample": "Sample price",
+    "navRefreshSample": "Sample prices loaded again for {updated, plural, one {# fund} other {# funds}}. This is a simulation, not a real source.",
+    "syncingSample": "Loading sample prices…"
   },
   "planning": {
     "title": "Monthly Plan",
@@ -1608,7 +1620,7 @@
     "impactDestination": "Value received: {name}",
     "impactRealized": "Realised gain/loss",
     "impactUnrealized": "Unrealised gain/loss",
-    "impactTotal": "Total gain/loss",
+    "impactTotal": "Gain/loss since the start",
     "impactNetWorth": "Net worth",
     "impactContributed": "Money put in",
     "impactGoal": "Goal {name}",

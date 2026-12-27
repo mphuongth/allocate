@@ -55,6 +55,10 @@ export default function DemoBanner({ email }: { email: string }) {
     router.push(path)
   }
 
+  const both = (key: 'demoSignup' | 'demoBack') => (
+    <><span className="md:hidden">{t(`${key}Short`)}</span><span className="hidden md:inline">{t(key)}</span></>
+  )
+
   return (
     <aside aria-label={t('demoLabel')} data-testid="demo-banner"
       className="shrink-0 px-4 md:py-1.5 flex flex-wrap items-center justify-center gap-x-4 text-[11.5px] md:text-xs leading-snug"
@@ -63,10 +67,10 @@ export default function DemoBanner({ email }: { email: string }) {
         <strong className="font-semibold">{t('demoShort')}</strong>
         <button type="button" className={`${LINK} hit-44`} aria-expanded={false} onClick={() => setOpen(true)}>{t('demoMore')}</button>
       </span>
-      <span className={`${full ? 'pt-1.5' : 'hidden'} md:inline md:pt-0`}>{t('demoText')}</span>
-      <span className={`${full ? 'flex' : 'hidden'} md:flex flex-wrap gap-x-4`}>
-        <button type="button" className={LINK} disabled={leaving} onClick={() => leaveTo('/auth/signup')}>{t('demoSignup')}</button>
-        <button type="button" className={LINK} disabled={leaving} onClick={() => leaveTo('/')}>{t('demoBack')}</button>
+      <span className={`${full ? 'pt-1.5' : 'hidden'} md:inline md:pt-0`}><span className="md:hidden">{t('demoTextShort')}</span><span className="hidden md:inline">{t('demoText')}</span></span>
+      <span className={`${full ? 'flex' : 'hidden'} md:flex flex-wrap gap-x-4 whitespace-nowrap`}>
+        <button type="button" className={LINK} disabled={leaving} aria-label={t('demoSignup')} onClick={() => leaveTo('/auth/signup')}>{both('demoSignup')}</button>
+        <button type="button" className={LINK} disabled={leaving} aria-label={t('demoBack')} onClick={() => leaveTo('/')}>{both('demoBack')}</button>
         <button type="button" className={`${LINK} md:hidden`} onClick={() => setOpen(false)}>{t('demoLess')}</button>
       </span>
     </aside>

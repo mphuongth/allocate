@@ -162,7 +162,8 @@ export default function DebtPaymentForm({ debt, payment, busy, onCancel, onSubmi
         </div>
       )}
       <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTracked')}</p>
-      <div style={{ display: 'flex', gap: 8 }}>
+      {/* In view while the fields above scroll, so what it records and the button are seen together. */}
+      <div style={{ display: 'flex', gap: 8, position: 'sticky', bottom: 0, padding: '8px 0', background: 'var(--c-card-2)' }}>
         <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={onCancel}>
           {t('cancel')}
         </button>

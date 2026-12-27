@@ -1001,6 +1001,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           funds={funds}
           goals={goals.filter((g) => !g.completed_at)}
           locale={locale}
+          desktop={desktop}
           onCancel={() => setShowImport(false)}
           onImported={(ids) => {
             setShowImport(false); fetchTransactions(); notifyChanged()

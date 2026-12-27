@@ -25,10 +25,10 @@ function renderVi(ui: React.ReactElement) {
 }
 
 describe('LandingAppMockup — mirrors the real dashboard shell', () => {
-  it('draws the sidebar the app actually has: four labelled nav items', () => {
+  it('draws the sidebar the app actually has: the labelled nav items', () => {
     renderVi(<LandingAppMockup />)
     // The real Sidebar renders nav.* labels next to icons — not an icon-only rail.
-    for (const label of ['Tổng quan', 'Kế hoạch', 'Quỹ đầu tư', 'Cài đặt']) {
+    for (const label of ['Tổng quan', 'Giao dịch', 'Kế hoạch', 'Quỹ đầu tư', 'Cài đặt']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
   })
@@ -37,9 +37,9 @@ describe('LandingAppMockup — mirrors the real dashboard shell', () => {
     renderVi(<LandingAppMockup />)
     expect(screen.getByText('Xin chào, Minh')).toBeInTheDocument()
     expect(screen.getByText('Tài sản ròng đang theo dõi')).toBeInTheDocument()
-    // The 2×2 KPI grid the real DesktopNetWorthPanel renders.
-    for (const kpi of ['Vốn đã góp', 'Giá trị hiện tại', 'Tổng tài sản', 'Nợ']) {
-      expect(screen.getByText(kpi)).toBeInTheDocument()
+    // What the real net worth panel shows: the profit by its name, the chart's two scopes, the figures.
+    for (const text of ['Lãi/lỗ từ trước đến nay:', 'Tài sản ròng', 'Vốn góp thực tế', 'Nợ']) {
+      expect(screen.getByText(text)).toBeInTheDocument()
     }
   })
 
@@ -88,11 +88,11 @@ describe('the sample figures add up', () => {
 
   it('overview: net worth, gain and goal percentages follow from the parts', () => {
     expect(NET_WORTH).toBe(KPI_VALUES.assets - KPI_VALUES.liabilities)
-    expect(GAIN).toBe(KPI_VALUES.current - KPI_VALUES.invested)
+    expect(GAIN).toBe(KPI_VALUES.assets - KPI_VALUES.contributed)
     expect(GOALS.reduce((sum, g) => sum + g.value, 0)).toBeLessThanOrEqual(KPI_VALUES.assets)
     for (const mockup of [<LandingAppMockup key="d" />, <LandingPhoneMockup key="m" />]) {
       const { container, unmount } = renderVi(mockup)
-      for (const shown of ['+9,3%', amount(41_300_000), amount(487_500_000), '29%', '85%', 'Số liệu mẫu']) {
+      for (const shown of ['Lãi/lỗ từ trước đến nay', '(+8,77%)', amount(41_300_000), amount(471_100_000), '29%', '85%', 'Số liệu mẫu']) {
         expect(container.textContent!.replace(/\s/g, ' ')).toContain(shown)
       }
       unmount()

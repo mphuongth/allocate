@@ -12,8 +12,8 @@ import NetWorthTrend from './NetWorthTrend'
 import ProfitDetails from './ProfitDetails'
 import ProfitSummary from './ProfitSummary'
 
-// Shorter than the desktop panel's — this card sits in a denser mobile stack.
-const SPARKLINE_HEIGHT = 36
+// Tall enough to read the ups and downs; the first thing to act on still shows below.
+const SPARKLINE_HEIGHT = 72
 
 const ALLOC_COLORS = {
   fund:  'var(--c-accent-fund)',
@@ -193,7 +193,8 @@ export default function NetWorthCard({
       <ProfitSummary profit={profit} total={overallProfitLoss} percentage={overallProfitLossPercentage} isVi={isVi}
         amount={(v) => `${v >= 0 ? '+' : ''}${fmtCompact(v, locale)}`} />
 
-      <div style={{ marginTop: 14 }}>
+      {/* Above the line: since the start. Below it: the chosen period. */}
+      <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--c-line)' }}>
         <NetWorthTrend history={history} loading={historyLoading} totalAssets={totalAssets} totalLiabilities={totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
       </div>
 

@@ -89,7 +89,7 @@ describe('selling a fund', () => {
   it('calls the figures an estimate until the matched NAV is in', () => {
     show(vesaf)
     type('sell-units-input', '100')
-    expect(screen.getByText(/NAV tham chiếu, cập nhật 10\/06\/2026/)).toBeInTheDocument()
+    expect(screen.getByText(/NAV tham chiếu, Cairn ghi nhận 10\/06\/2026/)).toBeInTheDocument()
     expect(screen.getByTestId('trade-summary')).toHaveTextContent('tạm tính')
     // The very same figure can be the matched one: saying so is enough.
     click('sell-nav-input-confirmed')

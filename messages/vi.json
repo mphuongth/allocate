@@ -171,7 +171,7 @@
     "feePlacement": "Phí mua được trả thế nào?",
     "feeExtra": "Trả thêm ngoài số tiền mua",
     "feeInside": "Đã nằm trong số tiền mua",
-    "navReference": "NAV tham chiếu, cập nhật {date}. Chưa phải NAV khớp lệnh.",
+    "navReference": "NAV tham chiếu, Cairn ghi nhận {date}. Chưa phải NAV khớp lệnh.",
     "navReferenceUndated": "NAV tham chiếu, chưa phải NAV khớp lệnh.",
     "navMatched": "NAV theo xác nhận giao dịch",
     "navConfirm": "Đây là NAV khớp lệnh ghi trên xác nhận",
@@ -326,7 +326,10 @@
     "planning": "Kế hoạch",
     "funds": "Quỹ đầu tư",
     "settings": "Cài đặt",
-    "addTransaction": "Thêm giao dịch"
+    "addTransaction": "Thêm giao dịch",
+    "demoTextShort": "Dữ liệu mẫu, không cần nhập thông tin thật.",
+    "demoSignupShort": "Tạo tài khoản",
+    "demoBackShort": "Trang giới thiệu"
   },
   "settings": {
     "title": "Cài đặt",
@@ -396,7 +399,11 @@
     "renewThresholdHint": "Khi sổ đáo hạn, bạn nhập lãi suất 12 tháng hiện hành. Từ ngưỡng này trở lên, app gợi ý gửi lại cả gốc lẫn lãi; thấp hơn thì gợi ý chuyển gốc + lãi sang quỹ đầu tư nhận tiền của sổ. App chỉ gợi ý — bạn là người xác nhận.",
     "renewThresholdDefaultNote": "Để trống để dùng mặc định {pct}%.",
     "renewThresholdSaveFailed": "Không lưu được ngưỡng gửi lại",
-    "renewThresholdSave": "Lưu ngưỡng gửi lại"
+    "renewThresholdSave": "Lưu ngưỡng gửi lại",
+    "syncUpdatedSample": "✓ Đã nạp giá mẫu (mô phỏng)",
+    "lastSyncedSample": "Giá mẫu, ghi nhận: ",
+    "priceNoteSample": "Bản thử dùng giá mẫu, không lấy từ nguồn ngoài",
+    "goldPriceSample": "Giá vàng"
   },
   "goals": {
     "title": "Mục tiêu Tiết kiệm",
@@ -695,7 +702,10 @@
     "movedInside": "Chuyển sang tài sản khác đang theo dõi",
     "deletePair": "Đây là một lần chuyển giữa hai tài sản. Xoá sẽ bỏ cả khoản bán/rút lẫn khoản mua.",
     "unitsRecorded": "CCQ đã ghi nhận, không phải ước tính",
-    "saleRecorded": "Theo NAV khớp lệnh"
+    "saleRecorded": "Theo NAV khớp lệnh",
+    "importAll": "Chọn các dòng không trùng",
+    "importNone": "Bỏ chọn tất cả",
+    "importOk": "Hợp lệ"
   },
   "expenses": {
     "title": "Chi phí Cố định",
@@ -901,7 +911,6 @@
     "insuranceDueOn": "Hạn đóng {date}",
     "statusReady": "Đã tích lũy đủ",
     "goldPrice": "Giá vàng Doji",
-    "navUpdated": "NAV cập nhật",
     "goldPriceNotUpdated": "Chưa cập nhật",
     "goldPriceRefresh": "Làm mới giá",
     "goldPriceRefreshing": "Đang lấy...",
@@ -1016,7 +1025,7 @@
     "relMinutes": "{m} phút trước",
     "relHours": "{h} giờ trước",
     "relDays": "{d} ngày trước",
-    "updatedAgo": "Cập nhật {time}",
+    "updatedAgo": "Ghi nhận {time}",
     "namePlaceholder": "vd: Quỹ cổ phiếu VFMVF1",
     "codePlaceholder": "vd: VFMVF1",
     "navPlaceholder": "vd: 36120",
@@ -1049,7 +1058,10 @@
     "priceManual": "Nhập tay",
     "priceOld": "giá cũ",
     "priceNote": "Giá tự động lấy từ Fmarket (quỹ mở) và VNDIRECT (ETF). Thời gian ghi dưới giá là lúc Cairn ghi nhận, không phải ngày quỹ công bố NAV.",
-    "priceNoteSample": "Giá trong bản thử là số mẫu cố định, không lấy từ nguồn thật. Thời gian ghi dưới giá là lúc ghi nhận, không phải ngày quỹ công bố NAV."
+    "priceNoteSample": "Giá trong bản thử là số mẫu cố định, không lấy từ nguồn thật. Thời gian ghi dưới giá là lúc ghi nhận, không phải ngày quỹ công bố NAV.",
+    "priceSample": "Giá mẫu",
+    "navRefreshSample": "Đã nạp lại giá mẫu cho {updated} quỹ. Đây là mô phỏng, không lấy từ nguồn thật.",
+    "syncingSample": "Đang nạp giá mẫu…"
   },
   "planning": {
     "title": "Kế hoạch Tháng",
@@ -1610,7 +1622,7 @@
     "impactDestination": "Giá trị nhận: {name}",
     "impactRealized": "Lãi/lỗ đã thực hiện",
     "impactUnrealized": "Lãi/lỗ chưa thực hiện",
-    "impactTotal": "Tổng lãi/lỗ",
+    "impactTotal": "Lãi/lỗ từ trước đến nay",
     "impactNetWorth": "Tài sản ròng",
     "impactContributed": "Vốn góp thực tế",
     "impactGoal": "Mục tiêu {name}",

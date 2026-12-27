@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { samplePrices } from '@/lib/priceSource'
 
 // Where a fund's price came from and how long ago it was recorded, under its NAV. The relative bucket is
 // computed ONCE per `isoStr`, inside an effect — never during render — so:
@@ -56,7 +57,7 @@ export function FundNavAge({ isoStr, auto, style }: { isoStr: string; auto: bool
   const old = bucket.kind === 'day' && bucket.d >= 7
   return (
     <div style={style}>
-      {t(auto ? 'priceAuto' : 'priceManual')} · {t('updatedAgo', { time })}
+      {t(!auto ? 'priceManual' : samplePrices() ? 'priceSample' : 'priceAuto')} · {t('updatedAgo', { time })}
       {old && <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}> · {t('priceOld')}</span>}
     </div>
   )

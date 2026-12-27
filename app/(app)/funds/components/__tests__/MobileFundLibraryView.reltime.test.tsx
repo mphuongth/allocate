@@ -131,4 +131,11 @@ describe('Fund library — the price age is the age of the price', () => {
     expect(shown).toHaveLength(2)
     for (const text of shown) expect(text).toMatch(/relMinutes.*:5}/)
   })
+
+  it('calls an automatic price a sample where the prices are samples', () => {
+    vi.stubEnv('NEXT_PUBLIC_SAMPLE_PRICES', '1')
+    render(<Harness initial={[makeFund({ nav_auto_sync: true })]} reload={async () => {}} />)
+    expect(screen.getByText(/priceSample ·/)).toBeInTheDocument()
+    vi.unstubAllEnvs()
+  })
 })

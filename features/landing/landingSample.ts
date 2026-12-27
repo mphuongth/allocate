@@ -15,13 +15,15 @@ export const INK_2 = '#3a4650'
 // rows do not add up to.
 const ASSETS = 512_400_000
 const LIABILITIES = 24_900_000
-const INVESTED = 446_200_000
-const CURRENT = 487_500_000
+const CONTRIBUTED = 471_100_000
 
 export const NET_WORTH = ASSETS - LIABILITIES
-export const GAIN = CURRENT - INVESTED
-export const GAIN_PCT = (GAIN / INVESTED) * 100
-export const KPI_VALUES = { invested: INVESTED, current: CURRENT, assets: ASSETS, liabilities: LIABILITIES }
+export const GAIN = ASSETS - CONTRIBUTED
+export const GAIN_PCT = (GAIN / CONTRIBUTED) * 100
+export const KPI_VALUES = { contributed: CONTRIBUTED, assets: ASSETS, liabilities: LIABILITIES }
+// The trend the drawn chart shows, in a 380 × 40 box.
+export const TREND = '0,34 32,31 63,32 95,27 127,24 158,20 190,17 222,14 253,12 285,8 317,5 348,3 380,2'
+
 export const GOALS = ([
   { key: 'mockGoalRetirement', value: 215_400_000, target: 2_000_000_000 },
   { key: 'mockGoalHouse', value: 142_800_000, target: 500_000_000 },
