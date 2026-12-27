@@ -8,6 +8,7 @@ import { fmt, fmtNav, fmtPct } from '@/lib/formatters'
 import { formatBusinessDate } from '@/lib/dates'
 import { goalCompletion } from '@/lib/finishGoal'
 import type { Profit } from '@/lib/profit'
+import { lifetimeGainLabel } from '@/lib/profitLabels'
 import { fmtProgressPct } from '@/lib/goalProgress'
 import { assetTypeName } from '@/lib/assetTypeName'
 import { unallocatedSummary, type UnallocatedHolding } from '@/lib/unallocatedSummary'
@@ -53,10 +54,10 @@ const labels = {
     withdrawn: 'Số tiền đã rút khỏi danh mục',
     goalWithdrawn: 'Đã chuyển ra khỏi mục tiêu',
     costHeld: 'Giá vốn còn nắm giữ',
-    realized: 'Lãi/lỗ đã thực hiện',
-    unrealized: 'Lãi/lỗ chưa thực hiện',
-    totalProfit: 'Tổng lãi/lỗ',
-    profitNote: 'Tỷ lệ = tổng lãi/lỗ chia cho vốn góp, không phải lãi suất theo năm. Bán một khoản để mua khoản khác không tính là vốn mới. Lãi/lỗ của từng tài sản bên dưới chỉ tính trên phần đang giữ.',
+    realized: 'Trong đó, lãi/lỗ đã thực hiện',
+    unrealized: 'Lãi/lỗ đang giữ (chưa thực hiện)',
+    totalProfit: lifetimeGainLabel(true),
+    profitNote: 'Tỷ lệ = lãi/lỗ từ trước đến nay chia cho vốn góp, không phải lãi suất theo năm. Bán một khoản để mua khoản khác không tính là vốn mới. Lãi/lỗ của từng tài sản bên dưới chỉ tính trên phần đang giữ.',
     totalInvested: 'Tổng đầu tư',
     currentValue: 'Giá trị hiện tại',
     profitLoss: 'Lãi / Lỗ',
@@ -105,10 +106,10 @@ const labels = {
     withdrawn: 'Taken out of the portfolio',
     goalWithdrawn: 'Taken out of this goal',
     costHeld: 'Cost of what is held',
-    realized: 'Realised gain/loss',
-    unrealized: 'Unrealised gain/loss',
-    totalProfit: 'Total gain/loss',
-    profitNote: 'Percentage = total gain/loss divided by money put in, not a yearly rate. Selling one asset to buy another is not new money. The gain or loss of each asset below is on what is still held.',
+    realized: 'Of which realised gain/loss',
+    unrealized: 'Gain/loss on what is held (unrealised)',
+    totalProfit: lifetimeGainLabel(false),
+    profitNote: 'Percentage = gain/loss since the start divided by money put in, not a yearly rate. Selling one asset to buy another is not new money. The gain or loss of each asset below is on what is still held.',
     totalInvested: 'Total Invested',
     currentValue: 'Current Value',
     profitLoss: 'Profit / Loss',
@@ -271,9 +272,9 @@ function ProfitRows({ profit, total, percentage, locale, goal = false }: { profi
       <LabelRow label={goal ? l.goalContributed : l.contributed} value={fmt(profit.contributed)} />
       {Math.round(profit.withdrawn) > 0 && <LabelRow label={goal ? l.goalWithdrawn : l.withdrawn} value={fmt(profit.withdrawn)} />}
       <LabelRow label={l.costHeld} value={fmt(profit.costHeld)} />
+      <LabelRow label={l.totalProfit} value={profitText(total, percentage, locale)} profitValue={total} />
       <LabelRow label={l.realized} value={signedVnd(profit.realized)} profitValue={profit.realized} />
       <LabelRow label={l.unrealized} value={signedVnd(profit.unrealized)} profitValue={profit.unrealized} />
-      <LabelRow label={l.totalProfit} value={profitText(total, percentage, locale)} profitValue={total} />
       {!goal && <Text style={styles.note}>{l.profitNote}</Text>}
     </>
   )

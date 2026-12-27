@@ -245,6 +245,14 @@ describe('POST /api/v1/debts/[id]/payments', () => {
     expect(h.ops[1]).toMatchObject({ table: 'debt_payments', payload: { debt_id: DEBT, ...body } })
   })
 
+  it('stores what the payment is, and what the statement says', async () => {
+    h.results['debts:select'] = { data: debtRow, error: null }
+    h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
+    const partial = { ...body, kind: 'installment', interest_vnd: 0, closes_period: false }
+    expect((await payments.POST(req('POST', partial), params({ id: DEBT }))).status).toBe(201)
+    expect(h.ops[1].payload).toEqual({ debt_id: DEBT, ...partial })
+  })
+
   it('undoes its own insert and 409s when a concurrent payment left the debt overpaid', async () => {
     // Both requests passed the check on the same ledger; on re-reading, the
     // other one's 3m is there too and the two together pay past the 4m owed.
