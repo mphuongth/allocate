@@ -61,7 +61,7 @@ test.describe('Term-deposit maturity — explicit deposit↔recurring link', () 
 
       const card = page.getByTestId('maturity-action-card')
       await expect(card).toBeVisible({ timeout: 10_000 })
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
+      await card.getByRole('listitem').filter({ hasText: 'E2E Link Deposit' }).getByRole('button').click()
 
       // Combine is offered and (via the explicit link) suggested.
       await expect(page.getByTestId('maturity-option-combine')).toContainText(/Suggested|Gợi ý/, { timeout: 10_000 })

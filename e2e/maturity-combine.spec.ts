@@ -64,7 +64,7 @@ test.describe('Term-deposit maturity — combine (merge recurring into re-deposi
       // Open the resolve modal from the Needs attention card.
       const card = page.getByTestId('maturity-action-card')
       await expect(card).toBeVisible({ timeout: 10_000 })
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).first().click()
+      await card.getByRole('button', { name: /^(Handle|Xử lý): E2E Combine Deposit/ }).click()
 
       // Combine is offered (a recurring is due this month) and suggested; its
       // inputs (cash-flow recap + re-deposit) are visible.

@@ -256,7 +256,7 @@ test.describe('Transaction modals — iPad date fields', () => {
     await expectDateFieldsFit(ledger)
 
     await ledger.getByTestId('tx-ledger-add').click()
-    const addSheet = page.getByRole('dialog').filter({ hasText: /add transaction/i }).last()
+    const addSheet = page.getByRole('dialog').filter({ hasText: /record a fund purchase|ghi nhận mua quỹ/i }).last()
     await expectDateFieldsFit(addSheet)
     await page.keyboard.press('Escape')
 

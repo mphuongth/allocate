@@ -12,7 +12,7 @@ test.describe('Desktop Add Transaction modal', () => {
     await page.getByTestId('desktop-add-tx-btn').click()
     await expect(page.locator('[aria-label="Close"], [aria-label="Đóng"]').first()).toBeVisible({ timeout: 5_000 })
     // Modal should be centered (not a bottom sheet)
-    const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
+    const modal = page.getByRole('dialog').getByRole('heading', { name: /record a fund purchase|ghi nhận mua quỹ/i })
     await expect(modal).toBeVisible({ timeout: 5_000 })
   })
 
@@ -31,7 +31,7 @@ test.describe('Desktop Add Transaction modal', () => {
 
   test('closing modal via X button dismisses it', async ({ page }) => {
     await page.getByTestId('desktop-add-tx-btn').click()
-    const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
+    const modal = page.getByRole('dialog').getByRole('heading', { name: /record a fund purchase|ghi nhận mua quỹ/i })
     await expect(modal).toBeVisible({ timeout: 5_000 })
     await page.locator('[aria-label="Close"], [aria-label="Đóng"]').first().click()
     await expect(modal).not.toBeVisible({ timeout: 3_000 })
@@ -39,7 +39,7 @@ test.describe('Desktop Add Transaction modal', () => {
 
   test('closing modal via backdrop click dismisses it', async ({ page }) => {
     await page.getByTestId('desktop-add-tx-btn').click()
-    const modal = page.locator('h3').filter({ hasText: /transaction|giao dịch/i }).first()
+    const modal = page.getByRole('dialog').getByRole('heading', { name: /record a fund purchase|ghi nhận mua quỹ/i })
     await expect(modal).toBeVisible({ timeout: 5_000 })
     // Click outside the modal card (top-left corner of overlay)
     await page.mouse.click(10, 10)

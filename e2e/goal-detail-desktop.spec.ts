@@ -176,12 +176,14 @@ test.describe('Desktop goal detail panel', () => {
 
       // Switch off "Count toward goal progress", then withdraw the full balance.
       await page.getByTestId('affects-progress-switch').click()
-      await page.getByRole('button', { name: /^(All|Tất cả)$/ }).click()
-      await page.getByRole('button', { name: /Confirm withdrawal|Xác nhận rút/i }).click()
+      await page.getByTestId('sell-all-btn').click()
+      await page.getByTestId('sell-interest-input').fill('0')
+      await page.getByTestId('sell-confirm-btn').click()
+      await page.getByTestId('trade-confirm-all').getByTestId('sell-confirm-btn').click()
 
       // Same as the sibling test: wait for the success confirmation before
       // asserting the row is gone, with a generous timeout for a slow refetch.
-      await expect(page.getByText(/Đã ghi nhận khoản rút|Withdrawal recorded/)).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByRole('button', { name: /^(Undo|Hoàn tác)$/ })).toBeVisible({ timeout: 20_000 })
       await expect(panel.getByText('E2E Progress Toggle Deposit')).toHaveCount(0, { timeout: 30_000 })
 
       // The withdrawal must have been stored with affects_progress=false.

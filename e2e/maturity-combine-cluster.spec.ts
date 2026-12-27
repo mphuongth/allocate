@@ -121,7 +121,7 @@ test.describe('Maturity card — merge-cluster auto-detection', () => {
 
       // B is still foldable in from inside the sheet — the banner is what's gone,
       // not the merge itself: handle D and B is preselected as a source.
-      await card.getByRole('button', { name: /Handle|Xử lý/i }).click()
+      await card.getByRole('listitem').filter({ hasText: 'E2E NotDue D' }).getByRole('button').click()
       await page.getByRole('button', { name: /Settle & re-deposit|Tất toán & gửi lại/i }).click()
       await expect(page.getByTestId(`merge-received-${B.transaction_id}`)).toBeVisible()
     } finally {

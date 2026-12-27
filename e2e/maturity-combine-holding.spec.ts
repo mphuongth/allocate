@@ -415,8 +415,8 @@ test.describe('Term-deposit holding pool — Plan-page invariant', () => {
   // The goal's PLANNED / CONTRIBUTED as the by-goal row renders them (data-* carry
   // the exact numbers buildByGoal computed, so we read the rendered value directly).
   async function planGoal(page: Page, goalId: string): Promise<{ planned: number; contributed: number }> {
-    const planned = await page.getByTestId(`plan-goal-planned-${goalId}`).getAttribute('data-planned')
-    const contributed = await page.getByTestId(`plan-goal-contributed-${goalId}`).getAttribute('data-contributed')
+    const planned = await page.getByTestId(`plan-goal-planned-${goalId}`).filter({ visible: true }).getAttribute('data-planned')
+    const contributed = await page.getByTestId(`plan-goal-contributed-${goalId}`).filter({ visible: true }).getAttribute('data-contributed')
     return { planned: Number(planned), contributed: Number(contributed) }
   }
 
@@ -442,7 +442,7 @@ test.describe('Term-deposit holding pool — Plan-page invariant', () => {
     })
     const { createClient } = await import('@supabase/supabase-js')
     const svc = createClient(process.env.E2E_SUPABASE_URL!, process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!)
-    const recRow = page.getByTestId(`plan-recurring-${rec.saving_id}`)
+    const recRow = page.getByTestId(`plan-recurring-${rec.saving_id}`).filter({ visible: true })
     try {
       // ── Baseline: planned = the recurring; nothing contributed; line not recorded ──
       await gotoPlanning(page)
