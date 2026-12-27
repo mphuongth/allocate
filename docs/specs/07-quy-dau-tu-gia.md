@@ -27,7 +27,7 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 - Dưới giá: "Tự động" hoặc "Nhập tay", rồi "Cập nhật X trước". Từ 7 ngày có thêm "giá cũ" (`FundNavAge`). Thời gian là lúc app ghi nhận giá, không phải ngày quỹ công bố NAV; dòng chú thích trên danh sách nói rõ điều này và nêu nguồn giá.
 - Sắp xếp mặc định theo mã, tăng dần. Tìm theo tên hoặc mã.
 - "Giải thích: DCA, NAV, CCQ": bấm từ để xem định nghĩa.
-- Bật DCA mới chỉ mở ô nhập số tiền, chưa lưu. Bỏ trống thì DCA tắt lại, toast "DCA chưa bật. Hãy nhập số tiền mua mỗi tháng.". Số tiền phải là số nguyên dương.
+- Bật DCA mới chỉ mở ô nhập số tiền, chưa lưu. Bỏ trống thì DCA tắt lại, toast "DCA chưa bật. Hãy nhập số tiền mua mỗi tháng.". Số tiền phải là số nguyên dương. Nếu không lưu được tháng bắt đầu, app tắt lại DCA và báo lỗi.
 - Bật DCA hoặc đổi số tiền ở đây tính từ tháng hiện tại. Các tháng trước giữ nguyên. Muốn chọn tháng, tạm dừng hoặc kết thúc: dùng "Khoản định kỳ" ở Kế hoạch (spec 06).
 - Tắt DCA (RPC `disable_fund_dca`): xoá số tiền, mục tiêu và mọi dòng chờ mua ở các tháng; xoá luôn lịch sử mức cũ và các đợt tạm dừng. Lệnh đã mua giữ nguyên.
 - "Làm mới" bị khoá nếu không quỹ nào tự động cập nhật giá.

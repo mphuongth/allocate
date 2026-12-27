@@ -16,10 +16,10 @@ Spec mô tả app **hoạt động thế nào**, đọc từ code. Đây không 
 
 ## Giới hạn của bản này
 
-- Spec mô tả code của PR #954 (nhánh `claude/cairn-improve-local`), chưa có trên `main`. Merge #954 trước, rồi mới merge bản spec này; nếu không, spec sẽ khác app đang chạy.
+- Spec mô tả code của PR #954, đã có trên `main` (commit `e891f44`).
 - Spec không tự cập nhật khi code đổi. Bản này được đối chiếu bằng cách đọc code, chưa kiểm lại từng dòng trên app.
-- Prototype dùng cùng code đó, trừ hai sửa lỗi nhỏ làm sau lần đăng gần nhất: màu số lỗ trong báo cáo PDF và số CCQ tự tính khi dán từ Excel.
-- Bộ E2E đầy đủ của repo chưa chạy trên bản này.
+- Prototype dùng cùng code đó, trừ bốn sửa lỗi nhỏ làm sau lần đăng gần nhất: màu số lỗ trong báo cáo PDF; số CCQ tự tính khi dán từ Excel; bật DCA mà không lưu được tháng bắt đầu thì báo lỗi và tắt lại DCA; lưu điều chỉnh phân bổ lỗi thì không tạo trùng khoản khác.
+- Bộ E2E đầy đủ (239 test) đã đạt trên bản cuối của PR #954.
 - Trong prototype: giá quỹ và giá vàng là số mẫu, email được giả lập trên trang, không tải được file (báo cáo PDF, file mẫu nhập liệu).
 - Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
 - Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app và đã sửa; các lỗi khác chưa tái hiện, trừ khi spec ghi rõ.
