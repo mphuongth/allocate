@@ -41,16 +41,23 @@ export async function pinRecordedMonths(
   return !error
 }
 
-/** The deposits that settle this saving's months by date, goal and amount alone; null when they could not be read. */
-export async function matchRecordedMonths(supabase: SupabaseClient, userId: string, savingId: string, planId?: string): Promise<Matched | null> {
-  const { data: saving, error: savingError } = await supabase
-    .from('recurring_savings')
-    .select('goal_id')
-    .eq('saving_id', savingId)
-    .eq('user_id', userId)
-    .maybeSingle()
-  if (savingError) return null
-  if (!saving) return [] // nothing to pin; the caller answers for a missing row
+/**
+ * The deposits that settle this saving's months, or every saving's when none is named,
+ * by date, goal and amount alone; null when they could not be read.
+ */
+export async function matchRecordedMonths(supabase: SupabaseClient, userId: string, savingId?: string, planId?: string): Promise<Matched | null> {
+  let goalId: string | null | undefined // undefined: every goal
+  if (savingId) {
+    const { data: saving, error: savingError } = await supabase
+      .from('recurring_savings')
+      .select('goal_id')
+      .eq('saving_id', savingId)
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (savingError) return null
+    if (!saving) return [] // nothing to pin; the caller answers for a missing row
+    goalId = saving.goal_id
+  }
 
   const plansQuery = supabase.from('monthly_plans').select('id, month, year').eq('user_id', userId)
   const savingsQuery = supabase
@@ -65,8 +72,8 @@ export async function matchRecordedMonths(supabase: SupabaseClient, userId: stri
     .eq('transaction_type', 'investment')
   const [plansRes, savingsRes, depositsRes, fulfillmentsRes] = await Promise.all([
     planId ? plansQuery.eq('id', planId) : plansQuery,
-    saving.goal_id ? savingsQuery.eq('goal_id', saving.goal_id) : savingsQuery.is('goal_id', null),
-    saving.goal_id ? depositsQuery.eq('goal_id', saving.goal_id) : depositsQuery.is('goal_id', null),
+    goalId === undefined ? savingsQuery : goalId ? savingsQuery.eq('goal_id', goalId) : savingsQuery.is('goal_id', null),
+    goalId === undefined ? depositsQuery : goalId ? depositsQuery.eq('goal_id', goalId) : depositsQuery.is('goal_id', null),
     supabase
       .from('recurring_saving_fulfillments')
       .select('recurring_saving_id, ym, amount_vnd, deposit_tx_id')
@@ -96,5 +103,5 @@ export async function matchRecordedMonths(supabase: SupabaseClient, userId: stri
   const { matched } = matchRecurringDeposits(
     savings, plans, overridesRes.data ?? [], deposits, fulfillmentsRes.data ?? [],
   )
-  return matched.filter((m) => m.savingId === savingId)
+  return savingId ? matched.filter((m) => m.savingId === savingId) : matched
 }

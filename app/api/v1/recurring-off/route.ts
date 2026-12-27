@@ -4,6 +4,7 @@ import { ValidationError, validateUUID, validateYearMonth } from '@/lib/validati
 import { readJsonBody } from '@/lib/apiBody'
 import { shiftYm } from '@/lib/recurringPeriods'
 import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
+import { loadSavingPeriods } from '../recurring-savings/savingPeriods'
 
 const ACTIONS = ['pause', 'end', 'resume'] as const
 type Action = (typeof ACTIONS)[number]
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
     return error ? failed() : new NextResponse(null, { status: 204 })
   }
 
-  const periods = await loadRecurringPeriods(supabase, user.id)
+  const periods = await (savingId ? loadSavingPeriods : loadRecurringPeriods)(supabase, user.id)
   if (!periods) return failed()
   const last = periods.of((savingId ?? fundId)!).last_recorded_month
   if (last && last >= from) {

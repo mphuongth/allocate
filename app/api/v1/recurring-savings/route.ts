@@ -7,7 +7,7 @@ import { archivedGoalError, ownershipError } from '@/lib/assertOwned'
 import { readJsonBody } from '@/lib/apiBody'
 import { INVERTED_RANGE_MESSAGE } from '@/lib/effectiveRange'
 import { offKindIn, rowsOf, tableMissing, type OffPeriodRow } from '@/lib/recurringPeriods'
-import { loadRecurringPeriods } from '@/lib/recurringPeriodsServer'
+import { loadSavingPeriods } from './savingPeriods'
 
 function toDateCol(ym: string | undefined | null): string | null {
   if (!ym) return null
@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
 
   // The list that manages them also says what each was, when it is off and up to when it was recorded.
   if (searchParams.get('periods') === 'true') {
-    const periods = await loadRecurringPeriods(supabase, user.id)
+    const periods = await loadSavingPeriods(supabase, user.id)
     if (!periods) return NextResponse.json({ error: 'Failed to fetch recurring savings' }, { status: 500 })
     return NextResponse.json({ savings: (savings ?? []).map((s) => ({ ...s, ...periods.of(s.saving_id) })) })
   }
