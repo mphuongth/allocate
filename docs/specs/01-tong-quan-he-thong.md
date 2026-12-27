@@ -21,7 +21,7 @@ Quy tắc phụ thuộc: tầng dưới không được import từ `app/` (`doc
 ## 3. Điều hướng
 | Mục | Desktop (sidebar 220px, thu gọn còn 64px) | Mobile (thanh tab dưới) | Route | Artboard |
 | --- | --- | --- | --- | --- |
-| Tổng quan | Có, kèm badge số sổ cần xử lý | Có, kèm badge | `/dashboard` | `Main.dc.html`, `M-Dashboard.dc.html` |
+| Tổng quan | Có, kèm badge số việc cần xử lý | Có, kèm badge | `/dashboard` | `Main.dc.html`, `M-Dashboard.dc.html` |
 | Giao dịch | Mở hộp thoại đè lên trang hiện tại | Mở sheet (tấm trượt từ dưới) | không có route | `Ledger.dc.html`, `M-Ledger.dc.html` |
 | Thêm giao dịch | (nút trong trang) | Nút + ở giữa thanh tab | không có route | `AddTx.dc.html`, `M-AddTx.dc.html` |
 | Kế hoạch | Có | Có | `/planning` | `Planning.dc.html`, `M-Planning.dc.html` |
@@ -31,7 +31,10 @@ Quy tắc phụ thuộc: tầng dưới không được import từ `app/` (`doc
 - `/assets` chỉ chuyển hướng sang `/dashboard`.
 - Địa chỉ một mục tiêu: `/dashboard?goal=…`.
 - Cuối sidebar: avatar, tên, email, nút thu gọn menu (`components/navigation/Sidebar.tsx`).
-- Badge đáo hạn: đếm sổ có kỳ hạn cần quyết định, sổ tích lũy tính 1 lần. Lấy từ sự kiện của dashboard, hoặc gọi `GET /api/v1/dashboard/overview`. Lỗi thì ẩn (`useMaturingDepositsCount.ts`).
+- Badge ở Tổng quan: đếm số mục trong thẻ "Cần xử lý" (`features/dashboard/attention.ts`): kế hoạch bị thiếu tiền, khoản góp chưa làm trong 7 ngày cuối tháng, sổ đáo hạn, nợ và khoản cho vay quá hạn hoặc sắp đến hạn, bảo hiểm đến hạn trong 30 ngày, lệnh mua dùng NAV ước tính, mục tiêu có nguy cơ trễ hoặc đang chậm, giá quỹ hoặc giá vàng cũ hơn 7 ngày.
+- Badge lấy số từ sự kiện của dashboard. Ở trang khác thì gọi `GET /api/v1/dashboard/overview`; cách này không tính các mục của kế hoạch tháng. Lỗi thì ẩn (`components/navigation/useMaturingDepositsCount.ts`).
+- Mở màn hình mới thì trang ở đầu. Chỉ Back/Forward của trình duyệt mới về lại vị trí cuộn cũ (`components/layout/useMainScroll.ts`).
+- Tài khoản dùng thử có thanh thông báo ở đầu trang (`components/layout/DemoBanner.tsx`, xem spec 02).
 
 ## 4. Phiên đăng nhập và bảo mật (`proxy.ts`)
 - Trang công khai: `/`, `/privacy`, `/terms`, `/auth/*`.
@@ -49,50 +52,99 @@ Quy tắc phụ thuộc: tầng dưới không được import từ `app/` (`doc
 - Điều hướng trang: ưu tiên mạng, rồi cache, rồi `/~offline`.
 - File tĩnh, ảnh, font: ưu tiên cache.
 - Cache tách theo tài khoản. Đăng xuất hoặc đổi tài khoản thì xóa (`lib/clientCache.ts`).
-- Mất mạng: thanh dưới "Bạn đang ngoại tuyến — đang xem dữ liệu đã lưu". Có mạng lại: "Đã có mạng trở lại" trong 3 giây. Artboard: `publicM-OfflineBanner.dc.html`.
+- Mất mạng: thanh "Bạn đang ngoại tuyến — đang xem dữ liệu đã lưu" (mobile: phía trên, trong luồng trang; desktop: cố định ở đáy). Có mạng lại: "Đã có mạng trở lại" trong 3 giây. Artboard: `publicM-OfflineBanner.dc.html`.
 - iPad (app Home Screen): có dải `.ios-edge-band` để tránh hiệu ứng mờ che tiêu đề.
 
 ## 6. Giao diện (`app/globals.css`)
 Breakpoint chính: `md` (768px) tách mobile và desktop. Cài đặt chia 2 cột từ `lg`. Font: Be Vietnam Pro.
 
-| Token | Sáng | Dùng cho |
-| --- | --- | --- |
-| `--c-canvas` | `#faf8f4` | Nền trang |
-| `--c-card` / `--c-card-2` | `#ffffff` / `#f5f2ec` | Thẻ / nền phụ |
-| `--c-line` / `--c-line-strong` | `#e9e5dc` / `#d8d3c5` | Viền |
-| `--c-ink` / `--c-muted` | `#18181b` / `#68625d` | Chữ chính / phụ |
-| `--c-navy` | `#0F2A4A` | Thương hiệu, nút chính |
-| `--c-pos` / `--c-neg` / `--c-warn` | `#047857` / `#b91c1c` / `#b45309` | Lãi / lỗ / cảnh báo |
-| Loại tài sản | quỹ `#2563eb`, tiết kiệm `#047857`, chi cố định `#b45309`, bảo hiểm `#7c3aed`, khác `#475569` | |
-| Bo góc | thẻ 16px, điều khiển 10px | |
+Mỗi màu tín hiệu có một nghĩa và luôn đi kèm dấu, icon hoặc chữ. Component chỉ dùng token, giá trị sáng và tối nằm chung ở `app/globals.css`.
 
-Chế độ tối: class `.dark` trên `<html>`. Lựa chọn lưu ở `localStorage.theme`; không lưu nghĩa là theo hệ thống. Prototype chỉ vẽ chế độ sáng.
+| Token | Sáng | Tối | Dùng cho |
+| --- | --- | --- | --- |
+| `--c-canvas` | `#f7f6f2` | `#0a0a0a` | Nền trang |
+| `--c-card` / `--c-card-2` | `#ffffff` / `#f0eee7` | `#161616` / `#222222` | Thẻ / nền phụ |
+| `--c-line` / `--c-line-strong` | `#e3e1d9` / `#cbc8bc` | `#2a2a2a` / `#3a3a3a` | Viền |
+| `--c-field` / `--c-field-line` | `#fcfbf9` / `#87857a` | `#1c1c1c` / `#757575` | Nền / viền ô nhập |
+| `--c-ink` / `--c-ink-2` | `#202a33` / `#3a4650` | `#f5f5f5` / `#d4d4d4` | Chữ chính / chữ phụ đậm |
+| `--c-muted` / `--c-muted-2` | `#59636b` / `#5f6971` | `#a3a3a3` / `#949494` | Chữ phụ |
+| `--c-navy` | `#122b45` | `#8ab4e8` | Liên kết, mục đang chọn, viền focus |
+| `--c-btn-primary` / `--c-btn-ink` | `#122b45` / `#ffffff` | `#8ab4e8` / `#0b1a2b` | Nền / chữ nút chính |
+| `--c-disabled` / `--c-disabled-ink` | `#e6e4dd` / `#59636b` | `#2c2c2c` / `#a3a3a3` | Nút bị tắt |
+| `--c-panel` | `#122b45` | `#122b45` | Mảng nền navy (chữ trên đó dùng nhóm `--c-on-navy-*`) |
+| `--c-progress` | `#122b45` | `#7ed9b8` | Phần đã đạt của thanh tiến độ |
+| `--c-track` / `--c-track-soft` | `#e3e1d9` / `#f0eee7` | `#404040` / `#404040` | Nền thanh tiến độ |
+| `--c-pos` / `--c-neg` / `--c-warn` | `#08795b` / `#b42332` / `#946015` | `#34d399` / `#f87171` / `#fbbf24` | Lãi / lỗ / cảnh báo |
+| `--c-pos-fill` / `--c-neg-fill` / `--c-warn-fill` | `#08795b` / `#b42332` / `#946015` | như bản sáng | Nền đặc dưới chữ trắng |
+| `--c-flow` | `#44546a` | `#b6c2d1` | Chiều giao dịch: mua, bán, gửi, rút. Không dùng xanh/đỏ |
+
+| Loại tài sản (`--c-accent-*`) | Sáng | Tối |
+| --- | --- | --- |
+| Quỹ `fund` | `#2f5f9e` | `#8fb4e3` |
+| Tiết kiệm `bank` | `#176b73` | `#74c2c9` |
+| Cổ phiếu `stock` | `#4a5585` | `#a9b3de` |
+| Bảo hiểm `insurance` | `#5d4391` | `#b7a4dd` |
+| Nợ `debt` | `#8f4a26` | `#dba07e` |
+| Chi cố định `fixed` | `#7a6652` | `#d3b48e` |
+| Khác `other` | `#626c74` | `#a3adb6` |
+
+| Loại quỹ | Sáng | Tối |
+| --- | --- | --- |
+| Cổ phiếu | `#7a4676` | `#d8a3d4` |
+| Trái phiếu | `#4f5d6b` | `#94a3b8` |
+| Cân bằng | `#55692a` | `#a3e635` |
+| Vàng | `#786618` | `#fbbf24` |
+| ETF | `#3a6a85` | `#22d3ee` |
+
+Bo góc: thẻ 16px, điều khiển 10px. Viền focus: 2px `--c-navy`. Nút icon nhỏ dùng class `.hit-44` để vùng chạm đủ 44px.
+
+Chế độ tối: class `.dark` trên `<html>`. Lựa chọn lưu ở `localStorage.theme`; không lưu nghĩa là theo hệ thống. Landing luôn ở chế độ sáng.
 
 ## 7. Quy tắc chung
-- Múi giờ nghiệp vụ duy nhất: `Asia/Ho_Chi_Minh`. Dùng `lib/dates`.
+- Múi giờ nghiệp vụ duy nhất: `Asia/Ho_Chi_Minh`. Dùng `lib/dates` (`todayIso`, `businessYearMonth`, `businessTodayDate`, `daysUntilIso`, `addMonths`). ESLint chặn cách lấy ngày theo UTC hoặc theo giờ của máy.
+- Ngày hiện dạng dd/mm/yyyy, tháng dạng mm/yyyy. Ô chọn ngày (`components/ui/DateInput.tsx`) luôn hiện dạng này, dù trình duyệt dùng ngôn ngữ nào; giá trị lưu là ISO. Khi gõ phím, ô hiện các phần nhập của trình duyệt.
+- Số và tiền (`lib/formatters.ts`): tiền dạng "1.000.000 ₫"; dạng gọn "15,5 triệu ₫", "1,2 tỷ ₫" (tiếng Anh "15.5M ₫"); NAV 2 số lẻ; phần trăm lãi/lỗ có dấu và 2 số lẻ; vàng tối đa 3 số lẻ, ví dụ "0,25 chỉ". Tiếng Việt dùng dấu phẩy thập phân, tiếng Anh dùng dấu chấm.
+- Số chứng chỉ quỹ (CCQ) làm tròn theo từng quỹ (`lib/fundUnits.ts`): mặc định 2 số lẻ, làm tròn gần nhất; ETF là số nguyên; SSISCA và quỹ của VCBF 2 số lẻ, làm tròn xuống.
+- Một khoản định kỳ chỉ được tính cho tháng khi đã ghi nhận. Khoản góp được tính cho tháng của ngày giao dịch, trừ khi người dùng chọn tháng khác (`plan_month`, `lib/planPeriod.ts`).
 - Ngôn ngữ lưu ở cookie `locale` (1 năm). Giá trị lạ thì về `vi`.
 - Tỉ lệ lạm phát mặc định 4%/năm (`lib/inflation.ts`). Ngưỡng gửi lại sổ mặc định 8%/năm (`lib/renewThreshold.ts`).
 - Giá tự đồng bộ: vàng `0 2 * * *` UTC (09:00 VN), NAV `0 11 * * *` UTC (18:00 VN). Cron xác thực bằng `CRON_SECRET`.
-- Giới hạn tần suất: làm mới NAV 5 lần/phút, giá vàng 10 lần/phút, có thêm giới hạn cho xuất PDF. Không kiểm tra được giới hạn thì từ chối (503).
+- Giới hạn tần suất: làm mới NAV 5 lần/phút, giá vàng 10 lần/phút, xuất PDF 10 lần/phút. Không kiểm tra được giới hạn thì từ chối (503).
 
 ## 8. Mô hình dữ liệu (tóm tắt từ migrations)
 | Nhóm | Bảng |
 | --- | --- |
 | Mục tiêu, giao dịch | `savings_goals`, `investment_transactions` (loại `fund/bank/stock/gold`), view `active_investment_transactions`, view kiểm toán rút `withdrawal_ledger_audit`, `withdrawal_ledger_replay` |
 | Quỹ, giá | `funds` (NAV, tự đồng bộ), `gold_price_settings`, `banks` |
-| Kế hoạch tháng | `monthly_plans` (lương), `fixed_expenses`, `fixed_expense_overrides`, `plan_other_expenses`, `recurring_savings`, `recurring_saving_overrides`, `recurring_saving_fulfillments`, `plan_dca_skips`, `fund_investments`, `direct_savings` |
+| Kế hoạch tháng | `monthly_plans` (lương), `fixed_expenses`, `fixed_expense_overrides`, `plan_other_expenses`, `recurring_savings`, `recurring_saving_overrides`, `recurring_saving_fulfillments`, `recurring_amount_history` (mức tiền các tháng cũ), `recurring_off_periods` (tháng chưa bắt đầu, tạm dừng, đã kết thúc), `plan_dca_skips`, `plan_dca_amounts` (số tiền đầu tư định kỳ dự kiến theo tháng và quỹ) |
 | Bảo hiểm | `insurance_members`, `insurance_savings`, `plan_excluded_insurance_members`, `plan_insurance_member_overrides` |
 | Nợ, cho vay | `debts`, `debt_payments`, `loans_given`, `loan_receipts` |
 | Thử thách tiết kiệm | `savings_challenges`, `savings_challenge_days` |
 | Khác | `user_settings`, `net_worth_snapshots`, `*_rate_limit`, `health_check` |
 
-Bảng trong danh sách có thể đã đổi cột ở migration sau. Một số bảng cũ (`fund_investments`, `direct_savings`) có thể không còn dùng — xem "Chưa chắc".
+Cột đáng chú ý:
+- `investment_transactions`: `plan_month` (tháng được tính), `recurring_saving_id` (khoản định kỳ), `fee_vnd`, `tax_vnd`, `gold_kind` (`bar/ring/other`), `moved_to_fund_tx_id` (lệnh mua được trả bằng tiền bán này).
+- `recurring_savings`: `product`, `auto_counted_through`.
+- `loan_receipts`: `principal_vnd` (phần gốc của lần nhận, cố định từ lúc ghi).
+
+Hàm trong database: `record_transfer` ghi lệnh bán và lệnh mua cùng lúc, hoặc không ghi gì. `set_recurring_off` và `resume_recurring` dừng và mở lại khoản định kỳ.
+
+API về thay đổi tài sản và kế hoạch:
+
+| API | Việc |
+| --- | --- |
+| `GET /api/v1/dashboard/change?range=` | Vì sao tổng tài sản thay đổi trong kỳ. Không có số liệu đầu kỳ thì `opening` là `null` (`lib/assetChange.ts`) |
+| `GET /api/v1/dca-plans`, `PUT/DELETE …/{fundId}` | Kế hoạch đầu tư định kỳ của từng quỹ. Xoá khi đã có lệnh mua ghi nhận thì trả 409 `has_records` |
+| `/api/v1/monthly-plans/{id}/dca-amounts[/{fundId}]` | Số tiền dự kiến của riêng một tháng |
+| `POST /api/v1/recurring-off` | Tạm dừng, kết thúc hoặc mở lại khoản định kỳ. Trả 409 `month_recorded` khi tháng đã ghi nhận |
+
+Bảng trong danh sách có thể đã đổi cột ở migration sau.
 
 ## Chưa chắc / cần xác nhận
-- `fund_investments`, `direct_savings` còn dùng hay đã bỏ sau `20260321000001_unify_investments.sql`?
 - Cấu hình Supabase production (độ dài mật khẩu, bật xác nhận email) không nằm trong repo. `supabase/config.toml` chỉ áp dụng cho local.
 
 ## Phát hiện khi đọc code
 1. ~~Thanh offline che thanh tab trên mobile.~~ Đã sửa ở #949 (issue #945): trên mobile thanh này nằm trong luồng trang, ở phía trên; desktop vẫn cố định ở đáy.
 2. `Header`, `UserMenu`, `ThemeToggleButton`, `Breadcrumb` không bao giờ hiện: cả 4 trang trong `(app)` đều nằm trong `PAGES_WITH_OWN_HEADER` (`AuthenticatedLayout.tsx`). Đây là code thừa. `UserMenu` còn đăng xuất kiểu `global`, khác Cài đặt (`local`).
-3. Nút + mobile có `aria-label="Add transaction"` viết cứng tiếng Anh. Nút đóng hộp thoại Cài đặt cũng là "Close". Ảnh hưởng người dùng trình đọc màn hình tiếng Việt.
+3. ~~Nút + mobile và nút đóng hộp thoại Cài đặt có nhãn đọc màn hình viết cứng tiếng Anh.~~ Đã sửa: nhãn theo ngôn ngữ đang chọn, "Thêm giao dịch" (`MobileBottomTabs.tsx`) và "Đóng" (`DesktopSettingsView.tsx`).
+4. Màu nền `#0F2A4A` trong `app/manifest.ts`, `themeColor` chế độ tối (`app/layout.tsx`) và logo khác token navy `#122b45`.

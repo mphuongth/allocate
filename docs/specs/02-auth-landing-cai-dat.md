@@ -4,7 +4,11 @@
 Artboard: `Landing.dc.html`, `publicM-Landing.dc.html`.
 - Vào được khi chưa đăng nhập. Đã đăng nhập thì chuyển `/dashboard`. Auth lỗi thì vẫn hiện trang.
 - Bố cục: thanh nav dính (liên kết Xem trước, Tính năng, Cách hoạt động, Kế hoạch tháng; nút VI/EN; Đăng nhập; Bắt đầu ngay) → hero + mockup → tour 4 màn hình (tab, ảnh thật trong `public/tour`, mobile đổi ảnh dưới 640px) → 6 tính năng → 3 bước → giới thiệu kế hoạch tháng → CTA → footer (chính sách, điều khoản).
-- Mobile (≤640px): ẩn liên kết nav, mockup điện thoại thay mockup desktop, 1 cột.
+- Hero: nút "Bắt đầu miễn phí" (tới `/auth/signup`) và liên kết "Tìm hiểu thêm". Nút "Thử với dữ liệu mẫu" chỉ hiện khi có biến `NEXT_PUBLIC_DEMO_URL`, và mở địa chỉ đó. CTA cuối trang cũng có nút này.
+- Cam kết ở hero: "Cairn chỉ giúp bạn ghi nhận và lập kế hoạch tài chính. Không giữ tiền, không thực hiện giao dịch thay bạn." Mockup ghi "Số liệu mẫu".
+- Trang luôn ở chế độ sáng, dù app đang chọn chế độ tối.
+- Màn ≤760px: các liên kết nav nằm thành một hàng riêng dưới logo, cuộn ngang được.
+- Mobile (≤640px): mockup điện thoại thay mockup desktop, 1 cột. Tab của tour là một hàng cuộn ngang, tab đang chọn tự cuộn vào tầm nhìn.
 - Trong prototype, mockup và ảnh tour chỉ là hình thay thế.
 
 ## B. Chính sách `/privacy`, điều khoản `/terms` (`app/LegalPage.tsx`)
@@ -45,6 +49,11 @@ Artboard: `publicReset.dc.html`, `publicResetError.dc.html`, `publicComplete.dc.
 ### C5. Offline `/~offline`
 Artboard: `publicOffline.dc.html`. Chữ tiếng Anh viết cứng. Nút "Go back" tới `/dashboard`.
 
+### C6. Tài khoản dùng thử (`components/layout/DemoBanner.tsx`)
+- Thanh này hiện trong app khi email đang đăng nhập trùng biến `NEXT_PUBLIC_DEMO_EMAIL`. Không đặt biến thì không hiện.
+- Câu chữ: "Bạn đang dùng dữ liệu mẫu. Hãy khám phá Cairn mà không cần nhập thông tin tài chính thật."
+- "Tạo tài khoản của tôi" tới `/auth/signup`; "Quay lại trang giới thiệu" tới `/`. Cả hai đăng xuất trình duyệt này (`scope: local`) và xóa cache trước khi chuyển. Lỗi: toast "Đăng xuất thất bại", ở lại trang.
+
 ## D. Cài đặt `/settings`
 Artboard: `Settings.dc.html`, `M-Settings.dc.html`, `publicSettingsLoading.dc.html`.
 Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản).
@@ -59,14 +68,14 @@ Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản)
 | Tỉ lệ lạm phát | Ô trống = mặc định 4; nhập 0 = không lạm phát; nhận dấu phẩy; 0–100. Nút Lưu tắt khi sai. | `GET/PUT /api/v1/user-settings` | trong trang |
 | Ngưỡng gửi lại | Như trên, mặc định 8 | như trên | trong trang |
 | Đồng bộ giá | Gọi song song NAV và vàng. Trạng thái: đang tải / đã cập nhật / một phần / quá nhiều / thất bại, giữ 3 giây. Không chạy được NAV nào và vàng lỗi = thất bại. Thành công thì xóa cache tổng quan và quỹ. | `POST /api/v1/funds/refresh-nav`, `POST /api/v1/gold-price/refresh`, `GET /api/v1/prices/last-sync` | `publicSettingsSync` |
+| Nguồn giá vàng | Bảng giá công khai của DOJI, lấy giá mua vào của nhẫn tròn trơn 9999 (`lib/scrape-gold.ts`) | — | — |
 | Xuất dữ liệu | Mở sheet tải báo cáo PDF (xem spec tổng quan tài sản) | `GET /api/v1/dashboard/overview`, `/api/v1/report` | — |
 | Đổi mật khẩu | Chỉ hiện với tài khoản email. Kiểm tra mật khẩu cũ bằng một client tạm, mật khẩu mới ≥ 8. | Supabase Auth | `publicSettingsPassword`, `publicSettingsPasswordError`, `publicM-SettingsPassword` |
-| Xóa tài khoản | Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "chưa rõ đã xóa hay chưa". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
+| Xóa tài khoản | Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "Mất kết nối nên chưa rõ tài khoản đã xóa hay chưa.". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
 | Đăng xuất | Chỉ trình duyệt này (`scope: local`), xóa cache, về login. Lỗi: toast, không xóa. | Supabase Auth | trong trang |
 
 ## Chưa chắc / cần xác nhận
 - Supabase production có bắt xác nhận email không? Local là không (`enable_confirmations = false`), nên màn "Kiểm tra email" không xuất hiện ở local.
-- Giá vàng ghi "DOJI" theo chuỗi giao diện; nguồn lấy thật xem `lib/scrape-gold.ts` (chưa đọc chi tiết).
 
 ## Phát hiện khi đọc code
 1. Trang `/~offline` chỉ có tiếng Anh, trong khi app mặc định tiếng Việt (`app/~offline/page.tsx`).

@@ -2,7 +2,7 @@
 
 Prototype chạy được (code UI, API và database schema thật của app, chạy ngay trong trình duyệt; dữ liệu mất khi đóng tab): https://claude.ai/artifact/NsyUAxvX9gjr9JF65mZoVo
 
-Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không phải yêu cầu sản phẩm đã được duyệt.
+Spec mô tả app **hoạt động thế nào**, đọc từ code. Đây không phải yêu cầu sản phẩm đã được duyệt.
 
 | File | Nội dung |
 | --- | --- |
@@ -16,10 +16,13 @@ Spec mô tả app **đang chạy thế nào**, đọc từ code. Đây không ph
 
 ## Giới hạn của bản này
 
-- Prototype dùng code `main` tại dee1e9d (2026-12-23), không tự cập nhật khi code đổi. Bộ E2E của repo chạy trên nó ở commit b16478a: 237/238 pass (sau #952 chỉ chạy lại 7 test bảo hiểm, đều pass); test còn lại dùng cookie phiên hỏng, thứ prototype không có.
+- Spec mô tả code của PR #954 (nhánh `claude/cairn-improve-local`), chưa có trên `main`. Merge #954 trước, rồi mới merge bản spec này; nếu không, spec sẽ khác app đang chạy.
+- Spec không tự cập nhật khi code đổi. Bản này được đối chiếu bằng cách đọc code, chưa kiểm lại từng dòng trên app.
+- Prototype dùng cùng code đó, trừ hai sửa lỗi nhỏ làm sau lần đăng gần nhất: màu số lỗ trong báo cáo PDF và số CCQ tự tính khi dán từ Excel.
+- Bộ E2E đầy đủ của repo chưa chạy trên bản này.
 - Trong prototype: giá quỹ và giá vàng là số mẫu, email được giả lập trên trang, không tải được file (báo cáo PDF, file mẫu nhập liệu).
 - Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
-- Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app local ngày 2026-12-23 và đã sửa; các lỗi khác chưa tái hiện.
+- Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app và đã sửa; các lỗi khác chưa tái hiện, trừ khi spec ghi rõ.
 
 ## Lỗi đã báo và đã sửa trên `main`
 
