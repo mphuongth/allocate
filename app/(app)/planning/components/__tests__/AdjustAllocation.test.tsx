@@ -150,4 +150,16 @@ describe('AdjustAllocation', () => {
     await waitFor(() => expect(toastMock.error).toHaveBeenCalled())
     expect(calls().map((c) => c.slice(0, 2))).toContainEqual(['DELETE', 'monthly-plans/p/dca-skips/f1'])
   })
+
+  it.each([
+    ['refused the removal: the expense is still there and is not added twice', false, [{ id: 'o1' }], 0],
+    ['lost the answer after removing it: the expense is added back', false, [], 1],
+  ])('when the server %s', async (_what, removed, rows, posts) => {
+    vi.mocked(global.fetch).mockImplementation(async (_url, init) => ({ ok: init?.method === 'DELETE' ? removed : true, json: async () => rows }) as never)
+    show(); open()
+    type('other:o1', '')
+    fireEvent.click(confirm())
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalled())
+    expect(calls().filter(([method, url]) => method === 'POST' && url.endsWith('other-expenses'))).toHaveLength(posts)
+  })
 })

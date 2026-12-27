@@ -36,9 +36,15 @@ function stepsFor({ line, amount }: AdjustChange, ctx: Ctx): { apply: Step; undo
   if (line.kind === 'other') {
     const url = `${plan}/other-expenses`
     const row = (amount_vnd: number) => ({ description: line.name, amount_vnd })
+    // Adding is the one undo that is not harmless when nothing was changed: a
+    // refused removal left the expense where it was, so look before adding.
+    const addBack: Step = async () => {
+      const rows: { id: string }[] | null = await (await send(url, 'GET'))?.json()
+      return !!rows && (rows.some((o) => o.id === line.id) || sent(url, 'POST', row(line.amount)))
+    }
     return amount > 0
       ? { apply: () => sent(`${url}/${line.id}`, 'PUT', row(amount)), undo: () => sent(`${url}/${line.id}`, 'PUT', row(line.amount)) }
-      : { apply: () => sent(`${url}/${line.id}`, 'DELETE'), undo: () => sent(url, 'POST', row(line.amount)) }
+      : { apply: () => sent(`${url}/${line.id}`, 'DELETE'), undo: addBack }
   }
 
   if (line.kind === 'dca') {
