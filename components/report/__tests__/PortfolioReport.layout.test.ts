@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cloneElement } from 'react'
+import { inflateSync } from 'node:zlib'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { PortfolioReport } from '../PortfolioReport'
 import type { DashboardData, FundBreakdownItem, GoalData } from '@/features/dashboard/contracts'
@@ -21,6 +22,19 @@ async function pagesOf(props: Parameters<typeof PortfolioReport>[0]): Promise<st
   } as object)
   await renderToBuffer(document)
   return layout.children!.map(textOf)
+}
+
+/** Every fill colour the finished PDF paints with, as #rrggbb. */
+async function inksOf(props: Parameters<typeof PortfolioReport>[0]): Promise<Set<string>> {
+  const pdf = (await renderToBuffer(PortfolioReport(props))).toString('latin1')
+  const inks = new Set<string>()
+  for (const [, body] of pdf.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let text: string
+    try { text = inflateSync(Buffer.from(body, 'latin1')).toString('latin1') } catch { continue }
+    for (const [, r, g, b] of text.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) (?:scn|rg)\b/g))
+      inks.add('#' + [r, g, b].map(v => Math.round(Number(v) * 255).toString(16).padStart(2, '0')).join(''))
+  }
+  return inks
 }
 
 const fund = (name: string): FundBreakdownItem => ({
@@ -68,6 +82,16 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     expect(en[0]).toContain('Account holder: Nguyễn Văn A')
     expect(en[0]).toContain('Exported at: 23/12/2026, 00:30 (Vietnam time)')
     expect(en[0]).toContain('Page 1/1')
+  })
+
+  it('pdf-loss-is-red: a loss prints in the loss colour, a gain in the gain colour', async () => {
+    const withGain = (overallProfitLoss: number) => {
+      const data = dataWith([])
+      return { ...data, netWorth: { ...data.netWorth, overallProfitLoss, overallProfitLossPercentage: Math.sign(overallProfitLoss) * 5 } }
+    }
+    const loss = await inksOf({ data: withGain(-50_000), locale: 'vi' })
+    expect(loss).toContain('#b42332')
+    expect(await inksOf({ data: withGain(50_000), locale: 'vi' })).toContain('#08795b')
   })
 
   /** The pages that carry any of a holding's or goal's text. */

@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   allocationValue: { width: 140, textAlign: 'right', fontWeight: 'bold' },
   allocationTotal: { borderTopWidth: 1, borderTopColor: '#e3e1d9', paddingTop: 5 },
   positive: { color: '#08795b' },
-  negative: { color: 'var(--c-neg)' },
+  negative: { color: '#b42332' },
   goalCard: { padding: 10, marginBottom: 8, backgroundColor: '#f7f6f2', borderRadius: 4 },
   goalName: { fontSize: 11, fontWeight: 'bold', marginBottom: 6 },
   terms: { marginBottom: 5 },
