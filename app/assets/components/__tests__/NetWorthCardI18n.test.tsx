@@ -38,9 +38,10 @@ describe('NetWorthCard — Vietnamese copy', () => {
     expect(screen.queryByText('Tổng Tài sản')).not.toBeInTheDocument()
   })
 
-  it('renders the overall-P&L suffix as "tổng thể"', () => {
-    renderVi()
-    expect(screen.getByText('tổng thể')).toBeInTheDocument()
+  it('shows what is held now and everything since the start under the figure', () => {
+    renderVi({ overallProfitLoss: 8_138_296, overallProfitLossPercentage: 0.53, profit: { contributed: 1_548_137_956, withdrawn: 710_150_210, costHeld: 854_500_695, realized: 16_512_949, unrealized: -8_374_653, total: 8_138_296, percentage: 0.53 } })
+    expect(screen.getByTestId('profit-held')).toHaveTextContent('Lãi/lỗ đang giữ: -8,4 triệu ₫')
+    expect(screen.getByTestId('profit-lifetime')).toHaveTextContent('Lãi/lỗ từ trước đến nay: +8,1 triệu ₫ (+0,53%)')
   })
 })
 

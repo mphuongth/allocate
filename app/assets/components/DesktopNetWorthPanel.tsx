@@ -1,8 +1,7 @@
 'use client'
 
 import { ArrowDownToLine } from 'lucide-react'
-import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtPct, fmtTimeAgo, fmtShare } from '@/lib/formatters'
-import { gainTone } from '@/lib/gainTone'
+import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtTimeAgo, fmtShare } from '@/lib/formatters'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
@@ -10,6 +9,7 @@ import { TIME_RANGES, type ChartScope, type TimeRange, type ChartPoint } from '.
 import NetWorthScope from './NetWorthScope'
 import NetWorthTrend from './NetWorthTrend'
 import ProfitDetails from './ProfitDetails'
+import ProfitSummary from './ProfitSummary'
 
 // Taller than the mobile card's — the desktop panel has the room for it.
 const SPARKLINE_HEIGHT = 40
@@ -66,7 +66,6 @@ function Amount({ value, locale, signed = false }: { value: number; locale: stri
 
 export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits, locale, refreshing, navUpdatedAt, onDownloadReport, history = [], historyLoading = false, timeRange = '1Y', onRangeChange, change, chartScope, onChartScope }: Props) {
   const { netWorth } = data
-  const isPos = netWorth.overallProfitLoss >= 0
   const isVi = locale === 'vi'
 
   const segments = allocationTotals ? (() => {
@@ -123,22 +122,8 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
           {refreshing && <CairnLoader label={isVi ? 'Đang tải' : 'Loading'} size={14} variant="muted" />}
         </div>
 
-        {/* P&L chip */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 4,
-            padding: '3px 7px', borderRadius: 999, fontSize: 11, fontWeight: 600,
-            ...gainTone(netWorth.overallProfitLossPercentage),
-          }}>
-            {fmtPct(netWorth.overallProfitLossPercentage, isVi)}
-          </span>
-          <span style={{ fontSize: 12, color: isPos ? 'var(--c-pos)' : 'var(--c-neg)', fontWeight: 500 }}>
-            <Amount locale={locale} value={netWorth.overallProfitLoss} signed />
-          </span>
-          <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>
-            {isVi ? 'tổng thể' : 'overall'}
-          </span>
-        </div>
+        <ProfitSummary profit={netWorth.profit} total={netWorth.overallProfitLoss} percentage={netWorth.overallProfitLossPercentage} isVi={isVi}
+          amount={(v) => <Amount locale={locale} value={v} signed />} />
 
         <div style={{ marginTop: 16 }}>
           <NetWorthTrend history={history} loading={historyLoading} totalAssets={netWorth.totalAssets} totalLiabilities={netWorth.totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
