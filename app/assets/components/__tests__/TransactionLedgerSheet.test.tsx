@@ -856,3 +856,55 @@ describe('TransactionLedgerSheet — scoped to one plan line', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 })
+
+// With nothing recorded, the empty state is the one place to start from (final polish).
+describe('TransactionLedgerSheet — one place to start from', () => {
+  const tx = { transaction_id: 'x1', asset_type: 'gold', investment_date: '2026-06-01', amount_vnd: 1_000_000, transaction_type: 'investment', savings_goals: null }
+  let rows: object[]
+  const show = (desktop: boolean) => {
+    global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') { rows = []; return Promise.resolve({ ok: true, json: async () => ({}) }) }
+      const list = url.includes('from_date') || url.includes('asset_type') ? [] : rows
+      const body = url.includes('paid_for') ? { transactions: [] } : url.includes('investment-transactions') ? { transactions: list, total: list.length } : { goals: [], funds: [] }
+      return Promise.resolve({ ok: true, json: async () => body })
+    })
+    render(<TransactionLedgerSheet open desktop={desktop} locale="vi" onClose={() => {}} />)
+  }
+
+  it.each([true, false])('offers each action once, adding first (desktop: %s)', async (desktop) => {
+    rows = []
+    show(desktop)
+    // Not even while it is asked: nothing appears only to go away.
+    expect(screen.queryByTestId('tx-ledger-add')).toBeNull()
+    const empty = await screen.findByTestId('tx-ledger-empty')
+    expect(within(empty).getAllByRole('button').map((b) => b.textContent)).toEqual(['addTitle', 'import'])
+    expect(within(empty).getByTestId('tx-ledger-add')).toHaveClass('primary')
+    expect(screen.getAllByTestId('tx-ledger-add')).toHaveLength(1)
+    expect(screen.getAllByTestId('tx-ledger-import')).toHaveLength(1)
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('goes from the list to the empty state with the last one deleted', async () => {
+    rows = [tx]
+    show(true)
+    fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
+    expect(screen.queryByTestId('tx-ledger-empty')).toBeNull()
+    expect(screen.getByTestId('tx-ledger-add')).toBeInTheDocument()
+    const yes = await screen.findByTestId('tx-ledger-delete-confirm')
+    await vi.waitFor(() => expect(yes).toBeEnabled())
+    fireEvent.click(yes)
+    expect(await screen.findByTestId('tx-ledger-empty')).toBeInTheDocument()
+    expect(screen.getAllByTestId('tx-ledger-add')).toHaveLength(1)
+  })
+
+  it('a filter that finds nothing is not an empty ledger', async () => {
+    rows = [tx]
+    show(true)
+    await screen.findByTestId('tx-ledger-delete')
+    fireEvent.change(screen.getByLabelText('lblAsset'), { target: { value: 'fund' } })
+    expect(await screen.findByText('noMatch')).toBeInTheDocument()
+    expect(screen.queryByTestId('tx-ledger-empty')).toBeNull()
+    expect(screen.getByRole('button', { name: 'reset' })).toBeInTheDocument()
+    expect(screen.getByTestId('tx-ledger-add')).toBeInTheDocument()
+  })
+})

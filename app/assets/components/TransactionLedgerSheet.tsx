@@ -176,6 +176,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const [goals, setGoals] = useState<Goal[]>([])
   const [funds, setFunds] = useState<Fund[]>([])
   const [total, setTotal] = useState(0)
+  // Told by an answer without filters only: null until there is one.
+  const [nothingRecorded, setNothingRecorded] = useState<boolean | null>(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -352,6 +354,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     if (seq !== listSeq.current) return
     setTransactions(data?.transactions ?? [])
     setTotal(data?.total ?? 0)
+    if (data && !Object.values(filters).some(Boolean)) setNothingRecorded(!data.total)
     setLoadFailed(!data)
     setAnswered(true)
     setLoading(false)
@@ -548,6 +551,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const hasFilters = !!(filters.asset_type || filters.goal_id || filters.from_date || filters.to_date)
   const standIn = loading && !answered && page === 1 && !hasFilters ? preview : []
   const shown = standIn.length > 0 ? standIn : transactions
+  // An empty ledger offers its two actions in the empty state, and nowhere else.
+  const hasToolbar = !scope && (nothingRecorded === false || hasFilters || loadFailed || standIn.length > 0)
 
   // Direction is told by the arrow, the word and the sign. Red and green are kept
   // for loss and gain, and a sale is neither. Parked and merged cash is muted.
@@ -668,7 +673,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       <Shell open={open} onClose={onClose} title={scope?.title ?? t('ledgerTitle')} desktop={desktop} width={880} testId="tx-ledger">
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           {/* Toolbar */}
-          {scope ? null : desktop ? (
+          {!hasToolbar ? null : desktop ? (
             /* Desktop: filters left, actions right */
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
               <Field label={t('lblAsset')}>
@@ -764,14 +769,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             <div style={{ padding: '40px 16px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</div>
           ) : shown.length === 0 && total === 0 && !hasFilters ? (
             /* Empty state */
-            <div style={{ padding: '44px 20px', textAlign: 'center', border: '1px dashed var(--c-line-strong)', borderRadius: 14 }}>
+            <div data-testid="tx-ledger-empty" style={{ padding: '44px 20px', textAlign: 'center', border: '1px dashed var(--c-line-strong)', borderRadius: 14 }}>
               <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-card-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-muted)' }}>
                 <Calendar size={24} />
               </div>
               <h3 style={{ margin: 0, fontSize: scope ? 14 : 16, fontWeight: scope ? 500 : 700 }}>{scope?.empty ?? t('empty')}</h3>
-              {!scope && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
-                <button onClick={() => setShowImport(true)} className="cn-btn"><ClipboardPaste size={15} />{t('importModalTitle')}</button>
-                <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
+              {!scope && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 18 }}>
+                <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ flex: '1 1 170px', maxWidth: 260, minHeight: 44, justifyContent: 'center' }}><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
+                <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ flex: '1 1 170px', maxWidth: 260, minHeight: 44, justifyContent: 'center' }}><ClipboardPaste size={15} />{t('import')}</button>
               </div>}
             </div>
           ) : (

@@ -2059,6 +2059,9 @@ describe('AddTransactionSheet — correcting a deposit recorded over the opening
     amount('2000000'); save()
     expect(screen.getByTestId('field-error-openingBalance')).toHaveTextContent('needEditConfirm')
     expect(sent).toEqual([])
+    // Nor when the first amount is typed again.
+    amount('3000000')
+    expect(screen.getByTestId('recorded-balance-agree')).not.toBeChecked()
   })
 
   it('keeps a renewed amount as it is', async () => {

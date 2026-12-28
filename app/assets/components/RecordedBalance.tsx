@@ -97,6 +97,46 @@ function Impact({ recorded: r, next, part }: { recorded: RecordedBalance; next: 
   )
 }
 
+/** One answer to where the rest of the amount comes from, with what it does to the money. */
+function SourceCard({ recorded: r, next, more, name, id, on, onPick }: {
+  recorded: RecordedBalance
+  next: DepositFigures
+  more: boolean
+  name: string
+  id?: string
+  on: boolean
+  onPick: () => void
+}) {
+  const t = useTranslations('openingBalance')
+  const key = `${name}-${more ? 'same' : 'new'}`
+  const part = partAt(r, next.amount, more)
+  const taken = part - partAt(r, next.amount, false)
+  const to = recordedImpact(r, next, part)
+  const row = (label: string, value: string) => (
+    <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0 12px' }}>
+      <span style={{ color: 'var(--c-muted)' }}>{label}</span>
+      <span className="tabular" style={{ marginLeft: 'auto', textAlign: 'right' }}>{value}</span>
+    </span>
+  )
+  return (
+    <label data-testid={`recorded-option-${more ? 'same' : 'new'}`} style={{ background: 'var(--c-card)', borderRadius: 10, padding: '12px', display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, cursor: 'pointer', border: `1.5px solid ${on ? 'var(--c-navy)' : 'var(--c-line)'}` }}>
+      <input type="radio" name={name} id={id} checked={on} onChange={onPick} aria-labelledby={`${key}-title`} aria-describedby={`${key}-effect`} style={{ margin: '3px 0 0', flexShrink: 0 }} />
+      <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 4 }}>
+        <span id={`${key}-title`} style={{ fontWeight: 600 }}>{t(more ? 'sourceSame' : 'sourceNew')}</span>
+        <span id={`${key}-effect`} style={{ display: 'grid', gap: 2 }}>
+          {more && row(t('sourceTaken'), fmt(taken))}
+          {row(t(r.part === r.deposit.amount ? 'sourceAdded' : 'editNew'), fmt(next.amount - part))}
+          {row(t('sourceLeft'), more ? fmt(to.left) : t('sourceKept', { amount: fmt(to.left) }))}
+          {row(t('impactCapital'), signedVnd(to.capital))}
+          {to.interest !== 0 && row(t('impactInterest'), signedVnd(to.interest))}
+          {row(t('impactNetWorth'), signedVnd(to.netWorth))}
+          {to.capital === 0 && <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t(to.interest === 0 ? 'sourceNothing' : 'sourceOnlyInterest')}</span>}
+        </span>
+      </span>
+    </label>
+  )
+}
+
 /** Under the fields once something changed: which money it now is, and what saving does. */
 export function RecordedBalanceEdit({ recorded: r, next, answer, onChange }: {
   recorded: RecordedBalance
@@ -117,18 +157,18 @@ export function RecordedBalanceEdit({ recorded: r, next, answer, onChange }: {
   return (
     <fieldset data-testid="recorded-balance-edit" aria-describedby={f.invalid ? `${f.id}-error` : undefined}
       style={{ margin: 0, border: 'none', minWidth: 0, background: 'var(--c-warn-tint)', borderRadius: 10, padding: '10px 12px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, fontSize: 13, lineHeight: 1.5, color: 'var(--c-ink)' }}>
-      <legend style={{ float: 'left', padding: 0, fontWeight: 600 }}>{t(blocked ? 'editBlocked' : 'impactTitle')}</legend>
+      <legend id={`${name}-ask`} style={{ float: 'left', padding: 0, fontWeight: 600 }}>
+        {asks && !blocked ? t(r.part === d.amount ? 'moreAsk' : 'moreAskMixed', { amount: fmt(next.amount - partAt(r, next.amount, false)) }) : t(blocked ? 'editBlocked' : 'impactTitle')}
+      </legend>
       {blocked ? <><p role="alert" style={text}>{t(blocked === 'dated' ? 'editDated' : 'editWithdrawn')}</p><Dependents recorded={r} /></> : <>
-        {asks && <p style={text}>{t('moreAsk', { amount: fmt(next.amount - partAt(r, next.amount, false)) })}</p>}
-        {asks && ([false, true] as const).map((more, i) => {
-          const on = answer.more === more
-          return (
-            <label key={String(more)} style={{ ...card, display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', border: `1.5px solid ${on ? 'var(--c-navy)' : 'transparent'}` }}>
-              <input type="radio" name={name} id={i === 0 ? f.id : undefined} checked={on} onChange={() => onChange({ more, agreed: false })} style={{ margin: 0, flexShrink: 0 }} />
-              <span>{more ? t('moreSame', { amount: fmt(partAt(r, next.amount, true) - partAt(r, next.amount, false)) }) : t('isNew')}</span>
-            </label>
-          )
-        })}
+        {asks && (
+          <div role="radiogroup" aria-labelledby={`${name}-ask`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
+            {([false, true] as const).map((more, i) => (
+              <SourceCard key={String(more)} recorded={r} next={next} more={more} name={name} id={i === 0 ? f.id : undefined} on={answer.more === more} onPick={() => onChange({ more, agreed: false })} />
+            ))}
+          </div>
+        )}
+        {asks && answer.more !== null && <p style={{ ...text, fontWeight: 600 }}>{t('impactTitle')}</p>}
         {(!asks || answer.more !== null) && <div style={card}><Impact recorded={r} next={next} part={part} /></div>}
         {resplit && (!asks || answer.more !== null) && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontWeight: 600 }}>

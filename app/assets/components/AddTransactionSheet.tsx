@@ -982,7 +982,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
             <BuyBankFields
               banks={banks} bankCode={bankCode} setBankCode={setBankCode}
               depositType={depositType} setDepositType={(v) => { setDepositType(v); setError('') }}
-              bankAmount={bankAmount} setBankAmount={setBankAmount}
+              bankAmount={bankAmount} setBankAmount={(v) => { setBankAmount(v); setRecordedAnswer(null) }}
               rate={effectiveRate} setRate={setRate}
               maturity={maturity} setMaturity={setMaturity} date={date}
               topUpLockDays={topUpLockDays} setTopUpLockDays={setTopUpLockDays}
