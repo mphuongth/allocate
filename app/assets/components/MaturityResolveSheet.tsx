@@ -74,12 +74,13 @@ type Mode = RenewMode | 'withdraw' | 'combine' | 'move'
  * parent's existing Sell/Withdraw flow.
  */
 export function MaturityResolveBody({
-  inv, goalId, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw, onSavingChange,
+  inv, goalId, goalName, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw, onSavingChange,
 }: {
   inv: InvRow
   // The goal this deposit is assigned to (null = unallocated). Used to find the
   // recurring saving that can be folded into the re-deposit (combine flow).
   goalId?: string | null
+  goalName?: string
   // The goal's other holdings. The combine flow can fold sibling bank deposits
   // (settle each early, add the cash to this re-deposit) — an internal transfer
   // that prevents the "inflate the principal but leave the sibling active"
@@ -455,7 +456,9 @@ export function MaturityResolveBody({
   const showForm = !hasSuccessor && !undecided
 
   function goalEffectText(): string {
-    const stays = isVi ? 'không đổi, tiền vẫn thuộc mục tiêu này.' : 'unchanged, the money stays in it.'
+    const stays = goalName
+      ? (isVi ? 'không thay đổi.' : 'unchanged.')
+      : (isVi ? 'không đổi, tiền vẫn thuộc mục tiêu này.' : 'unchanged, the money stays in it.')
     if (mode === 'move' || mode === 'combine' || (mode === 'withdraw' && canHold && holdChoice === 'hold')) return stays
     const change = Math.round(mode === 'withdraw' ? -payoutNum : newPrincipal - principal - iNum)
     if (change === 0) return stays
@@ -1115,7 +1118,7 @@ export function MaturityResolveBody({
         />
       )}
 
-      {showForm && goalId && <GoalEffect isVi={isVi} text={goalEffectText()} />}
+      {showForm && goalId && <GoalEffect isVi={isVi} name={goalName} text={goalEffectText()} />}
 
       {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error}</p>}
       {(handoverBlocked || hasSuccessor) && (
@@ -1227,10 +1230,10 @@ export function MaturityResolveBody({
 }
 
 /** What the choice does to the goal this deposit belongs to. */
-function GoalEffect({ isVi, text }: { isVi: boolean; text: string }) {
+function GoalEffect({ isVi, name, text }: { isVi: boolean; name?: string; text: string }) {
   return (
     <p data-testid="maturity-goal-effect" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--c-ink)' }}>
-      <span style={{ fontWeight: 600 }}>{isVi ? 'Mục tiêu: ' : 'Goal: '}</span>{text}
+      <span style={{ fontWeight: 600 }}>{isVi ? 'Mục tiêu: ' : 'Goal: '}{name && `${name} — `}</span>{text}
     </p>
   )
 }
@@ -1260,11 +1263,12 @@ function PrincipalChange({ isVi, from, interest, rolled, to }: {
 
 // ─── Mobile bottom-sheet wrapper ───────────────────────────────────────────
 export function MaturityResolveSheet({
-  open, inv, goalId, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw,
+  open, inv, goalId, goalName, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw,
 }: {
   open: boolean
   inv: InvRow | null
   goalId?: string | null
+  goalName?: string
   siblingDeposits?: InvRow[]
   heldSiblings?: { id: string; name: string | null; amount: number }[]
   isVi: boolean
@@ -1314,7 +1318,7 @@ export function MaturityResolveSheet({
           </div>
         </div>
         <div style={{ padding: '14px 16px 20px' }}>
-          <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
+          <MaturityResolveBody inv={inv} goalId={goalId} goalName={goalName} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
         </div>
       </div>
     </div>
@@ -1323,10 +1327,11 @@ export function MaturityResolveSheet({
 
 // ─── Desktop modal wrapper ─────────────────────────────────────────────────
 export function MaturityResolveModal({
-  inv, goalId, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw,
+  inv, goalId, goalName, siblingDeposits, heldSiblings, isVi, onClose, onRenewed, onWithdraw,
 }: {
   inv: InvRow
   goalId?: string | null
+  goalName?: string
   siblingDeposits?: InvRow[]
   heldSiblings?: { id: string; name: string | null; amount: number }[]
   isVi: boolean
@@ -1366,7 +1371,7 @@ export function MaturityResolveModal({
           <button onClick={onClose} className="cn-btn ghost" style={{ ...iconHit }} aria-label={isVi ? 'Đóng' : 'Close'}><X size={18} /></button>
         </div>
         <div style={{ flex: 1, padding: '18px 20px', overflowY: 'auto' }}>
-          <MaturityResolveBody inv={inv} goalId={goalId} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
+          <MaturityResolveBody inv={inv} goalId={goalId} goalName={goalName} siblingDeposits={siblingDeposits} heldSiblings={heldSiblings} isVi={isVi} onClose={onClose} onRenewed={onRenewed} onWithdraw={onWithdraw} onSavingChange={setSaving} />
         </div>
       </div>
     </div>

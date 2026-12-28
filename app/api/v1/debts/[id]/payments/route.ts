@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { debtPaymentsOf, debtTermsOf, ledgerExcess, overpaidBy, parsePaymentInput, type DebtRow } from '@/lib/debts'
+import { debtPaymentsOf, debtTermsOf, ledgerExcess, overpaidBy, parsePaymentInput, paymentDraftOf, type DebtRow } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
 
-const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)'
+const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(*)'
 
-// Record one installment paid on a debt. The balance it leaves is derived on
+// Record one payment on a debt. The balance it leaves is derived on
 // read (lib/debts), so nothing else is written here.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const row = debt as unknown as DebtRow
   const excess = overpaidBy(debtTermsOf(row), debtPaymentsOf(row),
-    { id: 'new', paidDate: input.paid_date, amount: input.amount_vnd }, today)
+    { id: 'new', ...paymentDraftOf(input) }, today)
   if (excess > 0) {
     return NextResponse.json({ error: `The payment is ${excess} more than is owed.`, excess_vnd: excess }, { status: 400 })
   }

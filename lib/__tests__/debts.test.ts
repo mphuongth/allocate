@@ -281,7 +281,7 @@ describe('buildDebtsOverview', () => {
       ],
     })], '2027-02-06')
     expect(d.payments.map((p) => p.paymentId)).toEqual(['b', 'a'])
-    expect(d.payments[0]).toEqual({ paymentId: 'b', paidDate: '2027-02-05', amount: 2_000_000, interest: 0, principal: 2_000_000, balanceAfter: 20_000_000 })
+    expect(d.payments[0]).toMatchObject({ paymentId: 'b', paidDate: '2027-02-05', amount: 2_000_000, interest: 0, principal: 2_000_000, balanceAfter: 20_000_000 })
     expect(d.outstanding).toBe(20_000_000)
   })
 

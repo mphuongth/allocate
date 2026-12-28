@@ -8,6 +8,7 @@ import viMessages from '../../../../messages/vi.json'
 // whole job is to name something (the savings a delete would unlink, #655) is
 // untestable if the mock throws the params away.
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: () => (k: string, params?: Record<string, unknown>) =>
     params ? `${k}:${JSON.stringify(params)}` : k,
 }))
@@ -148,6 +149,32 @@ describe('TransactionLedgerSheet — a refused delete says why', () => {
 
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalled())
     expect(toastError).not.toHaveBeenCalled()
+  })
+})
+
+// A deposit recorded over the opening balance gives that money back (brief 14).
+describe('TransactionLedgerSheet — deleting a deposit the opening balance knows', () => {
+  const tx = { transaction_id: 'x1', asset_type: 'bank', investment_date: '2026-06-01', amount_vnd: 3_000_000, transaction_type: 'investment', savings_goals: { goal_name: 'House' } }
+  const recorded = { balanceId: 'b', month: '2026-05', part: 3_000_000, left: 2_000_000, deposit: { amount: 3_000_000, rate: null, date: '2026-06-01', expiry: null }, countedYm: '2026-05', contributed: 3_000_000, fixed: null, dependents: [] as object[] }
+  const ask = async (over: object = {}) => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      const body = url.endsWith('/opening-balance') ? { recorded: { ...recorded, ...over } } : url.includes('investment-transactions') ? { transactions: [tx], total: 1 } : url.includes('savings-goals') ? { goals: [] } : url.includes('/api/funds') ? { funds: [] } : {}
+      return Promise.resolve({ ok: true, json: async () => body })
+    })
+    render(<TransactionLedgerSheet open desktop locale="en" onClose={() => {}} />)
+    ;(await screen.findByTestId('tx-ledger-delete')).click()
+  }
+
+  it('says what comes back before it goes', async () => {
+    await ask()
+    expect(await screen.findByTestId('recorded-delete')).toBeInTheDocument()
+    expect(screen.getByTestId('tx-ledger-delete-confirm')).toBeEnabled()
+  })
+
+  it('offers no delete while something rests on it', async () => {
+    await ask({ dependents: [{ kind: 'withdrawal', date: '2026-06-10', amount: 1_000_000 }] })
+    expect(await screen.findByTestId('recorded-delete-blocked')).toBeInTheDocument()
+    expect(screen.queryByTestId('tx-ledger-delete-confirm')).toBeNull()
   })
 })
 
@@ -494,7 +521,7 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     })
   })
 
-  it('a fund sale: a fee or tax put right changes what was received, not what was sold', async () => {
+  it('a fund sale can be read whole against its confirmation', async () => {
     mockTxs([{ ...withdrawTx, asset_type: 'fund', funds: { id: 'f1', name: 'VESAF', nav: 30_000 }, amount_vnd: 9_990_000, tax_vnd: 10_000, fee_vnd: null, principal_withdrawn: 9_000_000, unit_price: 31_240, units_estimated: true }])
     render(<TransactionLedgerSheet {...props} />)
     // All of it can be read against the confirmation, on a wide screen too.
@@ -502,31 +529,45 @@ describe('TransactionLedgerSheet — a recorded withdrawal can have its received
     const detail = await screen.findByTestId('tx-detail')
     for (const text of ['navAtSale31.240', 'lblStatusestimated', 'tax10.000', 'principalOut9.000.000', 'gainOut+990.000']) expect(detail).toHaveTextContent(text)
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(await screen.findByTestId('tx-ledger-withdraw-edit'))
-    fireEvent.change(await screen.findByTestId('withdraw-fee-input'), { target: { value: '15.000' } })
-    fireEvent.change(screen.getByTestId('withdraw-tax-input'), { target: { value: '9.000' } })
-    expect(screen.getByTestId('withdraw-received-input')).toHaveValue('9.976.000')
-    screen.getByTestId('withdraw-edit-save').click()
-    await vi.waitFor(() => expect(putCalls).toHaveLength(1))
-    expect(putCalls[0].body).toMatchObject({ amount_vnd: 9_976_000, fee_vnd: 15_000, tax_vnd: 9_000 })
   })
 
-  it('money moved inside: deleting either half says both go, and deletes the purchase', async () => {
+  it('a sale by quantity, or one that paid for another asset, opens the form that keeps every figure in step', async () => {
+    for (const extra of [{ units_withdrawn: 1, asset_type: 'gold' }, { moved_to_fund_tx_id: 'p1' }]) {
+      mockTxs([{ ...withdrawTx, ...extra }])
+      const { unmount } = render(<TransactionLedgerSheet {...props} />)
+      fireEvent.click(await screen.findByTestId('tx-ledger-withdraw-edit'))
+      await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/v1/investment-transactions/w1/sale'))
+      expect(screen.queryByTestId('withdraw-received-input')).toBeNull()
+      unmount()
+    }
+  })
+
+  it('money moved inside: deleting either half asks about the whole move, never about one transaction', async () => {
     const sale = { ...withdrawTx, transaction_id: 's1', moved_to_fund_tx_id: 'p1' }
     const buy = { ...base, transaction_id: 'p1', transaction_type: 'investment' }
-    for (const [list, paid] of [[[sale], []], [[buy], [sale]]]) {
-      mockTxs(list)
+    for (const [list, paid, asked] of [[[sale], [], 's1'], [[buy], [sale], 'p1']] as const) {
+      mockTxs(list as never)
       const answers = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
       const fetchMock = vi.fn((url: string, init?: RequestInit) => (url.includes('paid_for=')
-        ? Promise.resolve({ ok: true, json: async () => ({ transactions: paid }) }) : answers(url, init)))
+        ? Promise.resolve({ ok: true, json: async () => ({ transactions: paid }) }) : url.endsWith('/sale') ? new Promise(() => {}) : answers(url, init)))
       global.fetch = fetchMock as never
       const { unmount } = render(<TransactionLedgerSheet {...props} />)
       fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
-      expect(await screen.findByTestId('tx-delete-pair')).toBeInTheDocument()
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'deleteTitle' })).getAllByRole('button').at(-1)!)
-      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/investment-transactions/p1', { method: 'DELETE' }))
+      expect(await screen.findByRole('dialog', { name: 'title' })).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/investment-transactions/${asked}/sale`)
+      expect(screen.queryByRole('dialog', { name: 'deleteTitle' })).toBeNull()
       unmount()
     }
+  })
+
+  it('a purchase that could not be checked is not offered for deletion', async () => {
+    mockTxs([{ ...base, transaction_id: 'p1', transaction_type: 'investment' }])
+    const answers = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
+    global.fetch = vi.fn((url: string, init?: RequestInit) => (url.includes('paid_for=') ? Promise.reject(new Error('offline')) : answers(url, init))) as never
+    render(<TransactionLedgerSheet {...props} />)
+    fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('network'))
+    expect(screen.queryByTestId('tx-ledger-delete-confirm')).toBeNull()
   })
 
   it('answers the save click with a loader and a busy label, not a still button', async () => {
@@ -813,5 +854,57 @@ describe('TransactionLedgerSheet — scoped to one plan line', () => {
     expect(asked.length).toBeGreaterThan(0)
     expect(asked.every((u) => u.includes('recurring_saving_id=s-1'))).toBe(true)
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+})
+
+// With nothing recorded, the empty state is the one place to start from (final polish).
+describe('TransactionLedgerSheet — one place to start from', () => {
+  const tx = { transaction_id: 'x1', asset_type: 'gold', investment_date: '2026-06-01', amount_vnd: 1_000_000, transaction_type: 'investment', savings_goals: null }
+  let rows: object[]
+  const show = (desktop: boolean) => {
+    global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') { rows = []; return Promise.resolve({ ok: true, json: async () => ({}) }) }
+      const list = url.includes('from_date') || url.includes('asset_type') ? [] : rows
+      const body = url.includes('paid_for') ? { transactions: [] } : url.includes('investment-transactions') ? { transactions: list, total: list.length } : { goals: [], funds: [] }
+      return Promise.resolve({ ok: true, json: async () => body })
+    })
+    render(<TransactionLedgerSheet open desktop={desktop} locale="vi" onClose={() => {}} />)
+  }
+
+  it.each([true, false])('offers each action once, adding first (desktop: %s)', async (desktop) => {
+    rows = []
+    show(desktop)
+    // Not even while it is asked: nothing appears only to go away.
+    expect(screen.queryByTestId('tx-ledger-add')).toBeNull()
+    const empty = await screen.findByTestId('tx-ledger-empty')
+    expect(within(empty).getAllByRole('button').map((b) => b.textContent)).toEqual(['addTitle', 'import'])
+    expect(within(empty).getByTestId('tx-ledger-add')).toHaveClass('primary')
+    expect(screen.getAllByTestId('tx-ledger-add')).toHaveLength(1)
+    expect(screen.getAllByTestId('tx-ledger-import')).toHaveLength(1)
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('goes from the list to the empty state with the last one deleted', async () => {
+    rows = [tx]
+    show(true)
+    fireEvent.click(await screen.findByTestId('tx-ledger-delete'))
+    expect(screen.queryByTestId('tx-ledger-empty')).toBeNull()
+    expect(screen.getByTestId('tx-ledger-add')).toBeInTheDocument()
+    const yes = await screen.findByTestId('tx-ledger-delete-confirm')
+    await vi.waitFor(() => expect(yes).toBeEnabled())
+    fireEvent.click(yes)
+    expect(await screen.findByTestId('tx-ledger-empty')).toBeInTheDocument()
+    expect(screen.getAllByTestId('tx-ledger-add')).toHaveLength(1)
+  })
+
+  it('a filter that finds nothing is not an empty ledger', async () => {
+    rows = [tx]
+    show(true)
+    await screen.findByTestId('tx-ledger-delete')
+    fireEvent.change(screen.getByLabelText('lblAsset'), { target: { value: 'fund' } })
+    expect(await screen.findByText('noMatch')).toBeInTheDocument()
+    expect(screen.queryByTestId('tx-ledger-empty')).toBeNull()
+    expect(screen.getByRole('button', { name: 'reset' })).toBeInTheDocument()
+    expect(screen.getByTestId('tx-ledger-add')).toBeInTheDocument()
   })
 })

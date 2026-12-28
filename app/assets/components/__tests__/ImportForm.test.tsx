@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import enMessages from '../../../../messages/en.json'
 import viMessages from '../../../../messages/vi.json'
@@ -87,4 +87,32 @@ it('works out missing units by the picked fund\'s rule, on screen and when saved
   fireEvent.click(button)
   await waitFor(() => expect(posted).toHaveLength(1))
   expect(posted[0].transactions[0].units).toBe(276.77)
+})
+
+it('gives each row a card on a phone, with nothing left out and the total beside the button', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ transactions: [], total: 0 }) })))
+  const funds = [{ id: 'f1', code: 'SSISCA', name: 'SSI-SCA', nav: 36_130, fund_type: 'equity' }] as unknown as Parameters<typeof ImportForm>[0]['funds']
+  const t = viMessages.transactions
+  render(
+    <NextIntlClientProvider locale="vi" messages={viMessages}>
+      <ImportForm funds={funds} goals={[]} locale="vi" desktop={false} onCancel={() => {}} onImported={() => {}} />
+    </NextIntlClientProvider>,
+  )
+  fireEvent.change(screen.getByLabelText(t.assetFund), { target: { value: 'f1' } })
+  fireEvent.change(screen.getByLabelText(t.pasteFromExcel), { target: { value: '7/2023\t10.000.000\t20.000,00\t500,00\n8/2023\t10.000.000\t20.000,00\t500,00\n9/2023\t0\t20.000,00\t500,00' } })
+  const rows = screen.getAllByTestId('import-preview-row')
+  expect(screen.queryByRole('table')).toBeNull()
+  for (const shown of ['2023-07-01', '10.000.000', 'NAV', '20.000', 'CCQ', '500']) expect(rows[0]).toHaveTextContent(shown)
+  expect(rows[2]).toHaveTextContent(t.importError_notPositive)
+
+  const footer = screen.getByTestId('import-footer')
+  await waitFor(() => expect(within(footer).getByTestId('import-total')).toHaveTextContent('20.000.000'))
+  expect(within(footer).getByRole('button', { name: 'Nhập 2 giao dịch' })).toBeInTheDocument()
+  // The whole card is the tick box.
+  fireEvent.click(within(rows[0]).getByText('2023-07-01'))
+  expect(footer).toHaveTextContent('10.000.000')
+  fireEvent.click(screen.getByRole('button', { name: t.importNone }))
+  expect(within(footer).getByRole('button', { name: 'Nhập 0 giao dịch' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: t.importAll }))
+  expect(within(footer).getByRole('button', { name: 'Nhập 2 giao dịch' })).toBeInTheDocument()
 })

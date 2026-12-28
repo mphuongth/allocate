@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase-server', () => ({
     const chain: Record<string, unknown> = {
       select: () => chain,
       eq: (c: string, v: unknown) => { h.filters.push([c, v]); return chain },
+      gt: (c: string, v: unknown) => { h.filters.push([c, '>', v]); return chain },
       is: (c: string, v: unknown) => { h.filters.push([c, v]); return chain },
       update: (v: Record<string, unknown>) => { h.update = v; return chain },
       maybeSingle: async () => h.result,
@@ -51,10 +52,10 @@ describe('PATCH /api/v1/recurring-opening-balances/[id]', () => {
 })
 
 describe('GET /api/v1/recurring-opening-balances', () => {
-  it('answers for one month, without what was taken out', async () => {
+  it('answers for one month, without what was taken out or recorded whole', async () => {
     h.result = { data: [{ id: ID, amount_vnd: 5_000_000 }], error: null }
     expect(await (await get('?month=2026-11')).json()).toEqual({ balances: [{ id: ID, amount_vnd: 5_000_000 }] })
-    expect(h.filters).toEqual([['user_id', 'user-1'], ['month', '2026-11-01'], ['removed_at', null]])
+    expect(h.filters).toEqual([['user_id', 'user-1'], ['month', '2026-11-01'], ['removed_at', null], ['amount_vnd', '>', 0]])
   })
 
   it('has none while the table is on its way, and fails when it cannot be read', async () => {

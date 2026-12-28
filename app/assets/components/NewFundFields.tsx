@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import { FORM_TYPES, TYPE_META } from '@/features/funds/fundListModel'
+import { samplePrices } from '@/lib/priceSource'
 import FundSearch from '@/features/funds/FundSearch'
 import { useSupportedFunds } from '@/features/funds/useSupportedFunds'
 import { useFormField } from './formFieldError'
@@ -83,7 +84,7 @@ export default function NewFundFields({ value, onChange, typing, setTyping, inpu
       )}
       <div style={{ gridColumn: '1 / -1', fontSize: 11, lineHeight: 1.5, color: 'var(--c-muted)' }}>
         {byHand && failed && <>{t('newFundListFailed')} </>}
-        {t(byHand ? 'newFundByHandHint' : 'newFundHint')}
+        {t(byHand ? 'newFundByHandHint' : samplePrices() ? 'newFundHintSample' : 'newFundHint')}
         {byHand && !failed && (
           <button type="button" onClick={() => { setTyping(false); onChange({ ...value, code: '', listedNav: null }) }} className="cn-btn ghost" style={{ padding: '4px 6px', fontSize: 11, color: 'var(--c-navy)' }}>{t('newFundPick')}</button>
         )}

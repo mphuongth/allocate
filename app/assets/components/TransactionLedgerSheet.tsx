@@ -9,12 +9,16 @@ import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import { fmt, fmtCompact, fmtNav, fmtUnits } from '@/lib/formatters'
 import AddTransactionSheet from './AddTransactionSheet'
+import EditSaleSheet from './EditSaleSheet'
+import UndoMoveDialog from './UndoMoveDialog'
 import LoadError from './LoadError'
 import ImportForm from './ImportForm'
 import { displayYm, otherPlanYm, ymOf } from '@/lib/planPeriod'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, closedCycleLabel, isClosedCycle, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate, renewalLines } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
+import { RecordedBalanceDelete, loadRecordedBalance } from './RecordedBalance'
+import { recordedProblem, type RecordedBalance } from '@/lib/openingBalances'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
@@ -172,6 +176,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const [goals, setGoals] = useState<Goal[]>([])
   const [funds, setFunds] = useState<Fund[]>([])
   const [total, setTotal] = useState(0)
+  // Told by an answer without filters only: null until there is one.
+  const [nothingRecorded, setNothingRecorded] = useState<boolean | null>(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -198,9 +204,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // are the claim the DB invariants measure against that holding, so editing them
   // here would offer a change the table refuses.
   const [wdTx, setWdTx] = useState<LedgerTransaction | null>(null)
+  const [saleId, setSaleId] = useState<string | null>(null)
   // affects_progress is the one flag beyond the cash the user may correct (#342):
   // OFF then re-depositing into the same goal counted the money twice on the bar.
-  const [wdForm, setWdForm] = useState({ amount_vnd: '', fee_vnd: '', tax_vnd: '', investment_date: '', notes: '', affects_progress: true })
+  const [wdForm, setWdForm] = useState({ amount_vnd: '', investment_date: '', notes: '', affects_progress: true })
   const [wdError, setWdError] = useState('')
   const [wdSaving, setWdSaving] = useState(false)
   // Where a transaction can be MOVED to, which is not the same list as the one
@@ -233,28 +240,48 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // another, and the first answer can land late — without this it would name the
   // first deposit's savings inside the second one's dialog.
   const lookupSeq = useRef(0)
-  const [paidForBy, setPaidForBy] = useState(false)
+  // A move between two assets has a question of its own: it is deleted whole.
+  const [undoId, setUndoId] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
+  // Money it took over from the opening balance, which comes back with the deletion.
+  const [recorded, setRecorded] = useState<RecordedBalance | null>(null)
+  const deleteBlocked = !!recorded && recordedProblem(recorded, null) !== null
 
   const closeConfirm = useCallback(() => {
     lookupSeq.current += 1
     setConfirmTx(null)
     setUnlinkedByDelete([])
-    setPaidForBy(false)
+    setRecorded(null)
+    setChecking(false)
     setLookupPending(false)
   }, [])
 
   const askDelete = useCallback(async (tx: LedgerTransaction) => {
+    if (tx.moved_to_fund_tx_id) { setUndoId(tx.transaction_id); return }
     const seq = ++lookupSeq.current
     setConfirmTx(tx)
     setUnlinkedByDelete([])
-    setPaidForBy(false)
-    // Bought with money moved out of another asset: that sale goes with it.
+    setRecorded(null)
+    // Bought with money moved out of another asset, or on its own? That decides what
+    // is asked, so nothing can be confirmed before it is known.
     if (!isWithdrawal(tx)) {
-      fetch(`/api/v1/investment-transactions?paid_for=${tx.transaction_id}&limit=1`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (seq === lookupSeq.current && d?.transactions?.length) setPaidForBy(true) })
-        // Advisory, like the savings below.
-        .catch(() => {})
+      setChecking(true)
+      let paid: boolean | null = null
+      let over: RecordedBalance | null = null
+      try {
+        if (tx.asset_type === 'bank') over = await loadRecordedBalance(tx.transaction_id, AbortSignal.timeout(LOOKUP_TIMEOUT_MS))
+        const res = await fetch(`/api/v1/investment-transactions?paid_for=${tx.transaction_id}&limit=1`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
+        if (res.ok) paid = (await res.json()).transactions?.some((r: LedgerTransaction) => r.moved_to_fund_tx_id === tx.transaction_id) ?? false
+      } catch { /* told below */ }
+      if (seq !== lookupSeq.current) return
+      if (paid !== false) {
+        closeConfirm()
+        if (paid) setUndoId(tx.transaction_id)
+        else toast.error(td('network'))
+        return
+      }
+      setRecorded(over)
+      setChecking(false)
     }
     // Nothing can be linked to a fund, gold, stock or withdrawal row, so there
     // is no question to ask — and since Delete waits on the answer, asking would
@@ -327,6 +354,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     if (seq !== listSeq.current) return
     setTransactions(data?.transactions ?? [])
     setTotal(data?.total ?? 0)
+    if (data && !Object.values(filters).some(Boolean)) setNothingRecorded(!data.total)
     setLoadFailed(!data)
     setAnswered(true)
     setLoading(false)
@@ -390,21 +418,16 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   }
 
   function openWithdrawEdit(tx: LedgerTransaction) {
+    // Sold by quantity, or paid for another asset: more than one figure to keep in step.
+    if (tx.moved_to_fund_tx_id || Number(tx.units_withdrawn) > 0) { setSaleId(tx.transaction_id); return }
     setWdForm({
       amount_vnd: String(tx.amount_vnd),
-      fee_vnd: tx.fee_vnd != null ? String(tx.fee_vnd) : '',
-      tax_vnd: tx.tax_vnd != null ? String(tx.tax_vnd) : '',
       investment_date: tx.investment_date,
       notes: tx.notes ?? '',
       affects_progress: tx.affects_progress !== false,
     })
     setWdError('')
     setWdTx(tx)
-  }
-
-  // The value sold stays: what the fee or the tax takes more, arrives less.
-  function setSaleCost(key: 'fee_vnd' | 'tax_vnd', raw: string) {
-    setWdForm((f) => ({ ...f, [key]: raw, amount_vnd: String(Math.max(0, Number(f.amount_vnd) + Number(f[key]) - Number(raw))) }))
   }
 
   async function handleWithdrawSave() {
@@ -425,7 +448,6 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         amount_vnd: Number(wdForm.amount_vnd),
         investment_date: wdForm.investment_date,
         notes: wdForm.notes || null,
-        ...(wdTx.asset_type === 'fund' ? { fee_vnd: Number(wdForm.fee_vnd) || null, tax_vnd: Number(wdForm.tax_vnd) || null } : {}),
         ...(wdTx.goal_id ? { affects_progress: wdForm.affects_progress } : {}),
       }),
     })
@@ -502,9 +524,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
 
   async function handleDelete(tx: LedgerTransaction) {
     setDeletingId(tx.transaction_id)
-    // The two halves of a move stand or fall together, and it is the purchase
-    // that takes the sale with it.
-    const result = await deleteTransaction(tx.moved_to_fund_tx_id ?? tx.transaction_id)
+    const result = await deleteTransaction(tx.transaction_id)
     if (result.ok) {
       closeConfirm()
       await fetchTransactions()
@@ -531,6 +551,8 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   const hasFilters = !!(filters.asset_type || filters.goal_id || filters.from_date || filters.to_date)
   const standIn = loading && !answered && page === 1 && !hasFilters ? preview : []
   const shown = standIn.length > 0 ? standIn : transactions
+  // An empty ledger offers its two actions in the empty state, and nowhere else.
+  const hasToolbar = !scope && (nothingRecorded === false || hasFilters || loadFailed || standIn.length > 0)
 
   // Direction is told by the arrow, the word and the sign. Red and green are kept
   // for loss and gain, and a sale is neither. Parked and merged cash is muted.
@@ -651,7 +673,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
       <Shell open={open} onClose={onClose} title={scope?.title ?? t('ledgerTitle')} desktop={desktop} width={880} testId="tx-ledger">
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           {/* Toolbar */}
-          {scope ? null : desktop ? (
+          {!hasToolbar ? null : desktop ? (
             /* Desktop: filters left, actions right */
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
               <Field label={t('lblAsset')}>
@@ -747,14 +769,14 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
             <div style={{ padding: '40px 16px', textAlign: 'center', fontSize: 13, color: 'var(--c-muted)' }}>{tc('loading')}</div>
           ) : shown.length === 0 && total === 0 && !hasFilters ? (
             /* Empty state */
-            <div style={{ padding: '44px 20px', textAlign: 'center', border: '1px dashed var(--c-line-strong)', borderRadius: 14 }}>
+            <div data-testid="tx-ledger-empty" style={{ padding: '44px 20px', textAlign: 'center', border: '1px dashed var(--c-line-strong)', borderRadius: 14 }}>
               <div style={{ width: 52, height: 52, borderRadius: 26, background: 'var(--c-card-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14, color: 'var(--c-muted)' }}>
                 <Calendar size={24} />
               </div>
               <h3 style={{ margin: 0, fontSize: scope ? 14 : 16, fontWeight: scope ? 500 : 700 }}>{scope?.empty ?? t('empty')}</h3>
-              {!scope && <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
-                <button onClick={() => setShowImport(true)} className="cn-btn"><ClipboardPaste size={15} />{t('importModalTitle')}</button>
-                <button onClick={() => setShowAdd(true)} className="cn-btn primary"><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
+              {!scope && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 18 }}>
+                <button data-testid="tx-ledger-add" onClick={() => setShowAdd(true)} className="cn-btn primary" style={{ flex: '1 1 170px', maxWidth: 260, minHeight: 44, justifyContent: 'center' }}><Plus size={15} strokeWidth={2.4} />{t('addTitle')}</button>
+                <button data-testid="tx-ledger-import" onClick={() => setShowImport(true)} className="cn-btn" style={{ flex: '1 1 170px', maxWidth: 260, minHeight: 44, justifyContent: 'center' }}><ClipboardPaste size={15} />{t('import')}</button>
               </div>}
             </div>
           ) : (
@@ -968,17 +990,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
           <Field label={t('receivedAmount')}>
             <AmountInput aria-label={t('receivedAmount')} data-testid="withdraw-received-input" value={wdForm.amount_vnd} onChange={(raw) => setWdForm((f) => ({ ...f, amount_vnd: raw }))} placeholder="10.000.000" className="cn-input tabular" />
           </Field>
-          {wdTx?.asset_type === 'fund' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
-              <Field label={t('fee')}>
-                <AmountInput aria-label={t('fee')} data-testid="withdraw-fee-input" value={wdForm.fee_vnd} onChange={(raw) => setSaleCost('fee_vnd', raw)} placeholder="0" className="cn-input tabular" />
-              </Field>
-              <Field label={t('tax')}>
-                <AmountInput aria-label={t('tax')} data-testid="withdraw-tax-input" value={wdForm.tax_vnd} onChange={(raw) => setSaleCost('tax_vnd', raw)} placeholder="0" className="cn-input tabular" />
-              </Field>
-            </div>
-          )}
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t(wdTx?.asset_type === 'fund' ? 'editSaleHint' : 'editWithdrawHint')}</p>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('editWithdrawHint')}</p>
           <Field label={t('colDate')}>
             <DateInput aria-label={t('colDate')} type="date" value={wdForm.investment_date} onChange={(e) => setWdForm((f) => ({ ...f, investment_date: e.target.value }))} className="cn-input tabular" />
           </Field>
@@ -1004,12 +1016,18 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         </form>
       </Shell>
 
+      <EditSaleSheet
+        saleId={saleId} desktop={!!desktop} onClose={() => setSaleId(null)}
+        onSaved={() => { setSaleId(null); onDetailClose(); fetchTransactions(); notifyChanged() }}
+      />
+
       {/* Import from Excel */}
       <Shell open={showImport} onClose={() => setShowImport(false)} title={t('importModalTitle')} desktop={desktop} width={640}>
         <ImportForm
           funds={funds}
           goals={goals.filter((g) => !g.completed_at)}
           locale={locale}
+          desktop={desktop}
           onCancel={() => setShowImport(false)}
           onImported={(ids) => {
             setShowImport(false); fetchTransactions(); notifyChanged()
@@ -1031,18 +1049,18 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         onSaved={() => { fetchTransactions(); notifyChanged() }}
       />
 
+      <UndoMoveDialog
+        txId={undoId} desktop={!!desktop} onClose={() => setUndoId(null)}
+        onDeleted={() => { setUndoId(null); onDetailClose(); fetchTransactions(); notifyChanged() }}
+      />
+
       {/* Delete confirm — token-styled Shell so it stacks above the ledger. */}
-      <Shell open={!!confirmTx} onClose={closeConfirm} title={t('deleteTitle')} desktop={desktop} width={380}>
-        {confirmTx && (
+      <Shell open={!!confirmTx} onClose={closeConfirm} title={checking ? tc('loading') : t('deleteTitle')} desktop={desktop} width={380}>
+        {confirmTx && !checking && (
           <div style={{ display: 'grid', gap: 16 }}>
             <div style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.5 }}>
               {dirMeta(confirmTx).label} · {txPrimaryName(confirmTx, assetLabelOf(confirmTx.asset_type))} — <span className="tabular">{fmtCompact(confirmTx.amount_vnd, locale)}</span>
             </div>
-            {(paidForBy || !!confirmTx.moved_to_fund_tx_id) && (
-              <div data-testid="tx-delete-pair" style={{ fontSize: 12, lineHeight: 1.5, padding: '8px 10px', borderRadius: 8, background: 'var(--c-warn-tint)', color: 'var(--c-warn)' }}>
-                {t('deletePair')}
-              </div>
-            )}
             {unlinkedByDelete.length > 0 && (
               <div
                 data-testid="tx-delete-unlinks-savings"
@@ -1051,9 +1069,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 {t('deleteUnlinksSavings', { names: unlinkedByDelete.join(', ') })}
               </div>
             )}
+            {recorded && <RecordedBalanceDelete recorded={recorded} />}
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={closeConfirm} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
-              <PendingButton
+              <button onClick={closeConfirm} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc(deleteBlocked ? 'close' : 'cancel')}</button>
+              {!deleteBlocked && <PendingButton
                 data-testid="tx-ledger-delete-confirm"
                 pending={deletingId === confirmTx.transaction_id || lookupPending}
                 pendingLabel={tc('loading')}
@@ -1062,7 +1081,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg-fill)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 {tc('delete')}
-              </PendingButton>
+              </PendingButton>}
             </div>
           </div>
         )}

@@ -52,7 +52,7 @@ describe('DebtsSection — list', () => {
     renderSection([phone, car])
     const row = screen.getByRole('button', { name: /iPhone 16/ })
     expect(within(row).getByText('22.000.000 ₫')).toBeInTheDocument()
-    expect(within(row).getByText('Kỳ 1/12')).toBeInTheDocument()
+    expect(within(row).getByText('Đã trả 1/12 kỳ')).toBeInTheDocument()
     expect(within(row).getByText('Quá hạn')).toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /Vay mua xe/ })).getByText('Đã trả xong')).toBeInTheDocument()
   })
@@ -75,7 +75,7 @@ describe('DebtsSection — detail and payments', () => {
   it('records a payment of the agreed amount, dated today, and refreshes', async () => {
     const { onChanged } = renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
     expect(screen.getByLabelText('Số tiền (₫)')).toHaveValue('2.000.000')
     expect(screen.getByText(viMessages.debts.cashNotTracked)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
@@ -83,14 +83,16 @@ describe('DebtsSection — detail and payments', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/v1/debts/d-1/payments')
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ paid_date: todayIso(), amount_vnd: 2_000_000 })
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+      paid_date: todayIso(), amount_vnd: 2_000_000, kind: 'installment', interest_vnd: null, closes_period: false,
+    })
   })
 
   it('shows the error and stays open when recording fails', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ error: 'paid_date cannot be in the future' }) })
     const { onChanged } = renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('paid_date cannot be in the future')
     expect(onChanged).not.toHaveBeenCalled()
@@ -100,7 +102,7 @@ describe('DebtsSection — detail and payments', () => {
     fetchMock.mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ error: 'The payment is 8000000 more than is owed.', excess_vnd: 8_000_000 }) })
     renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền vượt số còn nợ 8.000.000 ₫.')
   })
@@ -108,17 +110,17 @@ describe('DebtsSection — detail and payments', () => {
   it('shows what a payment will leave before it is recorded, and refuses one above what is owed', async () => {
     renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận trả kỳ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
     const preview = screen.getByTestId('payment-preview')
-    for (const line of ['Tổng tiền trả2.000.000 ₫', 'gốc2.000.000 ₫', 'lãi0 ₫', 'Còn nợ trước đó22.000.000 ₫', 'Còn nợ sau đó20.000.000 ₫', 'Kỳ tới05/01/2027', 'theo dõi+2.000.000 ₫'])
+    for (const line of ['Tổng tiền trả2.000.000 ₫', 'gốc2.000.000 ₫', 'lãi0 ₫', 'Còn nợ trước đó22.000.000 ₫', 'Còn nợ sau đó20.000.000 ₫', 'Hạn trả tiếp theo05/01/2027', 'Kỳ 2Đã đủ', 'Thay đổi tài sản ròng+2.000.000 ₫'])
       expect(preview).toHaveTextContent(line)
     expect(preview).toHaveTextContent(/là ước tính/)
 
     const amount = screen.getByLabelText('Số tiền (₫)')
     await userEvent.clear(amount); await userEvent.type(amount, '500000')
-    expect(screen.getByTestId('payment-preview')).toHaveTextContent(/Ít hơn số tiền mỗi kỳ \(2\.000\.000 ₫\)/)
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent(/Kỳ 2Còn thiếu 1\.500\.000 ₫.*Hạn trả tiếp theo05\/12\/2026.*trả một phần/)
     await userEvent.clear(amount); await userEvent.type(amount, '22000000')
-    expect(screen.getByTestId('payment-preview')).toHaveTextContent(/Kỳ tớiHết nợ.*phí trả trước hạn/)
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent(/Hạn trả tiếp theoHết nợ.*phí trả trước hạn/)
     await userEvent.clear(amount); await userEvent.type(amount, '23000000')
     expect(screen.getByRole('alert')).toHaveTextContent('Vượt số còn nợ 1.000.000 ₫')
     expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled()
@@ -136,7 +138,78 @@ describe('DebtsSection — detail and payments', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     const [url, init] = fetchMock.mock.calls[0]
     expect([url, (init as RequestInit).method]).toEqual(['/api/v1/debts/d-1/payments/p-1', 'PATCH'])
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ paid_date: '2026-11-05', amount_vnd: 3_000_000 })
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ paid_date: '2026-11-05', amount_vnd: 3_000_000, kind: 'installment', interest_vnd: null, closes_period: false })
+  })
+
+  const openForm = async (debt = phone) => {
+    const r = renderSection([debt])
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(debt.debtName) }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
+    return r
+  }
+  const sent = () => JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
+
+  it('records part of a period, which stays open', async () => {
+    await openForm()
+    await userEvent.click(screen.getByRole('radio', { name: /Trả một phần kỳ/ }))
+    await userEvent.type(screen.getByLabelText('Số tiền (₫)'), '1000000')
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Kỳ 2Còn thiếu 1.000.000 ₫')
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Hạn trả tiếp theo05/12/2026')
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
+    expect(sent()).toMatchObject({ amount_vnd: 1_000_000, kind: 'installment', closes_period: false })
+  })
+
+  it('closes a period paid short when the lender says it is met', async () => {
+    await openForm()
+    expect(screen.queryByRole('checkbox', { name: /Bên cho vay xác nhận/ })).toBeNull()
+    const amount = screen.getByLabelText('Số tiền (₫)')
+    await userEvent.clear(amount); await userEvent.type(amount, '1990000')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Bên cho vay xác nhận/ }))
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Kỳ 2Đã đủHạn trả tiếp theo05/01/2027')
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
+    expect(sent()).toMatchObject({ amount_vnd: 1_990_000, closes_period: true })
+  })
+
+  it('records extra principal without moving the due date', async () => {
+    await openForm()
+    await userEvent.click(screen.getByRole('radio', { name: /Trả thêm gốc/ }))
+    await userEvent.type(screen.getByLabelText('Số tiền (₫)'), '5000000')
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Còn nợ sau đó17.000.000 ₫')
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Hạn trả tiếp theo05/12/2026')
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
+    expect(sent()).toMatchObject({ kind: 'extra_principal', closes_period: false })
+  })
+
+  it('takes the interest from the statement in place of the estimate', async () => {
+    await openForm()
+    await userEvent.click(screen.getByText('Đối chiếu sao kê (tuỳ chọn)'))
+    const interest = screen.getByLabelText('Tiền lãi theo sao kê (₫)')
+    await userEvent.type(interest, '300000')
+    expect(screen.getByText('Phần gốc: 1.700.000 ₫')).toBeInTheDocument()
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Trong đó: lãi300.000 ₫')
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('theo số bạn nhập từ sao kê')
+    expect(screen.getByTestId('payment-preview')).not.toHaveTextContent('là ước tính')
+    await userEvent.type(interest, '0')
+    expect(screen.getByText('Tiền lãi không thể lớn hơn số tiền trả.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled()
+  })
+
+  it('says what the open period has had and still lacks', async () => {
+    renderSection([{ ...phone, currentPeriod: 2, periodPaid: 500_000, periodShort: 1_500_000,
+      payments: [{ ...phone.payments[0], paymentId: 'p-2', amount: 500_000, kind: 'installment', period: 2, statementInterest: null, closesPeriod: false }] }])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    expect(screen.getByTestId('debt-part-paid')).toHaveTextContent('Kỳ 2 đã trả 500.000 ₫, còn thiếu 1.500.000 ₫.')
+    expect(screen.getByText('Kỳ 2 · ước tính')).toBeInTheDocument()
+  })
+
+  it('opens a short payment recorded before there were kinds as the whole period it counted for', async () => {
+    renderSection([{ ...phone, payments: [{ ...phone.payments[0], amount: 500_000 }] }])
+    await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa lần trả này' }))
+    const closes = screen.getByRole('checkbox', { name: /Bên cho vay xác nhận/ })
+    expect(closes).toBeChecked()
+    await userEvent.click(closes)
+    expect(screen.getByTestId('payment-preview')).toHaveTextContent('Kỳ 1Còn thiếu 1.500.000 ₫Hạn trả tiếp theo05/11/2026')
   })
 
   it('deletes a recorded payment', async () => {
@@ -146,7 +219,7 @@ describe('DebtsSection — detail and payments', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     const ask = screen.getByTestId('payment-delete')
     expect(ask).toHaveTextContent('Còn nợ sau đó24.000.000 ₫')
-    expect(ask).toHaveTextContent('Tài sản ròng đang theo dõi−2.000.000 ₫')
+    expect(ask).toHaveTextContent('Thay đổi tài sản ròng−2.000.000 ₫')
     await userEvent.click(within(ask).getByRole('button', { name: 'Xoá' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/debts/d-1/payments/p-1', { method: 'DELETE' })
@@ -176,7 +249,7 @@ describe('DebtsSection — detail and payments', () => {
   it('does not offer to record a payment on a debt that is paid off', async () => {
     renderSection([car])
     await userEvent.click(screen.getByRole('button', { name: /Vay mua xe/ }))
-    expect(screen.queryByRole('button', { name: 'Ghi nhận trả kỳ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ghi nhận lần trả' })).not.toBeInTheDocument()
   })
 })
 

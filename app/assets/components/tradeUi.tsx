@@ -221,7 +221,13 @@ export function GoldKindFields({ provider, setProvider, kind, setKind }: {
   )
 }
 
-export function DateAndNote({ date, setDate, note, setNote, between }: {
+/** Fields that belong to a whole move: shown, but changed there. */
+export function Locked({ when, children }: { when: boolean; children: ReactNode }) {
+  return <fieldset disabled={when} className="cn-locked" style={{ display: 'contents' }}>{children}</fieldset>
+}
+
+export function DateAndNote({ date, setDate, note, setNote, between, dateLocked = false }: {
+  dateLocked?: boolean
   date: string
   setDate: (v: string) => void
   note?: string
@@ -234,7 +240,7 @@ export function DateAndNote({ date, setDate, note, setNote, between }: {
     <>
       <div>
         <label htmlFor={f.id} style={labelStyle}>{t('date')}</label>
-        <DateInput {...f.input} type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
+        <DateInput {...f.input} type="date" value={date} disabled={dateLocked} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
         {f.error}
       </div>
       {between}

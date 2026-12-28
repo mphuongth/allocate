@@ -16,6 +16,10 @@
 //
 // Interest falls due on each installment date that passes; a payment settles
 // interest due first and the rest goes to principal. Money is whole VND.
+//
+// A period is settled by money, not by how many payments there are: part payments
+// add up until they reach the agreed payment. Extra principal lowers the balance
+// and settles no period.
 
 import { addDaysIso, addMonths, daysUntilIso, todayIso } from './dates'
 import type { DebtData } from '@/features/dashboard/contracts'
@@ -25,6 +29,9 @@ import { ValidationError, validateAmount, validateDate, validateEnum, validateIn
 export type InterestMethod = 'none' | 'reducing' | 'flat'
 export type DebtKind = 'loan' | 'installment'
 
+export type PaymentKind = 'installment' | 'extra_principal'
+
+const PAYMENT_KINDS: readonly PaymentKind[] = ['installment', 'extra_principal']
 const INTEREST_METHODS: readonly InterestMethod[] = ['none', 'reducing', 'flat']
 const DEBT_KINDS: readonly DebtKind[] = ['loan', 'installment']
 
@@ -43,12 +50,21 @@ export interface DebtPaymentInput {
   amount: number
   /** When the payment was recorded — orders payments made on the same day. */
   createdAt?: string
+  /** Absent on a payment recorded before there were kinds: it keeps the meaning it
+   *  had, one period settled and interest only once a due date has passed. */
+  kind?: PaymentKind | null
+  /** The interest in it by the lender's statement; without it, worked out here. */
+  statementInterest?: number | null
+  /** The lender calls the period met, whatever the agreed payment says. */
+  closesPeriod?: boolean
 }
 
-export interface PaymentSplit extends DebtPaymentInput {
+interface PaymentSplit extends DebtPaymentInput {
   interest: number
   principal: number
   balanceAfter: number
+  /** The period it went toward (the first of them); null for extra principal. */
+  period: number | null
 }
 
 export interface ScheduleRow {
@@ -92,6 +108,21 @@ export function suggestedMonthlyPayment(
   return Math.ceil((principal * r) / (1 - Math.pow(1 + r, -termMonths)))
 }
 
+interface Replay {
+  splits: PaymentSplit[]
+  /** Principal still owed plus interest that has fallen due and gone unpaid. */
+  outstanding: number
+  unpaidInterest: number
+  principalPaid: number
+  interestPaid: number
+  /** Periods settled so far. */
+  paidCount: number
+  /** Paid toward the period after those. */
+  periodPaid: number
+  /** Interest of the period under way that is neither due nor paid yet. */
+  accruing: number
+}
+
 /**
  * Replay the debt up to `asOf` (a business date — pass todayIso()). Interest
  * falls due on each installment date that has passed, one period per due date,
@@ -100,15 +131,12 @@ export function suggestedMonthlyPayment(
  * first, then principal; whatever interest is left unpaid stays owed and counts
  * toward what is outstanding. The balance never goes below zero, and once it
  * reaches zero no more interest accrues.
+ *
+ * An installment paid within its period, before the due date, carries that
+ * period's interest too: the lender charges it all the same. A statement's figure
+ * replaces the estimate for the periods the payment settles.
  */
-export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentInput[], asOf: string): {
-  splits: PaymentSplit[]
-  /** Principal still owed plus interest that has fallen due and gone unpaid. */
-  outstanding: number
-  unpaidInterest: number
-  principalPaid: number
-  interestPaid: number
-} {
+export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentInput[], asOf: string): Replay {
   // Date, then when it was recorded, then id. On a reducing balance two
   // same-day payments split differently depending on which goes first, so the
   // order must not be whatever the database happened to return.
@@ -117,33 +145,114 @@ export function replayPayments(terms: DebtTerms, payments: readonly DebtPaymentI
     || (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
     || a.id.localeCompare(b.id))
   let balance = terms.principal
-  let unpaid = 0 // interest fallen due and not yet paid
-  let interestPaid = 0
+  // Interest fallen due and not yet paid, oldest period first.
+  let due: { period: number; left: number }[] = []
+  // The next period to fall due, and its interest once a payment has touched it.
   let period = 1
+  let early: { charge: number; paid: number } | null = null
+  let interestPaid = 0
+  // Periods settled, and the money paid toward the one after them.
+  let settled = 0
+  let carry = 0
+
+  const unpaid = () => due.reduce((sum, d) => sum + d.left, 0)
+  // What the next period to fall due will still ask in interest.
+  const upcomingInterest = () => (period > terms.termMonths || balance <= 0 ? 0 : early ? early.charge - early.paid : periodInterest(terms, balance))
   // Interest for every due date on or before `date`. A due date and a payment
   // on the same day: the interest is due first, so the payment can settle it.
   const accrueThrough = (date: string) => {
     for (; period <= terms.termMonths; period++) {
       if (addMonths(terms.firstDueDate, period - 1) > date) break
-      unpaid += periodInterest(terms, balance)
+      const left = upcomingInterest()
+      if (left > 0) due.push({ period, left })
+      early = null
     }
   }
-  const splits = ordered.map((p) => {
+  const settleDue = (money: number) => {
+    let rest = money
+    for (const d of due) {
+      const part = Math.min(d.left, rest)
+      d.left -= part
+      rest -= part
+    }
+    due = due.filter((d) => d.left > 0)
+    return money - rest
+  }
+  // Which periods the money of an installment goes to, and how much to `upcoming`.
+  const cover = (p: DebtPaymentInput, upcoming: number) => {
+    const first = settled + 1
+    if (!p.kind) {
+      settled += 1
+      carry = 0
+      return { first, toUpcoming: 0 }
+    }
+    let rest = p.amount
+    let toUpcoming = 0
+    for (;;) {
+      // The last period takes whatever is left: only a cleared debt settles it.
+      const last = settled + 1 >= terms.termMonths
+      const part = last ? rest : Math.min(rest, terms.monthlyPayment - carry)
+      if (settled + 1 === upcoming) toUpcoming += part
+      carry += part
+      rest -= part
+      if (last || carry < terms.monthlyPayment) break
+      settled += 1
+      carry = 0
+    }
+    if (p.closesPeriod && settled < first && first < terms.termMonths) {
+      settled += 1
+      carry = 0
+    }
+    return { first, toUpcoming }
+  }
+
+  const splits = ordered.map((p): PaymentSplit => {
     accrueThrough(p.paidDate)
-    const interest = Math.min(p.amount, unpaid)
-    unpaid -= interest
+    const underWay = period <= terms.termMonths && balance > 0 && (period === 1 || p.paidDate >= addMonths(terms.firstDueDate, period - 2))
+    const { first, toUpcoming } = p.kind === 'extra_principal' ? { first: null, toUpcoming: 0 } : cover(p, period)
+    let interest: number
+    if (p.statementInterest != null) {
+      interest = Math.min(p.statementInterest, p.amount)
+      const rest = interest - settleDue(interest)
+      if (underWay && rest > 0) {
+        const paid: number = (early?.paid ?? 0) + rest
+        early = { charge: Math.max(early?.charge ?? periodInterest(terms, balance), paid), paid }
+      }
+      // The lender's figure stands for the periods this settles: nothing of the
+      // estimate is left of them.
+      if (first !== null && settled >= first) {
+        due = due.filter((d) => d.period > settled)
+        if (settled >= period) early = { charge: 0, paid: 0 }
+      }
+    } else if (p.kind === 'extra_principal') {
+      interest = 0
+    } else {
+      // Paying exactly what is shown as owed always clears the debt.
+      const owed = unpaid() + balance
+      interest = settleDue(p.amount)
+      if (underWay && toUpcoming > 0) {
+        const now: { charge: number; paid: number } = early ?? { charge: periodInterest(terms, balance), paid: 0 }
+        const room = p.amount >= owed ? p.amount - owed : p.amount - interest
+        const part = Math.max(0, Math.min(room, toUpcoming, now.charge - now.paid))
+        early = { charge: now.charge, paid: now.paid + part }
+        interest += part
+      }
+    }
     const principal = Math.min(p.amount - interest, balance)
     balance -= principal
     interestPaid += interest
-    return { ...p, interest, principal, balanceAfter: balance }
+    return { ...p, interest, principal, balanceAfter: balance, period: first }
   })
   accrueThrough(asOf)
   return {
     splits,
-    outstanding: balance + unpaid,
-    unpaidInterest: unpaid,
+    outstanding: balance + unpaid(),
+    unpaidInterest: unpaid(),
     principalPaid: terms.principal - balance,
     interestPaid,
+    paidCount: settled,
+    periodPaid: carry,
+    accruing: upcomingInterest(),
   }
 }
 
@@ -198,9 +307,9 @@ export function debtSchedule(terms: DebtTerms): ScheduleRow[] {
 
 /**
  * Where a debt stands on `today` (a business date — pass todayIso()): what is
- * still owed, how many installments are recorded, when the next one falls due
- * and whether that is soon or already past. One recorded payment counts as one
- * installment, so the next due date steps forward a month per payment.
+ * still owed, how many periods are settled, when the next one falls due and
+ * whether that is soon or already past. The due date steps forward a month per
+ * settled period, so a part payment leaves it where it was.
  */
 export function debtStatus(terms: DebtTerms, payments: readonly DebtPaymentInput[], today: string): {
   outstanding: number
@@ -212,17 +321,25 @@ export function debtStatus(terms: DebtTerms, payments: readonly DebtPaymentInput
   daysUntilDue: number | null
   status: DebtStatusKind
   progressPct: number
+  /** The period being paid now; the last one once the debt is cleared. */
+  currentPeriod: number
+  /** Paid toward it, and what it still lacks. */
+  periodPaid: number
+  periodShort: number
 } {
-  const { outstanding, unpaidInterest, principalPaid, interestPaid } = replayPayments(terms, payments, today)
-  const paidCount = payments.length
+  const { outstanding, unpaidInterest, principalPaid, interestPaid, paidCount, periodPaid, accruing } = replayPayments(terms, payments, today)
+  const currentPeriod = Math.min(paidCount + 1, terms.termMonths)
   const progressPct = (principalPaid / terms.principal) * 100
   if (outstanding <= 0) {
-    return { outstanding: 0, unpaidInterest: 0, principalPaid, interestPaid, paidCount, nextDueDate: null, daysUntilDue: null, status: 'paid_off', progressPct: 100 }
+    return { outstanding: 0, unpaidInterest: 0, principalPaid, interestPaid, paidCount, nextDueDate: null, daysUntilDue: null, status: 'paid_off', progressPct: 100, currentPeriod, periodPaid: 0, periodShort: 0 }
   }
   const nextDueDate = addMonths(terms.firstDueDate, paidCount)
   const daysUntilDue = daysUntilIso(nextDueDate, today)
   const status: DebtStatusKind = daysUntilDue < 0 ? 'overdue' : daysUntilDue <= DUE_SOON_DAYS ? 'due_soon' : 'on_track'
-  return { outstanding, unpaidInterest, principalPaid, interestPaid, paidCount, nextDueDate, daysUntilDue, status, progressPct }
+  // Nobody owes more than what is left, and the last period asks for all of it.
+  const left = outstanding + accruing
+  const periodShort = paidCount + 1 >= terms.termMonths ? left : Math.min(terms.monthlyPayment - periodPaid, left)
+  return { outstanding, unpaidInterest, principalPaid, interestPaid, paidCount, nextDueDate, daysUntilDue, status, progressPct, currentPeriod, periodPaid, periodShort }
 }
 
 export interface PaymentPreview {
@@ -234,14 +351,22 @@ export interface PaymentPreview {
   nextDueDate: string | null
   /** Beyond what is owed: the route refuses it. */
   excess: number
+  /** The period it goes toward, and whether that one is settled after it. */
+  period: number
+  periodDone: boolean
+  /** What that period still lacks. */
+  shortAfter: number
 }
+
+/** A payment as the form has it, before it is recorded. */
+export type PaymentDraft = Pick<DebtPaymentInput, 'paidDate' | 'amount' | 'kind' | 'statementInterest' | 'closesPeriod'>
 
 /**
  * What recording a payment would leave, by the same replay the server stores it
  * with. `replaces` names the payment being corrected; without `next` it is taken out.
  */
 export function previewPayment(
-  debt: DebtData, today: string, next: { paidDate: string; amount: number } | null, replaces?: string,
+  debt: DebtData, today: string, next: PaymentDraft | null, replaces?: string,
 ): PaymentPreview {
   const terms: DebtTerms = {
     principal: debt.principal, method: debt.interestMethod, annualRatePct: debt.annualRatePct,
@@ -251,14 +376,18 @@ export function previewPayment(
   // for the time of recording, which a correction keeps.
   const all = [...debt.payments].reverse().map((p, i) => ({
     id: p.paymentId, paidDate: p.paidDate, amount: p.amount, createdAt: String(i).padStart(6, '0'),
+    kind: p.kind, statementInterest: p.statementInterest, closesPeriod: p.closesPeriod,
   }))
-  const payments = all
+  const payments: DebtPaymentInput[] = all
     .filter((p) => next || p.id !== replaces)
     .map((p) => (next && p.id === replaces ? { ...p, ...next } : p))
   const id = replaces ?? 'new'
   if (next && !replaces) payments.push({ id, ...next, createdAt: '\uffff' })
   const split = replayPayments(terms, payments, today).splits.find((s) => s.id === id)
+  const before = debtStatus(terms, all.filter((p) => p.id !== id), today)
   const after = debtStatus(terms, payments, today)
+  const period = split?.period ?? before.currentPeriod
+  const periodDone = after.outstanding === 0 || after.paidCount >= period
   return {
     interest: split?.interest ?? 0,
     principal: split?.principal ?? 0,
@@ -266,6 +395,9 @@ export function previewPayment(
     owedAfter: after.outstanding,
     nextDueDate: after.nextDueDate,
     excess: ledgerExcess(terms, payments, today),
+    period,
+    periodDone,
+    shortAfter: periodDone ? 0 : after.periodShort,
   }
 }
 
@@ -284,12 +416,13 @@ export interface DebtRow {
   term_months: number
   monthly_payment_vnd: number
   first_due_date: string
-  debt_payments?: { payment_id: string; paid_date: string; amount_vnd: number; created_at?: string }[] | null
+  debt_payments?: { payment_id: string; paid_date: string; amount_vnd: number; created_at?: string; kind?: PaymentKind | null; interest_vnd?: number | null; closes_period?: boolean }[] | null
 }
 
 export function debtPaymentsOf(row: DebtRow): DebtPaymentInput[] {
   return (row.debt_payments ?? []).map((p) => ({
     id: p.payment_id, paidDate: p.paid_date, amount: Number(p.amount_vnd), createdAt: p.created_at,
+    kind: p.kind ?? null, statementInterest: p.interest_vnd == null ? null : Number(p.interest_vnd), closesPeriod: p.closes_period === true,
   }))
 }
 
@@ -327,8 +460,8 @@ export function buildDebtsOverview(rows: readonly DebtRow[], today: string): Deb
       monthlyPayment: terms.monthlyPayment,
       firstDueDate: terms.firstDueDate,
       ...status,
-      payments: splits.reverse().map(({ id, paidDate, amount, interest, principal, balanceAfter }) => ({
-        paymentId: id, paidDate, amount, interest, principal, balanceAfter,
+      payments: splits.reverse().map(({ id, paidDate, amount, interest, principal, balanceAfter, kind, statementInterest, closesPeriod, period }) => ({
+        paymentId: id, paidDate, amount, interest, principal, balanceAfter, kind, statementInterest, closesPeriod, period,
       })),
     }
   })
@@ -380,9 +513,9 @@ export function debtChange(rows: readonly (DebtRow & { created_at: string })[], 
  * month a debt is cleared still shows its installment and past months keep the
  * plan they had; only the months after it drop the line.
  *
- * `paid` follows debtStatus: each recorded payment settles the oldest open
- * installment, whenever it was made. So a payment made early or late marks the
- * month it is for, and a month the dashboard still calls overdue is never shown
+ * `paid` follows debtStatus: money settles the oldest open installment, whenever
+ * it was paid. So a payment made early or late marks the month it is for, a part
+ * payment marks none, and a month the dashboard still calls overdue is never shown
  * as paid here.
  */
 export function debtInstallmentsForMonth(rows: readonly DebtRow[], ym: string): DebtInstallment[] {
@@ -399,7 +532,7 @@ export function debtInstallmentsForMonth(rows: readonly DebtRow[], ym: string): 
     const payments = debtPaymentsOf(row)
     const due = schedule.filter((s) => s.dueDate.slice(0, 7) <= ym).length
     const lastPaid = payments.reduce((d, p) => (p.paidDate > d ? p.paidDate : d), '')
-    const paid = payments.length >= due
+    const paid = replayPayments(terms, payments, dayBefore).paidCount >= due
       || (payments.length > 0 && replayPayments(terms, payments, lastPaid).outstanding <= 0)
     out.push({ debt_id: row.debt_id, debt_name: row.debt_name, amount_vnd: terms.monthlyPayment, ...(paid && { paid }) })
   }
@@ -455,15 +588,35 @@ export function parseDebtInput(body: Record<string, unknown>): DebtInput {
   }
 }
 
+/** A payment as its routes store it. The last three are absent in a request from a
+ *  page opened before there were kinds: the payment then keeps its old meaning. */
+export interface PaymentInput {
+  paid_date: string
+  amount_vnd: number
+  kind?: PaymentKind
+  interest_vnd?: number | null
+  closes_period?: boolean
+}
+
 /**
  * Validate a payment body, or throw ValidationError. `today` is the business
  * date (todayIso()): a payment can't be recorded as made tomorrow.
  */
-export function parsePaymentInput(body: Record<string, unknown>, today: string): { paid_date: string; amount_vnd: number } {
+export function parsePaymentInput(body: Record<string, unknown>, today: string): PaymentInput {
   const paidDate = validateDate(body.paid_date, 'paid_date')
   if (paidDate > today) throw new ValidationError('paid_date cannot be in the future')
-  return {
-    paid_date: paidDate,
-    amount_vnd: validateAmount(body.amount_vnd, 'amount_vnd', { positive: true, integer: true }),
-  }
+  const amount = validateAmount(body.amount_vnd, 'amount_vnd', { positive: true, integer: true })
+  if (body.kind == null) return { paid_date: paidDate, amount_vnd: amount }
+  const kind = validateEnum(body.kind, PAYMENT_KINDS, 'kind')
+  const interest = body.interest_vnd == null || body.interest_vnd === '' ? null : validateAmount(body.interest_vnd, 'interest_vnd', { integer: true })
+  if (interest !== null && interest > amount) throw new ValidationError('interest_vnd cannot be more than the payment')
+  if (body.closes_period != null && typeof body.closes_period !== 'boolean') throw new ValidationError('closes_period must be a boolean')
+  const closes = body.closes_period === true
+  if (closes && kind !== 'installment') throw new ValidationError('Extra principal does not settle a period.')
+  return { paid_date: paidDate, amount_vnd: amount, kind, interest_vnd: interest, closes_period: closes }
 }
+
+/** The payment a body describes, as the replay reads it. */
+export const paymentDraftOf = (input: PaymentInput): PaymentDraft => ({
+  paidDate: input.paid_date, amount: input.amount_vnd, kind: input.kind ?? null, statementInterest: input.interest_vnd ?? null, closesPeriod: input.closes_period === true,
+})

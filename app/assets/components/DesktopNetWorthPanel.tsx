@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowDownToLine } from 'lucide-react'
-import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtTimeAgo, fmtShare } from '@/lib/formatters'
+import { heroSize, fmt, fmtCompact, fmtGoldUnits, fmtShare } from '@/lib/formatters'
 import { CairnLoader } from '@/components/ui/CairnLoader'
 import type { DashboardData } from '@/features/dashboard/contracts'
 import type { AllocationTotals } from '@/features/dashboard/overviewData'
@@ -10,9 +10,10 @@ import NetWorthScope from './NetWorthScope'
 import NetWorthTrend from './NetWorthTrend'
 import ProfitDetails from './ProfitDetails'
 import ProfitSummary from './ProfitSummary'
+import { fmtFundPriceTime } from '@/lib/priceSource'
 
 // Taller than the mobile card's — the desktop panel has the room for it.
-const SPARKLINE_HEIGHT = 40
+const SPARKLINE_HEIGHT = 140
 
 const ALLOC_COLORS: Record<string, { color: string; label: string; labelVi: string }> = {
   fund:  { color: 'var(--c-accent-fund)', label: 'Funds',   labelVi: 'Quỹ đầu tư' },
@@ -125,12 +126,13 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
         <ProfitSummary profit={netWorth.profit} total={netWorth.overallProfitLoss} percentage={netWorth.overallProfitLossPercentage} isVi={isVi}
           amount={(v) => <Amount locale={locale} value={v} signed />} />
 
-        <div style={{ marginTop: 16 }}>
+        {/* Above the line: since the start. Below it: the chosen period. */}
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--c-line)' }}>
           <NetWorthTrend history={history} loading={historyLoading} totalAssets={netWorth.totalAssets} totalLiabilities={netWorth.totalLiabilities} scope={chartScope} onScope={onChartScope} height={SPARKLINE_HEIGHT} isVi={isVi} />
         </div>
 
         {/* Range pills */}
-        <div style={{ display: 'flex', gap: 3, marginTop: 6 }}>
+        <div style={{ display: 'flex', gap: 3, marginTop: 10 }}>
           {TIME_RANGES.map((r) => (
             <button
               key={r}
@@ -247,7 +249,7 @@ export default function DesktopNetWorthPanel({ data, allocationTotals, goldUnits
 
       {navUpdatedAt && (
         <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', textAlign: 'center' }}>
-          {isVi ? 'NAV cập nhật' : 'NAV updated'} {fmtTimeAgo(navUpdatedAt, locale)}
+          {fmtFundPriceTime(navUpdatedAt, isVi)}
         </p>
       )}
     </div>

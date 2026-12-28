@@ -73,7 +73,7 @@ describe('TransactionLedgerSheet — the delete confirmation on top of the ledge
     await screen.findByTestId('tx-ledger')
     const del = screen.getAllByTestId('tx-ledger-delete')[0]
     fireEvent.click(del)
-    return screen.getByRole('dialog', { name: 'deleteTitle' })
+    return screen.findByRole('dialog', { name: 'deleteTitle' })
   }
 
   it('is its own named modal dialog', async () => {

@@ -3,6 +3,7 @@ import { addDaysIso, todayIso } from '@/lib/dates'
 import type { DashboardData, GoalData, NonFundUnallocatedItem, FundBreakdownItem } from '../contracts'
 import {
   estimateToEditable,
+  hasSoldEverything,
   isDashboardEmpty,
   needsFirstInvestment,
   sortGoals,
@@ -68,6 +69,32 @@ describe('needsFirstInvestment (#900)', () => {
     expect(needsFirstInvestment(dash({ goals: [emptyGoal], unallocated: { totalValue: 1, funds: [], nonFunds: [holding] } }))).toBe(false)
     expect(needsFirstInvestment(dash({ goals: [{ ...emptyGoal, completedAt: '2026-01-01' }] }))).toBe(false)
     expect(needsFirstInvestment(dash())).toBe(false)
+  })
+})
+
+describe('an account that had assets and sold them all', () => {
+  const profit = (over = {}) => ({ realized: -2_000_000, unrealized: 0, total: -2_000_000, contributed: 10_000_000, withdrawn: 8_000_000, costHeld: 0, percentage: -20, ...over })
+  const past = (over: Partial<DashboardData> = {}, p = {}) => dash({ ...over, netWorth: { ...dash().netWorth, profit: profit(p) } })
+
+  it('is not a new account, whether it ended with a loss, a gain or neither', () => {
+    for (const p of [{}, { realized: 500_000, total: 500_000 }, { realized: 0, total: 0, percentage: 0 }]) {
+      expect(isDashboardEmpty(past({}, p))).toBe(false)
+      expect(hasSoldEverything(past({}, p))).toBe(true)
+    }
+  })
+  it('is not asked for its first investment either', () => {
+    expect(needsFirstInvestment(past({ goals: [goal({ currentValue: 0, transactionCount: 0 })] }))).toBe(false)
+  })
+  it('is over as soon as something is held again', () => {
+    expect(hasSoldEverything(past({ unallocated: { totalValue: 1, funds: [], nonFunds: [nonFund()] } }))).toBe(false)
+    expect(hasSoldEverything(past({ goals: [goal({ funds: [fund()] })] }))).toBe(false)
+    // Money waiting to be merged is in no list, but its cost is still held.
+    expect(hasSoldEverything(past({}, { costHeld: 1_000_000 }))).toBe(false)
+  })
+  it('never applies to an account that recorded nothing, or to a payload cached before profit was split', () => {
+    expect(hasSoldEverything(past({}, { contributed: 0, withdrawn: 0, realized: 0, total: 0 }))).toBe(false)
+    expect(isDashboardEmpty(past({}, { contributed: 0 }))).toBe(true)
+    expect(hasSoldEverything(dash())).toBe(false)
   })
 })
 

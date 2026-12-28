@@ -1,6 +1,7 @@
 import type { Profit } from '@/lib/profit'
 import { fmtPct } from '@/lib/formatters'
 import { isZeroPct } from '@/lib/gainTone'
+import { lifetimeGainLabel } from '@/lib/profitLabels'
 
 const tone = (v: number) => (Math.round(v) === 0 ? 'var(--c-muted)' : v > 0 ? 'var(--c-pos)' : 'var(--c-neg)')
 
@@ -24,7 +25,7 @@ export default function ProfitSummary({ profit, total, percentage, isVi, amount 
   const rows = [
     ...(!profit ? [{ id: 'held', label: heldLabel, value: total, pct, color: pctTone }] : []),
     ...(profit && Math.round(profit.realized) !== 0 ? [{ id: 'held', label: heldLabel, value: profit.unrealized, pct: '', color: tone(profit.unrealized) }] : []),
-    ...(profit ? [{ id: 'lifetime', label: isVi ? 'Lãi/lỗ từ trước đến nay' : 'Gain/loss since the start', value: total, pct, color: pctTone }] : []),
+    ...(profit ? [{ id: 'lifetime', label: lifetimeGainLabel(isVi), value: total, pct, color: pctTone }] : []),
   ]
   return (
     <div style={{ display: 'grid', gap: 3, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>

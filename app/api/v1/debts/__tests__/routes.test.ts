@@ -245,6 +245,14 @@ describe('POST /api/v1/debts/[id]/payments', () => {
     expect(h.ops[1]).toMatchObject({ table: 'debt_payments', payload: { debt_id: DEBT, ...body } })
   })
 
+  it('stores what the payment is, and what the statement says', async () => {
+    h.results['debts:select'] = { data: debtRow, error: null }
+    h.results['debt_payments:insert'] = { data: { payment_id: PAY }, error: null }
+    const partial = { ...body, kind: 'installment', interest_vnd: 0, closes_period: false }
+    expect((await payments.POST(req('POST', partial), params({ id: DEBT }))).status).toBe(201)
+    expect(h.ops[1].payload).toEqual({ debt_id: DEBT, ...partial })
+  })
+
   it('undoes its own insert and 409s when a concurrent payment left the debt overpaid', async () => {
     // Both requests passed the check on the same ledger; on re-reading, the
     // other one's 3m is there too and the two together pay past the 4m owed.
@@ -341,6 +349,14 @@ describe('PATCH /api/v1/debts/[id]/payments/[paymentId]', () => {
     const op = h.ops.find((o) => o.op === 'update')!
     expect(op.payload).toEqual({ paid_date: '2026-02-06', amount_vnd: 3_000_000 })
     expect(op.filters).toEqual([['payment_id', PAY], ['debt_id', DEBT]])
+  })
+
+  it('stores what the payment is, and puts that back too when the edit cannot stand', async () => {
+    const body = { paid_date: '2026-02-06', amount_vnd: 1_000_000, kind: 'installment', interest_vnd: 100_000, closes_period: true }
+    h.results['debt_payments:update'] = { data: [{ payment_id: PAY }], error: null }
+    h.results['debts:select'] = [{ data: row(2_000_000), error: null }, { data: row(25_000_000), error: null }]
+    expect((await patch(body)).status).toBe(409)
+    expect(written()).toEqual([body, { paid_date: '2026-02-05', amount_vnd: 2_000_000, kind: null, interest_vnd: null, closes_period: false }])
   })
 
   it('404s for a payment that is not there, and 400s above what is owed, writing nothing', async () => {

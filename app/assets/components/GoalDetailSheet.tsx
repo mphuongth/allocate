@@ -12,11 +12,13 @@ import { useLocale, useTranslations } from 'next-intl'
 // The goal name already on screen is the dialog's accessible name (#688).
 const TITLE_ID = 'goal-detail-title'
 import { toast } from 'sonner'
-import { fmt, fmtCompact, fmtGoldPriceSource, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, fmtHoldingUnits, fmtPct } from '@/lib/formatters'
+import { fmtGoldPriceSource } from '@/lib/priceSource'
 import { gainTone } from '@/lib/gainTone'
 import { formatIntVN, parseIntVN } from '@/lib/numberFormat'
 import type { GoalData, FundBreakdownItem } from '@/features/dashboard/contracts'
 import { displayYm, otherPlanYm } from '@/lib/planPeriod'
+import type { LinkedGoalTab } from './useGoalUrl'
 import { RemoveOpeningBalance } from './OpeningBalance'
 import TransactionHistorySheet, { type PurchaseHistoryRow } from './TransactionHistorySheet'
 import { SellWithdrawSheet } from './SellWithdrawSheet'
@@ -44,6 +46,7 @@ import { goalCompletion } from '@/lib/finishGoal'
 import { fmtProgressPct, goalExcess } from '@/lib/goalProgress'
 import { invToSellItem } from './invToSellItem'
 import { GoalActionsSheet, DeleteGoalConfirmSheet, EditGoalSheet, InvestmentActionSheet, UnassignConfirmSheet } from './goalDetailDialogs'
+import { lifetimeGainLabel } from '@/lib/profitLabels'
 
 interface Props {
   goal: GoalData | null
@@ -61,7 +64,7 @@ interface Props {
    *  contribution is logged straight to it (the sheet was otherwise a dead end). */
   onAddToGoal?: () => void
   /** The tab it opens on; holdings when not said. */
-  initialTab?: 'calculator'
+  initialTab?: LinkedGoalTab
   /** Opens the edit form of a holding's own transaction (#858). */
   onEditHolding?: (target: EditHoldingTarget) => void
 }
@@ -374,7 +377,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
             }}>
               {[
                 { label: isVI ? 'Vốn đưa vào' : 'Put in', value: fmtCompact(goal.profit?.contributed ?? goal.totalInvested, locale), color: 'var(--c-ink)' },
-                { label: isVI ? 'Tổng lãi/lỗ' : 'Total P/L', value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
+                { label: lifetimeGainLabel(isVI), value: (isPositive ? '+' : '') + fmtCompact(goal.profitLoss, locale), color: isPositive ? 'var(--c-pos)' : 'var(--c-neg)' },
                 { label: isVI ? 'Tỷ suất' : 'Return', value: fmtPct(goal.profitLossPercentage, isVI), color: gainTone(goal.profitLossPercentage).color },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{ background: 'var(--c-card)', padding: '10px 12px' }}>
@@ -745,6 +748,7 @@ export default function GoalDetailSheet({ goal, open, onClose, onDataChanged, re
         open={resolveOpen}
         inv={actionInv}
         goalId={goal.goalId}
+        goalName={goal.goalName}
         siblingDeposits={invRows.filter((r) => !r.isRecurring)}
         heldSiblings={(goal.heldForMerge ?? []).map((h) => ({ id: h.transactionId, name: h.name, amount: h.amount }))}
         isVi={isVI}

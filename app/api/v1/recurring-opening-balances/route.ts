@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     .eq('user_id', user.id)
     .eq('month', `${month}-01`)
     .is('removed_at', null)
+    .gt('amount_vnd', 0)
   if (error && !tableMissing(error)) return NextResponse.json({ error: 'Failed to fetch opening balances' }, { status: 500 })
   return NextResponse.json({ balances: data ?? [] })
 }
