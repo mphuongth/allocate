@@ -48,21 +48,24 @@ describe('OpeningBalanceChoice', () => {
     expect(screen.getByTestId('opening-balance-agree')).not.toBeChecked()
   })
 
-  it('an amount that cannot be matched is refused, with the way to do it by hand', async () => {
+  it('less than the month holds takes only that much, and more adds the rest as new money', async () => {
     serve()
-    render(wrap(<Form amount={2_000_000} />))
+    const { rerender } = render(wrap(<Form amount={3_000_000} />))
     fireEvent.click(await screen.findByRole('radio', { name: /đã có trong số dư đầu kỳ/ }))
-    expect(screen.getByTestId('opening-balance-small')).toHaveTextContent(/nhỏ hơn 5\.000\.000/)
-    expect(screen.getByRole('link', { name: 'Mở phần đối chiếu số dư đầu kỳ' })).toHaveAttribute('href', '/dashboard?goal=g1&tab=history')
-    expect(screen.queryByTestId('opening-balance-agree')).toBeNull()
+    const effect = () => screen.getByTestId('opening-balance-effect').textContent!.replace(/\s/g, ' ')
+    expect(effect()).toContain('5.000.000 ₫ → 2.000.000 ₫')
+    expect(effect()).toContain('Tổng tài sản tăng thêm0 ₫')
+    expect(screen.getByText(/đồng ý bỏ 3\.000\.000/)).toBeInTheDocument()
+    rerender(wrap(<Form amount={6_000_000} />))
+    expect(effect()).toContain('5.000.000 ₫ → 0 ₫')
+    expect(effect()).toContain('Tổng tài sản tăng thêm+1.000.000 ₫')
   })
 
   it('names what still stops the save', () => {
-    expect(openingBalanceProblem(row(), NO_ANSWER, 5_000_000)).toBe('needChoice')
-    expect(openingBalanceProblem(row(), { same: false, agreed: false }, 1)).toBeNull()
-    expect(openingBalanceProblem(row(), { same: true, agreed: true }, 4_999_999)).toBe('tooSmall')
-    expect(openingBalanceProblem(row(), { same: true, agreed: false }, 5_000_000)).toBe('needConfirm')
-    expect(openingBalanceProblem(row(), { same: true, agreed: true }, 6_000_000)).toBeNull()
+    expect(openingBalanceProblem(NO_ANSWER)).toBe('needChoice')
+    expect(openingBalanceProblem({ same: false, agreed: false })).toBeNull()
+    expect(openingBalanceProblem({ same: true, agreed: false })).toBe('needConfirm')
+    expect(openingBalanceProblem({ same: true, agreed: true })).toBeNull()
   })
 
   it('stays away when the balance cannot be read', async () => {

@@ -8,11 +8,11 @@ const h = vi.hoisted(() => ({ existing: {} as Record<string, unknown>, paidBy: {
 vi.mock('@/lib/supabase-server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) },
-    from: () => {
+    from: (table: string) => {
       let op = 'select'
       const c: Record<string, unknown> = {
         select: () => c, eq: () => c, update: () => { op = 'update'; h.updated = true; return c },
-        then: (resolve: (v: unknown) => void) => resolve(h.paidBy),
+        then: (resolve: (v: unknown) => void) => resolve(table === 'opening_balance_deposits' ? { data: [], error: null } : h.paidBy),
         single: async () => ({ data: op === 'update' ? { transaction_id: TX } : h.existing, error: null }),
       }
       return c

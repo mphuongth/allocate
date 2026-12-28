@@ -112,7 +112,7 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
     const preview = screen.getByTestId('payment-preview')
-    for (const line of ['Tổng tiền trả2.000.000 ₫', 'gốc2.000.000 ₫', 'lãi0 ₫', 'Còn nợ trước đó22.000.000 ₫', 'Còn nợ sau đó20.000.000 ₫', 'Hạn trả tiếp theo05/01/2027', 'Kỳ 2Đã đủ', 'theo dõi+2.000.000 ₫'])
+    for (const line of ['Tổng tiền trả2.000.000 ₫', 'gốc2.000.000 ₫', 'lãi0 ₫', 'Còn nợ trước đó22.000.000 ₫', 'Còn nợ sau đó20.000.000 ₫', 'Hạn trả tiếp theo05/01/2027', 'Kỳ 2Đã đủ', 'Thay đổi tài sản ròng+2.000.000 ₫'])
       expect(preview).toHaveTextContent(line)
     expect(preview).toHaveTextContent(/là ước tính/)
 
@@ -219,7 +219,7 @@ describe('DebtsSection — detail and payments', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     const ask = screen.getByTestId('payment-delete')
     expect(ask).toHaveTextContent('Còn nợ sau đó24.000.000 ₫')
-    expect(ask).toHaveTextContent('Tài sản ròng đang theo dõi−2.000.000 ₫')
+    expect(ask).toHaveTextContent('Thay đổi tài sản ròng−2.000.000 ₫')
     await userEvent.click(within(ask).getByRole('button', { name: 'Xoá' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/debts/d-1/payments/p-1', { method: 'DELETE' })

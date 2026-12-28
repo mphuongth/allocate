@@ -152,6 +152,32 @@ describe('TransactionLedgerSheet — a refused delete says why', () => {
   })
 })
 
+// A deposit recorded over the opening balance gives that money back (brief 14).
+describe('TransactionLedgerSheet — deleting a deposit the opening balance knows', () => {
+  const tx = { transaction_id: 'x1', asset_type: 'bank', investment_date: '2026-06-01', amount_vnd: 3_000_000, transaction_type: 'investment', savings_goals: { goal_name: 'House' } }
+  const recorded = { balanceId: 'b', month: '2026-05', part: 3_000_000, left: 2_000_000, deposit: { amount: 3_000_000, rate: null, date: '2026-06-01', expiry: null }, countedYm: '2026-05', contributed: 3_000_000, fixed: null, dependents: [] as object[] }
+  const ask = async (over: object = {}) => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      const body = url.endsWith('/opening-balance') ? { recorded: { ...recorded, ...over } } : url.includes('investment-transactions') ? { transactions: [tx], total: 1 } : url.includes('savings-goals') ? { goals: [] } : url.includes('/api/funds') ? { funds: [] } : {}
+      return Promise.resolve({ ok: true, json: async () => body })
+    })
+    render(<TransactionLedgerSheet open desktop locale="en" onClose={() => {}} />)
+    ;(await screen.findByTestId('tx-ledger-delete')).click()
+  }
+
+  it('says what comes back before it goes', async () => {
+    await ask()
+    expect(await screen.findByTestId('recorded-delete')).toBeInTheDocument()
+    expect(screen.getByTestId('tx-ledger-delete-confirm')).toBeEnabled()
+  })
+
+  it('offers no delete while something rests on it', async () => {
+    await ask({ dependents: [{ kind: 'withdrawal', date: '2026-06-10', amount: 1_000_000 }] })
+    expect(await screen.findByTestId('recorded-delete-blocked')).toBeInTheDocument()
+    expect(screen.queryByTestId('tx-ledger-delete-confirm')).toBeNull()
+  })
+})
+
 // not_found isn't an ordinary refusal — the row really is gone (a stale tab, or
 // another surface deleted it). Toasting and leaving it on screen means every
 // retry hits the same 404 against a row that only exists in this render.

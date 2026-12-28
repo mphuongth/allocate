@@ -1,3 +1,4 @@
+import { openingBalanceRefusal } from '@/lib/openingBalances'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
@@ -79,6 +80,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .select()
     .single()
 
+  const refusal = openingBalanceRefusal(error)
+  if (refusal) return NextResponse.json(refusal, { status: 409 })
   if (error || !transaction) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
   return NextResponse.json(transaction)
 }

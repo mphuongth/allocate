@@ -25,7 +25,7 @@ describe('DashboardColumns', () => {
   it('stacks the right column first below xl and beside the main one from xl up', () => {
     setWide(false)
     render(<DashboardColumns main={<p>goals</p>} rail={<p>net worth</p>} revealKey={null} />)
-    expect(screen.getByTestId('dashboard-body')).toHaveClass('flex-col', 'xl:flex-row')
+    expect(screen.getByTestId('dashboard-body').firstElementChild).toHaveClass('flex-col', 'xl:flex-row')
     const rail = screen.getByTestId('dashboard-rail-frame')
     expect(rail).toHaveClass('order-first', 'xl:order-none', 'w-full', 'xl:w-[clamp(360px,30vw,440px)]')
     expect(rail.style.width).toBe('')
@@ -52,30 +52,64 @@ describe('DashboardColumns', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('has one page scroll; the panel scrolls only when it is taller than the screen, and says so', () => {
+  // jsdom lays nothing out: the sizes are given, and where the panel then stands is
+  // what the browser would make of the two sticky edges and the starting point.
+  function sized(railHeight: number, pageHeight = 3000) {
     setWide(true)
-    let content = 500
-    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => content)
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600)
-    const { unmount } = render(<DashboardColumns main={<p>goals</p>} rail={<p>net worth</p>} revealKey={null} />)
-    expect(screen.getByTestId('dashboard-body')).toHaveClass('overflow-y-auto')
-    expect(screen.getByTestId('dashboard-body')).not.toHaveClass('xl:overflow-hidden')
-    expect(screen.getByText('goals').parentElement!.className).not.toMatch(/overflow/)
-    expect(screen.getByTestId('dashboard-rail')).not.toHaveAttribute('tabindex')
-    expect(screen.queryByTestId('rail-more')).toBeNull()
-    unmount()
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(pageHeight)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(railHeight)
+    const px = (rail: HTMLElement, name: string) => parseFloat(rail.style.getPropertyValue(name) || '0')
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      const y = screen.getByTestId('dashboard-body').scrollTop
+      return Math.max(y + px(this, '--rail-over'), Math.min(y, parseFloat((this.previousElementSibling as HTMLElement).style.height || '0')))
+    })
+    const view = render(<DashboardColumns main={<p>goals</p>} rail={<p>net worth</p>} revealKey={null} />)
+    const body = screen.getByTestId('dashboard-body')
+    const scroll = (y: number) => { body.scrollTop = y; fireEvent.scroll(body) }
+    return { ...view, body, scroll, rail: screen.getByTestId('dashboard-rail') }
+  }
 
-    content = 1200
-    const { rerender } = render(<DashboardColumns main={null} rail={<p>net worth</p>} revealKey={null} />)
-    const rail = screen.getByTestId('dashboard-rail')
-    expect(rail).toHaveAttribute('tabindex', '0')
-    expect(rail).toHaveAccessibleName('Bảng tài sản')
-    expect(screen.getByTestId('rail-more')).toBeInTheDocument()
-    rail.scrollTop = 600
-    fireEvent.scroll(rail)
+  it('has one scroll and no other, and a panel that fits just stays', () => {
+    const { body, rail } = sized(500)
+    expect(body).toHaveClass('overflow-y-auto')
+    for (const el of [rail, ...rail.querySelectorAll('*'), screen.getByText('goals').parentElement!]) expect(String(el.className)).not.toMatch(/overflow/)
+    expect(rail.style.getPropertyValue('--rail-over')).toBe('0px')
     expect(screen.queryByTestId('rail-more')).toBeNull()
-    // The next thing opened starts at its top.
+  })
+
+  it('moves a tall panel with the page to its end, and back from there', () => {
+    const { scroll, rail } = sized(1000)
+    expect(rail.style.getPropertyValue('--rail-over')).toBe('-400px')
+    expect(screen.getByTestId('rail-more')).toBeInTheDocument()
+    scroll(300)
+    expect(rail.offsetTop).toBe(0)
+    scroll(1500)
+    expect(rail.offsetTop).toBe(1100)
+    expect(screen.queryByTestId('rail-more')).toBeNull()
+    // Back up: it does not wait for the top of the page to show its own beginning.
+    scroll(1450)
+    expect(rail.offsetTop).toBe(1050)
+    scroll(1200)
+    expect(rail.offsetTop).toBe(1050)
+    scroll(1000)
+    expect(rail.offsetTop).toBe(1000)
+  })
+
+  it('shows what was opened from its beginning, going up when there is no room below', () => {
+    const { rerender, body, scroll, rail } = sized(1000)
+    scroll(1500)
     rerender(<DashboardColumns main={null} rail={<p>goal</p>} revealKey="goal-1" />)
-    expect(rail.scrollTop).toBe(0)
+    expect([body.scrollTop, rail.offsetTop]).toEqual([1500, 1500])
+    scroll(2400)
+    rerender(<DashboardColumns main={null} rail={<p>goal</p>} revealKey="goal-2" />)
+    expect([body.scrollTop, rail.offsetTop]).toEqual([2000, 2000])
+  })
+
+  it('the button moves the page', () => {
+    const { body } = sized(1000)
+    body.scrollBy = vi.fn() as never
+    fireEvent.click(screen.getByRole('button', { name: /Xem thêm/ }))
+    expect(body.scrollBy).toHaveBeenCalledWith({ top: 480, behavior: 'smooth' })
   })
 })

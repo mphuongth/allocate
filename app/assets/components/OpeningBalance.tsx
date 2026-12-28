@@ -67,11 +67,9 @@ export type OpeningBalanceAnswer = { same: boolean | null; agreed: boolean }
 export const NO_ANSWER: OpeningBalanceAnswer = { same: null, agreed: false }
 
 /** What still stops the save, as a key of `openingBalance`. */
-export function openingBalanceProblem(balance: OpeningBalanceRow, answer: OpeningBalanceAnswer, amount: number): 'needChoice' | 'tooSmall' | 'needConfirm' | null {
+export function openingBalanceProblem(answer: OpeningBalanceAnswer): 'needChoice' | 'needConfirm' | null {
   if (answer.same === null) return 'needChoice'
-  if (!answer.same) return null
-  if (amount > 0 && amount < balance.amount_vnd) return 'tooSmall'
-  return answer.agreed ? null : 'needConfirm'
+  return !answer.same || answer.agreed ? null : 'needConfirm'
 }
 
 /**
@@ -98,8 +96,9 @@ export function OpeningBalanceChoice({ balance, ym, countedYm, amount, contribut
   const monthOf = (v: string) => `${v.slice(5)}/${v.slice(0, 4)}`
   const month = monthOf(ym)
   const held = fmt(balance.amount_vnd)
-  const small = answer.same === true && amount > 0 && amount < balance.amount_vnd
-  const added = answer.same ? amount - balance.amount_vnd : amount
+  // Less than the month holds takes only that much; the rest stays where it is.
+  const taken = answer.same ? Math.min(amount, balance.amount_vnd) : 0
+  const added = amount - taken
   const link = (text: string) => balance.goal_id && (
     <Link href={openingBalanceHref(balance.goal_id)} onClick={(e) => onCheck?.(e, openingBalanceHref(balance.goal_id!))} data-testid="opening-balance-check"
       style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 13, fontWeight: 600, color: 'var(--c-navy)', textDecoration: 'underline' }}>{text}</Link>
@@ -125,28 +124,23 @@ export function OpeningBalanceChoice({ balance, ym, countedYm, amount, contribut
         )
       })}
       {answer.same === null && link(t('unsure'))}
-      {small ? (
-        <div role="alert" data-testid="opening-balance-small" style={card}>
-          {t('tooSmall', { amount: held })}
-          <div>{link(t('openHistory'))}</div>
-        </div>
-      ) : answer.same !== null && amount > 0 && (
+      {answer.same !== null && amount > 0 && (
         <div data-testid="opening-balance-effect" style={{ ...card, display: 'grid', gap: 6 }}>
           <dl style={{ margin: 0, display: 'grid', gap: 4 }}>
-            {line(t('changeOpening', { month }), answer.same ? `${held} → ${fmt(0)}` : held)}
+            {line(t('changeOpening', { month }), answer.same ? `${held} → ${fmt(balance.amount_vnd - taken)}` : held)}
             {line(t('changeMonth', { month: monthOf(countedYm) }), contributed === null ? `+${fmt(amount)}` : `${fmt(contributed)} → ${fmt(contributed + amount)}`)}
             {line(t('changeAssets'), added > 0 ? `+${fmt(added)}` : t('addNone'))}
           </dl>
           {answer.same && <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('interestNote')}</span>}
         </div>
       )}
-      {answer.same && !small && (
+      {answer.same && amount > 0 && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontWeight: 600 }}>
           <input type="checkbox" data-testid="opening-balance-agree" checked={answer.agreed} onChange={(e) => onChange({ same: true, agreed: e.target.checked })} style={{ margin: 0, flexShrink: 0 }} />
-          <span>{t('confirmSame', { amount: held })}</span>
+          <span>{t('confirmSame', { amount: fmt(taken) })}</span>
         </label>
       )}
-      {!small && f.error}
+      {f.error}
       <details style={{ fontSize: 12 }}>
         <summary style={{ minHeight: 32, display: 'list-item', alignContent: 'center', cursor: 'pointer', fontWeight: 600, color: 'var(--c-navy)' }}>{t('termsTitle')}</summary>
         <dl style={{ margin: 0, display: 'grid', gap: 6 }}>

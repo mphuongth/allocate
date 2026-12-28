@@ -2018,3 +2018,59 @@ describe('AddTransactionSheet — recording a month the opening balance already 
     expect(sent[0]).toMatchObject({ replaces_opening_balance_id: 'ob1', plan_month: '2026-11' })
   })
 })
+
+describe('AddTransactionSheet — correcting a deposit recorded over the opening balance', () => {
+  const existing = { transaction_id: 'd1', asset_type: 'bank' as const, transaction_type: 'investment' as const, goal_id: 'g1', amount_vnd: 5_000_000, investment_date: '2026-11-05', plan_month: '2026-11-01', interest_rate: null, expiry_date: null, bank_code: 'TCB', notes: null }
+  const recorded = { balanceId: 'ob1', month: '2026-11', part: 5_000_000, left: 0, deposit: { amount: 5_000_000, rate: null, date: '2026-11-05', expiry: null }, countedYm: '2026-11', contributed: 5_000_000, fixed: null, dependents: [] }
+  const start = async (over: object = {}, refusal?: string) => {
+    const sent: Record<string, unknown>[] = []
+    let asked = 0
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        sent.push(JSON.parse(String(init.body)))
+        if (refusal) return Promise.resolve({ ok: false, status: 409, json: async () => ({ code: refusal, error: 'x' }) })
+      }
+      if (url.endsWith('/opening-balance')) asked++
+      const body = url.endsWith('/opening-balance') ? { recorded: { ...recorded, ...over } } : url.includes('/banks') ? [{ code: 'TCB', name: 'Techcombank' }] : url.includes('/investment-transactions?') ? { transactions: [] } : {}
+      return Promise.resolve({ ok: true, status: 200, json: async () => body })
+    }))
+    render(<AddTransactionSheet open onClose={vi.fn()} onSaved={vi.fn()} existing={existing as never} />)
+    await screen.findByTestId('recorded-balance')
+    return { sent, asked: () => asked }
+  }
+  const amount = (v: string) => fireEvent.change(screen.getByPlaceholderText('10.000.000'), { target: { value: v } })
+  const save = () => fireEvent.click(screen.getByTestId('addtx-submit'))
+
+  it('locks what ties it to its month, and saves an amount after a yes with the part already there', async () => {
+    const { sent } = await start()
+    expect(screen.getByTestId('addtx-goal-select')).toBeDisabled()
+    amount('3000000'); save()
+    expect(screen.getByTestId('field-error-openingBalance')).toHaveTextContent('needEditConfirm')
+    expect(sent).toEqual([])
+    fireEvent.click(screen.getByTestId('recorded-balance-agree')); save()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ amount_vnd: 3_000_000, opening_part_vnd: 3_000_000 })
+    expect(sent[0]).not.toHaveProperty('plan_month')
+  })
+
+  it('a yes to one amount is no yes to another', async () => {
+    const { sent } = await start()
+    amount('3000000'); fireEvent.click(screen.getByTestId('recorded-balance-agree'))
+    amount('2000000'); save()
+    expect(screen.getByTestId('field-error-openingBalance')).toHaveTextContent('needEditConfirm')
+    expect(sent).toEqual([])
+  })
+
+  it('keeps a renewed amount as it is', async () => {
+    await start({ fixed: 'renewed' })
+    expect(screen.getByPlaceholderText('10.000.000')).toBeDisabled()
+  })
+
+  it('a balance changed elsewhere is read and asked about again', async () => {
+    const { asked } = await start({}, 'opening_balance_dependents')
+    amount('3000000'); fireEvent.click(screen.getByTestId('recorded-balance-agree')); save()
+    expect(await screen.findByText('changed')).toBeInTheDocument()
+    await waitFor(() => expect(asked()).toBe(2))
+    await waitFor(() => expect(screen.getByTestId('recorded-balance-agree')).not.toBeChecked())
+  })
+})

@@ -119,6 +119,8 @@ begin
   insert into public.recurring_saving_overrides (plan_id, recurring_saving_id, monthly_amount_override_vnd) values (v_plan, v_saving, 800000);
   insert into public.recurring_amount_history (user_id, saving_id, until_month, amount_vnd) values (v_user, v_saving, '2026-01-01', 700000);
   insert into public.recurring_opening_balances (user_id, saving_id, goal_id, name, month, amount_vnd) values (v_user, v_saving, v_goal, 'Opening', '2026-02-01', 700000);
+  insert into public.opening_balance_deposits (balance_id, transaction_id, user_id, amount_vnd)
+    select id, v_book, v_user, 100000 from public.recurring_opening_balances where saving_id = v_saving;
   insert into public.recurring_off_periods (user_id, saving_id, kind, from_month) values (v_user, v_saving, 'paused', '2099-01-01');
   insert into public.recurring_saving_fulfillments (user_id, recurring_saving_id, ym, amount_vnd, deposit_tx_id)
     values (v_user, v_saving, '2026-01', 1000000, v_book);

@@ -17,6 +17,8 @@ import { displayYm, otherPlanYm, ymOf } from '@/lib/planPeriod'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, closedCycleLabel, isClosedCycle, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate, renewalLines } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
+import { RecordedBalanceDelete, loadRecordedBalance } from './RecordedBalance'
+import { recordedProblem, type RecordedBalance } from '@/lib/openingBalances'
 import { useDialogMount } from '@/components/ui/useDialogMount'
 import DialogShell from '@/components/ui/DialogShell'
 import PendingButton from '@/components/ui/PendingButton'
@@ -239,11 +241,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
   // A move between two assets has a question of its own: it is deleted whole.
   const [undoId, setUndoId] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
+  // Money it took over from the opening balance, which comes back with the deletion.
+  const [recorded, setRecorded] = useState<RecordedBalance | null>(null)
+  const deleteBlocked = !!recorded && recordedProblem(recorded, null) !== null
 
   const closeConfirm = useCallback(() => {
     lookupSeq.current += 1
     setConfirmTx(null)
     setUnlinkedByDelete([])
+    setRecorded(null)
     setChecking(false)
     setLookupPending(false)
   }, [])
@@ -253,12 +259,15 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
     const seq = ++lookupSeq.current
     setConfirmTx(tx)
     setUnlinkedByDelete([])
+    setRecorded(null)
     // Bought with money moved out of another asset, or on its own? That decides what
     // is asked, so nothing can be confirmed before it is known.
     if (!isWithdrawal(tx)) {
       setChecking(true)
       let paid: boolean | null = null
+      let over: RecordedBalance | null = null
       try {
+        if (tx.asset_type === 'bank') over = await loadRecordedBalance(tx.transaction_id, AbortSignal.timeout(LOOKUP_TIMEOUT_MS))
         const res = await fetch(`/api/v1/investment-transactions?paid_for=${tx.transaction_id}&limit=1`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
         if (res.ok) paid = (await res.json()).transactions?.some((r: LedgerTransaction) => r.moved_to_fund_tx_id === tx.transaction_id) ?? false
       } catch { /* told below */ }
@@ -269,6 +278,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
         else toast.error(td('network'))
         return
       }
+      setRecorded(over)
       setChecking(false)
     }
     // Nothing can be linked to a fund, gold, stock or withdrawal row, so there
@@ -1054,9 +1064,10 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 {t('deleteUnlinksSavings', { names: unlinkedByDelete.join(', ') })}
               </div>
             )}
+            {recorded && <RecordedBalanceDelete recorded={recorded} />}
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={closeConfirm} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc('cancel')}</button>
-              <PendingButton
+              <button onClick={closeConfirm} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc(deleteBlocked ? 'close' : 'cancel')}</button>
+              {!deleteBlocked && <PendingButton
                 data-testid="tx-ledger-delete-confirm"
                 pending={deletingId === confirmTx.transaction_id || lookupPending}
                 pendingLabel={tc('loading')}
@@ -1065,7 +1076,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
                 style={{ flex: 2, padding: '10px 14px', background: 'var(--c-neg-fill)', color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 {tc('delete')}
-              </PendingButton>
+              </PendingButton>}
             </div>
           </div>
         )}

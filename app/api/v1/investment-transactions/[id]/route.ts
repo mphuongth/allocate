@@ -8,6 +8,8 @@ import { completedGoalError } from '@/lib/assertOwned'
 import { isFutureInvestmentDate } from '@/lib/dates'
 import { subtypeResetFields } from '@/lib/assetTypeFields'
 import { contentionError } from '@/lib/contention'
+import { openingBalanceRefusal, partAt, recordedProblem } from '@/lib/openingBalances'
+import { loadRecordedBalance } from '@/lib/openingBalanceData'
 
 const ASSET_TYPES = ['fund', 'bank', 'stock', 'gold'] as const
 
@@ -46,7 +48,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { goal_id, asset_type, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, target_fund_id, accumulating, top_up_lock_days, affects_progress, plan_month } = body
+  const { goal_id, asset_type, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, target_fund_id, accumulating, top_up_lock_days, affects_progress, plan_month, opening_part_vnd } = body
 
   let txId: string
   let cleanAssetType: typeof ASSET_TYPES[number] | undefined
@@ -66,6 +68,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   let cleanLockDays: number | null = null
   let cleanAffectsProgress: boolean | undefined
   let namedYm: string | null = null
+  let openingPart: number | null = null
   let details: ReturnType<typeof parseTradeDetails> = {}
 
   try {
@@ -113,6 +116,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       cleanTargetFundId = target_fund_id === null || target_fund_id === '' ? null : validateUUID(target_fund_id, 'target_fund_id')
     }
     details = parseTradeDetails(body)
+    if (opening_part_vnd != null) openingPart = validateAmount(opening_part_vnd, 'opening_part_vnd', { integer: true })
     if (plan_month) namedYm = validateYearMonth(plan_month, 'plan_month')
     if (affects_progress !== undefined) {
       if (typeof affects_progress !== 'boolean') throw new ValidationError('affects_progress must be a boolean')
@@ -244,7 +248,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   // The plan month it counts for moves with its day, both months recounted; one
   // the user named keeps it (lib/planPeriod). The table keeps plan_id in step.
-  const newYm = movedYm(existing, { date: cleanInvestmentDate, named: namedYm, units: cleanUnits })
+  const movedTo = movedYm(existing, { date: cleanInvestmentDate, named: namedYm, units: cleanUnits })
 
   const changesAssetType = Boolean(cleanAssetType && existing.asset_type && cleanAssetType !== existing.asset_type)
 
@@ -262,6 +266,30 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       { status: 400 },
     )
   }
+
+  // Money that was in the opening balance is on two sides: the deposit, and what is
+  // left of its month. They change together, in edit_over_opening_balance. Anything
+  // that would make it another month's or another goal's money is undone first instead.
+  const recorded = existing.asset_type === 'bank' && existing.transaction_type === 'investment'
+    ? await loadRecordedBalance(supabase, user.id, txId) : null
+  if (recorded === 'failed') return NextResponse.json({ error: 'Failed to update transaction' }, { status: 500 })
+  const next = { amount: cleanAmount ?? existing.amount_vnd, rate: null, date: startDate, expiry: maturity }
+  const resplit = !!recorded && next.amount !== recorded.deposit.amount
+  if (recorded) {
+    if (changesAssetType || (cleanGoalId !== undefined && cleanGoalId !== existing.goal_id) || (namedYm && namedYm !== recorded.countedYm)) {
+      return NextResponse.json(openingBalanceRefusal({ message: 'opening balance: linked' }), { status: 409 })
+    }
+    const blocked = recordedProblem(recorded, next)
+    if (blocked) {
+      return NextResponse.json({ error: 'Transactions recorded since rest on this deposit. Change those first.', code: 'opening_balance_dependents' }, { status: 409 })
+    }
+    // Which money it now is was answered on figures that may have changed since.
+    if (resplit && (openingPart === null || ![partAt(recorded, next.amount, false), partAt(recorded, next.amount, true)].includes(openingPart))) {
+      return NextResponse.json(openingBalanceRefusal({ message: 'opening balance: changed' }), { status: 409 })
+    }
+  }
+  const overBalance = recorded && { p_balance_id: recorded.balanceId, p_transaction_id: txId, p_part_vnd: resplit ? openingPart : recorded.part }
+  const newYm = recorded ? null : movedTo
 
   // A book is a group of bank tranches sharing a goal, a maturity and a bank.
   // Converting one row out of `bank` would leave its siblings describing a
@@ -282,18 +310,19 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (existing.deposit_group_id) {
-    const { data: row, error: bookErr } = await supabase
-      .rpc('update_deposit_book', {
-        p_tx_id: txId,
-        p_set_goal: goal_id !== undefined, p_goal_id: cleanGoalId ?? null,
-        p_set_expiry: expiry_date !== undefined, p_expiry_date: cleanExpiryDate ?? null,
-        p_set_amount: cleanAmount !== undefined, p_amount_vnd: cleanAmount ?? null,
-        p_set_rate: interest_rate !== undefined, p_interest_rate: cleanInterestRate ?? null,
-        p_set_investment: cleanInvestmentDate !== undefined, p_investment_date: cleanInvestmentDate ?? null,
-        p_set_notes: notes !== undefined, p_notes: cleanNotes ?? null,
-        // bank_code is book-level: the RPC cascades it to every tranche.
-        p_set_bank: bank_code !== undefined, p_bank_code: cleanBankCode ?? null,
-      })
+    const change = {
+      set_goal: goal_id !== undefined, goal_id: cleanGoalId ?? null,
+      set_expiry: expiry_date !== undefined, expiry_date: cleanExpiryDate ?? null,
+      set_amount: cleanAmount !== undefined, amount_vnd: cleanAmount ?? null,
+      set_rate: interest_rate !== undefined, interest_rate: cleanInterestRate ?? null,
+      set_investment: cleanInvestmentDate !== undefined, investment_date: cleanInvestmentDate ?? null,
+      set_notes: notes !== undefined, notes: cleanNotes ?? null,
+      // bank_code is book-level: the RPC cascades it to every tranche.
+      set_bank: bank_code !== undefined, bank_code: cleanBankCode ?? null,
+    }
+    const { data: row, error: bookErr } = await (overBalance
+      ? supabase.rpc('edit_over_opening_balance', { ...overBalance, p_book: change })
+      : supabase.rpc('update_deposit_book', { p_tx_id: txId, ...Object.fromEntries(Object.entries(change).map(([key, value]) => [`p_${key}`, value])) }))
       .single()
     // A tranche is a holding like any other, so shrinking one below what has been
     // withdrawn from it is refused at the table (#608) — and this branch returns
@@ -310,6 +339,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
     if (bookErr || !row) {
+      const refusal = openingBalanceRefusal(bookErr)
+      if (refusal) return NextResponse.json(refusal, { status: 409 })
       if (bookErr?.message?.startsWith('accumulating top-up: ')) {
         return NextResponse.json(
           { error: bookErr.message.slice('accumulating top-up: '.length), code: 'top_up_locked_near_maturity' },
@@ -405,13 +436,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   Object.assign(updates, costs)
   updates.units_estimated = stillEstimated === true && (cleanAssetType ?? existing.asset_type) === 'fund'
 
-  const { data: transaction, error } = await supabase
-    .from('investment_transactions')
-    .update(updates)
-    .eq('transaction_id', txId)
-    .eq('user_id', user.id)
-    .select()
-    .single()
+  const { data: transaction, error } = overBalance
+    ? await supabase.rpc('edit_over_opening_balance', { ...overBalance, p_changes: updates }).single()
+    : await supabase
+      .from('investment_transactions')
+      .update(updates)
+      .eq('transaction_id', txId)
+      .eq('user_id', user.id)
+      .select()
+      .single()
+  const refusal = openingBalanceRefusal(error)
+  if (refusal) return NextResponse.json(refusal, { status: 409 })
 
   // A deposit that has already been settled for merge cannot have its amount or
   // goal changed: the settlement is a statement about that balance, and moving it

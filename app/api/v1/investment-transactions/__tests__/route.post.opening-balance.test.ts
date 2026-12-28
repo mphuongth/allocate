@@ -49,7 +49,7 @@ describe('a deposit in place of an opening balance', () => {
   })
 
   it('says why it was refused', async () => {
-    for (const [message, code] of [['opening balance: too small', 'opening_balance_too_large'], ['opening balance: gone', 'opening_balance_changed'], ['opening balance: another goal', 'opening_balance_changed']]) {
+    for (const [message, code] of [['opening balance: gone', 'opening_balance_changed'], ['opening balance: another goal', 'opening_balance_changed']]) {
       h.result = { data: null, error: { message } }
       for (const res of [await post(DEPOSIT), await pay(TOPUP)]) {
         expect(res.status).toBe(409)
