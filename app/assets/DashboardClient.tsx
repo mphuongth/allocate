@@ -18,6 +18,7 @@ import InsuranceCard from './components/InsuranceCard'
 import InsuranceDetailSheet from './components/InsuranceDetailSheet'
 import DebtsSection from './components/DebtsSection'
 import LoansGivenSection from './components/LoansGivenSection'
+import BonusesSection from './components/BonusesSection'
 import { SellWithdrawSheet, type SellItem } from './components/SellWithdrawSheet'
 import GoalDetailSheet from './components/GoalDetailSheet'
 import { useGoalUrl } from './components/useGoalUrl'
@@ -428,6 +429,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
               <LoansGivenSection desktop={isDesktop} loans={[]} onChanged={refreshAfterSave} />
             </div>
+            <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
+              <BonusesSection desktop={isDesktop} />
+            </div>
           </>
         )}
 
@@ -606,6 +610,11 @@ export default function DashboardClient({ userId }: { userId: string }) {
                     Worth panel's "Lent out" line. */}
                 <section style={{ marginBottom: 24 }}>
                   <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
+                </section>
+
+                {/* Bonuses — a log, in no figure above */}
+                <section style={{ marginBottom: 24 }}>
+                  <BonusesSection desktop={isDesktop} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -855,6 +864,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
               {/* Money lent out */}
               <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
+
+              {/* Bonuses — a log, in no figure above */}
+              <BonusesSection desktop={isDesktop} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard
