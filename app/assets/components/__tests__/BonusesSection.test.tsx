@@ -8,16 +8,20 @@ import type { Bonus } from '@/lib/bonuses'
 
 // Bonuses are a log beside the money: listed, compared with last year, counted nowhere.
 
+const toasts = vi.hoisted(() => [] as string[])
+vi.mock('sonner', () => ({ toast: { success: (m: string) => toasts.push(m) } }))
+
 const M = 1_000_000
 const b = (id: string, name: string, receivedDate: string, millions: number): Bonus => ({ id, name, receivedDate, amount: millions * M, note: null })
-const both = [b('b-1', 'Thưởng Tết', '2027-01-20', 30), b('b-2', 'Thưởng Tết', '2026-02-10', 20), b('b-3', 'Lương tháng 13', '2026-12-25', 12)]
+const tet27 = b('b-1', 'Thưởng Tết', '2027-01-20', 30)
+const both = [tet27, b('b-2', 'Thưởng Tết', '2026-02-10', 20), b('b-3', 'Tháng 13', '2026-12-25', 12)]
 
 let stored: Bonus[]
 let fails: boolean
 let sent: { url: string; method: string; body: unknown }[]
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-06-30T12:00:00+07:00') })
-  stored = both; fails = false; sent = []
+  stored = both; fails = false; sent = []; toasts.length = 0
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method) sent.push({ url, method: init.method, body: init.body ? JSON.parse(init.body as string) : null })
     return { ok: !fails, json: async () => ({ bonuses: stored }) }
@@ -25,99 +29,193 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-const show = (desktop = false) => render(
-  <NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh"><BonusesSection desktop={desktop} /></NextIntlClientProvider>,
-)
+const user = userEvent
+async function show(rows: Bonus[] = both, desktop = false) {
+  stored = rows
+  render(<NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh"><BonusesSection desktop={desktop} /></NextIntlClientProvider>)
+  await screen.findByTestId(rows.length ? 'bonus-summary' : 'bonus-empty')
+}
 const text = (id: string) => screen.getByTestId(id).textContent!.replace(/\s/g, ' ')
+const barWidths = () => screen.getAllByTestId('bonus-bar').map((e) => e.style.width)
+const openDetails = () => user.click(screen.getByRole('button', { name: 'Xem chi tiết so sánh' }))
 
-describe('BonusesSection', () => {
-  it('answers whether this year is ahead of last year, in words', async () => {
-    show()
-    expect(await screen.findByTestId('bonus-compare')).toBeInTheDocument()
-    expect(text('bonus-compare')).toBe('Năm 2027 đến nay30.000.000 ₫Nhiều hơn cùng kỳ năm 2026 10.000.000 ₫ (+50,00%)Năm 2026 đến 30/0620.000.000 ₫Cả năm 202632.000.000 ₫')
-    expect(screen.getByText('Chỉ để theo dõi, không tính vào tài sản.')).toBeInTheDocument()
+describe('BonusesSection — comparing with last year', () => {
+  it('leads with this year, then the change, then two bars on one scale', async () => {
+    await show()
+    expect(screen.getByRole('heading', { name: 'Tiền thưởng' })).toBeInTheDocument()
+    expect(screen.getByText('Chỉ để thống kê, không tính vào tài sản hay kế hoạch.')).toBeInTheDocument()
+    expect(text('bonus-summary')).toMatch(/^Tổng thưởng năm 2027 đến nay30\.000\.000 ₫/)
+    expect(text('bonus-change')).toBe('Tăng ↑ 50%(+10.000.000 ₫)So với cùng kỳ năm 2026')
+    expect(text('bonus-bars')).toBe('Từ 01/01 đến 30/06202730 triệu ₫202620 triệu ₫')
+    expect(barWidths()[0]).toBe('100%')
+    expect(parseFloat(barWidths()[1])).toBeCloseTo(66.67, 1)
   })
 
-  it('says less when it is less', async () => {
-    stored = [b('a', 'x', '2027-01-20', 15), both[1]]
-    show()
-    expect(await screen.findByText(/Ít hơn cùng kỳ năm 2026/)).toHaveTextContent('5.000.000 ₫ (−25,00%)')
+  it('says a fall as a fall', async () => {
+    await show([b('a', 'x', '2027-01-20', 15), both[1]])
+    expect(text('bonus-change')).toBe('Giảm ↓ 25%(−5.000.000 ₫)So với cùng kỳ năm 2026')
+    expect(barWidths()).toEqual(['75%', '100%'])
   })
 
-  it('does not compare with a year that holds nothing', async () => {
-    stored = [both[0]]
-    show()
-    expect(await screen.findByText(/Chưa có khoản nào của năm 2026/)).toBeInTheDocument()
-    expect(screen.queryByText(/hơn cùng kỳ/)).toBeNull()
+  it('says when nothing changed', async () => {
+    await show([b('a', 'x', '2027-01-20', 20), both[1]])
+    expect(text('bonus-change')).toBe('Không thay đổi so với cùng kỳ năm 2026.')
   })
 
-  it('lists each year with its total', async () => {
-    show()
-    const y = await screen.findByTestId('bonus-year-2026')
-    expect(y.textContent!.replace(/\s/g, ' ')).toContain('2 khoản32.000.000 ₫')
-    expect(within(y).getAllByRole('button', { hidden: true })).toHaveLength(2)
+  it('has no bars or percentage without last year, and offers to add an older one', async () => {
+    await show([tet27])
+    expect(text('bonus-change')).toContain('Chưa có dữ liệu năm 2026 để so sánh.')
+    expect(screen.queryByTestId('bonus-bars')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Xem chi tiết so sánh' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Ghi nhận khoản thưởng cũ' }))
+    expect(screen.getByRole('dialog', { name: 'Thêm khoản thưởng' })).toBeInTheDocument()
   })
 
-  it('invites a first one', async () => {
-    stored = []
-    show()
-    expect(await screen.findByText(/Chưa ghi khoản thưởng nào/)).toBeInTheDocument()
-    expect(screen.queryByTestId('bonus-compare')).toBeNull()
+  it('gives an amount but no percentage when last year had none by this day', async () => {
+    await show([tet27, both[2]])
+    expect(text('bonus-change')).toBe('Tăng ↑ +30.000.000 ₫Đến 30/06 năm 2026 chưa ghi nhận khoản nào.')
+    expect(screen.queryByTestId('bonus-bars')).toBeNull()
+    expect(text('bonus-summary')).not.toMatch(/NaN|Infinity|%/)
+  })
+
+  it('does not read an unrecorded year as a fall of 100%', async () => {
+    await show([both[1], both[2]])
+    expect(text('bonus-summary')).toContain('Bạn chưa ghi nhận khoản thưởng nào trong năm nay.')
+    expect(text('bonus-summary')).not.toMatch(/%|Giảm|−/)
+    await openDetails()
+    expect(text('bonus-details')).toBe('Năm 2026 đến 30/0620.000.000 ₫Tổng cả năm 202632.000.000 ₫')
+  })
+
+  it('keeps the exact figures one tap away', async () => {
+    await show()
+    const button = screen.getByRole('button', { name: 'Xem chi tiết so sánh' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('bonus-details')).toBeNull()
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(text('bonus-details')).toBe('Năm 2027 đến 30/0630.000.000 ₫Năm 2026 đến 30/0620.000.000 ₫Chênh lệch+10.000.000 ₫Tổng cả năm 202632.000.000 ₫')
+  })
+})
+
+describe('BonusesSection — history', () => {
+  const year = (y: number) => screen.getByRole('button', { name: new RegExp(`^${y} · `) })
+
+  it('opens this year and folds the ones before, each with its whole total', async () => {
+    await show()
+    expect(year(2027)).toHaveAttribute('aria-expanded', 'true')
+    expect(year(2027).textContent).not.toContain('₫') // said just above
+    expect(year(2026)).toHaveAttribute('aria-expanded', 'false')
+    expect(year(2026).textContent!.replace(/\s/g, ' ')).toBe('2026 · 2 khoảnCả năm 32.000.000 ₫')
+    expect(screen.queryByText('Tháng 13')).toBeNull()
+    await user.click(year(2026))
+    expect(screen.getByText('Tháng 13')).toBeInTheDocument()
+    await user.click(year(2027))
+    expect(year(2027).textContent!.replace(/\s/g, ' ')).toBe('2027 · 1 khoản30.000.000 ₫')
+  })
+
+  it('shows the three newest of a long year until asked for the rest', async () => {
+    await show([1, 2, 3, 4, 5].map((m) => b(`m${m}`, `Khoản ${m}`, `2027-0${m}-10`, 1)))
+    const names = () => screen.getAllByText(/^Khoản \d$/).map((e) => e.textContent)
+    expect(names()).toEqual(['Khoản 5', 'Khoản 4', 'Khoản 3'])
+    await user.click(screen.getByRole('button', { name: 'Xem thêm 2 khoản' }))
+    expect(names()).toHaveLength(5)
+    await user.click(screen.getByRole('button', { name: 'Thu gọn' }))
+    expect(names()).toHaveLength(3)
+  })
+})
+
+describe('BonusesSection — empty, loading, failed', () => {
+  it('an empty log has one way to add', async () => {
+    await show([])
+    expect(screen.getByText('Chưa có khoản thưởng nào')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(text('bonuses-section')).not.toMatch(/\d ₫|%/)
+    await user.click(screen.getByRole('button', { name: 'Ghi nhận tiền thưởng' }))
+    expect(screen.getByRole('dialog', { name: 'Thêm khoản thưởng' })).toBeInTheDocument()
   })
 
   it('a failed load is no empty log, and can be tried again', async () => {
     fails = true
-    show()
+    render(<NextIntlClientProvider locale="vi" messages={viMessages} timeZone="Asia/Ho_Chi_Minh"><BonusesSection desktop /></NextIntlClientProvider>)
     const again = await screen.findByRole('button', { name: /Thử lại/ })
-    expect(screen.queryByText(/Chưa ghi khoản thưởng nào/)).toBeNull()
+    expect(screen.queryByTestId('bonus-empty')).toBeNull()
     fails = false
-    await userEvent.click(again)
-    expect(await screen.findByTestId('bonus-compare')).toBeInTheDocument()
+    await user.click(again)
+    expect(await screen.findByTestId('bonus-summary')).toBeInTheDocument()
   })
+})
 
-  it('records one and shows it', async () => {
-    stored = []
-    show()
-    await screen.findByText(/Chưa ghi khoản thưởng nào/)
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm' }))
-    const d = within(screen.getByRole('dialog', { name: 'Thêm khoản thưởng' }))
-    expect(d.getByRole('button', { name: 'Lưu' })).toBeDisabled()
-    await userEvent.type(d.getByLabelText('Tên khoản thưởng'), 'Thưởng dự án')
-    await userEvent.type(d.getByLabelText('Số tiền nhận được (₫)'), '5000000')
-    stored = [b('n', 'Thưởng dự án', '2027-06-30', 5)]
-    await userEvent.click(d.getByRole('button', { name: 'Lưu' }))
-    expect(sent).toEqual([{ url: '/api/v1/bonuses', method: 'POST', body: { name: 'Thưởng dự án', amount_vnd: 5 * M, received_date: '2027-06-30', note: '' } }])
-    expect(await screen.findByText('Thưởng dự án')).toBeInTheDocument()
+describe('BonusFormDialog', () => {
+  const name = () => screen.getByLabelText('Tên khoản thưởng')
+  const amount = () => screen.getByLabelText('Số tiền nhận được (₫)')
+  const date = () => screen.getByLabelText('Ngày nhận')
+  const add = async () => { await show([]); await user.click(screen.getByRole('button', { name: 'Ghi nhận tiền thưởng' })) }
+  const edit = async () => { await show(both, true); await user.click(screen.getByRole('button', { name: /Thưởng Tết.*20\/01\/2027/ })) }
+
+  it('records one, named by a suggestion that can still be changed', async () => {
+    await add()
+    await user.click(screen.getByRole('button', { name: 'Thưởng dự án' }))
+    await user.type(name(), ' A')
+    await user.type(amount(), '5000000')
+    stored = [b('n', 'Thưởng dự án A', '2027-06-30', 5)]
+    await user.click(screen.getByRole('button', { name: 'Lưu khoản thưởng' }))
+    expect(sent).toEqual([{ url: '/api/v1/bonuses', method: 'POST', body: { name: 'Thưởng dự án A', amount_vnd: 5 * M, received_date: '2027-06-30', note: '' } }])
+    expect(await screen.findByText('Thưởng dự án A')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(toasts).toEqual(['Đã lưu khoản thưởng.'])
   })
 
-  it('edits one', async () => {
-    show()
-    await userEvent.click(await screen.findByRole('button', { name: /Thưởng Tết.*20\/01\/2027/ }))
-    const d = within(screen.getByRole('dialog', { name: 'Sửa khoản thưởng' }))
-    await userEvent.clear(d.getByLabelText('Số tiền nhận được (₫)'))
-    await userEvent.type(d.getByLabelText('Số tiền nhận được (₫)'), '31000000')
-    await userEvent.click(d.getByRole('button', { name: 'Lưu' }))
-    expect(sent[0]).toMatchObject({ url: '/api/v1/bonuses/b-1', method: 'PUT', body: { amount_vnd: 31 * M } })
-  })
-
-  it('asks before it deletes one', async () => {
-    show(true)
-    await userEvent.click(await screen.findByRole('button', { name: /Thưởng Tết.*20\/01\/2027/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Xóa' }))
-    expect(screen.getByText('Xóa khoản thưởng này? Không thể hoàn tác.')).toBeInTheDocument()
+  it('says nothing is wrong until a field is changed or the save is pressed', async () => {
+    await add()
+    expect(screen.queryAllByRole('alert')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Lưu khoản thưởng' }))
+    expect(name()).toHaveAccessibleDescription('Vui lòng nhập tên khoản thưởng.')
+    expect(name()).toHaveFocus()
+    expect(amount()).toHaveAccessibleDescription('Số tiền phải lớn hơn 0.')
     expect(sent).toEqual([])
-    await userEvent.click(screen.getByRole('button', { name: 'Xóa khoản thưởng' }))
+    await user.type(name(), 'x')
+    expect(name()).not.toHaveAttribute('aria-invalid')
+    expect(amount()).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('explains a date it cannot take, at the date', async () => {
+    await add()
+    await user.clear(date())
+    expect(date()).toHaveAccessibleDescription('Vui lòng chọn ngày nhận.')
+    await user.type(date(), '2027-07-01')
+    expect(date()).toHaveAccessibleDescription('Ngày nhận không được sau ngày hôm nay.')
+    expect(name()).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('edits one, without suggesting another name', async () => {
+    await edit()
+    expect(screen.queryByRole('group', { name: 'Gợi ý tên' })).toBeNull()
+    await user.clear(amount())
+    await user.type(amount(), '31000000')
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(sent[0]).toMatchObject({ url: '/api/v1/bonuses/b-1', method: 'PUT', body: { amount_vnd: 31 * M } })
+    expect(toasts).toEqual(['Đã lưu thay đổi.'])
+  })
+
+  it('names what it is about to delete, and the last one leaves an empty log', async () => {
+    await show([tet27])
+    await user.click(screen.getByRole('button', { name: /Thưởng Tết.*20\/01\/2027/ }))
+    await user.click(screen.getByRole('button', { name: 'Xóa' }))
+    expect(within(screen.getByRole('dialog')).getByRole('status').textContent!.replace(/\s/g, ' ')).toBe('Xóa “Thưởng Tết” 30.000.000 ₫? Không thể hoàn tác.')
+    expect(sent).toEqual([])
+    stored = []
+    await user.click(screen.getByRole('button', { name: 'Xóa khoản thưởng' }))
     expect(sent).toEqual([{ url: '/api/v1/bonuses/b-1', method: 'DELETE', body: null }])
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByTestId('bonus-empty')).toBeInTheDocument()
+    await waitFor(() => expect(toasts).toEqual(['Đã xóa khoản thưởng.']))
   })
 
   it('keeps what was typed when the save fails', async () => {
-    show()
-    await userEvent.click(await screen.findByRole('button', { name: /Thưởng Tết.*20\/01\/2027/ }))
+    await edit()
     fails = true
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa lưu được')
-    expect(screen.getByLabelText('Tên khoản thưởng')).toHaveValue('Thưởng Tết')
+    expect(name()).toHaveValue('Thưởng Tết')
+    expect(toasts).toEqual([])
   })
 })

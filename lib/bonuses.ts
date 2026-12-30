@@ -21,13 +21,14 @@ const yearOf = (iso: string) => Number(iso.slice(0, 4))
  */
 export function compareBonusYears(bonuses: Bonus[], today: string) {
   const year = yearOf(today)
-  const until = `${year - 1}${today.slice(4)}`
+  // A leap day has no counterpart: the last day of February stands for it.
+  const lastYearUntil = `${year - 1}${today.slice(4).replace('-02-29', '-02-28')}`
   const soFar = sum(bonuses.filter((b) => yearOf(b.receivedDate) === year && b.receivedDate <= today))
   const before = bonuses.filter((b) => yearOf(b.receivedDate) === year - 1)
-  if (before.length === 0) return { year, soFar, lastYearSoFar: null, lastYear: null, change: null, changePct: null }
-  const lastYearSoFar = sum(before.filter((b) => b.receivedDate <= until))
+  if (before.length === 0) return { year, lastYearUntil, soFar, lastYearSoFar: null, lastYear: null, change: null, changePct: null }
+  const lastYearSoFar = sum(before.filter((b) => b.receivedDate <= lastYearUntil))
   const change = soFar - lastYearSoFar
-  return { year, soFar, lastYearSoFar, lastYear: sum(before), change, changePct: lastYearSoFar > 0 ? (change / lastYearSoFar) * 100 : null }
+  return { year, lastYearUntil, soFar, lastYearSoFar, lastYear: sum(before), change, changePct: lastYearSoFar > 0 ? (change / lastYearSoFar) * 100 : null }
 }
 
 /** Newest year first, and in each the newest bonus first. */

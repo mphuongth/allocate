@@ -8,7 +8,7 @@ describe('compareBonusYears', () => {
   const rows = [b('2027-01-20', 30), b('2026-02-10', 20), b('2026-06-30', 5), b('2026-07-01', 7), b('2025-01-01', 99)]
 
   it('sets this year against last year up to the same day, and against all of it', () => {
-    expect(compareBonusYears(rows, '2027-06-30')).toEqual({ year: 2027, soFar: 30 * M, lastYearSoFar: 25 * M, lastYear: 32 * M, change: 5 * M, changePct: 20 })
+    expect(compareBonusYears(rows, '2027-06-30')).toEqual({ year: 2027, lastYearUntil: '2026-06-30', soFar: 30 * M, lastYearSoFar: 25 * M, lastYear: 32 * M, change: 5 * M, changePct: 20 })
   })
 
   it('counts nothing dated after today', () => {
@@ -24,7 +24,7 @@ describe('compareBonusYears', () => {
   })
 
   it('takes 28 February as the same day on 29 February', () => {
-    expect(compareBonusYears([b('2027-02-28', 4), b('2027-03-01', 9)], '2028-02-29').lastYearSoFar).toBe(4 * M)
+    expect(compareBonusYears([b('2027-02-28', 4), b('2027-03-01', 9)], '2028-02-29')).toMatchObject({ lastYearUntil: '2027-02-28', lastYearSoFar: 4 * M })
   })
 })
 

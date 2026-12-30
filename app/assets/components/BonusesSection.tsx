@@ -1,20 +1,138 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Gift, Plus } from 'lucide-react'
 import { compareBonusYears, groupBonusesByYear, type Bonus } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
-import { fmt, fmtPct } from '@/lib/formatters'
+import { fmt, fmtCompact, heroSize } from '@/lib/formatters'
 import BonusFormDialog from './BonusFormDialog'
 import LoadError from './LoadError'
 import { fmtIsoDate } from './debtShared'
-import { FigureRow } from './saleFigures'
+import { FigureRow, signedVnd, tone } from './saleFigures'
+
+/** A long year shows this many until asked for the rest. */
+const SHOWN = 3
+const muted: CSSProperties = { fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.45 }
+const rowButton: CSSProperties = {
+  width: '100%', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', border: 'none',
+  background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: 'inherit', outlineOffset: -3,
+}
+const dayMonth = (iso: string) => fmtIsoDate(iso).slice(0, 5)
+
+/** This year so far, how it stands against the same days of last year, and the figures behind that. */
+function Summary({ bonuses, onAdd }: { bonuses: Bonus[]; onAdd: () => void }) {
+  const t = useTranslations('bonuses')
+  const locale = useLocale()
+  const detailsId = useId()
+  const [open, setOpen] = useState(false)
+  const today = todayIso()
+  const c = compareBonusYears(bonuses, today)
+  const last = c.year - 1
+  const until = dayMonth(c.lastYearUntil)
+  // Every bonus is above zero, so a zero year is one with nothing written down yet.
+  const none = c.soFar === 0
+  const pct = c.changePct === null ? '' : Math.abs(c.changePct).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 })
+  const total = fmt(c.soFar)
+
+  return (
+    <div data-testid="bonus-summary">
+      <div style={{ padding: `14px 14px ${c.change === null && !none ? 0 : c.lastYear === null ? 14 : 4}px`, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4 }}>
+        {none ? <p style={{ ...muted, margin: 0 }}>{t('noneThisYear')}</p> : <>
+          <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('soFar', { year: c.year })}</div>
+          <div className="tabular" style={{ fontSize: heroSize(total, 24), fontWeight: 700, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>{total}</div>
+          <div data-testid="bonus-change">
+            {c.change === null ? <>
+              <p style={{ ...muted, margin: 0 }}>{t('noLastYear', { year: last })}</p>
+              <button type="button" onClick={onAdd} className="cn-btn ghost" style={{ minHeight: 44, padding: '0 8px', marginLeft: -8, color: 'var(--c-navy)' }}>{t('addOlder')}</button>
+            </> : c.change === 0 ? <p style={{ ...muted, margin: 0 }}>{t('equal', { year: last })}</p> : <>
+              <div className="tabular" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 6, fontSize: 15, fontWeight: 600, color: tone(c.change) }}>
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  <span className="sr-only">{t(c.change > 0 ? 'up' : 'down')} </span>
+                  <span aria-hidden>{c.change > 0 ? '↑' : '↓'} </span>
+                  {pct && pct !== '0' ? `${pct}%` : signedVnd(c.change)}
+                </span>
+                {pct && pct !== '0' && <span style={{ whiteSpace: 'nowrap' }}>({signedVnd(c.change)})</span>}
+              </div>
+              <div style={muted}>{c.changePct === null ? t('nothingByThen', { day: until, year: last }) : t('versus', { year: last })}</div>
+            </>}
+          </div>
+          {!!c.lastYearSoFar && (
+            <div data-testid="bonus-bars" style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', gap: '6px 10px', marginTop: 8, fontSize: 13 }}>
+              <span style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--c-muted)' }}>{t('period', { day: until })}</span>
+              {[{ year: c.year, value: c.soFar, color: 'var(--c-progress)' }, { year: last, value: c.lastYearSoFar, color: 'var(--c-accent-other)' }].map((b) => (
+                <div key={b.year} style={{ display: 'contents' }}>
+                  <span className="tabular" style={{ fontWeight: b.year === c.year ? 600 : 400 }}>{b.year}</span>
+                  <span aria-hidden><span data-testid="bonus-bar" style={{ display: 'block', height: 10, minWidth: 2, borderRadius: 3, width: `${(b.value / Math.max(c.soFar, c.lastYearSoFar ?? 0)) * 100}%`, background: b.color }} /></span>
+                  <span className="tabular" style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: b.year === c.year ? 600 : 400 }}>{fmtCompact(b.value, locale)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>}
+      </div>
+      {c.lastYear !== null && <>
+        <button type="button" aria-expanded={open} aria-controls={open ? detailsId : undefined} onClick={() => setOpen(!open)} style={{ ...rowButton, justifyContent: 'space-between', color: 'var(--c-muted)' }}>
+          {t('details')}
+          <ChevronDown size={16} aria-hidden style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : undefined }} />
+        </button>
+        {open && (
+          <div id={detailsId} data-testid="bonus-details" style={{ display: 'grid', gap: 6, padding: '0 14px 14px' }}>
+            {!none && <FigureRow label={t('yearSoFar', { year: c.year, day: dayMonth(today) })} value={total} />}
+            <FigureRow label={t('yearSoFar', { year: last, day: until })} value={fmt(c.lastYearSoFar)} />
+            {!none && <FigureRow label={t('difference')} value={signedVnd(c.change)} color={tone(c.change)} />}
+            <FigureRow label={t('wholeYear', { year: last })} value={fmt(c.lastYear)} />
+          </div>
+        )}
+      </>}
+    </div>
+  )
+}
+
+function Year({ year, total, bonuses, current, onPick }: { year: number; total: number; bonuses: Bonus[]; current: boolean; onPick: (b: Bonus) => void }) {
+  const t = useTranslations('bonuses')
+  const listId = useId()
+  const [open, setOpen] = useState(current)
+  const [all, setAll] = useState(false)
+  const rest = bonuses.length - SHOWN
+  return (
+    <div style={{ borderTop: '1px solid var(--c-line)' }}>
+      <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen(!open)} style={rowButton}>
+        <ChevronRight size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)', transform: open ? 'rotate(90deg)' : undefined }} />
+        <span style={{ flex: 1, whiteSpace: 'nowrap' }}><strong>{year}</strong> · <span style={{ color: 'var(--c-muted)' }}>{t('count', { count: bonuses.length })}</span></span>
+        {/* An open current year has its total right above. */}
+        {!(current && open) && (
+          <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 6 }}>
+            {!current && <span style={{ color: 'var(--c-muted)' }}>{t('allYear')} </span>}
+            <strong className="tabular" style={{ whiteSpace: 'nowrap' }}>{fmt(total)}</strong>
+          </span>
+        )}
+      </button>
+      {open && (
+        <div id={listId}>
+          {(all ? bonuses : bonuses.slice(0, SHOWN)).map((b) => (
+            <button key={b.id} type="button" onClick={() => onPick(b)} style={{ ...rowButton, gap: 12, borderTop: '1px solid var(--c-line)' }}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', fontWeight: 500 }}>{b.name}</span>{' '}
+                <span style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fmtIsoDate(b.receivedDate)}{b.note && ` · ${b.note}`}</span>
+              </span>
+              <span className="tabular" style={{ fontWeight: 600, flexShrink: 0 }}>{fmt(b.amount)}</span>
+              <ChevronRight size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
+            </button>
+          ))}
+          {rest > 0 && (
+            <button type="button" onClick={() => setAll(!all)} style={{ ...rowButton, justifyContent: 'center', borderTop: '1px solid var(--c-line)', color: 'var(--c-navy)', fontWeight: 500 }}>{all ? t('less') : t('more', { count: rest })}</button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /**
- * The dashboard's "Thưởng" section: bonuses written down to see whether this year is
- * ahead of last year. It reads its own route, not the overview, so nothing here can
- * reach net worth, the plan or a goal.
+ * The dashboard's bonuses section: written down to see whether this year is ahead of
+ * last year. It reads its own route, not the overview, so nothing here can reach net
+ * worth, the plan or a goal.
  */
 export default function BonusesSection({ desktop }: { desktop: boolean }) {
   const t = useTranslations('bonuses')
@@ -34,63 +152,38 @@ export default function BonusesSection({ desktop }: { desktop: boolean }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once; state is set after the await
   useEffect(() => { load() }, [load])
 
-  const today = todayIso()
-  const years = groupBonusesByYear(bonuses ?? [])
-  const c = compareBonusYears(bonuses ?? [], today)
-  const last = c.year - 1
+  const thisYear = Number(todayIso().slice(0, 4))
+  const add = () => setForm({})
 
   return (
     <section data-testid="bonuses-section">
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-        <div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{t('section')}</h2>
-          <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)' }}>{t('trackOnly')}</p>
+          {!!bonuses?.length && (
+            <button type="button" onClick={add} className="cn-btn ghost hit-44" style={{ fontSize: 12, padding: '4px 8px', gap: 4, flexShrink: 0 }}>
+              <Plus size={12} strokeWidth={2.4} aria-hidden />
+              {t('add')}
+            </button>
+          )}
         </div>
-        <button type="button" onClick={() => setForm({})} className="cn-btn ghost" style={{ fontSize: 12, padding: '4px 8px', gap: 4 }}>
-          <Plus size={12} strokeWidth={2.4} />
-          {t('add')}
-        </button>
+        <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('trackOnly')}</p>
       </div>
 
       {failed ? <LoadError isVI={isVi} onRetry={load} compact /> : bonuses?.length === 0 ? (
-        <p style={{ margin: 0, padding: 16, fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.5, background: 'var(--c-card)', border: '1px dashed var(--c-line)', borderRadius: 'var(--r-card)' }}>
-          {t('empty')}
-        </p>
+        <div data-testid="bonus-empty" style={{ padding: 16, display: 'grid', justifyItems: 'center', gap: 4, textAlign: 'center', background: 'var(--c-card)', border: '1px dashed var(--c-line)', borderRadius: 'var(--r-card)' }}>
+          <Gift size={20} strokeWidth={1.8} aria-hidden style={{ color: 'var(--c-muted)' }} />
+          <div style={{ fontSize: 13, fontWeight: 600 }}>{t('emptyTitle')}</div>
+          <p style={{ ...muted, margin: 0, maxWidth: 360 }}>{t('empty')}</p>
+          <button type="button" onClick={add} className="cn-btn" style={{ minHeight: 44, marginTop: 8 }}>
+            <Plus size={14} strokeWidth={2.2} aria-hidden />
+            {t('addFirst')}
+          </button>
+        </div>
       ) : bonuses && (
         <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--shadow-card)', overflow: 'hidden' }}>
-          <div data-testid="bonus-compare" style={{ padding: 14, display: 'grid', gap: 4 }}>
-            <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('soFar', { year: c.year })}</div>
-            <div className="tabular" style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.01em' }}>{fmt(c.soFar)}</div>
-            {c.change === null ? <p style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.5 }}>{t('noLastYear', { year: last })}</p> : <>
-              <p style={{ margin: '0 0 4px', fontSize: 13, fontWeight: 600, lineHeight: 1.5 }}>
-                {t(c.change > 0 ? 'more' : c.change < 0 ? 'less' : 'equal', { year: last, amount: fmt(Math.abs(c.change)) })}
-                {c.change !== 0 && c.changePct !== null && ` (${c.change > 0 ? '+' : '−'}${fmtPct(Math.abs(c.changePct), isVi).replace(/^\+/, '')})`}
-              </p>
-              <FigureRow label={t('lastYearSoFar', { year: last, day: fmtIsoDate(today).slice(0, 5) })} value={fmt(c.lastYearSoFar)} />
-              <FigureRow label={t('lastYearAll', { year: last })} value={fmt(c.lastYear)} />
-            </>}
-          </div>
-          {years.map((y, i) => (
-            <details key={y.year} data-testid={`bonus-year-${y.year}`} open={i === 0} style={{ borderTop: '1px solid var(--c-line)' }}>
-              <summary style={{ minHeight: 44, padding: '10px 14px', cursor: 'pointer', fontSize: 13 }}>
-                <span style={{ display: 'inline-flex', width: 'calc(100% - 20px)', justifyContent: 'space-between', gap: 12, verticalAlign: 'middle' }}>
-                  <span><strong>{y.year}</strong> · <span style={{ color: 'var(--c-muted)' }}>{t('count', { count: y.bonuses.length })}</span></span>
-                  <strong className="tabular">{fmt(y.total)}</strong>
-                </span>
-              </summary>
-              {y.bonuses.map((b) => (
-                <button key={b.id} type="button" onClick={() => setForm({ bonus: b })}
-                  style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', border: 'none', borderTop: '1px solid var(--c-line)', background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.name}</span>{' '}
-                    <span style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fmtIsoDate(b.receivedDate)}{b.note && ` · ${b.note}`}</span>
-                  </span>
-                  <span className="tabular" style={{ fontSize: 13, fontWeight: 600, flexShrink: 0 }}>{fmt(b.amount)}</span>
-                  <ChevronRight size={16} style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
-                </button>
-              ))}
-            </details>
-          ))}
+          <Summary bonuses={bonuses} onAdd={add} />
+          {groupBonusesByYear(bonuses).map((y) => <Year key={y.year} {...y} current={y.year === thisYear} onPick={(bonus) => setForm({ bonus })} />)}
         </div>
       )}
 
