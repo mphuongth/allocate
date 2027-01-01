@@ -18,7 +18,7 @@ begin
   foreach v_bad in array array['''  '', 1000', '''x'', 0', '''x'', -5'] loop
     v_failed := false;
     begin
-      execute format('insert into public.bonuses (user_id, name, amount_vnd, received_date) values (%L, %s, %L)', v_owner, v_bad, '2026-02-10');
+      execute format('insert into public.bonuses (user_id, name, amount_vnd, received_date, bonus_year) values (%L, %s, %L, 2026)', v_owner, v_bad, '2026-02-10');
     exception when check_violation then v_failed := true;
     end;
     if not v_failed then raise exception 'must be refused: %', v_bad; end if;
@@ -26,8 +26,8 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  insert into public.bonuses (user_id, name, amount_vnd, received_date)
-    values (v_owner, 'Tet bonus', 20000000, '2026-02-10') returning bonus_id into v_bonus;
+  insert into public.bonuses (user_id, name, amount_vnd, received_date, bonus_year)
+    values (v_owner, 'Tet bonus', 20000000, '2026-02-10', 2026) returning bonus_id into v_bonus;
   update public.bonuses set amount_vnd = 21000000 where bonus_id = v_bonus;
   get diagnostics v_n = row_count;
   if v_n <> 1 then raise exception 'the owner must be able to edit'; end if;
@@ -43,7 +43,7 @@ begin
   if v_n <> 0 then raise exception 'another user must not delete it'; end if;
   v_failed := false;
   begin
-    insert into public.bonuses (user_id, name, amount_vnd, received_date) values (v_owner, 'x', 1000, '2026-02-10');
+    insert into public.bonuses (user_id, name, amount_vnd, received_date, bonus_year) values (v_owner, 'x', 1000, '2026-02-10', 2026);
   exception when insufficient_privilege then v_failed := true;
   end;
   if not v_failed then raise exception 'nobody records a bonus for someone else'; end if;

@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ChevronDown, ChevronRight, Gift, Plus } from 'lucide-react'
-import { compareBonusYears, groupBonusesByYear, type Bonus } from '@/lib/bonuses'
+import { compareBonusYears, groupBonusesByYear, netReceived, type Bonus } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt, fmtCompact, heroSize } from '@/lib/formatters'
+import BonusDetailDialog from './BonusDetailDialog'
 import BonusFormDialog from './BonusFormDialog'
+import BonusTaxLineDialog from './BonusTaxLineDialog'
 import LoadError from './LoadError'
+import { TaxStatus } from './bonusForm'
 import { fmtIsoDate } from './debtShared'
 import { FigureRow, signedVnd, tone } from './saleFigures'
 
@@ -18,6 +21,8 @@ const rowButton: CSSProperties = {
   width: '100%', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', border: 'none',
   background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: 'inherit', outlineOffset: -3,
 }
+/** A total of what was kept can fall below zero when more tax was taken than came in. */
+const money = (v: number) => (v < 0 ? signedVnd(v) : fmt(v))
 const dayMonth = (iso: string) => fmtIsoDate(iso).slice(0, 5)
 
 /** This year so far, how it stands against the same days of last year, and the figures behind that. */
@@ -30,10 +35,11 @@ function Summary({ bonuses, onAdd }: { bonuses: Bonus[]; onAdd: () => void }) {
   const c = compareBonusYears(bonuses, today)
   const last = c.year - 1
   const until = dayMonth(c.lastYearUntil)
-  // Every bonus is above zero, so a zero year is one with nothing written down yet.
-  const none = c.soFar === 0
+  const none = c.recorded === 0
+  // The years whose figures here can still move.
+  const moving = [c.lastYearUnsettled > 0 && last, c.unsettled > 0 && c.year].filter(Boolean)
   const pct = c.changePct === null ? '' : Math.abs(c.changePct).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 })
-  const total = fmt(c.soFar)
+  const total = money(c.soFar)
 
   return (
     <div data-testid="bonus-summary">
@@ -41,6 +47,7 @@ function Summary({ bonuses, onAdd }: { bonuses: Bonus[]; onAdd: () => void }) {
         {none ? <p style={{ ...muted, margin: 0 }}>{t('noneThisYear')}</p> : <>
           <div style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('soFar', { year: c.year })}</div>
           <div className="tabular" style={{ fontSize: heroSize(total, 24), fontWeight: 700, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>{total}</div>
+          {moving.length > 0 && <p data-testid="bonus-provisional" style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--c-warn)' }}>{t('provisional', { years: moving.join(', ') })}</p>}
           <div data-testid="bonus-change">
             {c.change === null ? <>
               <p style={{ ...muted, margin: 0 }}>{t('noLastYear', { year: last })}</p>
@@ -54,13 +61,13 @@ function Summary({ bonuses, onAdd }: { bonuses: Bonus[]; onAdd: () => void }) {
                 </span>
                 {pct && pct !== '0' && <span style={{ whiteSpace: 'nowrap' }}>({signedVnd(c.change)})</span>}
               </div>
-              <div style={muted}>{c.changePct === null ? t('nothingByThen', { day: until, year: last }) : t('versus', { year: last })}</div>
+              <div style={muted}>{c.lastYearByThen === 0 ? t('nothingByThen', { day: until, year: last }) : t('versus', { year: last })}</div>
             </>}
           </div>
-          {!!c.lastYearSoFar && (
+          {c.changePct !== null && c.soFar >= 0 && (
             <div data-testid="bonus-bars" style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', gap: '6px 10px', marginTop: 8, fontSize: 13 }}>
               <span style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--c-muted)' }}>{t('period', { day: until })}</span>
-              {[{ year: c.year, value: c.soFar, color: 'var(--c-progress)' }, { year: last, value: c.lastYearSoFar, color: 'var(--c-accent-other)' }].map((b) => (
+              {[{ year: c.year, value: c.soFar, color: 'var(--c-progress)' }, { year: last, value: c.lastYearSoFar ?? 0, color: 'var(--c-accent-other)' }].map((b) => (
                 <div key={b.year} style={{ display: 'contents' }}>
                   <span className="tabular" style={{ fontWeight: b.year === c.year ? 600 : 400 }}>{b.year}</span>
                   <span aria-hidden><span data-testid="bonus-bar" style={{ display: 'block', height: 10, minWidth: 2, borderRadius: 3, width: `${(b.value / Math.max(c.soFar, c.lastYearSoFar ?? 0)) * 100}%`, background: b.color }} /></span>
@@ -79,9 +86,9 @@ function Summary({ bonuses, onAdd }: { bonuses: Bonus[]; onAdd: () => void }) {
         {open && (
           <div id={detailsId} data-testid="bonus-details" style={{ display: 'grid', gap: 6, padding: '0 14px 14px' }}>
             {!none && <FigureRow label={t('yearSoFar', { year: c.year, day: dayMonth(today) })} value={total} />}
-            <FigureRow label={t('yearSoFar', { year: last, day: until })} value={fmt(c.lastYearSoFar)} />
-            {!none && <FigureRow label={t('difference')} value={signedVnd(c.change)} color={tone(c.change)} />}
-            <FigureRow label={t('wholeYear', { year: last })} value={fmt(c.lastYear)} />
+            <FigureRow label={t('yearSoFar', { year: last, day: until })} value={money(c.lastYearSoFar ?? 0)} />
+            {!none && <FigureRow label={t('difference')} value={signedVnd(c.change ?? 0)} color={tone(c.change ?? 0)} />}
+            <FigureRow label={t('wholeYear', { year: last })} value={money(c.lastYear)} />
           </div>
         )}
       </>}
@@ -89,7 +96,7 @@ function Summary({ bonuses, onAdd }: { bonuses: Bonus[]; onAdd: () => void }) {
   )
 }
 
-function Year({ year, total, bonuses, current, onPick }: { year: number; total: number; bonuses: Bonus[]; current: boolean; onPick: (b: Bonus) => void }) {
+function Year({ year, total, unsettled, bonuses, current, onPick }: { year: number; total: number; unsettled: number; bonuses: Bonus[]; current: boolean; onPick: (b: Bonus) => void }) {
   const t = useTranslations('bonuses')
   const listId = useId()
   const [open, setOpen] = useState(current)
@@ -103,8 +110,8 @@ function Year({ year, total, bonuses, current, onPick }: { year: number; total: 
         {/* An open current year has its total right above. */}
         {!(current && open) && (
           <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 6 }}>
-            {!current && <span style={{ color: 'var(--c-muted)' }}>{t('allYear')} </span>}
-            <strong className="tabular" style={{ whiteSpace: 'nowrap' }}>{fmt(total)}</strong>
+            {(unsettled > 0 || !current) && <span style={{ color: unsettled > 0 ? 'var(--c-warn)' : 'var(--c-muted)' }}>{t(unsettled > 0 ? 'provisionalTag' : 'allYear')} </span>}
+            <strong className="tabular" style={{ whiteSpace: 'nowrap' }}>{money(total)}</strong>
           </span>
         )}
       </button>
@@ -116,7 +123,10 @@ function Year({ year, total, bonuses, current, onPick }: { year: number; total: 
                 <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', fontWeight: 500 }}>{b.name}</span>{' '}
                 <span style={{ display: 'block', fontSize: 11, color: 'var(--c-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fmtIsoDate(b.receivedDate)}{b.note && ` · ${b.note}`}</span>
               </span>
-              <span className="tabular" style={{ fontWeight: 600, flexShrink: 0 }}>{fmt(b.amount)}</span>
+              <span style={{ display: 'grid', justifyItems: 'end', gap: 3, flexShrink: 0 }}>
+                <span className="tabular" style={{ fontWeight: 600 }}>{money(netReceived(b))}</span>{' '}
+                <TaxStatus settled={b.taxSettled} />
+              </span>
               <ChevronRight size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
             </button>
           ))}
@@ -139,7 +149,7 @@ export default function BonusesSection({ desktop }: { desktop: boolean }) {
   const isVi = useLocale() === 'vi'
   const [bonuses, setBonuses] = useState<Bonus[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [form, setForm] = useState<{ bonus?: Bonus } | null>(null)
+  const [view, setView] = useState<{ kind: 'form' | 'detail' | 'line'; id?: string; lineId?: string } | null>(null)
   const asked = useRef(0)
 
   const load = useCallback(async () => {
@@ -153,7 +163,11 @@ export default function BonusesSection({ desktop }: { desktop: boolean }) {
   useEffect(() => { load() }, [load])
 
   const thisYear = Number(todayIso().slice(0, 4))
-  const add = () => setForm({})
+  const add = () => setView({ kind: 'form' })
+  const close = () => setView(null)
+  // Read from the list, so an open dialog shows the figures as they are after a write.
+  const shown = failed ? undefined : bonuses?.find((b) => b.id === view?.id)
+  const detail = (id: string) => setView({ kind: 'detail', id })
 
   return (
     <section data-testid="bonuses-section">
@@ -183,11 +197,18 @@ export default function BonusesSection({ desktop }: { desktop: boolean }) {
       ) : bonuses && (
         <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--shadow-card)', overflow: 'hidden' }}>
           <Summary bonuses={bonuses} onAdd={add} />
-          {groupBonusesByYear(bonuses).map((y) => <Year key={y.year} {...y} current={y.year === thisYear} onPick={(bonus) => setForm({ bonus })} />)}
+          {groupBonusesByYear(bonuses).map((y) => <Year key={y.year} {...y} current={y.year === thisYear} onPick={(b) => detail(b.id)} />)}
         </div>
       )}
 
-      {form && <BonusFormDialog bonus={form.bonus} desktop={desktop} onClose={() => setForm(null)} onSaved={load} />}
+      {view?.kind === 'form' && <BonusFormDialog bonus={shown} desktop={desktop} onClose={() => (shown ? detail(shown.id) : close())} onSaved={load} onDeleted={close} />}
+      {shown && view?.kind === 'detail' && (
+        <BonusDetailDialog bonus={shown} desktop={desktop} onClose={close} onSaved={load}
+          onEdit={() => setView({ kind: 'form', id: shown.id })} onLine={(lineId) => setView({ kind: 'line', id: shown.id, lineId })} />
+      )}
+      {shown && view?.kind === 'line' && (
+        <BonusTaxLineDialog bonus={shown} line={shown.taxLines.find((l) => l.id === view.lineId)} desktop={desktop} onClose={() => detail(shown.id)} onSaved={load} />
+      )}
     </section>
   )
 }

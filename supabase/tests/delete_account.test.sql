@@ -30,6 +30,7 @@ declare
   v_saving uuid;
   v_debt   uuid;
   v_loan   uuid;
+  v_bonus  uuid;
   v_month  uuid;
   v_dep    uuid;
   v_book   uuid := gen_random_uuid();
@@ -65,7 +66,8 @@ begin
   insert into public.loans_given (user_id, borrower_name, principal_vnd, term_months, total_due_vnd, lent_date)
     values (v_user, 'A friend', 5000000, 6, 5000000, v_today) returning loan_id into v_loan;
   insert into public.loan_receipts (loan_id, received_date, amount_vnd) values (v_loan, v_today, 1000000);
-  insert into public.bonuses (user_id, name, amount_vnd, received_date) values (v_user, 'A bonus', 1000000, v_today);
+  insert into public.bonuses (user_id, name, amount_vnd, received_date, bonus_year) values (v_user, 'A bonus', 1000000, v_today, 2026) returning bonus_id into v_bonus;
+  insert into public.bonus_tax_lines (bonus_id, line_date, kind, amount_vnd) values (v_bonus, v_today, 'deduction', 100000);
 
   -- A month with a day ticked is locked against being removed.
   insert into public.savings_challenges (user_id, year, month, tier) values (v_user, 2026, 9, 1) returning challenge_id into v_month;

@@ -1,122 +1,95 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { AlertCircle } from 'lucide-react'
-import { toast } from 'sonner'
-import type { Bonus } from '@/lib/bonuses'
+import { FIRST_BONUS_YEAR, TAX_AT_RECEIPT, yearOf, type Bonus } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
 import AmountInput from '@/components/ui/AmountInput'
 import DateInput from '@/components/ui/DateInput'
-import PendingButton from '@/components/ui/PendingButton'
-import { DebtDialog, Field, dialogFooter } from './debtShared'
+import { Field } from './debtShared'
+import { Choice, EntryDialog, bonusBody } from './bonusForm'
 
 const SUGGESTIONS = ['suggestTet', 'suggest13', 'suggestPerformance', 'suggestProject'] as const
-const DONE = { POST: 'saved', PUT: 'changed', DELETE: 'deleted' } as const
-type Checked = 'name' | 'amount' | 'date'
 
 /** Record a bonus, or edit and delete one. Rendered only while open. */
-export default function BonusFormDialog({ bonus, desktop, onClose, onSaved }: {
+export default function BonusFormDialog({ bonus: given, desktop, onClose, onSaved, onDeleted }: {
   /** The bonus to edit; absent to record one. */
   bonus?: Bonus
   desktop: boolean
   onClose: () => void
-  onSaved: () => void
+  onSaved: () => Promise<void>
+  onDeleted: () => void
 }) {
   const t = useTranslations('bonuses')
-  const uid = useId()
-  const id = (s: string) => `${uid}-${s}`
+  const today = todayIso()
+  // As it was on opening: once deleted it leaves the list this came from.
+  const [bonus] = useState(given)
   const [name, setName] = useState(bonus?.name ?? '')
   const [amount, setAmount] = useState(bonus ? String(bonus.amount) : '')
-  const [date, setDate] = useState(bonus?.receivedDate ?? todayIso())
+  const [date, setDate] = useState(bonus?.receivedDate ?? today)
+  // Follows the date until the user says otherwise.
+  const [typedYear, setTypedYear] = useState<string | null>(bonus ? String(bonus.year) : null)
+  const [taxAtReceipt, setTaxAtReceipt] = useState(bonus?.taxAtReceipt ?? 'unknown')
+  const [settled, setSettled] = useState(bonus?.taxSettled ?? false)
   const [note, setNote] = useState(bonus?.note ?? '')
-  // A field is told it is wrong once it was changed, or once a save was tried.
-  const [shown, setShown] = useState<Checked[]>([])
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState<string | null>(null)
+  const year = typedYear ?? date.slice(0, 4)
+  const lastYear = yearOf(today) + 1
 
-  const wrong: Record<Checked, string | null> = {
-    name: name.trim() === '' ? t('nameRequired') : null,
-    amount: Number(amount) > 0 ? null : t('amountPositive'),
-    date: !/^\d{4}-\d{2}-\d{2}$/.test(date) ? t('dateRequired') : date > todayIso() ? t('dateFuture') : null,
-  }
-  const error = (f: Checked) => (shown.includes(f) ? wrong[f] : null)
-  const change = (f: Checked, set: (v: string) => void) => (v: string) => { set(v); setShown((s) => [...s, f]) }
-  const field = (f: Checked) => ({ id: id(f), className: 'cn-input', ...(error(f) && { 'aria-invalid': true, 'aria-describedby': id(`${f}-error`) }) })
-  const message = (f: Checked): ReactNode => error(f) && (
-    <div id={id(`${f}-error`)} role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, lineHeight: 1.4, color: 'var(--c-neg)' }}>
-      <AlertCircle size={14} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} /><span>{error(f)}</span>
-    </div>
-  )
-
-  async function send(method: keyof typeof DONE, body?: object) {
-    setBusy(true)
-    setFailed(null)
-    const ok = await fetch(bonus ? `/api/v1/bonuses/${bonus.id}` : '/api/v1/bonuses', {
-      method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-    }).then((r) => r.ok, () => false)
-    if (ok) { toast.success(t(DONE[method])); onSaved(); onClose(); return }
-    setFailed(t(method === 'DELETE' ? 'deleteFailed' : 'saveFailed'))
-    setBusy(false)
-  }
-
-  function save() {
-    const first = (['name', 'amount', 'date'] as const).find((f) => wrong[f])
-    if (first) {
-      setShown(['name', 'amount', 'date'])
-      document.getElementById(id(first))?.focus()
-      return
-    }
-    send(bonus ? 'PUT' : 'POST', { name: name.trim(), amount_vnd: Number(amount), received_date: date, note: note.trim() })
-  }
-
-  const secondary = { flex: 1, minHeight: 44, justifyContent: 'center', border: '1px solid var(--c-line)' }
-  const main = { flex: 2, minHeight: 44, justifyContent: 'center' }
   return (
-    <DebtDialog desktop={desktop} titleId={id('title')} title={t(bonus ? 'editTitle' : 'addTitle')} closeLabel={t('close')} onClose={onClose} dismissOnClickAway={!busy} gap={14}>
-      <Field id={id('name')} label={t('name')}>
-        <input {...field('name')} value={name} placeholder={t('namePlaceholder')} onChange={(e) => change('name', setName)(e.target.value)} maxLength={200} />
-        {message('name')}
-        {!bonus && (
-          <div role="group" aria-label={t('suggestions')} style={{ display: 'flex', flexWrap: 'wrap', columnGap: 6 }}>
-            {SUGGESTIONS.map((s) => (
-              <button key={s} type="button" onClick={() => change('name', setName)(t(s))}
-                style={{ minHeight: 44, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--c-ink)' }}>
-                <span style={{ display: 'block', padding: '5px 10px', border: '1px solid var(--c-line)', borderRadius: 999, background: 'var(--c-card-2)', fontSize: 12 }}>{t(s)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </Field>
-      <Field id={id('amount')} label={t('amount')}>
-        <AmountInput {...field('amount')} value={amount} onChange={change('amount', setAmount)} />
-        {message('amount')}
-      </Field>
-      <Field id={id('date')} label={t('date')}>
-        <DateInput {...field('date')} type="date" value={date} max={todayIso()} onChange={(e) => change('date', setDate)(e.target.value)} />
-        {message('date')}
-      </Field>
-      <Field id={id('note')} label={t('note')}>
-        <input id={id('note')} className="cn-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
-      </Field>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('notCounted')}</p>
-      {bonus && !asking && (
-        <button type="button" onClick={() => setAsking(true)} disabled={busy} className="cn-btn ghost" style={{ justifySelf: 'start', minHeight: 44, color: 'var(--c-neg)' }}>{t('delete')}</button>
-      )}
-      {failed && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{failed}</div>}
-      {/* The question is taller than one row of buttons, which is all the footer's own minimum leaves room for. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, ...dialogFooter(desktop), ...(asking && { minHeight: 'auto' }) }}>
-        {asking && bonus ? <>
-          <p role="status" style={{ margin: 0, flexBasis: '100%', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{t('deleteAsk', { name: bonus.name, amount: fmt(bonus.amount) })}</p>
-          <button type="button" autoFocus onClick={() => setAsking(false)} disabled={busy} className="cn-btn ghost" style={secondary}>{t('keep')}</button>
-          <PendingButton pending={busy} pendingLabel={t('deleting')} onClick={() => send('DELETE')} className="cn-btn" style={{ ...main, background: 'var(--c-neg-fill)', color: '#fff' }}>{t('deleteConfirm')}</PendingButton>
-        </> : <>
-          <button type="button" onClick={onClose} className="cn-btn ghost" style={secondary}>{t('cancel')}</button>
-          <PendingButton pending={busy} pendingLabel={t('saving')} className="cn-btn primary" style={main} onClick={save}>{t(bonus ? 'saveChanges' : 'save')}</PendingButton>
-        </>}
-      </div>
-    </DebtDialog>
+    <EntryDialog
+      desktop={desktop} title={t(bonus ? 'editTitle' : 'addTitle')} editing={!!bonus}
+      url={bonus ? `/api/v1/bonuses/${bonus.id}` : '/api/v1/bonuses'}
+      wrong={{
+        name: name.trim() === '' ? t('nameRequired') : null,
+        amount: Number(amount) > 0 ? null : t('amountPositive'),
+        date: !/^\d{4}-\d{2}-\d{2}$/.test(date) ? t('dateRequired') : date > today ? t('dateFuture') : null,
+        year: Number(year) >= FIRST_BONUS_YEAR && Number(year) <= lastYear ? null : t('yearRange', { min: String(FIRST_BONUS_YEAR), max: String(lastYear) }),
+      }}
+      body={() => bonusBody({ name: name.trim(), amount: Number(amount), receivedDate: date, note: note.trim(), year: Number(year), taxAtReceipt, taxSettled: settled })}
+      text={{
+        save: t(bonus ? 'saveChanges' : 'save'), saved: t(bonus ? 'changed' : 'saved'), deleteConfirm: t('deleteConfirm'), deleted: t('deleted'),
+        deleteAsk: bonus ? t(bonus.taxLines.length > 0 ? 'deleteAskLines' : 'deleteAsk', { name: bonus.name, amount: fmt(bonus.amount), count: bonus.taxLines.length }) : '',
+      }}
+      onClose={onClose} onSaved={onSaved} onDeleted={onDeleted}
+    >
+      {(f) => <>
+        <Field id={f.id('name')} label={t('name')}>
+          <input {...f.input('name')} value={name} placeholder={t('namePlaceholder')} onChange={(e) => { setName(e.target.value); f.touch('name') }} maxLength={200} />
+          {f.error('name')}
+          {!bonus && (
+            <div role="group" aria-label={t('suggestions')} style={{ display: 'flex', flexWrap: 'wrap', columnGap: 6 }}>
+              {SUGGESTIONS.map((s) => (
+                <button key={s} type="button" onClick={() => { setName(t(s)); f.touch('name') }}
+                  style={{ minHeight: 44, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--c-ink)' }}>
+                  <span style={{ display: 'block', padding: '5px 10px', border: '1px solid var(--c-line)', borderRadius: 999, background: 'var(--c-card-2)', fontSize: 12 }}>{t(s)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Field>
+        <Field id={f.id('amount')} label={t('amount')}>
+          <AmountInput {...f.input('amount')} value={amount} onChange={(v) => { setAmount(v); f.touch('amount') }} />
+          {f.error('amount')}
+        </Field>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', gap: 10, alignItems: 'start' }}>
+          <Field id={f.id('date')} label={t('date')}>
+            <DateInput {...f.input('date')} type="date" value={date} max={today} onChange={(e) => { setDate(e.target.value); f.touch('date') }} />
+            {f.error('date')}
+          </Field>
+          <Field id={f.id('year')} label={t('year')}>
+            <input {...f.input('year')} inputMode="numeric" maxLength={4} value={year} onChange={(e) => { setTypedYear(e.target.value.replace(/\D/g, '')); f.touch('year') }} />
+            {f.error('year')}
+          </Field>
+        </div>
+        <Choice label={t('taxAtReceipt')} value={taxAtReceipt} onChange={setTaxAtReceipt} options={TAX_AT_RECEIPT.map((v) => ({ value: v, label: t(`tax_${v}`) }))} />
+        <Choice label={t('status')} value={settled ? 'done' : 'open'} onChange={(v) => setSettled(v === 'done')} options={[{ value: 'open', label: t('statusOpen') }, { value: 'done', label: t('statusDone') }]} />
+        {!bonus && <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('totalHint')}</p>}
+        <Field id={f.id('note')} label={t('note')}>
+          <input id={f.id('note')} className="cn-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+        </Field>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('notCounted')}</p>
+      </>}
+    </EntryDialog>
   )
 }
