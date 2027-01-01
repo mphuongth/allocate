@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { businessYearMonth } from '../lib/dates'
 
 // Fixed expenses are now managed from the Plan page (Manage button on the Fixed
 // expenses section) instead of the removed Settings → Fixed Expenses tab.
@@ -9,9 +10,7 @@ test.use({ viewport: { width: 1280, height: 800 } })
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
 
-const today = new Date()
-const MONTH = today.getMonth() + 1
-const YEAR = today.getFullYear()
+const { month: MONTH, year: YEAR } = businessYearMonth()
 
 // Ensure a plan exists for the current month so the Fixed expenses section
 // (and its Manage button) renders. Only schedule deletion for plans we create.
