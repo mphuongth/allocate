@@ -2,20 +2,21 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { bonusBalance, bonusShortfall, TAX_AT_RECEIPT, yearOf, yearStat, type Bonus, type BonusData } from '@/lib/bonuses'
+import { bonusBalance, bonusShortfall, yearOf, yearStat, type Bonus, type BonusData } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
+import { bonusNet, isAhead, settlementEffect, settlementsOf, type TaxSettlement } from '@/lib/taxSettlements'
 import AmountInput from '@/components/ui/AmountInput'
 import DateInput from '@/components/ui/DateInput'
 import { Field, fmtIsoDate } from './debtShared'
-import { Choice, EntryDialog, hintText, noteBox, yearOptions } from './bonusForm'
-import { FigureRow, figureCard } from './saleFigures'
+import { Choice, EntryDialog, hintText, noteBox, TaxOpenTag, yearOptions } from './bonusForm'
+import { FigureRow, figureCard, signedVnd } from './saleFigures'
 
 const SUGGESTIONS = ['suggestTet', 'suggest13', 'suggestPerformance', 'suggestProject'] as const
 
 /** Writing a bonus down, or correcting one. `bonus` is the one being edited. */
 export default function BonusFormDialog({ bonus: given, data, desktop, onClose, onSaved, onShowFlow }: {
-  bonus?: Bonus; data: BonusData; desktop: boolean; onClose: () => void
+  bonus?: Bonus; data: BonusData & { settlements: TaxSettlement[] }; desktop: boolean; onClose: () => void
   /** With the day it was received. */
   onSaved: (received: string) => Promise<void>
   onShowFlow: () => void
@@ -28,7 +29,8 @@ export default function BonusFormDialog({ bonus: given, data, desktop, onClose, 
   const [date, setDate] = useState(() => bonus?.receivedDate ?? todayIso())
   // Follows the day until the user says which year it is for.
   const [pickedYear, setPickedYear] = useState(bonus?.year ?? null)
-  const [tax, setTax] = useState(bonus?.taxAtReceipt ?? 'unknown')
+  const [taxDone, setTaxDone] = useState(bonus?.taxDone ?? false)
+  const [tax] = useState(() => (bonus ? settlementsOf(data.settlements, bonus.id) : []))
   const [note, setNote] = useState(bonus?.note ?? '')
   const [answer, setAnswer] = useState<{ year: number; included: boolean } | null>(bonus ? { year: bonus.year, included: bonus.inYearTotal } : null)
   const today = todayIso()
@@ -39,16 +41,19 @@ export default function BonusFormDialog({ bonus: given, data, desktop, onClose, 
   const stat = yearStat(others, year)
   const included = stat.typed ? (answer?.year === year ? answer.included : null) : false
 
-  const entered: Bonus = { id: bonus?.id ?? 'new', name, amount: Number(amount), receivedDate: date, note, year, taxAtReceipt: tax, inYearTotal: !!included }
+  const { net, lowest } = bonusNet(Number(amount), tax, today)
+  const entered: Bonus = { id: bonus?.id ?? 'new', name, amount: Number(amount), net, receivedDate: date, note, year, taxDone, inYearTotal: !!included }
   const next = { ...others, bonuses: date ? [...others.bonuses, entered] : others.bonuses }
   const short = bonus ? bonusShortfall(next) : null
   const shortText = short && t('editShort', { amount: fmt(short.short), date: fmtIsoDate(short.date) })
   const sameAmount = entered.amount === bonus?.amount
+  // A total saved before its bonuses' tax came in is not asked about again.
+  const sameInYear = sameAmount && !!bonus && bonus.year === year && bonus.inYearTotal === included
   const wrong = {
     name: name.trim() ? null : t('nameRequired'),
-    amount: !(entered.amount > 0) ? t('amountPositive') : sameAmount ? null : shortText,
+    amount: !(entered.amount > 0) ? t('amountPositive') : sameAmount ? null : lowest < 0 ? t('refused_bonus_net') : shortText,
     date: !date ? t('dateRequired') : date > today ? t('dateFuture') : sameAmount ? shortText : null,
-    inTotal: included === null ? t('inTotalRequired') : included && stat.typed && stat.included + entered.amount > stat.typed.amount ? t('inTotalTooBig') : null,
+    inTotal: included === null ? t('inTotalRequired') : included && !sameInYear && stat.typed && stat.included + net > stat.typed.amount ? t('inTotalTooBig') : null,
   }
   const now = bonusBalance(data).left, after = bonusBalance(next).left, without = bonusBalance(others).left
   const blocked = bonus ? bonusShortfall(others) : null
@@ -59,12 +64,13 @@ export default function BonusFormDialog({ bonus: given, data, desktop, onClose, 
     <EntryDialog
       desktop={desktop} title={t(bonus ? 'editTitle' : 'addTitle')} editing={!!bonus} wrong={wrong}
       url={bonus ? `/api/v1/bonuses/${bonus.id}` : '/api/v1/bonuses'}
-      body={() => ({ name: name.trim(), amount_vnd: entered.amount, received_date: date, note: note.trim() || null, bonus_year: year, tax_at_receipt: tax, in_year_total: !!included })}
+      body={() => ({ name: name.trim(), amount_vnd: entered.amount, received_date: date, note: note.trim() || null, bonus_year: year, tax_done: taxDone, in_year_total: !!included })}
       text={{
         save: t(bonus ? 'saveChanges' : 'save'),
         saved: year !== yearOf(date) ? t('savedOtherYear', { year, date: fmtIsoDate(date) }) : t(bonus ? 'changed' : 'saved'),
         deleteAsk: bonus && <>
           <span>{t('deleteAsk', { name: bonus.name, amount: fmt(bonus.amount) })}</span>
+          {tax.length > 0 && <span>{t('deleteKeepsTax', { count: tax.length })}</span>}
           {without !== now && <FigureRow label={t('left')} value={`${fmt(now)} → ${fmt(without)}`} />}
         </>,
         deleteConfirm: t('deleteConfirm'), deleted: t('deleted'),
@@ -114,11 +120,24 @@ export default function BonusFormDialog({ bonus: given, data, desktop, onClose, 
           <div style={{ display: 'grid', gap: 6 }}>
             <Choice stacked firstId={f.id('inTotal')} label={t('inTotalAsk', { year, amount: fmt(stat.typed.amount) })} value={included === null ? null : included ? 'yes' : 'no'}
               onChange={(v) => setAnswer({ year, included: v === 'yes' })}
-              options={[{ value: 'yes', label: t('inTotalYes') }, { value: 'no', label: t('inTotalNo', { amount: fmt(stat.total + entered.amount) }) }]} />
+              options={[{ value: 'yes', label: t('inTotalYes') }, { value: 'no', label: t('inTotalNo', { amount: fmt(stat.total + net) }) }]} />
             {f.error('inTotal')}
           </div>
         )}
-        <Choice label={t('taxAtReceipt')} value={tax} onChange={setTax} options={TAX_AT_RECEIPT.map((v) => ({ value: v, label: t(`tax_${v}`) }))} />
+        {bonus && (
+          <div data-testid="bonus-net" style={{ ...figureCard, gap: 6 }}>
+            {!taxDone && <span><TaxOpenTag /></span>}
+            <FigureRow label={t('amount')} value={fmt(entered.amount)} />
+            {tax.map((s) => {
+              const ahead = isAhead(s, today)
+              const label = `${t(s.kind === 'deduction' ? 'netTaken' : 'netBack')} · ${s.payYm ? t('monthN', { month: fmtIsoDate(s.payYm) }) : t('payMonthNone')}`
+              return <FigureRow key={s.id} label={ahead ? `${label} (${t('netAhead')})` : label} value={signedVnd(settlementEffect(s))} color={ahead ? 'var(--c-muted)' : undefined} />
+            })}
+            <FigureRow strong label={t('net')} value={fmt(net)} />
+            <span style={hintText}>{t(tax.length > 0 ? 'netHint' : 'netNone')}</span>
+          </div>
+        )}
+        <Choice label={t('taxState')} value={taxDone ? 'done' : 'open'} onChange={(v) => setTaxDone(v === 'done')} options={[{ value: 'open', label: t('taxOpen') }, { value: 'done', label: t('taxDone') }]} />
         <Field id={f.id('note')} label={t('note')}>
           <textarea id={f.id('note')} className="cn-input" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} style={{ resize: 'vertical' }} />
         </Field>

@@ -8,12 +8,13 @@ import { todayIso } from '@/lib/dates'
 import { fmt, fmtCompact } from '@/lib/formatters'
 import { settledYear, settlementEffect, waitingSettlements, type TaxSettlement } from '@/lib/taxSettlements'
 import DialogShell from '@/components/ui/DialogShell'
-import { hintText, noteBox, yearOptions } from './bonusForm'
+import { hintText, noteBox, TaxOpenTag, yearOptions } from './bonusForm'
 import { ENTRY_ICON, PickRow, rowsCard } from './BonusUseDialog'
 import { fmtIsoDate } from './debtShared'
 import { iconHit } from './iconHit'
 import { FigureRow, signedVnd, tone } from './saleFigures'
 
+type Loaded = BonusData & { settlements: TaxSettlement[] }
 export type BonusTab = 'overview' | 'flow' | 'tax'
 /** Where the tax tab starts: at a year, or with only what still waits. */
 export interface TaxView { year?: number; waiting?: boolean }
@@ -108,8 +109,8 @@ function Overview({ data, onOpen }: { data: BonusData; onOpen: (s: BonusSheet) =
     <div style={grid}>
       <YearSelect label={t('bonusYear')} year={year} years={[...new Set([thisYear, year, ...years])].sort((a, b) => b - a)} onChange={setPicked} />
       <div style={{ display: 'grid', gap: 4 }}>
-        <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('yearTotal', { year })}</span>
-        {stat.total > 0 ? <>
+        <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>{t('yearTotal', { year })}{stat.taxOpen && <>{' '}<TaxOpenTag /></>}</span>
+        {years.includes(year) ? <>
           <span data-testid="bonus-year-total" className="tabular" style={{ fontSize: 22, fontWeight: 700, overflowWrap: 'anywhere' }}>{fmt(stat.total)}</span>
           <YearChange data={data} year={year} />
         </> : <p style={hintText}>{t('noneInYear', { year })}</p>}
@@ -121,8 +122,8 @@ function Overview({ data, onOpen }: { data: BonusData; onOpen: (s: BonusSheet) =
           <div style={rowsCard}>
             {stat.typed && <PickRow first title={t('typedTotal')} sub={stat.included > 0 ? t('typedCovers', { amount: fmt(stat.included) }) : stat.typed.note ?? t('typedSub')} value={fmt(stat.typed.amount)} onClick={() => onOpen({ kind: 'total', year })} />}
             {stat.bonuses.map((b, i) => (
-              <PickRow key={b.id} first={i === 0 && !stat.typed} title={b.name} value={fmt(b.amount)} onClick={() => onOpen({ kind: 'bonus', id: b.id })}
-                sub={[t('receivedOn', { date: fmtIsoDate(b.receivedDate) }), t('taxLabel', { status: t(`tax_${b.taxAtReceipt}`) }), b.inYearTotal && t('inTotalTag'), b.note].filter(Boolean).join(' · ')} />
+              <PickRow key={b.id} first={i === 0 && !stat.typed} title={<>{b.name}{!b.taxDone && <>{' '}<TaxOpenTag /></>}</>} value={fmt(b.net)} onClick={() => onOpen({ kind: 'bonus', id: b.id })}
+                sub={[t('receivedOn', { date: fmtIsoDate(b.receivedDate) }), b.net !== b.amount && t('receivedGross', { amount: fmt(b.amount) }), b.inYearTotal && t('inTotalTag'), b.note].filter(Boolean).join(' · ')} />
             ))}
           </div>
         )}
@@ -177,7 +178,7 @@ function Flow({ data, onOpen }: { data: BonusData; onOpen: (s: BonusSheet) => vo
   )
 }
 
-function Tax({ settlements, view, onOpen }: { settlements: TaxSettlement[]; view: TaxView; onOpen: (s: BonusSheet, taxYear: number) => void }) {
+function Tax({ data: { settlements, bonuses }, view, onOpen }: { data: Loaded; view: TaxView; onOpen: (s: BonusSheet, taxYear: number) => void }) {
   const t = useTranslations('bonuses')
   const thisYear = yearOf(todayIso())
   const known = [...new Set(settlements.map((s) => s.taxYear))].sort((a, b) => b - a)
@@ -192,7 +193,7 @@ function Tax({ settlements, view, onOpen }: { settlements: TaxSettlement[]; view
     <div style={rowsCard}>
       {list.map((s, i) => (
         <PickRow key={s.id} first={i === 0} Icon={Receipt} title={s.payYm ? t('monthN', { month: month(s) }) : t('payMonthNone')} value={signedVnd(settlementEffect(s))}
-          sub={<><span style={{ display: 'block' }}>{t('taxSummary', { year: s.taxYear })}</span><span style={{ display: 'block', color: s.incomeStatus === 'pending' ? 'var(--c-warn)' : undefined }}>{t(`taxStatus_${s.incomeStatus}`, { month: month(s) })}</span></>}
+          sub={<><span style={{ display: 'block' }}>{[t('taxSummary', { year: s.taxYear }), bonuses.find((b) => b.id === s.bonusId)?.name].filter(Boolean).join(' · ')}</span><span style={{ display: 'block', color: s.incomeStatus === 'pending' ? 'var(--c-warn)' : undefined }}>{t(`taxStatus_${s.incomeStatus}`, { month: month(s) })}</span></>}
           onClick={() => onOpen({ kind: 'settlement', id: s.id }, s.taxYear)} />
       ))}
     </div>
@@ -228,7 +229,7 @@ function Tax({ settlements, view, onOpen }: { settlements: TaxSettlement[]; view
 
 /** Everything about the bonuses: a wide modal on desktop, a page of its own on a phone. */
 export default function BonusDetail({ data, desktop, tab, taxView, onTab, onOpen, onClose }: {
-  data: BonusData & { settlements: TaxSettlement[] }
+  data: Loaded
   desktop: boolean
   tab: BonusTab
   taxView: TaxView
@@ -269,7 +270,7 @@ export default function BonusDetail({ data, desktop, tab, taxView, onTab, onOpen
         </div>
       </div>
       <div key={tab} id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-${tab}`} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', padding: desktop ? '18px 20px 24px' : '16px 16px calc(32px + env(safe-area-inset-bottom, 0px))' }}>
-        {tab === 'overview' ? <Overview data={data} onOpen={onOpen} /> : tab === 'flow' ? <Flow data={data} onOpen={onOpen} /> : <Tax settlements={data.settlements} view={taxView} onOpen={onOpen} />}
+        {tab === 'overview' ? <Overview data={data} onOpen={onOpen} /> : tab === 'flow' ? <Flow data={data} onOpen={onOpen} /> : <Tax data={data} view={taxView} onOpen={onOpen} />}
       </div>
     </DialogShell>
   )

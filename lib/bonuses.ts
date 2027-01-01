@@ -4,8 +4,6 @@ import { ValidationError, validateAmount, validateDate, validateEnum, validateIn
 // asset. What is shown is worked out here from the rows on every read; the database
 // (20270107000001) refuses what would take the balance below zero on any day.
 
-export const TAX_AT_RECEIPT = ['not_withheld', 'withheld', 'unknown'] as const
-export type TaxAtReceipt = (typeof TAX_AT_RECEIPT)[number]
 /** What a bonus can pay for. The first four are linked to the row that records it. */
 export const USE_CATEGORIES = ['savings', 'fund', 'gold', 'debt', 'spending', 'gift', 'other'] as const
 export type UseCategory = (typeof USE_CATEGORIES)[number]
@@ -14,15 +12,17 @@ export const OWN_CATEGORIES = ['spending', 'gift', 'other'] as const
 export interface Bonus {
   id: string
   name: string
-  /** What really came in, whatever tax the company had taken before. */
+  /** What came in on the day, after any tax the company had already taken. The balance goes by this. */
   amount: number
+  /** `amount` after the tax filed under it since. Worked out on every read (lib/taxSettlements). The years go by this. */
+  net: number
   /** YYYY-MM-DD. Decides when the money is there to use. */
   receivedDate: string
   note: string | null
   /** The year it is for. Decides which year it is counted in. */
   year: number
-  /** Information only. */
-  taxAtReceipt: TaxAtReceipt
+  /** The user says no more tax will be taken or refunded for it. */
+  taxDone: boolean
   /** The total typed for its year already holds it. */
   inYearTotal: boolean
 }
@@ -55,6 +55,7 @@ export interface BonusData {
 export const FIRST_BONUS_YEAR = 1900
 export const yearOf = (iso: string) => Number(iso.slice(0, 4))
 const sum = (rows: { amount: number }[]) => rows.reduce((s, r) => s + r.amount, 0)
+const netOf = (bonuses: Bonus[]) => bonuses.reduce((s, b) => s + b.net, 0)
 
 // ── money in and out ────────────────────────────────────────────────────────
 
@@ -142,12 +143,15 @@ export function flowYears({ tracking, bonuses, uses }: BonusData, thisYear: numb
 
 // ── a year's bonuses ────────────────────────────────────────────────────────
 
-/** What a year's bonuses come to. A bonus its typed total already holds is counted once. */
+/**
+ * What a year's bonuses come to after tax. A bonus its typed total already holds is
+ * counted once: the typed total is after tax too, so that bonus's tax does not move it.
+ */
 export function yearStat({ bonuses, yearTotals }: Pick<BonusData, 'bonuses' | 'yearTotals'>, year: number) {
   const own = bonuses.filter((b) => b.year === year).sort((a, b) => b.receivedDate.localeCompare(a.receivedDate))
   const typed = yearTotals.find((t) => t.year === year) ?? null
-  const included = sum(own.filter((b) => b.inYearTotal))
-  return { year, total: (typed?.amount ?? 0) + sum(own.filter((b) => !typed || !b.inYearTotal)), typed, bonuses: own, included, itemized: sum(own) }
+  const included = netOf(own.filter((b) => b.inYearTotal))
+  return { year, total: (typed?.amount ?? 0) + netOf(own.filter((b) => !typed || !b.inYearTotal)), typed, bonuses: own, included, itemized: netOf(own), taxOpen: own.some((b) => !b.taxDone) }
 }
 
 /** Every year with something written down, newest first. */
@@ -167,7 +171,7 @@ export function compareBonusYears(data: Pick<BonusData, 'bonuses' | 'yearTotals'
   // A leap day has no counterpart: the last day of February stands for it.
   const until = `${year - 1}${today.slice(4).replace('-02-29', '-02-28')}`
   const datedOnly = before.typed === null && own.typed === null
-  const base = !known ? null : !running ? before.total : datedOnly ? sum(before.bonuses.filter((b) => b.receivedDate <= until)) : null
+  const base = !known ? null : !running ? before.total : datedOnly ? netOf(before.bonuses.filter((b) => b.receivedDate <= until)) : null
   const change = base === null ? null : own.total - base
   return {
     year, running, total: own.total, until, base, change,
@@ -192,7 +196,7 @@ const bonusYear = (v: unknown, today: string) => validateInteger(v, 'bonus_year'
 
 /**
  * Validate a bonus body, or throw ValidationError. `today` is the business date. The
- * year and the tax field are left out when the body has none, as from a page opened
+ * year and the tax status are left out when the body has none, as from a page opened
  * before they existed: an edit then keeps what is stored.
  */
 export function parseBonusInput(body: Record<string, unknown>, today: string) {
@@ -202,7 +206,7 @@ export function parseBonusInput(body: Record<string, unknown>, today: string) {
     received_date: notAfter(validateDate(body.received_date, 'received_date'), today, 'received_date'),
     note: validateNotes(body.note),
     ...(body.bonus_year !== undefined && { bonus_year: bonusYear(body.bonus_year, today) }),
-    ...(body.tax_at_receipt !== undefined && { tax_at_receipt: validateEnum(body.tax_at_receipt, TAX_AT_RECEIPT, 'tax_at_receipt') }),
+    ...(typeof optionalBoolean(body.tax_done, 'tax_done') === 'boolean' && { tax_done: body.tax_done as boolean }),
   }
 }
 
@@ -250,6 +254,7 @@ const REFUSALS: Record<string, string> = {
   bonus_part: 'The bonus part is more than the amount paid. Change the bonus part first.',
   bonus_source: 'This cannot have been paid for with a bonus.',
   bonus_year: 'Say whether the year\'s total holds the bonuses already written down.',
+  bonus_net: 'The tax filed under this bonus is more than the bonus.',
   bonus_year_total: 'The year\'s total is smaller than the bonuses it holds.',
   tax_income: 'The month has no plan to hold this against.',
   tax_income_negative: 'The tax is more than the income of that month.',

@@ -9,7 +9,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), succe
 import { IncomeDetails, IncomeTaxAnswers, PendingTax, answersOf, answersProblem} from '../IncomeTax'
 
 const M = 1_000_000
-const tax = (id: string, over: Partial<TaxSettlement> = {}): TaxSettlement => ({ id, taxYear: 2026, kind: 'deduction', amount: 8 * M, payYm: '2027-03', incomeStatus: 'adjusted', note: null, ...over })
+const tax = (id: string, over: Partial<TaxSettlement> = {}): TaxSettlement => ({ id, taxYear: 2026, kind: 'deduction', amount: 8 * M, payYm: '2027-03', incomeStatus: 'adjusted', bonusId: null, note: null, ...over })
 const plan = (salary: number, ...tax_settlements: TaxSettlement[]): MonthlyPlan => ({ id: 'p', month: 3, year: 2027, salary_vnd: salary * M, tax_settlements })
 const text = (id: string) => screen.getByTestId(id).textContent!.replace(/\s/g, ' ')
 

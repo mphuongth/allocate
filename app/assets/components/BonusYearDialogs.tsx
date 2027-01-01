@@ -33,7 +33,7 @@ export function BonusYearTotalDialog({ year: given, data: opened, desktop, onClo
     <EntryDialog
       desktop={desktop} title={t(typed ? 'totalEditTitle' : 'totalTitle')} editing url={`/api/v1/bonuses/year-totals/${year}`}
       wrong={{
-        amount: !(value > 0) ? t('amountPositive') : value < least ? t('totalTooSmall', { amount: fmt(least) }) : null,
+        amount: !(value > 0) ? t('amountPositive') : value < least && value !== typed?.amount ? t('totalTooSmall', { amount: fmt(least) }) : null,
         covers: asks && covers === null ? t('inTotalRequired') : null,
       }}
       body={() => ({ amount_vnd: value, note: note.trim() || null, ...(asks && { covers }) })}

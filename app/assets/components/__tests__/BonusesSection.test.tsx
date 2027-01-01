@@ -7,7 +7,7 @@ import { useBonusFunding } from '../BonusFunding'
 import viMessages from '../../../../messages/vi.json'
 import type { DebtData } from '@/features/dashboard/contracts'
 import type { Bonus, BonusData, BonusUse } from '@/lib/bonuses'
-import type { TaxSettlement } from '@/lib/taxSettlements'
+import { withNet, type TaxSettlement } from '@/lib/taxSettlements'
 
 // Bonus money beside the assets: what came in, what it was used for, and the tax
 // settled through a salary, which is neither.
@@ -19,10 +19,10 @@ vi.mock('@/features/planning/planCache', async (original) => ({ ...(await origin
 
 const M = 1_000_000
 type Loaded = BonusData & { settlements: TaxSettlement[] }
-const bonus = (id: string, name: string, receivedDate: string, millions: number, more: Partial<Bonus> = {}): Bonus => ({ id, name, receivedDate, amount: millions * M, note: null, year: Number(receivedDate.slice(0, 4)), taxAtReceipt: 'unknown', inYearTotal: false, ...more })
+const bonus = (id: string, name: string, receivedDate: string, millions: number, more: Partial<Bonus> = {}): Bonus => ({ id, name, receivedDate, amount: millions * M, note: null, year: Number(receivedDate.slice(0, 4)), taxDone: true, inYearTotal: false, net: millions * M, ...more })
 const own = (id: string, millions: number, date = '2027-03-01', label = 'Du lịch'): BonusUse => ({ id, date, amount: millions * M, category: 'spending', label, note: null, source: null })
 const linked = (id: string, millions: number, paid = millions): BonusUse => ({ id, date: '2027-03-02', amount: millions * M, category: 'savings', label: null, note: null, source: { kind: 'transaction', id: 'tx-1', debtId: null, name: 'Vietcombank', amount: paid * M } })
-const settlement = (id: string, millions: number, more: Partial<TaxSettlement> = {}): TaxSettlement => ({ id, taxYear: 2026, kind: 'deduction', amount: millions * M, payYm: '2027-03', incomeStatus: 'adjusted', note: null, ...more })
+const settlement = (id: string, millions: number, more: Partial<TaxSettlement> = {}): TaxSettlement => ({ id, taxYear: 2026, kind: 'deduction', amount: millions * M, payYm: '2027-03', incomeStatus: 'adjusted', bonusId: null, note: null, ...more })
 const none: Loaded = { bonuses: [], yearTotals: [], tracking: null, uses: [], settlements: [] }
 const tet = bonus('b-1', 'Thưởng Tết', '2027-01-20', 100)
 const tracked: Loaded = { ...none, bonuses: [tet], tracking: { startYear: 2027, opening: 0 } }
@@ -43,7 +43,7 @@ beforeEach(() => {
   const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method) { sent.push({ url, method: init.method, body: init.body ? JSON.parse(init.body as string) : null }); return reply({ code: answer.code }, answer.status) }
-    if (url === '/api/v1/bonuses') return answer.status === 500 ? reply(null, 500) : reply(stored)
+    if (url === '/api/v1/bonuses') return answer.status === 500 ? reply(null, 500) : reply({ ...stored, bonuses: withNet(stored.bonuses, stored.settlements, '2027-06-30') })
     if (url === '/api/v1/bonuses/uses') return reply({ sources })
     const month = url.match(/monthly-plans\?month=(\d+)&year=(\d+)/)
     if (month) { const plan = plans[`${month[2]}-${month[1].padStart(2, '0')}`]; return reply(plan ?? null, plan ? 200 : 404) }
@@ -132,11 +132,11 @@ describe('a bonus', () => {
     await show(tracked)
     await press('Thêm', section())
     await press('Tháng 13')
-    await fill('Số tiền thực tế nhận được', '40000000')
-    expect(within(dialog()).getByRole('radio', { name: 'Không rõ' })).toBeChecked()
+    await fill('Số tiền nhận', '40000000')
+    expect(within(dialog()).getByRole('radio', { name: 'Chưa xong thuế' })).toBeChecked()
     await user.selectOptions(within(dialog()).getByLabelText('Năm thưởng'), '2026')
     await press('Lưu khoản thưởng')
-    expect(sent[0]).toEqual({ url: '/api/v1/bonuses', method: 'POST', body: { name: 'Tháng 13', amount_vnd: 40 * M, received_date: '2027-06-30', note: null, bonus_year: 2026, tax_at_receipt: 'unknown', in_year_total: false } })
+    expect(sent[0]).toEqual({ url: '/api/v1/bonuses', method: 'POST', body: { name: 'Tháng 13', amount_vnd: 40 * M, received_date: '2027-06-30', note: null, bonus_year: 2026, tax_done: false, in_year_total: false } })
     expect(toasts).toEqual(['Đã lưu thưởng năm 2026, nhận ngày 30/06/2027.'])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
@@ -145,7 +145,7 @@ describe('a bonus', () => {
     await show({ ...tracked, yearTotals: [{ year: 2026, amount: 200 * M, note: null }] })
     await press('Thêm', section())
     await press('Tháng 13')
-    await fill('Số tiền thực tế nhận được', '40000000')
+    await fill('Số tiền nhận', '40000000')
     await user.selectOptions(within(dialog()).getByLabelText('Năm thưởng'), '2026')
     await press('Lưu khoản thưởng')
     expect(sent).toEqual([])
@@ -158,7 +158,7 @@ describe('a bonus', () => {
     await show(none)
     await press('Ghi nhận tiền thưởng', section())
     await press('Thưởng Tết')
-    await fill('Số tiền thực tế nhận được', '100000000')
+    await fill('Số tiền nhận', '100000000')
     stored = { ...none, bonuses: [bonus('n', 'Thưởng Tết', '2027-06-30', 100)] }
     await press('Lưu khoản thưởng')
     await screen.findByRole('dialog', { name: 'Bắt đầu theo dõi dòng tiền' })
@@ -171,9 +171,9 @@ describe('a bonus', () => {
     await show({ ...tracked, uses: [own('u-1', 75)] })
     await openDetail('Tổng quan')
     await press(/^Thưởng Tết/)
-    await fill('Số tiền thực tế nhận được', '80000000')
+    await fill('Số tiền nhận', '80000000')
     expect(words(screen.getByTestId('bonus-effect'))).toBe('Số tiền100.000.000 ₫ → 80.000.000 ₫Số dư còn lại25.000.000 ₫ → 5.000.000 ₫')
-    await fill('Số tiền thực tế nhận được', '60000000')
+    await fill('Số tiền nhận', '60000000')
     await press('Lưu thay đổi')
     expect(within(dialog()).getByRole('alert')).toHaveTextContent(/Số dư sẽ bị âm 15\.000\.000/)
     expect(sent).toEqual([])
@@ -336,6 +336,82 @@ describe('the detail', () => {
   })
 })
 
+describe('what a bonus came to after tax', () => {
+  const of = (id: string, millions: number, more: Partial<TaxSettlement> = {}) => settlement(id, millions, { bonusId: 'b-1', incomeStatus: 'history', ...more })
+  const sixty = bonus('b-1', 'Thưởng Tết', '2027-01-20', 60, { taxDone: false })
+  const taxed: Loaded = { ...tracked, bonuses: [sixty], settlements: [of('s-1', 15), of('s-2', 10, { payYm: '2027-04' }), of('s-3', 10, { kind: 'refund', payYm: '2027-05' })] }
+
+  it('the balance keeps all 60, the year counts 45, and both say the tax is open', async () => {
+    await show(taxed)
+    expect(words(screen.getByTestId('bonus-balance'))).toMatch(/^Tiền thưởng còn lại60\.000\.000 ₫Có thể gồm tiền cần giữ cho thuế/)
+    expect(words(screen.getByTestId('bonus-year'))).toContain('Tổng thưởng năm 2027 Chưa xong thuế45 triệu ₫')
+    await openDetail('Tổng quan')
+    expect(words(screen.getByTestId('bonus-year-total'))).toBe('45.000.000 ₫')
+    expect(words(within(dialog()).getByRole('button', { name: /^Thưởng Tết/ }))).toBe('Thưởng Tết Chưa xong thuế Nhận 20/01/2027 · Số tiền nhận 60.000.000 ₫45.000.000 ₫')
+  })
+
+  it('lists each settlement in the bonus, one still to come apart, and is marked done by hand', async () => {
+    await show({ ...taxed, settlements: [...taxed.settlements, of('s-4', 5, { payYm: '2027-07' })] })
+    await openDetail('Tổng quan')
+    await press(/^Thưởng Tết/)
+    expect(words(screen.getByTestId('bonus-net'))).toMatch(/^Chưa xong thuếSố tiền nhận60\.000\.000 ₫Trừ thuế · Tháng 03\/2027−15\.000\.000 ₫Trừ thuế · Tháng 04\/2027−10\.000\.000 ₫Hoàn thuế · Tháng 05\/2027\+10\.000\.000 ₫Trừ thuế · Tháng 07\/2027 \(chưa tính\)−5\.000\.000 ₫Thực nhận sau thuế45\.000\.000 ₫/)
+    await fill('Số tiền nhận', '19000000')
+    await press('Lưu thay đổi')
+    expect(screen.getByRole('alert')).toHaveTextContent('thực nhận sẽ nhỏ hơn 0')
+    expect(sent).toEqual([])
+    await fill('Số tiền nhận', '60000000')
+    await user.click(within(dialog()).getByLabelText('Đã xong'))
+    await press('Lưu thay đổi')
+    expect(sent[0].body).toMatchObject({ tax_done: true, amount_vnd: 60 * M })
+    expect(sent[0].body).not.toHaveProperty('tax_at_receipt')
+  })
+
+  it('says nothing about tax once every bonus is done', async () => {
+    await show({ ...taxed, bonuses: [{ ...sixty, taxDone: true }] })
+    await openDetail('Tổng quan')
+    expect(screen.queryByTestId('tax-open')).toBeNull()
+    expect(screen.queryByTestId('keep-for-tax')).toBeNull()
+  })
+
+  it('leaves a typed year total alone', async () => {
+    await show({ ...taxed, bonuses: [{ ...sixty, inYearTotal: true }], yearTotals: [{ year: 2027, amount: 80 * M, note: null }] })
+    expect(words(screen.getByTestId('bonus-year'))).toContain('80 triệu ₫')
+  })
+
+  it('files a settlement under a bonus, showing what that bonus comes to, and refuses less than nothing', async () => {
+    await show({ ...taxed, settlements: [] })
+    await openDetail('Thuế')
+    await press('Ghi nhận quyết toán')
+    await user.selectOptions(within(dialog()).getByLabelText('Kỳ lương thực tế'), '')
+    await fill('Số tiền', '61000000')
+    await user.selectOptions(within(dialog()).getByLabelText(/^Thuộc khoản thưởng nào/), 'b-1')
+    await press('Lưu quyết toán')
+    expect(screen.getByRole('alert')).toHaveTextContent('thực nhận sẽ nhỏ hơn 0')
+    await fill('Số tiền', '15000000')
+    expect(words(screen.getByTestId('tax-net'))).toMatch(/Thưởng Tết60\.000\.000 ₫ → 45\.000\.000 ₫/)
+    await press('Lưu quyết toán')
+    expect(sent).toEqual([expect.objectContaining({ method: 'POST', body: expect.objectContaining({ bonus_id: 'b-1', amount_vnd: 15 * M, income_status: 'history' }) })])
+  })
+
+  it('takes a settlement out of its bonus, or deletes it, and says what the bonus is then', async () => {
+    await show(taxed)
+    await openDetail('Thuế')
+    await press(/^Tháng 04\/2027/)
+    await user.selectOptions(within(dialog()).getByLabelText(/^Thuộc khoản thưởng nào/), '')
+    expect(words(screen.getByTestId('tax-net'))).toMatch(/45\.000\.000 ₫ → 55\.000\.000 ₫/)
+    await press('Xóa')
+    expect(words(screen.getByTestId('delete-ask'))).toMatch(/Thưởng Tết45\.000\.000 ₫ → 55\.000\.000 ₫/)
+  })
+
+  it('deleting a bonus says its settlements stay', async () => {
+    await show(taxed)
+    await openDetail('Tổng quan')
+    await press(/^Thưởng Tết/)
+    await press('Xóa')
+    expect(words(screen.getByTestId('delete-ask'))).toContain('3 khoản thuế đã gắn vẫn được giữ')
+  })
+})
+
 describe('what waits on the card', () => {
   const done = settlement('s-1', 8), refund = (id: string, taxYear: number, millions: number) => settlement(id, millions, { taxYear, kind: 'refund', payYm: '2027-07', incomeStatus: 'pending' })
 
@@ -393,7 +469,7 @@ describe('the yearly tax settlement', () => {
     expect(sent).toEqual([])
     await user.click(apply)
     await press('Lưu quyết toán')
-    expect(sent).toEqual([{ url: '/api/v1/tax-settlements', method: 'POST', body: { tax_year: 2026, kind: 'deduction', amount_vnd: 8 * M, pay_ym: '2027-03', income_status: 'adjusted', note: null } }])
+    expect(sent).toEqual([{ url: '/api/v1/tax-settlements', method: 'POST', body: { tax_year: 2026, kind: 'deduction', amount_vnd: 8 * M, pay_ym: '2027-03', income_status: 'adjusted', bonus_id: null, note: null } }])
     await waitFor(() => expect(bust).toHaveBeenCalled())
     expect(incomeChanged).toHaveBeenCalled()
     // The page must not fall back to its loading state under the open detail.

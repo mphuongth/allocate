@@ -248,7 +248,7 @@ describe('words for the month and the savings share', () => {
 
 describe('planIncome', () => {
   it('is what was typed, less a tax settlement it does not hold yet', () => {
-    const s = (incomeStatus: 'adjusted' | 'included' | 'pending') => ({ id: incomeStatus, taxYear: 2026, kind: 'deduction' as const, amount: 8_000_000, payYm: '2027-03', incomeStatus, note: null })
+    const s = (incomeStatus: 'adjusted' | 'included' | 'pending') => ({ id: incomeStatus, taxYear: 2026, kind: 'deduction' as const, amount: 8_000_000, payYm: '2027-03', incomeStatus, bonusId: null, note: null })
     expect(planIncome({ salary_vnd: 50_000_000 }).available).toBe(50_000_000)
     expect(planIncome({ salary_vnd: 50_000_000, tax_settlements: [s('adjusted'), s('pending')] }).available).toBe(42_000_000)
     expect(planIncome({ salary_vnd: 42_000_000, tax_settlements: [s('included')] }).available).toBe(42_000_000)

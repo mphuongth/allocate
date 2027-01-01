@@ -56,7 +56,7 @@ const oneTax = await import('../../tax-settlements/[id]/route')
 const ID = '11111111-1111-4111-8111-111111111111'
 const TX = '22222222-2222-4222-8222-222222222222'
 const old = { name: 'Thưởng Tết', amount_vnd: 20_000_000, received_date: '2026-02-10', note: null }
-const input = { ...old, bonus_year: 2025, tax_at_receipt: 'not_withheld' }
+const input = { ...old, bonus_year: 2025, tax_done: true }
 const useInput = { label: 'Du lịch', category: 'spending', amount_vnd: 5_000_000, used_date: '2026-03-01', note: null }
 const taxInput = { tax_year: 2025, kind: 'deduction', amount_vnd: 8_000_000, pay_ym: '2026-03', income_status: 'adjusted', note: null }
 const taxRow = { tax_year: 2025, kind: 'deduction', amount_vnd: 8_000_000, pay_year: 2026, pay_month: 3, income_status: 'adjusted', note: null }
@@ -134,10 +134,10 @@ describe('GET bonuses', () => {
         { use_id: 'b', used_date: '2026-03-02', amount_vnd: 6, category: 'debt', label: null, note: null, transaction_id: null, payment_id: 'p', investment_transactions: null, debt_payments: { amount_vnd: 6, debt_id: 'd', debts: { debt_name: 'Vay' } } },
         { use_id: 'c', used_date: '2026-03-03', amount_vnd: 7, category: 'gift', label: 'Bố mẹ', note: null, transaction_id: null, payment_id: null, investment_transactions: null, debt_payments: null },
       ])],
-      tax_settlements: [ok([{ settlement_id: ID, ...taxRow }])],
+      tax_settlements: [ok([{ settlement_id: ID, ...taxRow, bonus_id: ID }])],
     }
     const body = await (await list.GET()).json()
-    expect(body.bonuses).toEqual([{ id: ID, name: 'Thưởng Tết', amount: 20_000_000, receivedDate: '2026-02-10', note: null, year: 2025, taxAtReceipt: 'not_withheld', inYearTotal: true }])
+    expect(body.bonuses).toEqual([{ id: ID, name: 'Thưởng Tết', amount: 20_000_000, receivedDate: '2026-02-10', note: null, year: 2025, taxDone: true, inYearTotal: true, net: 12_000_000 }])
     expect(body).toMatchObject({ yearTotals: [{ year: 2025, amount: 50 }], tracking: { startYear: 2026, opening: 7 }, settlements: [{ id: ID, payYm: '2026-03', amount: 8_000_000 }] })
     expect(body.uses.map((u: { source: unknown }) => u.source)).toEqual([
       { kind: 'transaction', id: TX, debtId: null, name: 'DCDS', amount: 9 }, { kind: 'payment', id: 'p', debtId: 'd', name: 'Vay', amount: 6 }, null,
@@ -149,7 +149,7 @@ describe('GET bonuses', () => {
     const none = { data: null, error: { code: 'PGRST205' } }
     h.answers = { bonuses: [{ data: null, error: { code: '42703' } }, ok([{ bonus_id: ID, ...old }])], bonus_year_totals: [none], bonus_tracking: [none], bonus_uses: [none], tax_settlements: [none] }
     expect(await (await list.GET()).json()).toEqual({
-      bonuses: [{ id: ID, name: 'Thưởng Tết', amount: 20_000_000, receivedDate: '2026-02-10', note: null, year: 2026, taxAtReceipt: 'unknown', inYearTotal: false }],
+      bonuses: [{ id: ID, name: 'Thưởng Tết', amount: 20_000_000, receivedDate: '2026-02-10', note: null, year: 2026, taxDone: false, inYearTotal: false, net: 20_000_000 }],
       yearTotals: [], tracking: null, uses: [], settlements: [],
     })
   })
@@ -249,6 +249,17 @@ it('stores a settlement with its pay period, and names a month without a plan', 
   expect(h.ops[0].payload).toEqual({ ...taxRow, user_id: 'user-1' })
   const res = await oneTax.PUT(req('PUT', taxInput), at('id', ID))
   expect([res.status, (await res.json()).code]).toEqual([409, 'tax_income'])
+})
+
+it('files a settlement under a bonus, and refuses what that bonus cannot bear or is not there', async () => {
+  const body = { ...taxInput, bonus_id: ID }
+  h.answers = { tax_settlements: [ok({ settlement_id: ID }), refusedBy('bonus_net: 5 below zero'), { data: null, error: { code: '23503', message: 'violates foreign key constraint "tax_settlements_bonus_fkey"' } }] }
+  expect((await tax.POST(req('POST', body))).status).toBe(201)
+  expect(h.ops[0].payload).toMatchObject({ bonus_id: ID, user_id: 'user-1' })
+  for (const code of ['bonus_net', 'bonus_gone']) {
+    const res = await oneTax.PUT(req('PUT', body), at('id', ID))
+    expect([res.status, (await res.json()).code]).toEqual([409, code])
+  }
 })
 
 it('saves a settlement the income already holds together with that income', async () => {

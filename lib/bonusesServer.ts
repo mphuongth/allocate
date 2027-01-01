@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from './supabase-server'
 import { ValidationError, validateAmount } from './validation'
-import { bonusRefusal, yearOf, type Bonus, type BonusData, type BonusUse, type TaxAtReceipt, type UseCategory } from './bonuses'
+import { bonusRefusal, yearOf, type Bonus, type BonusData, type BonusUse, type UseCategory } from './bonuses'
 import { todayIso } from './dates'
 import { tableMissing } from './recurringPeriods'
-import { SETTLEMENT_COLUMNS, settlementOf, type SettlementRow, type TaxSettlement } from './taxSettlements'
+import { SETTLEMENT_COLUMNS, settlementOf, withNet, type SettlementRow, type TaxSettlement } from './taxSettlements'
 
 export type Client = Awaited<ReturnType<typeof createSupabaseServerClient>>
 type DbError = { code?: string; message?: string }
@@ -35,6 +35,8 @@ export async function ownRoute(step: string, run: (ctx: { supabase: Client; user
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
     if (e instanceof Refusal) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status })
     if (!(e instanceof DbFailure)) throw e
+    // The bonus picked on an open page was deleted on another.
+    if (e.cause.code === '23503' && e.cause.message?.includes('tax_settlements_bonus_fkey')) return NextResponse.json({ error: 'That bonus is no longer there.', code: 'bonus_gone' }, { status: 409 })
     const refused = bonusRefusal(e.cause)
     if (refused) return NextResponse.json(refused, { status: 409 })
     console.error(`[${step}] failed`, { code: e.cause.code })
@@ -44,7 +46,7 @@ export async function ownRoute(step: string, run: (ctx: { supabase: Client; user
 
 interface BonusRow {
   bonus_id: string; name: string; amount_vnd: number; received_date: string; note: string | null
-  bonus_year?: number; tax_at_receipt?: TaxAtReceipt; in_year_total?: boolean
+  bonus_year?: number; tax_done?: boolean; in_year_total?: boolean
 }
 interface UseRow {
   use_id: string; used_date: string; amount_vnd: number; category: UseCategory; label: string | null; note: string | null
@@ -56,9 +58,9 @@ interface UseRow {
 const COLUMNS = 'bonus_id, name, amount_vnd, received_date, note'
 const USE_COLUMNS = 'use_id, used_date, amount_vnd, category, label, note, transaction_id, payment_id, investment_transactions(amount_vnd, notes, funds!fund_id(code)), debt_payments(amount_vnd, debt_id, debts(debt_name))'
 
-const bonusOf = (r: BonusRow): Bonus => ({
+const bonusOf = (r: BonusRow): Omit<Bonus, 'net'> => ({
   id: r.bonus_id, name: r.name, amount: Number(r.amount_vnd), receivedDate: r.received_date, note: r.note,
-  year: r.bonus_year ?? yearOf(r.received_date), taxAtReceipt: r.tax_at_receipt ?? 'unknown', inYearTotal: r.in_year_total ?? false,
+  year: r.bonus_year ?? yearOf(r.received_date), taxDone: r.tax_done ?? false, inYearTotal: r.in_year_total ?? false,
 })
 const useOf = (r: UseRow): BonusUse => {
   const tx = r.investment_transactions, pay = r.debt_payments
@@ -77,7 +79,7 @@ const useOf = (r: UseRow): BonusUse => {
 export async function loadBonuses(supabase: Client, userId: string): Promise<BonusData & { settlements: TaxSettlement[] }> {
   const readBonuses = (columns: string) => supabase.from('bonuses').select(columns).eq('user_id', userId).order('received_date', { ascending: false })
   const [first, totals, tracking, uses, settlements] = await Promise.all([
-    readBonuses(`${COLUMNS}, bonus_year, tax_at_receipt, in_year_total`),
+    readBonuses(`${COLUMNS}, bonus_year, tax_done, in_year_total`),
     supabase.from('bonus_year_totals').select('bonus_year, amount_vnd, note').eq('user_id', userId),
     supabase.from('bonus_tracking').select('start_year, opening_balance_vnd').eq('user_id', userId).maybeSingle(),
     supabase.from('bonus_uses').select(USE_COLUMNS).eq('user_id', userId).order('used_date', { ascending: false }),
@@ -86,12 +88,13 @@ export async function loadBonuses(supabase: Client, userId: string): Promise<Bon
   const bonuses = first.error?.code === '42703' ? await readBonuses(COLUMNS) : first
   const rows = <T,>({ data, error }: { data: unknown; error: DbError | null }) => (tableMissing(error) ? [] : (must({ data, error }) ?? []) as T[])
   const start = tableMissing(tracking.error) ? null : must(tracking)
+  const tax = rows<SettlementRow>(settlements).map(settlementOf)
   return {
-    bonuses: rows<BonusRow>(bonuses).map(bonusOf),
+    bonuses: withNet(rows<BonusRow>(bonuses).map(bonusOf), tax, todayIso()),
     yearTotals: rows<{ bonus_year: number; amount_vnd: number; note: string | null }>(totals).map((t) => ({ year: t.bonus_year, amount: Number(t.amount_vnd), note: t.note })),
     tracking: start ? { startYear: start.start_year, opening: Number(start.opening_balance_vnd) } : null,
     uses: rows<UseRow>(uses).map(useOf),
-    settlements: rows<SettlementRow>(settlements).map(settlementOf),
+    settlements: tax,
   }
 }
 

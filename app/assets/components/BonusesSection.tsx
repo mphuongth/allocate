@@ -13,6 +13,7 @@ import { fmt, fmtCompact, fmtCompactNumber, heroSize } from '@/lib/formatters'
 import { settledYear, settlementEffect, waitingSettlements, type TaxSettlement } from '@/lib/taxSettlements'
 import AddTransactionSheet from './AddTransactionSheet'
 import BonusDetail, { YearChange, type BonusSheet, type BonusTab, type TaxView } from './BonusDetail'
+import { TaxOpenTag } from './bonusForm'
 import BonusFormDialog from './BonusFormDialog'
 import BonusUseDialog, { LinkedUseForm, OwnUseForm, rowButton } from './BonusUseDialog'
 import { BonusTrackingDialog, BonusYearTotalDialog } from './BonusYearDialogs'
@@ -39,6 +40,7 @@ function Balance({ data, onUse }: { data: Loaded; onUse: () => void }) {
       <div>
         <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>{t('leftTitle')}</div>
         <div className="tabular" style={{ marginTop: 2, fontSize: heroSize(total, 26), fontWeight: 700, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>{total}</div>
+        {left > 0 && data.bonuses.some((b) => !b.taxDone) && <p data-testid="keep-for-tax" style={{ ...muted, fontSize: 12 }}>{t('keepForTax')}</p>}
       </div>
       {flow.received > 0 || flow.used > 0 ? (
         <div data-testid="bonus-this-year" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px 12px', fontSize: 12, color: 'var(--c-muted)' }}>
@@ -68,9 +70,9 @@ function History({ data, onStart }: { data: Loaded; onStart: () => void }) {
   const t = useTranslations('bonuses')
   return (
     <div data-testid="bonus-history" style={{ padding: 14, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
-      {bonusYears(data).slice(0, 3).map((year) => (
+      {bonusYears(data).slice(0, 3).map((year) => yearStat(data, year)).map(({ year, total, taxOpen }) => (
         <div key={year} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '2px 12px', fontSize: 13 }}>
-          <span>{t('yearTotal', { year })}</span><strong className="tabular" style={{ marginLeft: 'auto' }}>{fmt(yearStat(data, year).total)}</strong>
+          <span>{t('yearTotal', { year })}{taxOpen && <>{' '}<TaxOpenTag /></>}</span><strong className="tabular" style={{ marginLeft: 'auto' }}>{fmt(total)}</strong>
         </div>
       ))}
       <p style={muted}>{t(bonusYears(data).length > 0 ? 'historyOnlyState' : 'empty')}</p>
@@ -84,11 +86,11 @@ function YearRow({ data }: { data: Loaded }) {
   const locale = useLocale()
   const years = bonusYears(data), thisYear = yearOf(todayIso())
   if (years.length === 0) return null
-  const year = years.includes(thisYear) ? thisYear : years[0]
+  const { year, total, taxOpen } = yearStat(data, years.includes(thisYear) ? thisYear : years[0])
   return (
     <div data-testid="bonus-year" style={{ ...line, padding: '12px 14px', display: 'grid', gap: 3 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '2px 12px', fontSize: 13 }}>
-        <span>{t('yearTotal', { year })}</span><strong className="tabular" style={{ marginLeft: 'auto' }}>{fmtCompact(yearStat(data, year).total, locale)}</strong>
+        <span>{t('yearTotal', { year })}{taxOpen && <>{' '}<TaxOpenTag /></>}</span><strong className="tabular" style={{ marginLeft: 'auto' }}>{fmtCompact(total, locale)}</strong>
       </div>
       <YearChange data={data} year={year} />
     </div>
@@ -236,7 +238,7 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
         ? <LinkedUseForm data={data} use={use} desktop={desktop} onShow={showSource} onClose={close} onSaved={load} />
         : <OwnUseForm data={data} use={use} category={use.category as 'spending' | 'gift' | 'other'} desktop={desktop} onClose={close} onSaved={load} />)}
       {data && sheet?.kind === 'settlement' && (
-        <TaxSettlementDialog settlement={data.settlements.find((s) => s.id === sheet.id)} defaultYear={taxYear} desktop={desktop} onClose={close}
+        <TaxSettlementDialog data={data} settlement={data.settlements.find((s) => s.id === sheet.id)} defaultYear={taxYear} desktop={desktop} onClose={close}
           // The month's income may have moved, on every screen that shows it.
           onSaved={async () => { bustPlanCaches(); await load(); onIncomeChanged() }} />
       )}

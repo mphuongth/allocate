@@ -13,7 +13,7 @@ import { DebtDialog, dialogFooter } from './debtShared'
 type Method = 'POST' | 'PUT' | 'DELETE'
 
 /** The refusals the page can put in the user's own words. */
-const REFUSED = ['bonus_balance', 'bonus_start', 'bonus_part', 'bonus_source', 'bonus_year', 'bonus_year_total', 'tax_income', 'tax_income_negative'] as const
+const REFUSED = ['bonus_balance', 'bonus_start', 'bonus_part', 'bonus_source', 'bonus_year', 'bonus_year_total', 'bonus_net', 'bonus_gone', 'tax_income', 'tax_income_negative'] as const
 type Refused = (typeof REFUSED)[number]
 export const refusedCode = (code: unknown) => REFUSED.find((c) => c === code) ?? null
 
@@ -24,6 +24,12 @@ const writeBonus = (url: string, method: Method, body?: object): Promise<{ ok: b
 
 export const hintText: CSSProperties = { margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--c-muted)' }
 export const noteBox: CSSProperties = { margin: 0, padding: '10px 12px', borderRadius: 10, background: 'var(--c-navy-tint)', fontSize: 13, lineHeight: 1.5 }
+
+/** Beside a bonus, or a year holding one, whose tax is not final. */
+export function TaxOpenTag() {
+  const t = useTranslations('bonuses')
+  return <span data-testid="tax-open" style={{ display: 'inline-block', padding: '1px 7px', borderRadius: 999, border: '1px solid currentColor', fontSize: 11, fontWeight: 600, lineHeight: 1.5, whiteSpace: 'nowrap', color: 'var(--c-warn)' }}>{t('taxOpen')}</span>
+}
 
 interface Fields<F extends string> {
   id: (s: string) => string

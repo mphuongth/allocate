@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { monthIncome, parseIncomeStatuses, parseSettlementInput, settledYear, settlementOf, type TaxSettlement } from '../taxSettlements'
+import { bonusNet, monthIncome, parseIncomeStatuses, parseSettlementInput, settledYear, settlementOf, withNet, type TaxSettlement } from '../taxSettlements'
 
 const M = 1_000_000
 const ID = '11111111-1111-4111-8111-111111111111'
-const s = (millions: number, o: Partial<TaxSettlement> = {}): TaxSettlement => ({ id: `${millions}`, taxYear: 2026, kind: 'deduction', amount: millions * M, payYm: '2027-03', incomeStatus: 'adjusted', note: null, ...o })
+const s = (millions: number, o: Partial<TaxSettlement> = {}): TaxSettlement => ({ id: `${millions}`, taxYear: 2026, kind: 'deduction', amount: millions * M, payYm: '2027-03', incomeStatus: 'adjusted', bonusId: null, note: null, ...o })
 
 describe('monthIncome', () => {
   it('takes a deduction off the typed salary, and starts from it again when it changes', () => {
@@ -40,12 +40,43 @@ it('sums what still waits for its month apart from what is settled', () => {
 })
 
 it('reads a stored row', () => {
-  const row = { settlement_id: ID, tax_year: 2026, kind: 'refund' as const, amount_vnd: 5, pay_year: 2027, pay_month: 3, income_status: 'pending' as const, note: null }
-  expect(settlementOf(row)).toEqual({ id: ID, taxYear: 2026, kind: 'refund', amount: 5, payYm: '2027-03', incomeStatus: 'pending', note: null })
+  const row = { settlement_id: ID, tax_year: 2026, kind: 'refund' as const, amount_vnd: 5, pay_year: 2027, pay_month: 3, income_status: 'pending' as const, note: null, bonus_id: 'b-1' }
+  expect(settlementOf(row)).toEqual({ bonusId: 'b-1', id: ID, taxYear: 2026, kind: 'refund', amount: 5, payYm: '2027-03', incomeStatus: 'pending', note: null })
   expect(settlementOf({ ...row, pay_year: null, pay_month: null }).payYm).toBeNull()
 })
 
+describe('what a bonus comes to after tax', () => {
+  const today = '2027-06-30'
+
+  it('is what was received, less what was taken, plus what came back, whatever the income says of it', () => {
+    const own = [s(15), s(10, { incomeStatus: 'pending', payYm: '2027-06' }), s(10, { kind: 'refund', incomeStatus: 'history', payYm: null })]
+    expect(bonusNet(60 * M, own, today)).toEqual({ net: 45 * M, lowest: 45 * M })
+    expect(bonusNet(45 * M, [], today)).toEqual({ net: 45 * M, lowest: 45 * M })
+  })
+
+  it('leaves out a pay period still to come, but knows the lowest it will get', () => {
+    const own = [s(50), s(20, { payYm: '2027-07' }), s(30, { kind: 'refund', payYm: '2028-01' })]
+    expect(bonusNet(60 * M, own, today)).toEqual({ net: 10 * M, lowest: -10 * M })
+    expect(bonusNet(60 * M, own, '2028-01-01')).toMatchObject({ net: 20 * M })
+  })
+
+  it('takes only the tax filed under that bonus, in the year of the bonus', () => {
+    const bonus = { id: 'b-1', amount: 60 * M, year: 2026 }
+    const rows = [s(15, { bonusId: 'b-1' }), s(7), s(4, { bonusId: 'b-2' }), s(5, { bonusId: 'b-1', kind: 'refund', payYm: '2028-02' })]
+    expect(withNet([bonus], rows, '2028-03-01')).toEqual([{ ...bonus, net: 50 * M }])
+    expect(withNet([bonus], rows.slice(1, 3), today)).toEqual([{ ...bonus, net: 60 * M }])
+  })
+})
+
 describe('parseSettlementInput', () => {
+  it('takes the bonus it is the tax of, none, or no word about it', () => {
+    const row = (bonus_id?: unknown) => parseSettlementInput({ tax_year: 2026, kind: 'refund', amount_vnd: 1, pay_ym: '2027-03', income_status: 'history', bonus_id }, '2027-06-30')
+    expect(row(ID)).toMatchObject({ bonus_id: ID })
+    expect(row(null)).toMatchObject({ bonus_id: null })
+    expect(row()).not.toHaveProperty('bonus_id')
+    expect(() => row('x')).toThrow()
+  })
+
   const body = { tax_year: 2026, kind: 'deduction', amount_vnd: 8 * M, pay_ym: '2027-03', income_status: 'adjusted', note: '' }
   const day = '2027-01-20'
 

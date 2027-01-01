@@ -6,7 +6,7 @@ import {
 
 const M = 1_000_000
 const ID = '11111111-1111-4111-8111-111111111111'
-const b = (date: string, millions: number, o: Partial<Bonus> = {}): Bonus => ({ id: date, name: 'Thưởng', amount: millions * M, receivedDate: date, note: null, year: Number(date.slice(0, 4)), taxAtReceipt: 'unknown', inYearTotal: false, ...o })
+const b = (date: string, millions: number, o: Partial<Bonus> = {}): Bonus => ({ id: date, name: 'Thưởng', amount: millions * M, receivedDate: date, note: null, year: Number(date.slice(0, 4)), taxDone: true, inYearTotal: false, net: (o.amount ?? millions * M), ...o })
 const spent = (date: string, millions: number, category: BonusUse['category'] = 'spending'): BonusUse => ({ id: `${date}-${category}`, date, amount: millions * M, category, label: 'x', note: null, source: null })
 const data = (o: Partial<BonusData> = {}): BonusData => ({ bonuses: [], yearTotals: [], tracking: { startYear: 2027, opening: 0 }, uses: [], ...o })
 // The example of the brief: 100 in; 30 + 20 + 10 + 15 out.
@@ -96,6 +96,29 @@ describe('yearStat', () => {
   })
 })
 
+describe('a year after tax', () => {
+  const taxed = b('2026-02-10', 60, { net: 45 * M, taxDone: false })
+
+  it('adds up what the bonuses came to after tax, and says when that is not final', () => {
+    expect(yearStat({ bonuses: [taxed, b('2026-03-01', 10)], yearTotals: [] }, 2026)).toMatchObject({ total: 55 * M, itemized: 55 * M, taxOpen: true })
+    expect(yearStat({ bonuses: [taxed], yearTotals: [] }, 2027)).toMatchObject({ total: 0, taxOpen: false })
+  })
+
+  it('leaves a typed total as typed, whatever tax its bonuses have', () => {
+    const inside = { bonuses: [{ ...taxed, inYearTotal: true }], yearTotals: [{ year: 2026, amount: 80 * M, note: null }] }
+    expect(yearStat(inside, 2026)).toMatchObject({ total: 80 * M, included: 45 * M, taxOpen: true })
+  })
+
+  it('compares years after tax, the same days too', () => {
+    const rows = { yearTotals: [], bonuses: [taxed, b('2027-02-01', 90)] }
+    expect(compareBonusYears(rows, 2027, '2027-06-30')).toMatchObject({ base: 45 * M, change: 45 * M, changePct: 100, wholeBefore: 45 * M })
+  })
+
+  it('keeps the balance at what was received', () => {
+    expect(bonusBalance(data({ bonuses: [b('2027-01-15', 60, { net: 45 * M })] })).left).toBe(60 * M)
+  })
+})
+
 describe('compareBonusYears', () => {
   const rows = { yearTotals: [], bonuses: [b('2027-01-20', 30), b('2026-02-10', 20), b('2026-06-30', 5), b('2026-07-01', 7), b('2025-01-01', 16)] }
 
@@ -125,18 +148,18 @@ describe('compareBonusYears', () => {
 })
 
 describe('what the API takes', () => {
-  const body = { name: ' Thưởng Tết ', amount_vnd: 20 * M, received_date: '2027-01-20', note: '', bonus_year: 2026, tax_at_receipt: 'withheld' }
+  const body = { name: ' Thưởng Tết ', amount_vnd: 20 * M, received_date: '2027-01-20', note: '', bonus_year: 2026, tax_done: true }
   const day = '2027-01-20'
 
   it('keeps a bonus, and leaves out what an older page does not send', () => {
     const kept = { name: 'Thưởng Tết', amount_vnd: 20 * M, received_date: day, note: null }
-    expect(parseBonusInput(body, day)).toEqual({ ...kept, bonus_year: 2026, tax_at_receipt: 'withheld' })
-    expect(parseBonusInput({ ...body, bonus_year: undefined, tax_at_receipt: undefined }, day)).toEqual(kept)
+    expect(parseBonusInput(body, day)).toEqual({ ...kept, bonus_year: 2026, tax_done: true })
+    expect(parseBonusInput({ ...body, bonus_year: undefined, tax_done: undefined }, day)).toEqual(kept)
   })
 
   it.each([
     ['no name', { name: '  ' }], ['no amount', { amount_vnd: 0 }], ['an empty amount', { amount_vnd: '' }], ['an amount below zero', { amount_vnd: -1 }], ['part of a đồng', { amount_vnd: 1.5 }],
-    ['a day to come', { received_date: '2027-01-21' }], ['no real day', { received_date: '2027-02-30' }], ['a year far ahead', { bonus_year: 2029 }], ['no real year', { bonus_year: 26 }], ['an unknown tax answer', { tax_at_receipt: 'maybe' }],
+    ['a day to come', { received_date: '2027-01-21' }], ['no real day', { received_date: '2027-02-30' }], ['a year far ahead', { bonus_year: 2029 }], ['no real year', { bonus_year: 26 }], ['an unknown tax answer', { tax_done: 'maybe' }],
   ])('refuses a bonus with %s', (_, change) => {
     expect(() => parseBonusInput({ ...body, ...change }, day)).toThrow()
   })

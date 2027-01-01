@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { yearOf } from '@/lib/bonuses'
+import { yearOf, type Bonus } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
-import { monthIncome, settlementEffect, SETTLEMENT_KINDS, type IncomeStatus, type TaxSettlement } from '@/lib/taxSettlements'
+import { bonusNet, monthIncome, settlementEffect, settlementsOf, SETTLEMENT_KINDS, type IncomeStatus, type TaxSettlement } from '@/lib/taxSettlements'
 import AmountInput from '@/components/ui/AmountInput'
 import { Choice, EntryDialog, hintText, noteBox, yearOptions } from './bonusForm'
 import { Field, fmtIsoDate } from './debtShared'
@@ -32,11 +32,13 @@ function payMonths(today: string, ...more: (string | null)[]): string[] {
  * A yearly tax settlement that came through a salary: first what it was, then how the
  * month's income takes it in. That second answer is always the user's.
  */
-export default function TaxSettlementDialog({ settlement: given, defaultYear, desktop, onClose, onSaved }: {
-  settlement?: TaxSettlement; defaultYear?: number; desktop: boolean; onClose: () => void; onSaved: () => Promise<void>
+export default function TaxSettlementDialog({ settlement: given, data: opened, defaultYear, desktop, onClose, onSaved }: {
+  settlement?: TaxSettlement; data: { bonuses: Bonus[]; settlements: TaxSettlement[] }; defaultYear?: number; desktop: boolean; onClose: () => void; onSaved: () => Promise<void>
 }) {
   const t = useTranslations('bonuses')
   const [old] = useState(given)
+  const [data] = useState(opened)
+  const [bonusId, setBonusId] = useState(old?.bonusId ?? '')
   const today = todayIso()
   const thisMonth = today.slice(0, 7)
   const [taxYear, setTaxYear] = useState(old?.taxYear ?? defaultYear ?? yearOf(today) - 1)
@@ -59,6 +61,12 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
   const effect = settlementEffect({ kind, amount: value })
   const month = payYm && fmtIsoDate(payYm)
   const moved = !!old && old.payYm !== payYm
+  // What the bonus it belongs to comes to with it, and the one it is taken from without it.
+  const withIt = (id: string): TaxSettlement[] => [
+    ...settlementsOf(data.settlements, id).filter((s) => s.id !== old?.id),
+    ...(id === bonusId && value > 0 ? [{ id: old?.id ?? 'new', taxYear, kind, amount: value, payYm: payYm || null, incomeStatus: 'history' as const, bonusId: id, note: null }] : []),
+  ]
+  const nets = [...new Set([bonusId, old?.bonusId])].flatMap((id) => data.bonuses.filter((b) => b.id === id)).map((b) => ({ bonus: b, ...bonusNet(b.amount, withIt(b.id), today) }))
   // What its month lives on today, and what it has without it.
   const undo = undoes && oldIncome !== null ? { now: oldIncome + settlementEffect(old!), after: oldIncome } : null
   // Still taken into the same month: an edit replaces its effect there, and adds none.
@@ -106,13 +114,16 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
 
   const common = {
     desktop, title: t(old ? 'taxEdit' : 'taxTitle'), editing: !!old, url: `/api/v1/tax-settlements${old ? `/${old.id}` : ''}`, onClose, onSaved,
-    body: () => ({ tax_year: taxYear, kind, amount_vnd: value, pay_ym: payYm || null, income_status: payYm ? status : 'history', note: note.trim() || null, ...(corrects && { plan_income_vnd: Number(actual) }) }),
+    body: () => ({ tax_year: taxYear, kind, amount_vnd: value, pay_ym: payYm || null, income_status: payYm ? status : 'history', note: note.trim() || null, bonus_id: bonusId || null, ...(corrects && { plan_income_vnd: Number(actual) }) }),
   }
   const text = {
     save: t(step || !payYm ? (old ? 'saveChanges' : 'taxSave') : 'next'), saved: t('taxSaved', { year: taxYear }),
     deleteAsk: old && <>
       <span>{t('taxDeleteAsk', { year: old.taxYear, amount: fmt(old.amount) })}</span>
       {undoes ? undo && <><strong>{t('taxImpact', { month: fmtIsoDate(undoes) })}</strong>{figures([[t('incomeNow'), fmt(undo.now)], ...outcome(undo.now, undo.after, t('incomeDeleted'))])}</> : <span style={hintText}>{t('taxDeleteNoChange')}</span>}
+      {data.bonuses.filter((b) => b.id === old.bonusId).map((b) => (
+        <FigureRow key={b.id} label={t('netOf', { name: b.name })} value={<FigureChange before={b.net} delta={bonusNet(b.amount, settlementsOf(data.settlements, b.id).filter((s) => s.id !== old.id), today).net - b.net} money={fmt} />} />
+      ))}
     </>,
     deleteConfirm: t('taxDelete'), deleted: t('taxDeleted'),
   }
@@ -120,6 +131,7 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
     <EntryDialog {...common} text={text} next={step || !payYm ? undefined : next} onBack={step ? () => setStep(null) : undefined}
       wrong={{
         amount: value > 0 ? null : t('amountPositive'),
+        bonus: nets.some((n) => n.lowest < 0) ? t('refused_bonus_net') : null,
         actual: corrects && !(Number(actual) > 0) ? t('amountPositive') : null,
         status: step && ask && !status ? t('taxAnswer') : status === 'adjusted' && income !== null && income + effect < 0 ? t('refused_tax_income_negative') : null,
       }}>
@@ -140,6 +152,20 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
             <option value="">{t('payMonthNone')}</option>
           </select>
         </Field>
+        {data.bonuses.length > 0 && (
+          <Field id={f.id('bonus')} label={t('taxOfBonus')} hint={t('taxOfBonusHint')}>
+            <select {...f.input('bonus')} value={bonusId} onChange={(e) => { setBonusId(e.target.value); f.touch('bonus') }}>
+              <option value="">{t('taxOfNone')}</option>
+              {data.bonuses.map((b) => <option key={b.id} value={b.id}>{`${b.name} · ${fmt(b.amount)} · ${fmtIsoDate(b.receivedDate)}`}</option>)}
+            </select>
+            {f.error('bonus')}
+          </Field>
+        )}
+        {nets.some((n) => n.net !== n.bonus.net) && nets.every((n) => n.lowest >= 0) && (
+          <div data-testid="tax-net" style={{ ...noteBox, display: 'grid', gap: 4 }}>
+            {nets.map((n) => <FigureRow key={n.bonus.id} label={t('netOf', { name: n.bonus.name })} value={<FigureChange before={n.bonus.net} delta={n.net - n.bonus.net} money={fmt} />} />)}
+          </div>
+        )}
         <Field id={f.id('note')} label={t('note')}>
           <textarea id={f.id('note')} className="cn-input" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} style={{ resize: 'vertical' }} />
         </Field>
