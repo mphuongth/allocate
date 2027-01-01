@@ -170,7 +170,7 @@ export function SalarySheet({
           autoFocus
         />
         {!plan && suggestedIncome && suggestedIncomeFrom && typed === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
-        <IncomeTaxAnswers plan={plan} salary={Number(value) || 0} answers={answers} onChange={setAnswers} isVI={isVI} />
+        <IncomeTaxAnswers plan={plan} salary={Number(value) || 0} answers={answers} onChange={setAnswers} onSalary={setValue} isVI={isVI} />
         {!plan && <NewPlanNote isVI={isVI} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button

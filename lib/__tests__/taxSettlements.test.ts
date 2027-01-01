@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bonusNet, monthIncome, parseIncomeStatuses, parseSettlementInput, settledYear, settlementOf, withNet, type TaxSettlement } from '../taxSettlements'
+import { bonusNet, incomeBefore, monthIncome, parseIncomeStatuses, parseSettlementInput, settledYear, settlementOf, withNet, type TaxSettlement } from '../taxSettlements'
 
 const M = 1_000_000
 const ID = '11111111-1111-4111-8111-111111111111'
@@ -43,6 +43,21 @@ it('reads a stored row', () => {
   const row = { settlement_id: ID, tax_year: 2026, kind: 'refund' as const, amount_vnd: 5, pay_year: 2027, pay_month: 3, income_status: 'pending' as const, note: null, bonus_id: 'b-1' }
   expect(settlementOf(row)).toEqual({ bonusId: 'b-1', id: ID, taxYear: 2026, kind: 'refund', amount: 5, payYm: '2027-03', incomeStatus: 'pending', note: null })
   expect(settlementOf({ ...row, pay_year: null, pay_month: null }).payYm).toBeNull()
+})
+
+describe('incomeBefore', () => {
+  const held = (o: Partial<TaxSettlement>) => s(6, { incomeStatus: 'included', ...o })
+
+  it('knows the income it was taken off, while that income still stands', () => {
+    expect(incomeBefore(held({ baseBefore: 58 * M }), 52 * M)).toEqual({ amount: 58 * M, known: true })
+    expect(incomeBefore(held({ kind: 'refund', amount: 2 * M, baseBefore: 58 * M }), 60 * M)).toEqual({ amount: 58 * M, known: true })
+  })
+
+  it('only suggests one when none was written down, or the income is another since', () => {
+    expect(incomeBefore(held({ amount: 8 * M }), 50 * M)).toEqual({ amount: 58 * M, known: false })
+    expect(incomeBefore(held({ baseBefore: 58 * M }), 55 * M)).toEqual({ amount: 61 * M, known: false })
+    expect(incomeBefore(held({ amount: 5 * M, baseBefore: 58 * M }), 52 * M)).toMatchObject({ known: false })
+  })
 })
 
 describe('what a bonus comes to after tax', () => {

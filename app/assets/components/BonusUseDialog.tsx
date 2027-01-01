@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ChevronRight, Coins, CreditCard, Gift, Heart, MoreHorizontal, PiggyBank, ShoppingBag, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
 import type { DebtData } from '@/features/dashboard/contracts'
@@ -24,9 +24,11 @@ export const rowButton: CSSProperties = {
 export const rowsCard: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', border: '1px solid var(--c-line)', borderRadius: 12, overflow: 'hidden', background: 'var(--c-card)' }
 
 /** One thing to open: an icon, what it is, and a figure. */
-export function PickRow({ Icon, title, sub, value, first, onClick }: { Icon?: LucideIcon; title: ReactNode; sub?: ReactNode; value?: ReactNode; first?: boolean; onClick: () => void }) {
+export function PickRow({ Icon, title, sub, value, first, saved, onClick }: { Icon?: LucideIcon; title: ReactNode; sub?: ReactNode; value?: ReactNode; first?: boolean; /** Just stored: brought into view, and tinted for a moment. */ saved?: boolean; onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (saved) ref.current?.scrollIntoView?.({ block: 'nearest' }) }, [saved])
   return (
-    <button type="button" onClick={onClick} style={{ ...rowButton, borderTop: first ? undefined : '1px solid var(--c-line)' }}>
+    <button ref={ref} type="button" onClick={onClick} {...(saved && { className: 'row-saved', 'data-testid': 'row-saved' })} style={{ ...rowButton, borderTop: first ? undefined : '1px solid var(--c-line)' }}>
       {Icon && <Icon size={17} strokeWidth={1.9} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)' }} />}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{title}</span>{' '}

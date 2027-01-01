@@ -17,7 +17,7 @@ import { FigureRow, signedVnd, tone } from './saleFigures'
 type Loaded = BonusData & { settlements: TaxSettlement[] }
 export type BonusTab = 'overview' | 'flow' | 'tax'
 /** Where the tax tab starts: at a year, or with only what still waits. */
-export interface TaxView { year?: number; waiting?: boolean }
+export interface TaxView { year?: number; waiting?: boolean; /** The settlement just stored. */ saved?: string }
 /** One dialog over the section or its detail, never two. */
 export type BonusSheet =
   | { kind: 'bonus' | 'use' | 'settlement'; id?: string }
@@ -178,37 +178,36 @@ function Flow({ data, onOpen }: { data: BonusData; onOpen: (s: BonusSheet) => vo
   )
 }
 
-function Tax({ data: { settlements, bonuses }, view, onOpen }: { data: Loaded; view: TaxView; onOpen: (s: BonusSheet, taxYear: number) => void }) {
+function Tax({ data: { settlements, bonuses }, view, onView, onOpen }: { data: Loaded; view: TaxView; onView: (v: TaxView) => void; onOpen: (s: BonusSheet, taxYear: number) => void }) {
   const t = useTranslations('bonuses')
   const thisYear = yearOf(todayIso())
   const known = [...new Set(settlements.map((s) => s.taxYear))].sort((a, b) => b - a)
-  const [picked, setPicked] = useState<number | null>(view.year ?? null)
-  const [onlyWaiting, setOnlyWaiting] = useState(!!view.waiting)
   const waiting = waitingSettlements(settlements)
-  const year = picked ?? known[0] ?? thisYear - 1
+  const year = view.year ?? known[0] ?? thisYear - 1
   const y = settledYear(settlements, year)
   const add = action(t('taxAdd'), () => onOpen({ kind: 'settlement' }, year), true)
   const month = (s: TaxSettlement) => fmtIsoDate(s.payYm ?? '')
   const rows = (list: TaxSettlement[]) => (
     <div style={rowsCard}>
       {list.map((s, i) => (
-        <PickRow key={s.id} first={i === 0} Icon={Receipt} title={s.payYm ? t('monthN', { month: month(s) }) : t('payMonthNone')} value={signedVnd(settlementEffect(s))}
+        <PickRow key={s.id} first={i === 0} saved={s.id === view.saved} Icon={Receipt} title={s.payYm ? t('monthN', { month: month(s) }) : t('payMonthNone')} value={signedVnd(settlementEffect(s))}
           sub={<><span style={{ display: 'block' }}>{[t('taxSummary', { year: s.taxYear }), bonuses.find((b) => b.id === s.bonusId)?.name].filter(Boolean).join(' · ')}</span><span style={{ display: 'block', color: s.incomeStatus === 'pending' ? 'var(--c-warn)' : undefined }}>{t(`taxStatus_${s.incomeStatus}`, { month: month(s) })}</span></>}
           onClick={() => onOpen({ kind: 'settlement', id: s.id }, s.taxYear)} />
       ))}
     </div>
   )
+  if (settlements.length === 0) return <div style={{ ...noteBox, display: 'grid', gap: 10, justifyItems: 'start' }}><strong>{t('taxEmpty')}</strong><span>{t('taxEmptyText')}</span>{add}</div>
   // Once the last one is dealt with there is nothing left to filter by.
-  if (onlyWaiting && waiting.length > 0) return (
+  if (view.waiting && waiting.length > 0) return (
     <section data-testid="tax-waiting" style={{ ...grid, gap: 10 }}>
       <h3 style={heading}>{t('waitingMany', { count: waiting.length })}</h3>
       {rows(waiting)}
-      {action(t('waitingAll'), () => setOnlyWaiting(false))}
+      {action(t('waitingAll'), () => onView({}))}
     </section>
   )
   return (
     <div style={grid}>
-      <YearSelect label={t('taxHeading')} year={year} years={yearOptions(thisYear, ...known)} onChange={setPicked} />
+      <YearSelect label={t('taxHeading')} year={year} years={yearOptions(thisYear, ...known)} onChange={(y) => onView({ year: y })} />
       {y.settlements.length === 0 ? empty(t('taxNone'), add) : <>
         <div data-testid="tax-figures" style={{ display: 'grid', gap: 8 }}>
           <FigureRow label={t('taxDeducted')} value={fmt(y.deducted)} />
@@ -228,11 +227,12 @@ function Tax({ data: { settlements, bonuses }, view, onOpen }: { data: Loaded; v
 }
 
 /** Everything about the bonuses: a wide modal on desktop, a page of its own on a phone. */
-export default function BonusDetail({ data, desktop, tab, taxView, onTab, onOpen, onClose }: {
+export default function BonusDetail({ data, desktop, tab, taxView, onTaxView, onTab, onOpen, onClose }: {
   data: Loaded
   desktop: boolean
   tab: BonusTab
   taxView: TaxView
+  onTaxView: (v: TaxView) => void
   onTab: (t: BonusTab) => void
   onOpen: (s: BonusSheet, taxYear?: number) => void
   onClose: () => void
@@ -270,7 +270,7 @@ export default function BonusDetail({ data, desktop, tab, taxView, onTab, onOpen
         </div>
       </div>
       <div key={tab} id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-${tab}`} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', padding: desktop ? '18px 20px 24px' : '16px 16px calc(32px + env(safe-area-inset-bottom, 0px))' }}>
-        {tab === 'overview' ? <Overview data={data} onOpen={onOpen} /> : tab === 'flow' ? <Flow data={data} onOpen={onOpen} /> : <Tax data={data} view={taxView} onOpen={onOpen} />}
+        {tab === 'overview' ? <Overview data={data} onOpen={onOpen} /> : tab === 'flow' ? <Flow data={data} onOpen={onOpen} /> : <Tax data={data} view={taxView} onView={onTaxView} onOpen={onOpen} />}
       </div>
     </DialogShell>
   )

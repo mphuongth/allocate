@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { yearOf, type Bonus } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
-import { bonusNet, monthIncome, settlementEffect, settlementsOf, SETTLEMENT_KINDS, type IncomeStatus, type TaxSettlement } from '@/lib/taxSettlements'
+import { bonusNet, incomeBefore, monthIncome, settlementEffect, settlementsOf, SETTLEMENT_KINDS, type IncomeStatus, type TaxSettlement } from '@/lib/taxSettlements'
 import AmountInput from '@/components/ui/AmountInput'
 import { Choice, EntryDialog, hintText, noteBox, yearOptions } from './bonusForm'
 import { Field, fmtIsoDate } from './debtShared'
@@ -13,12 +13,14 @@ import { FigureChange, FigureRow, signedVnd, tone } from './saleFigures'
 
 /** The month's income without the settlement in hand; null when the month has no plan. */
 type Income = number | null
+/** `salary`: what was typed for the month, before any settlement is taken off it. */
+interface Read { income: Income; salary: number }
 
-async function readIncome(ym: string, except?: string): Promise<{ income: Income } | null> {
+async function readIncome(ym: string, except?: string): Promise<Read | null> {
   const r = await fetch(`/api/v1/monthly-plans?month=${Number(ym.slice(5))}&year=${ym.slice(0, 4)}`, { cache: 'no-store' }).catch(() => null)
-  if (r?.status === 404) return { income: null }
+  if (r?.status === 404) return { income: null, salary: 0 }
   const plan = r?.ok ? await r.json().catch(() => null) : null
-  return plan ? { income: monthIncome(Number(plan.salary_vnd), (plan.tax_settlements ?? []).filter((s: TaxSettlement) => s.id !== except)).available } : null
+  return plan ? { salary: Number(plan.salary_vnd), income: monthIncome(Number(plan.salary_vnd), (plan.tax_settlements ?? []).filter((s: TaxSettlement) => s.id !== except)).available } : null
 }
 
 /** From next December back three years, newest first. */
@@ -33,7 +35,9 @@ function payMonths(today: string, ...more: (string | null)[]): string[] {
  * month's income takes it in. That second answer is always the user's.
  */
 export default function TaxSettlementDialog({ settlement: given, data: opened, defaultYear, desktop, onClose, onSaved }: {
-  settlement?: TaxSettlement; data: { bonuses: Bonus[]; settlements: TaxSettlement[] }; defaultYear?: number; desktop: boolean; onClose: () => void; onSaved: () => Promise<void>
+  settlement?: TaxSettlement; data: { bonuses: Bonus[]; settlements: TaxSettlement[] }; defaultYear?: number; desktop: boolean; onClose: () => void
+  /** What was stored, and whether under a year it was not in before; null after a delete. */
+  onSaved: (stored: { taxYear: number; moved: boolean } | null) => Promise<void>
 }) {
   const t = useTranslations('bonuses')
   const [old] = useState(given)
@@ -46,10 +50,12 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
   const [amount, setAmount] = useState(old ? String(old.amount) : '')
   const [payYm, setPayYm] = useState(old ? old.payYm ?? '' : thisMonth)
   const [note, setNote] = useState(old?.note ?? '')
-  const [step, setStep] = useState<{ income: Income } | null>(null)
+  const [step, setStep] = useState<Read | null>(null)
   const [status, setStatus] = useState<IncomeStatus | null>(null)
   // The pay of the month as the user says it was, when an applied settlement was in it all along.
   const [actual, setActual] = useState('')
+  // And what it was before one the income holds already, when that is to be taken off after all.
+  const [before, setBefore] = useState('')
   // What the stored one did to its month, which a move or a delete undoes.
   const undoes = old?.incomeStatus === 'adjusted' && old.payYm ? old.payYm : null
   const [oldIncome, setOldIncome] = useState<Income>(null)
@@ -71,6 +77,8 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
   const undo = undoes && oldIncome !== null ? { now: oldIncome + settlementEffect(old!), after: oldIncome } : null
   // Still taken into the same month: an edit replaces its effect there, and adds none.
   const replaces = !!undoes && !moved
+  // In the month's income already: taken off as it stands, it would go twice.
+  const held = old?.incomeStatus === 'included' && !moved
   // The month it moves to, looked up as soon as it is picked.
   const [target, setTarget] = useState<{ ym: string; income: Income } | null>(null)
   const goesTo = undoes && moved ? payYm : ''
@@ -88,6 +96,10 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
     // Known already for the same month and direction; for anything else it is asked.
     const same = old && !moved && (old.kind === kind || replaces) ? old.incomeStatus : null
     if (replaces && read.income !== null) setActual(String(read.income + settlementEffect(old!)))
+    if (held && read.income !== null) {
+      const was = incomeBefore(old!, read.salary)
+      setBefore(was.known ? String(was.amount + read.income - read.salary) : '')
+    }
     setStatus(read.income === null ? (payYm >= thisMonth ? 'pending' : same === 'history' || same === 'pending' ? same : null) : same === 'adjusted' || same === 'included' ? same : null)
     return true
   }
@@ -96,6 +108,8 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
   const ask = income !== null || (!!step && payYm < thisMonth)
   const incomeNow = income === null ? 0 : replaces ? income + settlementEffect(old!) : income
   const corrects = replaces && income !== null && status === 'included'
+  const rebases = held && income !== null && status === 'adjusted'
+  const rebased = Number(before) + effect
 
   type Row = [label: string, value: ReactNode]
   const figures = (rows: Row[]) => (
@@ -113,11 +127,12 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
   const undoBox = undo && <div data-testid="tax-undo" style={{ ...noteBox, display: 'grid', gap: 4 }}>{monthChange(t('taxUndo', { month: fmtIsoDate(undoes!) }), undoes!, undo.now, undo.after)}</div>
 
   const common = {
-    desktop, title: t(old ? 'taxEdit' : 'taxTitle'), editing: !!old, url: `/api/v1/tax-settlements${old ? `/${old.id}` : ''}`, onClose, onSaved,
-    body: () => ({ tax_year: taxYear, kind, amount_vnd: value, pay_ym: payYm || null, income_status: payYm ? status : 'history', note: note.trim() || null, bonus_id: bonusId || null, ...(corrects && { plan_income_vnd: Number(actual) }) }),
+    desktop, title: t(old ? 'taxEdit' : 'taxTitle'), editing: !!old, url: `/api/v1/tax-settlements${old ? `/${old.id}` : ''}`, onClose,
+    onSaved: (method: string) => onSaved(method === 'DELETE' ? null : { taxYear, moved: old?.taxYear !== taxYear }),
+    body: () => ({ tax_year: taxYear, kind, amount_vnd: value, pay_ym: payYm || null, income_status: payYm ? status : 'history', note: note.trim() || null, bonus_id: bonusId || null, ...((corrects || rebases) && { plan_income_vnd: corrects ? Number(actual) : rebased }) }),
   }
   const text = {
-    save: t(step || !payYm ? (old ? 'saveChanges' : 'taxSave') : 'next'), saved: t('taxSaved', { year: taxYear }),
+    save: t(step || !payYm ? (old ? 'saveChanges' : 'taxSave') : 'next'), saved: t(old ? 'taxUpdated' : 'taxSaved', { year: taxYear }),
     deleteAsk: old && <>
       <span>{t('taxDeleteAsk', { year: old.taxYear, amount: fmt(old.amount) })}</span>
       {undoes ? undo && <><strong>{t('taxImpact', { month: fmtIsoDate(undoes) })}</strong>{figures([[t('incomeNow'), fmt(undo.now)], ...outcome(undo.now, undo.after, t('incomeDeleted'))])}</> : <span style={hintText}>{t('taxDeleteNoChange')}</span>}
@@ -133,7 +148,8 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
         amount: value > 0 ? null : t('amountPositive'),
         bonus: nets.some((n) => n.lowest < 0) ? t('refused_bonus_net') : null,
         actual: corrects && !(Number(actual) > 0) ? t('amountPositive') : null,
-        status: step && ask && !status ? t('taxAnswer') : status === 'adjusted' && income !== null && income + effect < 0 ? t('refused_tax_income_negative') : null,
+        before: !rebases ? null : !(Number(before) > 0) ? t('beforeNeeded') : rebased <= 0 ? t('refused_tax_income_negative') : null,
+        status: step && ask && !status ? t('taxAnswer') : status === 'adjusted' && !held && income !== null && income + effect < 0 ? t('refused_tax_income_negative') : null,
       }}>
       {(f) => !step ? <>
         <Field id={f.id('year')} label={t('taxYear')}>
@@ -186,7 +202,7 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
         {income !== null ? (
           <Choice stacked firstId={f.id('status')} label={t(kind === 'deduction' ? 'taxAskDeduction' : 'taxAskRefund', { month })} value={status} onChange={setStatus}
             options={[
-              { value: 'adjusted' as IncomeStatus, label: t('taxApply'), disabled: income + effect < 0, details: income + effect < 0 ? <span style={hintText}>{t('refused_tax_income_negative')}</span> : <>
+              { value: 'adjusted' as IncomeStatus, label: t('taxApply'), disabled: !held && income + effect < 0, details: held ? <span style={hintText}>{t('beforeFirst')}</span> : income + effect < 0 ? <span style={hintText}>{t('refused_tax_income_negative')}</span> : <>
                 {figures([[t('incomeNow'), fmt(incomeNow)], ...(replaces ? [[t('taxNow'), signedVnd(settlementEffect(old!))], [t('taxThen'), signedVnd(effect)]] as Row[] : []), ...outcome(incomeNow, income + effect)])}
                 {replaces && <span style={hintText}>{t('incomeBefore', { amount: fmt(income) })}</span>}
               </> },
@@ -203,6 +219,18 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
             <AmountInput {...f.input('actual')} value={actual} onChange={(v) => { setActual(v); f.touch('actual') }} />
             {f.error('actual')}
           </Field>
+        )}
+        {rebases && (
+          <div data-testid="tax-rebase" style={{ ...noteBox, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
+            <strong>{t('beforeTitle')}</strong>
+            <span>{t('beforeText')}</span>
+            <Field id={f.id('before')} label={t('before')} hint={income !== step!.salary ? t('beforeOthers') : undefined}>
+              <AmountInput {...f.input('before')} placeholder="0" value={before} onChange={(v) => { setBefore(v); f.touch('before') }} />
+              {f.error('before')}
+            </Field>
+            {before === '' && <button type="button" className="cn-btn" onClick={() => setBefore(String(income - settlementEffect(old!)))} style={{ minHeight: 44, height: 'auto', justifySelf: 'start', whiteSpace: 'normal', textAlign: 'left' }}>{t('beforeUse', { amount: fmt(income - settlementEffect(old!)) })}</button>}
+            {figures([[t('incomeNow'), fmt(income)], [t('taxHeading'), signedVnd(effect)], ...(Number(before) > 0 && rebased > 0 ? outcome(income, rebased) : [])])}
+          </div>
         )}
         {f.error('status')}
         <p style={hintText}>{t('taxNoBalance')}</p>

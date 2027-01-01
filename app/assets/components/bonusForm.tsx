@@ -66,7 +66,7 @@ export function EntryDialog<F extends string>({ desktop, title, url, editing, wr
   deleteBlocked?: ReactNode
   onClose: () => void
   /** Reads the list again; the form closes once it is back, so no old figure shows behind it. */
-  onSaved: () => Promise<void>
+  onSaved: (method: Method) => Promise<void>
   onDeleted?: () => void
   children: (fields: Fields<F>) => ReactNode
 }) {
@@ -93,7 +93,7 @@ export function EntryDialog<F extends string>({ desktop, title, url, editing, wr
       const { ok, refused } = await writeBonus(url, method, method === 'DELETE' ? undefined : body())
       if (ok) {
         toast.success(method === 'DELETE' ? text.deleted ?? t('deleted') : text.saved)
-        await onSaved()
+        await onSaved(method)
         if (method === 'DELETE') (onDeleted ?? onClose)()
         else onClose()
         return

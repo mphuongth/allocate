@@ -97,18 +97,18 @@ function YearRow({ data }: { data: Loaded }) {
   )
 }
 
-/** The last year settled, and apart from it whatever still waits for its month's income. */
-function TaxRow({ settlements, onOpen, onOne }: { settlements: TaxSettlement[]; onOpen: (view: TaxView) => void; onOne: (s: TaxSettlement) => void }) {
+/** The last year settled, and apart from it whatever still waits for its month's income. `always`: the way in, before there is any. */
+function TaxRow({ settlements, always, onOpen, onOne }: { settlements: TaxSettlement[]; always?: boolean; onOpen: (view: TaxView) => void; onOne: (s: TaxSettlement) => void }) {
   const t = useTranslations('bonuses')
   const locale = useLocale()
-  if (settlements.length === 0) return null
+  if (settlements.length === 0 && !always) return null
   const waiting = waitingSettlements(settlements), one = waiting.length === 1 ? waiting[0] : null
   const done = settlements.filter((s) => s.incomeStatus !== 'pending')
-  const { year, net } = settledYear(settlements, Math.max(...(done.length > 0 ? done : settlements).map((s) => s.taxYear)))
+  const { year, net } = settledYear(settlements, Math.max(0, ...(done.length > 0 ? done : settlements).map((s) => s.taxYear)))
   const sub: CSSProperties = { display: 'block', fontSize: 12, color: 'var(--c-muted)' }
   const arrow = <ChevronRight size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
   return <>
-    <button type="button" data-testid="bonus-tax" onClick={() => onOpen({ year })} style={openRow}>
+    <button type="button" data-testid="bonus-tax" onClick={() => onOpen(settlements.length > 0 ? { year } : {})} style={openRow}>
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'block' }}>{t('taxThroughPay')}</span>{' '}
         {done.length > 0 && <span style={sub}>{net === 0 ? t('taxEven', { year }) : t(net < 0 ? 'taxTook' : 'taxGave', { year, amount: fmtCompactNumber(Math.abs(net), locale) })}</span>}
@@ -163,19 +163,33 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
   const load = useCallback(async () => {
     const seq = ++asked.current
     const next = await fetch('/api/v1/bonuses', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    if (seq !== asked.current) return
+    if (seq !== asked.current) return null
     setFailed(!next)
-    if (next) setData({ bonuses: next.bonuses ?? [], yearTotals: next.yearTotals ?? [], tracking: next.tracking ?? null, uses: next.uses ?? [], settlements: next.settlements ?? [] })
+    const read: Loaded | null = next && { bonuses: next.bonuses ?? [], yearTotals: next.yearTotals ?? [], tracking: next.tracking ?? null, uses: next.uses ?? [], settlements: next.settlements ?? [] }
+    if (read) setData(read)
+    return read
   }, [])
   // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the await
   useEffect(() => { load() }, [load, refreshKey])
 
+  const reload = async () => { await load() }
   const close = () => setSheet(null)
   const open = (s: BonusSheet, year?: number) => { setTaxYear(year); setSheet(s) }
   const elsewhere = () => { load(); onChanged() }
   const use = sheet?.kind === 'useDetail' ? data?.uses.find((u) => u.id === sheet.id) : undefined
   const paying = debts.find((d) => d.debtId === payingId)
-  const isEmpty = !!data && data.bonuses.length + data.yearTotals.length + data.settlements.length === 0 && !data.tracking
+  // No bonus money, now or before: tax settled through a salary does not need any.
+  const isEmpty = !!data && data.bonuses.length + data.yearTotals.length + data.uses.length === 0 && !data.tracking?.opening
+  const openTax = (view: TaxView) => { setTaxView(view); setTab('tax') }
+  const taxRow = data && <TaxRow settlements={data.settlements} always={isEmpty} onOpen={openTax} onOne={(s) => open({ kind: 'settlement', id: s.id }, s.taxYear)} />
+
+  /** The tax tab goes to the year of what was just stored, when it is not there already. */
+  function showSaved(next: Loaded | null, stored: { taxYear: number; moved: boolean } | null) {
+    if (!next || !stored) return
+    const known = new Set(data!.settlements.map((s) => s.id))
+    const id = sheet?.kind === 'settlement' && sheet.id ? sheet.id : next.settlements.find((s) => !known.has(s.id))?.id
+    setTaxView((v) => ({ ...(stored.moved ? { year: stored.taxYear } : v), saved: id }))
+  }
 
   async function showSource() {
     if (!use?.source) return
@@ -201,11 +215,14 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
       </div>
 
       {failed && !data ? <LoadError isVI={locale === 'vi'} onRetry={load} compact /> : isEmpty ? (
-        <div data-testid="bonus-empty" style={{ padding: 16, display: 'grid', justifyItems: 'center', gap: 4, textAlign: 'center', background: 'var(--c-card)', border: '1px dashed var(--c-line)', borderRadius: 'var(--r-card)' }}>
+        <div style={{ background: 'var(--c-card)', border: '1px dashed var(--c-line)', borderRadius: 'var(--r-card)', overflow: 'hidden' }}>
+        <div data-testid="bonus-empty" style={{ padding: 16, display: 'grid', justifyItems: 'center', gap: 4, textAlign: 'center' }}>
           <Gift size={20} strokeWidth={1.8} aria-hidden style={{ color: 'var(--c-muted)' }} />
           <p style={{ ...muted, maxWidth: 360 }}>{t('empty')}</p>
           <button type="button" onClick={() => open({ kind: 'bonus' })} className="cn-btn" style={{ minHeight: 44, marginTop: 8 }}><Plus size={14} strokeWidth={2.2} aria-hidden />{t('addFirst')}</button>
           <button type="button" onClick={() => open({ kind: 'total' })} className="cn-btn ghost" style={{ minHeight: 44, color: 'var(--c-navy)', whiteSpace: 'normal' }}>{t('addHistory')}</button>
+        </div>
+        {taxRow}
         </div>
       ) : data && (
         <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--shadow-card)', overflow: 'hidden' }}>
@@ -213,34 +230,34 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
             <Balance data={data} onUse={() => open({ kind: 'use' })} />
             <YearRow data={data} />
           </> : <History data={data} onStart={() => open({ kind: 'tracking' })} />}
-          <TaxRow settlements={data.settlements} onOpen={(view) => { setTaxView(view); setTab('tax') }} onOne={(s) => open({ kind: 'settlement', id: s.id }, s.taxYear)} />
+          {taxRow}
           <button type="button" onClick={() => { setTaxView({}); setTab('overview') }} style={{ ...openRow, color: 'var(--c-navy)', fontWeight: 500 }}>
             {t('seeAll')}<ChevronRight size={16} aria-hidden style={{ flexShrink: 0 }} />
           </button>
         </div>
       )}
 
-      {data && tab && <BonusDetail data={data} desktop={desktop} tab={tab} taxView={taxView} onTab={(next) => { setTaxView({}); setTab(next) }} onOpen={open} onClose={() => setTab(null)} />}
+      {data && tab && <BonusDetail data={data} desktop={desktop} tab={tab} taxView={taxView} onTaxView={setTaxView} onTab={(next) => { setTaxView({}); setTab(next) }} onOpen={open} onClose={() => setTab(null)} />}
 
       {data && sheet?.kind === 'bonus' && (
         <BonusFormDialog data={data} bonus={data.bonuses.find((b) => b.id === sheet.id)} desktop={desktop}
           onClose={() => { setSheet(offerStart.current ? { kind: 'tracking' } : null); offerStart.current = false }}
-          onSaved={(received) => { offerStart.current = !sheet.id && !data.tracking && yearOf(received) === yearOf(todayIso()); return load() }}
+          onSaved={(received) => { offerStart.current = !sheet.id && !data.tracking && yearOf(received) === yearOf(todayIso()); return reload() }}
           onShowFlow={() => { close(); setTab('flow') }} />
       )}
-      {data && sheet?.kind === 'total' && <BonusYearTotalDialog data={data} year={sheet.year} desktop={desktop} onClose={close} onSaved={load} />}
-      {data && sheet?.kind === 'tracking' && <BonusTrackingDialog data={data} desktop={desktop} onClose={close} onSaved={load} />}
+      {data && sheet?.kind === 'total' && <BonusYearTotalDialog data={data} year={sheet.year} desktop={desktop} onClose={close} onSaved={reload} />}
+      {data && sheet?.kind === 'tracking' && <BonusTrackingDialog data={data} desktop={desktop} onClose={close} onSaved={reload} />}
       {data && sheet?.kind === 'use' && (
-        <BonusUseDialog data={data} debts={debts} desktop={desktop} onClose={close} onSaved={load}
+        <BonusUseDialog data={data} debts={debts} desktop={desktop} onClose={close} onSaved={reload}
           onBuy={(asset) => { close(); setBuying(asset) }} onPay={(id) => { close(); setPayingId(id) }} />
       )}
       {data && use && (use.source
-        ? <LinkedUseForm data={data} use={use} desktop={desktop} onShow={showSource} onClose={close} onSaved={load} />
-        : <OwnUseForm data={data} use={use} category={use.category as 'spending' | 'gift' | 'other'} desktop={desktop} onClose={close} onSaved={load} />)}
+        ? <LinkedUseForm data={data} use={use} desktop={desktop} onShow={showSource} onClose={close} onSaved={reload} />
+        : <OwnUseForm data={data} use={use} category={use.category as 'spending' | 'gift' | 'other'} desktop={desktop} onClose={close} onSaved={reload} />)}
       {data && sheet?.kind === 'settlement' && (
         <TaxSettlementDialog data={data} settlement={data.settlements.find((s) => s.id === sheet.id)} defaultYear={taxYear} desktop={desktop} onClose={close}
           // The month's income may have moved, on every screen that shows it.
-          onSaved={async () => { bustPlanCaches(); await load(); onIncomeChanged() }} />
+          onSaved={async (stored) => { bustPlanCaches(); showSaved(await load(), stored); onIncomeChanged() }} />
       )}
 
       {/* Cairn's own forms, with the bonus as the source of the money. */}

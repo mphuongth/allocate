@@ -642,7 +642,7 @@ export default function DesktopPlanningView({
               />
             </label>
             {!plan && suggestedIncome && suggestedIncomeFrom && typedIncome === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
-            <IncomeTaxAnswers plan={plan} salary={Number(incomeVal) || 0} answers={taxAnswers} onChange={setTaxAnswers} isVI={isVI} />
+            <IncomeTaxAnswers plan={plan} salary={Number(incomeVal) || 0} answers={taxAnswers} onChange={setTaxAnswers} onSalary={setIncomeVal} isVI={isVI} />
             {!plan && <NewPlanNote isVI={isVI} />}
             {incomeVal && Number(incomeVal) > 0 && (
               <div style={{ background: 'var(--c-navy-tint)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>

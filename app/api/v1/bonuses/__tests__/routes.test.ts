@@ -263,11 +263,14 @@ it('files a settlement under a bonus, and refuses what that bonus cannot bear or
 })
 
 it('saves a settlement the income already holds together with that income', async () => {
-  h.answers = { edit_settlement_with_income: [ok(ID)] }
+  h.answers = { edit_settlement_with_income: [ok(ID), ok(ID)] }
   const body = { ...taxInput, income_status: 'included', plan_income_vnd: 50_000_000 }
   expect((await oneTax.PUT(req('PUT', body), at('id', ID))).status).toBe(200)
   expect(h.ops.map((o) => o.payload)).toEqual([{ p_id: ID, p_row: { ...taxRow, income_status: 'included' }, p_income_vnd: 50_000_000 }])
-  expect((await oneTax.PUT(req('PUT', { ...body, income_status: 'adjusted' }), at('id', ID))).status).toBe(400)
+  // Back to being taken off: the same save, which also says what the month comes to.
+  expect((await oneTax.PUT(req('PUT', { ...body, income_status: 'adjusted' }), at('id', ID))).status).toBe(200)
+  expect(h.ops[1].payload).toMatchObject({ p_row: { income_status: 'adjusted' }, p_income_vnd: 50_000_000 })
+  expect((await oneTax.PUT(req('PUT', { ...body, income_status: 'pending' }), at('id', ID))).status).toBe(400)
   h.answers = { edit_settlement_with_income: [ok(null)] }
   expect((await oneTax.PUT(req('PUT', body), at('id', ID))).status).toBe(404)
 })

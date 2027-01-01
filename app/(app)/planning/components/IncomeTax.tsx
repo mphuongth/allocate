@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { fmt } from '@/lib/formatters'
-import { monthIncome, settlementEffect, type TaxAnswers, type TaxSettlement } from '@/lib/taxSettlements'
+import { incomeBefore, monthIncome, settlementEffect, type TaxAnswers, type TaxSettlement } from '@/lib/taxSettlements'
 import type { MonthlyPlan } from '@/features/planning/contracts'
 import { FigureRow, signedVnd } from '@/app/assets/components/saleFigures'
 import { saveIncome } from '../planActions'
@@ -24,6 +24,20 @@ export function answersProblem(plan: MonthlyPlan | null, salary: number, answers
   if (settlements.some((s) => !answers[s.id])) return isVI ? 'Hãy cho biết thu nhập này đã bao gồm khoản quyết toán thuế chưa.' : 'Say whether this income already includes the tax settlement.'
   if (monthIncome(salary, withAnswers(settlements, answers)).available < 0) return isVI ? 'Khoản thuế bị trừ đang lớn hơn thu nhập này.' : 'The tax taken is more than this income.'
   return null
+}
+
+/**
+ * The figure that goes with these answers: the month stays as it is when only the way a
+ * settlement is counted changes. Null when that takes an income only the user knows, the
+ * one before a settlement it holds; `hint` is then what it was if nothing else changed.
+ */
+function incomeFor(plan: MonthlyPlan, answers: TaxAnswers) {
+  let salary = plan.salary_vnd, known = true
+  for (const s of settlementsOf(plan)) {
+    if (s.incomeStatus === 'adjusted' && answers[s.id] === 'included') salary += settlementEffect(s)
+    if (s.incomeStatus === 'included' && answers[s.id] === 'adjusted') { salary -= settlementEffect(s); known = known && incomeBefore(s, plan.salary_vnd).known }
+  }
+  return { salary: known ? salary : null, hint: salary }
 }
 
 /** What the figure typed stands for, once there is a settlement to tell it apart from. */
@@ -104,17 +118,26 @@ export function PendingTax({ plan, isVI, onSaved }: { plan: MonthlyPlan; isVI: b
 }
 
 /** In the income form: what the figure being typed holds, and what the month will have. */
-export function IncomeTaxAnswers({ plan, salary, answers, onChange, isVI }: {
+export function IncomeTaxAnswers({ plan, salary, answers, onChange, onSalary, isVI }: {
   plan: MonthlyPlan | null
   salary: number
   answers: TaxAnswers
   onChange: (a: TaxAnswers) => void
+  /** The figure being typed, as digits: an answer changed is a figure for something else. */
+  onSalary: (digits: string) => void
   isVI: boolean
 }) {
   const name = useId()
   const settlements = settlementsOf(plan)
   if (settlements.length === 0) return null
   const { available } = monthIncome(salary, withAnswers(settlements, answers))
+  const wanted = incomeFor(plan!, answers)
+  function choose(s: TaxSettlement, v: TaxAnswers[string]) {
+    const next = { ...answers, [s.id]: v }
+    onChange(next)
+    // A settlement that waited says nothing about the figure: it stays as typed.
+    if (s.incomeStatus !== 'pending') onSalary(String(incomeFor(plan!, next).salary ?? ''))
+  }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
       {settlements.map((s) => {
@@ -124,15 +147,21 @@ export function IncomeTaxAnswers({ plan, salary, answers, onChange, isVI }: {
             <legend style={{ padding: 0, marginBottom: 6, fontSize: 13, color: 'var(--c-muted)' }}>{settlementName(s, isVI)}</legend>
             {(['included', 'adjusted'] as const).map((v) => (
               <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 12px', fontSize: 13, lineHeight: 1.4, cursor: 'pointer', borderRadius: 10, border: `1px solid ${answers[s.id] === v ? 'var(--c-navy)' : 'var(--c-field-line)'}`, background: answers[s.id] === v ? 'var(--c-navy-tint)' : 'var(--c-field)' }}>
-                <input type="radio" name={`${name}-${s.id}`} checked={answers[s.id] === v} onChange={() => onChange({ ...answers, [s.id]: v })} style={{ margin: 0, flexShrink: 0 }} />
+                <input type="radio" name={`${name}-${s.id}`} checked={answers[s.id] === v} onChange={() => choose(s, v)} style={{ margin: 0, flexShrink: 0 }} />
                 {v === 'included' ? (isVI ? `Đã bao gồm ${what}` : `Already includes ${what}`) : (isVI ? `Chưa bao gồm ${what}` : `Does not include ${what}`)}
               </label>
             ))}
           </fieldset>
         )
       })}
+      {wanted.salary === null && !salary && (
+        <div data-testid="income-base-ask" style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--c-navy-tint)', fontSize: 13, lineHeight: 1.5 }}>
+          <span>{isVI ? `Thu nhập hiện tại ${fmt(plan!.salary_vnd)} đã gồm khoản quyết toán này. Hãy nhập thu nhập trước quyết toán, để khoản này không bị tính hai lần.` : `The income of ${fmt(plan!.salary_vnd)} already holds this settlement. Enter the income from before it, so it is not counted twice.`}</span>
+          <button type="button" className="cn-btn" onClick={() => onSalary(String(wanted.hint))} style={{ minHeight: 44, justifySelf: 'start' }}>{isVI ? `Dùng ${fmt(wanted.hint)}` : `Use ${fmt(wanted.hint)}`}</button>
+        </div>
+      )}
       <div data-testid="income-after" style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--c-card-2)' }}>
-        <FigureRow strong label={isVI ? 'Thu nhập khả dụng' : 'Income available'} value={available < 0 ? signedVnd(available) : fmt(available)} />
+        <FigureRow strong label={isVI ? 'Thu nhập khả dụng' : 'Income available'} value={!salary ? '—' : available < 0 ? signedVnd(available) : fmt(available)} />
       </div>
     </div>
   )

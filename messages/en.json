@@ -1811,7 +1811,7 @@
     "taxStatus_included": "Included in the salary received",
     "taxStatus_pending": "Waiting for the {month} income",
     "taxStatus_history": "History only",
-    "taxSaved": "{year} tax settlement saved.",
+    "taxSaved": "{year} settlement recorded.",
     "taxDeleteAsk": "Delete the {year} settlement of {amount}? This cannot be undone.",
     "taxDeleteNoChange": "No monthly income changes.",
     "taxDelete": "Delete the settlement",
@@ -1869,7 +1869,17 @@
     "taxOfNone": "Not for one bonus",
     "taxOfBonusHint": "Leave empty when the tax covers several kinds of income.",
     "refused_bonus_net": "The tax filed under this bonus is more than the amount received, so it would come to less than zero.",
-    "refused_bonus_gone": "This bonus is no longer there. Reload the page and choose again."
+    "refused_bonus_gone": "This bonus is no longer there. Reload the page and choose again.",
+    "taxUpdated": "{year} settlement updated.",
+    "taxEmpty": "No tax settlement yet",
+    "taxEmptyText": "Write down what your company took from, or paid back with, your salary when the tax was settled.",
+    "before": "Income before the settlement",
+    "beforeTitle": "Confirm the income before the settlement",
+    "beforeText": "The current income already includes this settlement. Check what it was before it.",
+    "beforeFirst": "The income before the settlement has to be confirmed, so it is not counted twice.",
+    "beforeNeeded": "Enter the income before the settlement.",
+    "beforeOthers": "With the other settlements of this month counted.",
+    "beforeUse": "Use {amount}"
   },
   "loansGiven": {
     "section": "Money lent",

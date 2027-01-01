@@ -22,12 +22,14 @@ export interface TaxSettlement {
   /** The bonus it is the tax of; null when it is of none. */
   bonusId: string | null
   note: string | null
+  /** While `included`: the salary it was last taken off, when it ever was (20270109000001). */
+  baseBefore?: number | null
 }
 
-export interface SettlementRow { settlement_id: string; tax_year: number; kind: TaxSettlement['kind']; amount_vnd: number; pay_year: number | null; pay_month: number | null; income_status: IncomeStatus; note: string | null; bonus_id: string | null }
-export const SETTLEMENT_COLUMNS = 'settlement_id, tax_year, kind, amount_vnd, pay_year, pay_month, income_status, note, bonus_id'
+export interface SettlementRow { settlement_id: string; tax_year: number; kind: TaxSettlement['kind']; amount_vnd: number; pay_year: number | null; pay_month: number | null; income_status: IncomeStatus; note: string | null; bonus_id: string | null; income_before_vnd?: number | null }
+export const SETTLEMENT_COLUMNS = 'settlement_id, tax_year, kind, amount_vnd, pay_year, pay_month, income_status, note, bonus_id, income_before_vnd'
 export const settlementOf = (r: SettlementRow): TaxSettlement => ({
-  id: r.settlement_id, taxYear: r.tax_year, kind: r.kind, amount: Number(r.amount_vnd), incomeStatus: r.income_status, bonusId: r.bonus_id, note: r.note,
+  id: r.settlement_id, taxYear: r.tax_year, kind: r.kind, amount: Number(r.amount_vnd), incomeStatus: r.income_status, bonusId: r.bonus_id, note: r.note, ...(r.income_before_vnd != null && { baseBefore: Number(r.income_before_vnd) }),
   payYm: r.pay_year && r.pay_month ? `${r.pay_year}-${String(r.pay_month).padStart(2, '0')}` : null,
 })
 
@@ -42,6 +44,17 @@ export const settlementEffect = (s: Pick<TaxSettlement, 'kind' | 'amount'>) => (
 export function monthIncome(salary: number, settlements: TaxSettlement[]) {
   const adjustment = settlements.filter((s) => s.incomeStatus === 'adjusted').reduce((sum, s) => sum + settlementEffect(s), 0)
   return { base: salary, adjustment, available: salary + adjustment }
+}
+
+/**
+ * The salary before a settlement that `salary` holds already: where to start when it is
+ * to be taken off after all, since `salary` itself would take it twice. `known` only
+ * while the salary is still what came of the one written down; otherwise it is no more
+ * than a suggestion, and the user has to say.
+ */
+export function incomeBefore(s: TaxSettlement, salary: number) {
+  const amount = salary - settlementEffect(s)
+  return { amount, known: s.baseBefore === amount }
 }
 
 /** The tax of one bonus, oldest first; what has no month stands before the rest. */

@@ -56,9 +56,11 @@ describe('PendingTax', () => {
 })
 
 describe('IncomeTaxAnswers, when the income is edited', () => {
-  function Form({ p, salary }: { p: MonthlyPlan; salary: number }) {
+  function Form({ p, salary, follows }: { p: MonthlyPlan; salary: number; follows?: boolean }) {
     const [answers, setAnswers] = useState<TaxAnswers>(answersOf(p))
-    return <><IncomeTaxAnswers plan={p} salary={salary * M} answers={answers} onChange={setAnswers} isVI /><output data-testid="problem">{answersProblem(p, salary * M, answers, true)}</output></>
+    const [typed, setTyped] = useState(String(salary * M))
+    const num = follows ? Number(typed) : salary * M
+    return <><IncomeTaxAnswers plan={p} salary={num} answers={answers} onChange={setAnswers} onSalary={setTyped} isVI /><output data-testid="typed">{typed}</output><output data-testid="problem">{answersProblem(p, num, answers, true)}</output></>
   }
   it('starts from what each settlement says now, and shows what the month will have', async () => {
     render(<Form p={plan(50, tax('a'), tax('b', { kind: 'refund', amount: 3 * M, incomeStatus: 'included' }))} salary={55} />)
@@ -67,6 +69,32 @@ describe('IncomeTaxAnswers, when the income is edited', () => {
     expect(text('income-after')).toBe('Thu nhập khả dụng55.000.000 ₫')
     await userEvent.click(screen.getByRole('radio', { name: /^Chưa bao gồm khoản được hoàn 3\.000\.000/ }))
     expect(text('income-after')).toBe('Thu nhập khả dụng58.000.000 ₫')
+  })
+  const pick = (name: RegExp) => userEvent.click(screen.getByRole('radio', { name }))
+  it('keeps the month as it is when only the way it is counted changes, back and forth', async () => {
+    render(<Form follows p={plan(58, tax('a', { amount: 6 * M }))} salary={58} />)
+    await pick(/^Đã bao gồm/)
+    expect(text('typed')).toBe('52000000')
+    expect(text('income-after')).toBe('Thu nhập khả dụng52.000.000 ₫')
+    await pick(/^Chưa bao gồm/)
+    expect(text('typed')).toBe('58000000')
+    expect(text('income-after')).toBe('Thu nhập khả dụng52.000.000 ₫')
+  })
+  it('fills in the income from before the tax when it is known', async () => {
+    render(<Form follows p={plan(52, tax('a', { amount: 6 * M, incomeStatus: 'included', baseBefore: 58 * M }))} salary={52} />)
+    await pick(/^Chưa bao gồm/)
+    expect(text('typed')).toBe('58000000')
+    expect(text('income-after')).toBe('Thu nhập khả dụng52.000.000 ₫')
+  })
+  it('asks for it when it is not: the income that holds the tax is never taken from again by itself', async () => {
+    render(<Form follows p={plan(55, tax('a', { amount: 6 * M, incomeStatus: 'included', baseBefore: 58 * M }))} salary={55} />)
+    await pick(/^Chưa bao gồm/)
+    expect(text('typed')).toBe('')
+    expect(text('income-base-ask')).toContain('Thu nhập hiện tại 55.000.000 ₫ đã gồm khoản quyết toán này.')
+    await userEvent.click(screen.getByRole('button', { name: /Dùng 61\.000\.000/ }))
+    expect(text('income-after')).toBe('Thu nhập khả dụng55.000.000 ₫')
+    await pick(/^Đã bao gồm/)
+    expect(text('typed')).toBe('55000000')
   })
   it('never answers for the user, and refuses an income below the tax', () => {
     const { unmount } = render(<Form p={plan(50, tax('a', { incomeStatus: 'pending' }))} salary={50} />)

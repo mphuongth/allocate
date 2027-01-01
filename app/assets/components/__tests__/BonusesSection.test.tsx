@@ -68,7 +68,28 @@ const openDetail = async (tab: string) => { await press('Xem chi tiết và lị
 describe('the card, by state', () => {
   it('A: nothing yet: says what it is for, one way to add, no zeros', async () => {
     await show(none)
-    expect(words(section())).toBe('Tiền thưởngGhi lại tiền thưởng, theo dõi cách sử dụng và so sánh qua từng năm.Ghi nhận tiền thưởngNhập lịch sử những năm trước')
+    expect(words(section())).toBe('Tiền thưởngGhi lại tiền thưởng, theo dõi cách sử dụng và so sánh qua từng năm.Ghi nhận tiền thưởngNhập lịch sử những năm trướcQuyết toán thuế qua lương ')
+  })
+
+  it('a settlement needs no bonus: recorded from the empty card, which then shows it and no zeros', async () => {
+    await show(none)
+    await user.click(screen.getByTestId('bonus-tax'))
+    expect(words(dialog())).toContain('Chưa có khoản quyết toán thuếGhi lại số tiền công ty khấu trừ hoặc hoàn qua lương khi quyết toán thuế.')
+    await press('Ghi nhận quyết toán')
+    await fill('Số tiền', '6000000')
+    await press('Tiếp tục')
+    await within(dialog()).findByText('Chờ đối chiếu với thu nhập tháng 06/2027.')
+    stored = { ...none, settlements: [settlement('s-1', 6, { payYm: '2027-06', incomeStatus: 'pending' })] }
+    await press('Lưu quyết toán')
+    expect(sent).toEqual([expect.objectContaining({ url: '/api/v1/tax-settlements', body: expect.objectContaining({ income_status: 'pending', bonus_id: null }) })])
+    expect(await screen.findByTestId('bonus-tax-waiting')).toBeInTheDocument()
+  })
+
+  it.each([['no start', null], ['a start with nothing in it, its last bonus deleted', { startYear: 2027, opening: 0 }]])('only settlements, %s: both ways to add a bonus, the tax, and no balance', async (_, tracking) => {
+    await show({ ...none, tracking, settlements: [settlement('s-1', 6)] })
+    expect(words(section())).toBe('Tiền thưởngGhi lại tiền thưởng, theo dõi cách sử dụng và so sánh qua từng năm.Ghi nhận tiền thưởngNhập lịch sử những năm trướcQuyết toán thuế qua lương Năm 2026 · Đã trừ 6 triệu')
+    await user.click(screen.getByTestId('bonus-tax'))
+    expect(within(dialog()).getByLabelText('Quyết toán thuế')).toHaveValue('2026')
   })
 
   it('B: history only: the years, never as money to use', async () => {
@@ -320,7 +341,7 @@ describe('the detail', () => {
     screen.getByRole('tab', { name: 'Tổng quan' }).focus()
     await user.keyboard('{ArrowLeft}')
     expect(screen.getByRole('tab', { name: 'Thuế' })).toHaveFocus()
-    expect(screen.getByText('Chưa có thông tin quyết toán thuế cho năm này.')).toBeInTheDocument()
+    expect(screen.getByText('Chưa có khoản quyết toán thuế')).toBeInTheDocument()
   })
 
   it('turns a year total into its single bonuses only after showing both figures', async () => {
@@ -557,6 +578,93 @@ describe('the yearly tax settlement', () => {
     expect(words((await choice(/^Đã bao gồm/)).closest('label')!)).toContain('Thu nhập sau khi lưu51.000.000 ₫Thay đổi+1.000.000 ₫')
     await press('Lưu thay đổi')
     expect(sent[0].body).toMatchObject({ income_status: 'included', plan_income_vnd: 51 * M })
+  })
+
+  // The month lives on 52, which holds the 6 already.
+  const openHeld = async (more: Partial<TaxSettlement>, others: TaxSettlement[] = [], salary = 52) => {
+    const s = settlement('s-1', 6, { incomeStatus: 'included', ...more })
+    plans['2027-03'] = { salary_vnd: salary * M, tax_settlements: [s, ...others] }
+    await show({ ...tracked, settlements: [s, ...others] })
+    await user.click(screen.getByTestId('bonus-tax'))
+    await press(s.kind === 'refund' ? /^Tháng 03\/2027.*\+/ : /^Tháng 03\/2027.*−/)
+    await press('Tiếp tục')
+    await user.click(await choice(/^Chưa, hãy/))
+    return within(dialog()).getByLabelText('Thu nhập trước quyết toán')
+  }
+  const rebase = () => words(screen.getByTestId('tax-rebase'))
+
+  it('goes back to taking it off without taking it twice, from the income it was first taken off', async () => {
+    expect(await openHeld({ baseBefore: 58 * M })).toHaveValue('58.000.000')
+    expect(rebase()).toContain('Thu nhập hiện tại52.000.000 ₫Quyết toán thuế−6.000.000 ₫Thu nhập sau khi lưu52.000.000 ₫Thay đổi0 ₫')
+    await press('Lưu thay đổi')
+    expect(sent[0].body).toMatchObject({ income_status: 'adjusted', plan_income_vnd: 52 * M })
+  })
+
+  it('does the same for a refund', async () => {
+    expect(await openHeld({ kind: 'refund', amount: 2 * M, baseBefore: 58 * M }, [], 60)).toHaveValue('58.000.000')
+    expect(rebase()).toContain('Thu nhập sau khi lưu60.000.000 ₫Thay đổi0 ₫')
+  })
+
+  it.each([['nothing was written down', {}, 52, '58'], ['the income was typed anew since', { baseBefore: 58 * M }, 55, '61']])('asks for the income before the tax when %s', async (_, more, salary, hint) => {
+    const field = await openHeld(more, [], salary)
+    expect(field).toHaveValue('')
+    await press('Lưu thay đổi')
+    expect(sent).toEqual([])
+    expect(screen.getByRole('alert')).toHaveTextContent('Hãy nhập thu nhập trước quyết toán.')
+    await press(new RegExp(`^Dùng ${hint}\\.000\\.000`))
+    expect(rebase()).toContain(`Thu nhập sau khi lưu${salary}.000.000 ₫Thay đổi0 ₫`)
+    // Really another tax on top of that income: possible, once typed.
+    await fill('Thu nhập trước quyết toán', String(salary * M))
+    expect(rebase()).toContain('Thay đổi−6.000.000 ₫')
+    await press('Lưu thay đổi')
+    expect(sent[0].body).toMatchObject({ income_status: 'adjusted', plan_income_vnd: (salary - 6) * M })
+  })
+
+  it('keeps the other settlements of the month out of it', async () => {
+    // 58 typed, 6 held, 2 refunded on top: 54.
+    expect(await openHeld({ baseBefore: 58 * M }, [settlement('s-2', 2, { kind: 'refund' })])).toHaveValue('60.000.000')
+    expect(rebase()).toContain('Thu nhập hiện tại54.000.000 ₫Quyết toán thuế−6.000.000 ₫Thu nhập sau khi lưu54.000.000 ₫Thay đổi0 ₫')
+  })
+
+  describe('the year shown after a save', () => {
+    const y25 = settlement('s-1', 8, { taxYear: 2025, payYm: null, incomeStatus: 'history' })
+    const shown = () => within(dialog()).getByLabelText('Quyết toán thuế')
+    const open2025 = async () => {
+      await show({ ...tracked, settlements: [y25] })
+      await user.click(screen.getByTestId('bonus-tax'))
+      expect(shown()).toHaveValue('2025')
+    }
+    const pickYear = (y: string) => user.selectOptions(within(dialog()).getByLabelText('Năm quyết toán'), y)
+
+    it('is that of a new one, and stays when it is not saved', async () => {
+      await open2025()
+      await press('Ghi nhận quyết toán')
+      await pickYear('2026')
+      await press('Hủy')
+      expect(shown()).toHaveValue('2025')
+      await press('Ghi nhận quyết toán')
+      await pickYear('2026')
+      await fill('Số tiền', '6000000')
+      await user.selectOptions(within(dialog()).getByLabelText('Kỳ lương thực tế'), '')
+      stored = { ...tracked, settlements: [y25, settlement('s-2', 6, { payYm: null, incomeStatus: 'history' })] }
+      await press('Lưu quyết toán')
+      await waitFor(() => expect(shown()).toHaveValue('2026'))
+      expect(words(screen.getByTestId('tax-figures'))).toContain('Đã bị trừ qua lương6.000.000 ₫')
+      expect(toasts).toContain('Đã ghi nhận quyết toán năm 2026.')
+      expect(screen.getByTestId('row-saved')).toHaveTextContent('6.000.000')
+    })
+
+    it('follows one moved to another year', async () => {
+      await open2025()
+      await press(/^Không nhớ/)
+      await pickYear('2026')
+      stored = { ...tracked, settlements: [{ ...y25, taxYear: 2026 }] }
+      await press('Lưu thay đổi')
+      await waitFor(() => expect(shown()).toHaveValue('2026'))
+      expect(toasts).toContain('Đã cập nhật quyết toán năm 2026.')
+      await user.selectOptions(shown(), '2025')
+      expect(screen.queryByTestId('tax-figures')).toBeNull()
+    })
   })
 
   it('shows what a delete gives back', async () => {
