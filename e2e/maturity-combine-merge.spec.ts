@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Term-deposit maturity "combine" — folding a SIBLING bank deposit into the
 // re-deposit (merge-on-renew). The bug this guards: a user settles a sibling S
@@ -16,7 +17,7 @@ import { expectRenewalCommitted } from './helpers/maturity'
 // Desktop viewport (Desktop Chrome default). The merge UI is wired in the
 // goal-detail sheet/modal — not the dashboard maturity card — so we open it there.
 
-const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+const iso = (offsetDays: number) => addDaysIso(todayIso(), offsetDays)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings') // unmount DashboardClient

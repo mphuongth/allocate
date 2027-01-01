@@ -1,13 +1,14 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Book withdrawal for accumulating ("Loại 2") books — full close AND partial. A
 // full close writes one withdrawal per tranche at full principal; a partial spreads
 // the principal across tranches PROPORTIONALLY (book stays, blended rate intact).
 // Drives the API + the UI (withdraw from goal-detail).
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 
 // Books leak withdrawal rows if torn down naively (parent_transaction_id is ON
 // DELETE SET NULL), and a full close clears the group so the membership is gone by
@@ -124,7 +125,7 @@ test.describe('Whole-book withdrawal (full close)', () => {
     expect(savingNow!.linked_deposit_tx_id).toBeNull()
     // A resurrection attempt (recurring top-up) now fails cleanly, not revives it.
     const revive = await page.request.post(`/api/v1/recurring-savings/${saving.saving_id}/topup`, {
-      data: { book_id: anchor.transaction_id, amount_vnd: 2_000_000, interest_rate: 3.0, investment_date: iso(0), ym: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}` },
+      data: { book_id: anchor.transaction_id, amount_vnd: 2_000_000, interest_rate: 3.0, investment_date: iso(0), ym: todayIso().slice(0, 7) },
     })
     expect(revive.status()).toBe(400) // link no longer points at that book
   })

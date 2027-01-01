@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // API-level validator rejection tests. These hit the route handlers directly
 // using Playwright's authenticated request context (storageState from setup).
@@ -86,7 +87,7 @@ test.describe('API input validation', () => {
   // on the term-deposit shape too. (Body is otherwise valid: the 400 is the
   // flex-deposit guard, not payload validation.)
   test('POST /api/v1/investment-transactions/<id>/renew rejects a flex bank deposit (400)', async ({ request }) => {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = todayIso()
     // A flexible deposit: bank, but no interest_rate and no expiry_date.
     const flex = await api.createTransaction({
       asset_type: 'bank',
@@ -99,7 +100,7 @@ test.describe('API input validation', () => {
         data: {
           amount_vnd: 5_000_000,
           interest_rate: 6,
-          expiry_date: new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10),
+          expiry_date: addDaysIso(todayIso(), 90),
           investment_date: today,
         },
       })
@@ -116,7 +117,7 @@ test.describe('API input validation', () => {
   // date POST had just accepted, and an edit that didn't touch the date at all
   // failed with "cannot be in the future" (#591).
   test('PUT /api/v1/investment-transactions/<id> accepts the business-day date POST accepts', async ({ request }) => {
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+    const today = todayIso()
     const tx = await api.createTransaction({
       asset_type: 'bank',
       amount_vnd: 5_000_000,
@@ -131,7 +132,7 @@ test.describe('API input validation', () => {
 
       // A date genuinely past the business day is still refused.
       const future = await request.put(`/api/v1/investment-transactions/${tx.transaction_id}`, {
-        data: { investment_date: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) },
+        data: { investment_date: addDaysIso(todayIso(), 5) },
       })
       expect(future.status()).toBe(400)
     } finally {

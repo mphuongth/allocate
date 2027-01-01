@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { businessYearMonth } from '../lib/dates'
 
 // A recurring saving is a plan. A month of it counts toward the goal and net worth
 // once it is recorded, and exactly once — never just because the month arrived.
@@ -9,9 +10,7 @@ import { makeCleanupStack } from './helpers/cleanup'
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
 
-const now = new Date()
-const MONTH = now.getMonth() + 1
-const YEAR = now.getFullYear()
+const { month: MONTH, year: YEAR } = businessYearMonth()
 const MONTH_START = `${YEAR}-${String(MONTH).padStart(2, '0')}-01`
 
 async function netWorth(page: import('@playwright/test').Page): Promise<number> {

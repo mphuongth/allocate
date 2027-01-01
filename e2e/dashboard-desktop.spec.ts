@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // All tests run on Desktop Chrome (1280×800) by default from playwright config.
 // These verify the two-column desktop layout for the Overview page.
@@ -170,7 +171,7 @@ test.describe('Desktop overview layout', () => {
   // guard for that fix.
   test('matured deposit shows the Needs attention card + nav badge, and renewing clears it', async ({ page }) => {
     test.slow()
-    const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+    const iso = (d: number) => addDaysIso(todayIso(), d)
     const goal = await api.createGoal({ goal_name: 'E2E Maturity Goal', target_amount: 50_000_000 })
     const tx = await api.createTransaction({
       asset_type: 'bank',
@@ -213,13 +214,12 @@ test.describe('Desktop insurance — mark as paid (issue #227)', () => {
 
   test.beforeAll(async () => {
     // Future due date (~60 days out) → status on_track → "Mark as paid" CTA.
-    const due = new Date()
-    due.setDate(due.getDate() + 60)
+    const due = addDaysIso(todayIso(), 60)
     const m = await api.createInsuranceMember({
       member_name: MEMBER,
       relationship: 'Self',
       annual_payment_vnd: 12_000_000,
-      payment_date: due.toISOString().slice(0, 10),
+      payment_date: due,
     })
     memberId = m.member_id
   })

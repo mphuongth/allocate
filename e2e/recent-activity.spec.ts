@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
+import { todayIso } from '../lib/dates'
 
 // Recent activity card on the dashboard + the "View all" transaction ledger.
 // Replaces the legacy Settings → Transactions tab. The card is the headline
@@ -69,7 +70,7 @@ test.describe('Recent activity — mobile', () => {
         api.createTransaction({
           asset_type: 'bank',
           amount_vnd: 5_000_000 + i,
-          investment_date: new Date().toISOString().slice(0, 10),
+          investment_date: todayIso(),
           interest_rate: 5,
           notes: `E2E 362 filter — long transaction label ${i}`,
         }),
@@ -154,7 +155,7 @@ test.describe('Recent activity — rendered rows', () => {
     const tx = await api.createTransaction({
       asset_type: 'bank',
       amount_vnd: 7_654_321,
-      investment_date: new Date().toISOString().slice(0, 10),
+      investment_date: todayIso(),
       interest_rate: 5.2,
       notes: NOTE,
     })
@@ -193,7 +194,7 @@ test.describe('Recent activity — delete from ledger', () => {
     await api.createTransaction({
       asset_type: 'bank',
       amount_vnd: 3_210_000,
-      investment_date: new Date().toISOString().slice(0, 10),
+      investment_date: todayIso(),
       notes: NOTE,
     })
 

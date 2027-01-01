@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
@@ -193,8 +194,8 @@ test('partial bank withdrawal records the principal entered in the UI, not a sli
     asset_type: 'bank',
     amount_vnd: 20_239_452,
     interest_rate: 5.5,
-    investment_date: new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10),
-    expiry_date: new Date(Date.now() + 305 * 86_400_000).toISOString().slice(0, 10),
+    investment_date: addDaysIso(todayIso(), -60),
+    expiry_date: addDaysIso(todayIso(), 305),
     notes: 'E2E Partial Withdraw Deposit',
   })
   cleanup.add(() => api.deleteTransactionCascade(tx.transaction_id))
@@ -263,7 +264,7 @@ test('insurance "Mark as Paid" updates status', async ({ page }) => {
     member_name: 'E2E Insurance Dashboard',
     relationship: 'Self',
     annual_payment_vnd: 12_000_000,
-    payment_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    payment_date: addDaysIso(todayIso(), 7),
   })
   cleanup.add(() => api.deleteInsuranceMember(member.member_id))
 
@@ -287,7 +288,7 @@ test('insurance "Mark as Paid" updates status', async ({ page }) => {
 // "Not due". The status and date come from the overview API, so this stays an
 // end-to-end check.
 test('a passed, unpaid due date is shown as Overdue with its due date', async ({ page }) => {
-  const due = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+  const due = addDaysIso(todayIso(), -20)
   const member = await api.createInsuranceMember({
     member_name: 'E2E Missed Premium Member',
     relationship: 'Self',

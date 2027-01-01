@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { businessYearMonth } from '../lib/dates'
 
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
@@ -16,9 +17,7 @@ test.afterEach(() => cleanup.run())
 // localStorage cache; the reload is what hydrates against it. A single goto
 // would pass even with the bug present.
 
-const today = new Date()
-const MONTH = today.getMonth() + 1
-const YEAR = today.getFullYear()
+const { month: MONTH, year: YEAR } = businessYearMonth()
 
 const HYDRATION_RE = /hydrat|didn't match|did not match|server rendered/i
 

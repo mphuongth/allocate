@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, businessYearMonth, todayIso } from '../lib/dates'
 
 // Term-deposit maturity "combine" flow (Tất toán & gửi lại / settle & re-deposit,
 // merging this month's recurring saving). The correctness risk is a DOUBLE-COUNT:
@@ -10,7 +11,7 @@ import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 // from the UI, then assert the goal's progress value (what the bar renders) moved
 // by ~interest only, NOT by the extra recurring amount.
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings') // unmount DashboardClient
@@ -35,11 +36,11 @@ async function goalProgressValue(page: Page, goalId: string): Promise<number> {
 test.describe('Term-deposit maturity — combine (merge recurring into re-deposit)', () => {
   test('folding this month\'s recurring into the re-deposit does not double-count it', async ({ page }) => {
     test.slow()
-    const now = new Date()
+    const { month, year } = businessYearMonth()
     const RECURRING = 2_000_000
     const goal = await api.createGoal({ goal_name: 'E2E Combine Goal', target_amount: 100_000_000 })
     // A realized plan for the current month makes the recurring saving count.
-    const plan = await api.createMonthlyPlan({ month: now.getMonth() + 1, year: now.getFullYear(), salary_vnd: 30_000_000 })
+    const plan = await api.createMonthlyPlan({ month, year, salary_vnd: 30_000_000 })
     const deposit = await api.createTransaction({
       asset_type: 'bank',
       amount_vnd: 12_000_000,

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Accumulating ("Loại 2") bank deposits: one book, many tranches (top-ups), each
 // with its own locked rate, all sharing the book's maturity. These drive the real
@@ -9,7 +10,7 @@ import * as api from './helpers/api'
 // edits to every tranche, and (6) is kept out of the term maturity card + can't
 // be topped up once matured.
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 const digits = (s: string | null) => Number((s ?? '').replace(/[^0-9]/g, '')) || 0
 
 async function gotoFreshDashboard(page: Page) {

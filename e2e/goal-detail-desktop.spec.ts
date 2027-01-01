@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Desktop viewport (Desktop Chrome default) — all tests run in 1280×800+
 
@@ -221,7 +222,7 @@ test.describe('Desktop goal detail panel', () => {
   // overdue book's next cycle doesn't lose the overdue days) — closing the loop.
   test('renewing a matured term deposit rolls it forward in the DB', async ({ page }) => {
     test.slow()
-    const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+    const iso = (offsetDays: number) => addDaysIso(todayIso(), offsetDays)
     const today = iso(0)
     // Invested ~13 months ago, matured ~30 days ago → there is accrued interest
     // to roll in, and the deposit reads as "matured".
@@ -318,7 +319,7 @@ test.describe('Desktop goal detail panel', () => {
   // history snapshot so the active row starts clean.
   test('renewing a partially-withdrawn deposit does not double-count the withdrawal', async ({ page }) => {
     test.slow()
-    const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+    const iso = (offsetDays: number) => addDaysIso(todayIso(), offsetDays)
     const today = iso(0)
     const { createClient } = await import('@supabase/supabase-js')
     const supabase = createClient(process.env.E2E_SUPABASE_URL!, process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!)

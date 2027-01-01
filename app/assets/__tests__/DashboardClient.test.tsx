@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from 'next-intl'
 import messages from '@/messages/vi.json'
 import DashboardClient from '../DashboardClient'
 import { setCachedOverview } from '@/features/dashboard/overviewData'
-import { businessYearMonth } from '@/lib/dates'
 import type { DashboardData } from '@/features/dashboard/contracts'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), useSearchParams: () => new URLSearchParams() }))
@@ -28,8 +27,10 @@ const OVERVIEW: DashboardData = {
   }],
 }
 
-const { year, month } = businessYearMonth()
-const CHALLENGE = { challenge_id: 'c-1', year, month, unit_vnd: 2000 }
+// Mid-month, with day 1 saved: on the 1st that is today, and a card whose day is
+// already saved has no save button. The clock is pinned so the 1st is never today.
+const NOW = new Date('2026-12-15T05:00:00Z')
+const CHALLENGE = { challenge_id: 'c-1', year: 2026, month: 12, unit_vnd: 2000 }
 
 let answerChallenge: (body: unknown) => Promise<void>
 
@@ -50,10 +51,14 @@ async function open() {
 }
 
 beforeEach(() => {
+  vi.setSystemTime(NOW)
   localStorage.clear()
   setCachedOverview('u1', OVERVIEW)
 })
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('DashboardClient', () => {
   it('no-layout-shift-on-load: the challenge card has its space, and a desktop never gets the phone layout', async () => {

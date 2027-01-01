@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, businessYearMonth, todayIso } from '../lib/dates'
 
 // Explicit deposit↔recurring link. When a goal funds several recurring bank
 // savings, name/sole matching can't tell which one belongs to a maturing
@@ -10,7 +11,7 @@ import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 // This proves the EXPLICIT tier wins: with two same-goal recurrings whose names
 // don't match the deposit, the linked one is the one folded in.
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings')
@@ -25,8 +26,8 @@ async function gotoFreshDashboard(page: Page) {
 
 // fulfilled flag for a saving in the current month, straight from the API.
 async function fulfilledMap(page: Page): Promise<Record<string, boolean>> {
-  const now = new Date()
-  const res = await page.request.get(`/api/v1/recurring-savings?month=${now.getMonth() + 1}&year=${now.getFullYear()}`)
+  const { month, year } = businessYearMonth()
+  const res = await page.request.get(`/api/v1/recurring-savings?month=${month}&year=${year}`)
   expect(res.ok()).toBeTruthy()
   const json = await res.json()
   const out: Record<string, boolean> = {}
@@ -37,9 +38,9 @@ async function fulfilledMap(page: Page): Promise<Record<string, boolean>> {
 test.describe('Term-deposit maturity — explicit deposit↔recurring link', () => {
   test('the deposit-linked recurring is folded in, not a same-goal sibling', async ({ page }) => {
     test.slow()
-    const now = new Date()
+    const { month, year } = businessYearMonth()
     const goal = await api.createGoal({ goal_name: 'E2E Link Goal', target_amount: 100_000_000 })
-    const plan = await api.createMonthlyPlan({ month: now.getMonth() + 1, year: now.getFullYear(), salary_vnd: 30_000_000 })
+    const plan = await api.createMonthlyPlan({ month, year, salary_vnd: 30_000_000 })
     const deposit = await api.createTransaction({
       asset_type: 'bank',
       amount_vnd: 12_000_000,
