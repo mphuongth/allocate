@@ -9,7 +9,7 @@ import { monthIncome, settlementEffect, SETTLEMENT_KINDS, type IncomeStatus, typ
 import AmountInput from '@/components/ui/AmountInput'
 import { Choice, EntryDialog, hintText, noteBox, yearOptions } from './bonusForm'
 import { Field, fmtIsoDate } from './debtShared'
-import { FigureRow, signedVnd } from './saleFigures'
+import { FigureChange, FigureRow, signedVnd, tone } from './saleFigures'
 
 /** The month's income without the settlement in hand; null when the month has no plan. */
 type Income = number | null
@@ -46,6 +46,8 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
   const [note, setNote] = useState(old?.note ?? '')
   const [step, setStep] = useState<{ income: Income } | null>(null)
   const [status, setStatus] = useState<IncomeStatus | null>(null)
+  // The pay of the month as the user says it was, when an applied settlement was in it all along.
+  const [actual, setActual] = useState('')
   // What the stored one did to its month, which a move or a delete undoes.
   const undoes = old?.incomeStatus === 'adjusted' && old.payYm ? old.payYm : null
   const [oldIncome, setOldIncome] = useState<Income>(null)
@@ -57,40 +59,68 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
   const effect = settlementEffect({ kind, amount: value })
   const month = payYm && fmtIsoDate(payYm)
   const moved = !!old && old.payYm !== payYm
-  const undo = undoes && oldIncome !== null ? `${fmt(oldIncome + settlementEffect(old!))} → ${fmt(oldIncome)}` : null
+  // What its month lives on today, and what it has without it.
+  const undo = undoes && oldIncome !== null ? { now: oldIncome + settlementEffect(old!), after: oldIncome } : null
+  // Still taken into the same month: an edit replaces its effect there, and adds none.
+  const replaces = !!undoes && !moved
+  // The month it moves to, looked up as soon as it is picked.
+  const [target, setTarget] = useState<{ ym: string; income: Income } | null>(null)
+  const goesTo = undoes && moved ? payYm : ''
+  useEffect(() => {
+    let current = true
+    if (goesTo) readIncome(goesTo, old!.id).then((r) => { if (current) setTarget(r && { ym: goesTo, income: r.income }) })
+    return () => { current = false }
+  }, [goesTo, old])
+  const there = goesTo && target?.ym === goesTo ? target.income : null
 
   async function next() {
     const read = await readIncome(payYm, old?.id)
     if (!read) return false
     setStep(read)
     // Known already for the same month and direction; for anything else it is asked.
-    const same = old && !moved && old.kind === kind ? old.incomeStatus : null
+    const same = old && !moved && (old.kind === kind || replaces) ? old.incomeStatus : null
+    if (replaces && read.income !== null) setActual(String(read.income + settlementEffect(old!)))
     setStatus(read.income === null ? (payYm >= thisMonth ? 'pending' : same === 'history' || same === 'pending' ? same : null) : same === 'adjusted' || same === 'included' ? same : null)
     return true
   }
 
+  const income = step?.income ?? null
+  const ask = income !== null || (!!step && payYm < thisMonth)
+  const incomeNow = income === null ? 0 : replaces ? income + settlementEffect(old!) : income
+  const corrects = replaces && income !== null && status === 'included'
+
+  type Row = [label: string, value: ReactNode]
+  const figures = (rows: Row[]) => (
+    <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4 }}>{rows.map(([label, v]) => <FigureRow key={label} label={label} value={v} />)}</span>
+  )
+  /** What a month has before and after the save: the result first to the eye, then the change. */
+  const outcome = (now: number, after: number, label = t('incomeSaved')): Row[] => [
+    [label, <strong key="after" style={{ fontSize: 16 }}>{fmt(after)}</strong>],
+    [t('incomeChange'), <strong key="change" style={{ color: tone(after - now) }}>{signedVnd(after - now)}</strong>],
+  ]
+  const monthChange = (label: string, ym: string, now: number, after: number) => <>
+    <span>{label}</span>
+    <FigureRow strong label={t('incomeOf', { month: fmtIsoDate(ym) })} value={<FigureChange before={now} delta={after - now} money={fmt} />} />
+  </>
+  const undoBox = undo && <div data-testid="tax-undo" style={{ ...noteBox, display: 'grid', gap: 4 }}>{monthChange(t('taxUndo', { month: fmtIsoDate(undoes!) }), undoes!, undo.now, undo.after)}</div>
+
   const common = {
     desktop, title: t(old ? 'taxEdit' : 'taxTitle'), editing: !!old, url: `/api/v1/tax-settlements${old ? `/${old.id}` : ''}`, onClose, onSaved,
-    body: () => ({ tax_year: taxYear, kind, amount_vnd: value, pay_ym: payYm || null, income_status: payYm ? status : 'history', note: note.trim() || null }),
+    body: () => ({ tax_year: taxYear, kind, amount_vnd: value, pay_ym: payYm || null, income_status: payYm ? status : 'history', note: note.trim() || null, ...(corrects && { plan_income_vnd: Number(actual) }) }),
   }
   const text = {
     save: t(step || !payYm ? (old ? 'saveChanges' : 'taxSave') : 'next'), saved: t('taxSaved', { year: taxYear }),
     deleteAsk: old && <>
       <span>{t('taxDeleteAsk', { year: old.taxYear, amount: fmt(old.amount) })}</span>
-      {undoes ? undo && <FigureRow strong label={t('incomeOf', { month: fmtIsoDate(undoes) })} value={undo} /> : <span style={hintText}>{t('taxDeleteNoChange')}</span>}
+      {undoes ? undo && <><strong>{t('taxImpact', { month: fmtIsoDate(undoes) })}</strong>{figures([[t('incomeNow'), fmt(undo.now)], ...outcome(undo.now, undo.after, t('incomeDeleted'))])}</> : <span style={hintText}>{t('taxDeleteNoChange')}</span>}
     </>,
     deleteConfirm: t('taxDelete'), deleted: t('taxDeleted'),
   }
-  const figures = (rows: [string, string][]): ReactNode => (
-    <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4 }}>{rows.map(([label, v], i) => <FigureRow key={label} label={label} value={v} strong={i === rows.length - 1} />)}</span>
-  )
-  const income = step?.income ?? null
-  const ask = income !== null || (!!step && payYm < thisMonth)
-
   return (
     <EntryDialog {...common} text={text} next={step || !payYm ? undefined : next} onBack={step ? () => setStep(null) : undefined}
       wrong={{
         amount: value > 0 ? null : t('amountPositive'),
+        actual: corrects && !(Number(actual) > 0) ? t('amountPositive') : null,
         status: step && ask && !status ? t('taxAnswer') : status === 'adjusted' && income !== null && income + effect < 0 ? t('refused_tax_income_negative') : null,
       }}>
       {(f) => !step ? <>
@@ -113,26 +143,40 @@ export default function TaxSettlementDialog({ settlement: given, defaultYear, de
         <Field id={f.id('note')} label={t('note')}>
           <textarea id={f.id('note')} className="cn-input" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} style={{ resize: 'vertical' }} />
         </Field>
+        {undo && !replaces && undoBox}
+        {there !== null && value > 0 && there + effect >= 0 && (
+          <div data-testid="tax-there" style={{ ...noteBox, display: 'grid', gap: 4 }}>{monthChange(t('taxThere', { month }), goesTo, there, there + effect)}</div>
+        )}
+        {undo && replaces && value > 0 && undo.after + effect >= 0 && (
+          <div data-testid="tax-impact" style={{ ...noteBox, display: 'grid', gap: 4 }}>
+            <strong>{t('taxImpact', { month })}</strong>
+            {figures([[t('incomeNow'), fmt(undo.now)], ...outcome(undo.now, undo.after + effect)])}
+          </div>
+        )}
         <p style={hintText}>{t('taxHint')}</p>
       </> : <>
         <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--c-muted)' }}>{t('taxSummary', { year: taxYear })} · {t('monthN', { month })} · <strong className="tabular" style={{ color: 'var(--c-ink)' }}>{signedVnd(effect)}</strong></div>
-        {moved && undo && (
-          <div data-testid="tax-undo" style={{ ...noteBox, display: 'grid', gap: 4 }}>
-            <span>{t('taxUndo', { month: fmtIsoDate(undoes!) })}</span>
-            <FigureRow strong label={t('incomeOf', { month: fmtIsoDate(undoes!) })} value={undo} />
-          </div>
-        )}
+        {moved && undoBox}
         {income !== null ? (
           <Choice stacked firstId={f.id('status')} label={t(kind === 'deduction' ? 'taxAskDeduction' : 'taxAskRefund', { month })} value={status} onChange={setStatus}
             options={[
-              { value: 'adjusted' as IncomeStatus, label: t('taxApply'), disabled: income + effect < 0, details: income + effect < 0 ? <span style={hintText}>{t('refused_tax_income_negative')}</span> : figures([[t('incomeNow'), fmt(income)], [t(`taxRow_${kind}`), signedVnd(effect)], [t('incomeAfter'), fmt(income + effect)]]) },
-              { value: 'included' as IncomeStatus, label: t('taxIncluded'), details: <>{figures([[t('incomeNow'), fmt(income)], [t('incomeChange'), fmt(0)], [t('incomeSaved'), fmt(income)]])}<span style={hintText}>{t('taxIncludedHint')}</span></> },
+              { value: 'adjusted' as IncomeStatus, label: t('taxApply'), disabled: income + effect < 0, details: income + effect < 0 ? <span style={hintText}>{t('refused_tax_income_negative')}</span> : <>
+                {figures([[t('incomeNow'), fmt(incomeNow)], ...(replaces ? [[t('taxNow'), signedVnd(settlementEffect(old!))], [t('taxThen'), signedVnd(effect)]] as Row[] : []), ...outcome(incomeNow, income + effect)])}
+                {replaces && <span style={hintText}>{t('incomeBefore', { amount: fmt(income) })}</span>}
+              </> },
+              { value: 'included' as IncomeStatus, label: t('taxIncluded'), details: <>{figures([[t('incomeNow'), fmt(incomeNow)], ...outcome(incomeNow, replaces ? Number(actual) : income)])}<span style={hintText}>{t('taxIncludedHint')}</span></> },
             ]} />
         ) : ask ? (
           <Choice stacked firstId={f.id('status')} label={t('taxNoPlanPast', { month })} value={status} onChange={setStatus}
             options={[{ value: 'history' as IncomeStatus, label: t('taxKeepHistory') }, { value: 'pending' as IncomeStatus, label: t('taxKeepPending') }]} />
         ) : (
           <div style={{ ...noteBox, display: 'grid', gap: 4 }}><strong>{t('taxPending', { month })}</strong><span>{t('taxPendingHint')}</span></div>
+        )}
+        {corrects && (
+          <Field id={f.id('actual')} label={t('incomeActual', { month })} hint={t('incomeActualHint')}>
+            <AmountInput {...f.input('actual')} value={actual} onChange={(v) => { setActual(v); f.touch('actual') }} />
+            {f.error('actual')}
+          </Field>
         )}
         {f.error('status')}
         <p style={hintText}>{t('taxNoBalance')}</p>

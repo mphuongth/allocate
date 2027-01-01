@@ -33,6 +33,12 @@ it('adds up a tax year, newest pay period first, and the sign stays with the kin
   expect(settledYear(rows, 2024)).toMatchObject({ deducted: 0, refunded: 0, net: 0, settlements: [] })
 })
 
+it('sums what still waits for its month apart from what is settled', () => {
+  const y = settledYear([s(8), s(2, { kind: 'refund', incomeStatus: 'pending' })], 2026)
+  expect(y).toMatchObject({ deducted: 8 * M, refunded: 0, net: -8 * M, waiting: 2 * M })
+  expect(y.settlements).toHaveLength(2)
+})
+
 it('reads a stored row', () => {
   const row = { settlement_id: ID, tax_year: 2026, kind: 'refund' as const, amount_vnd: 5, pay_year: 2027, pay_month: 3, income_status: 'pending' as const, note: null }
   expect(settlementOf(row)).toEqual({ id: ID, taxYear: 2026, kind: 'refund', amount: 5, payYm: '2027-03', incomeStatus: 'pending', note: null })

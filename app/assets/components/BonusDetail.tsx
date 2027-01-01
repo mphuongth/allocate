@@ -6,7 +6,7 @@ import { ChevronLeft, Plus, Receipt, X } from 'lucide-react'
 import { bonusYears, compareBonusYears, flowYear, flowYears, yearOf, yearStat, type BonusData, type FlowEntry } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt, fmtCompact } from '@/lib/formatters'
-import { settledYear, settlementEffect, type TaxSettlement } from '@/lib/taxSettlements'
+import { settledYear, settlementEffect, waitingSettlements, type TaxSettlement } from '@/lib/taxSettlements'
 import DialogShell from '@/components/ui/DialogShell'
 import { hintText, noteBox, yearOptions } from './bonusForm'
 import { ENTRY_ICON, PickRow, rowsCard } from './BonusUseDialog'
@@ -15,6 +15,8 @@ import { iconHit } from './iconHit'
 import { FigureRow, signedVnd, tone } from './saleFigures'
 
 export type BonusTab = 'overview' | 'flow' | 'tax'
+/** Where the tax tab starts: at a year, or with only what still waits. */
+export interface TaxView { year?: number; waiting?: boolean }
 /** One dialog over the section or its detail, never two. */
 export type BonusSheet =
   | { kind: 'bonus' | 'use' | 'settlement'; id?: string }
@@ -175,15 +177,34 @@ function Flow({ data, onOpen }: { data: BonusData; onOpen: (s: BonusSheet) => vo
   )
 }
 
-function Tax({ settlements, onOpen }: { settlements: TaxSettlement[]; onOpen: (s: BonusSheet, taxYear: number) => void }) {
+function Tax({ settlements, view, onOpen }: { settlements: TaxSettlement[]; view: TaxView; onOpen: (s: BonusSheet, taxYear: number) => void }) {
   const t = useTranslations('bonuses')
   const thisYear = yearOf(todayIso())
   const known = [...new Set(settlements.map((s) => s.taxYear))].sort((a, b) => b - a)
-  const [picked, setPicked] = useState<number | null>(null)
+  const [picked, setPicked] = useState<number | null>(view.year ?? null)
+  const [onlyWaiting, setOnlyWaiting] = useState(!!view.waiting)
+  const waiting = waitingSettlements(settlements)
   const year = picked ?? known[0] ?? thisYear - 1
   const y = settledYear(settlements, year)
   const add = action(t('taxAdd'), () => onOpen({ kind: 'settlement' }, year), true)
   const month = (s: TaxSettlement) => fmtIsoDate(s.payYm ?? '')
+  const rows = (list: TaxSettlement[]) => (
+    <div style={rowsCard}>
+      {list.map((s, i) => (
+        <PickRow key={s.id} first={i === 0} Icon={Receipt} title={s.payYm ? t('monthN', { month: month(s) }) : t('payMonthNone')} value={signedVnd(settlementEffect(s))}
+          sub={<><span style={{ display: 'block' }}>{t('taxSummary', { year: s.taxYear })}</span><span style={{ display: 'block', color: s.incomeStatus === 'pending' ? 'var(--c-warn)' : undefined }}>{t(`taxStatus_${s.incomeStatus}`, { month: month(s) })}</span></>}
+          onClick={() => onOpen({ kind: 'settlement', id: s.id }, s.taxYear)} />
+      ))}
+    </div>
+  )
+  // Once the last one is dealt with there is nothing left to filter by.
+  if (onlyWaiting && waiting.length > 0) return (
+    <section data-testid="tax-waiting" style={{ ...grid, gap: 10 }}>
+      <h3 style={heading}>{t('waitingMany', { count: waiting.length })}</h3>
+      {rows(waiting)}
+      {action(t('waitingAll'), () => setOnlyWaiting(false))}
+    </section>
+  )
   return (
     <div style={grid}>
       <YearSelect label={t('taxHeading')} year={year} years={yearOptions(thisYear, ...known)} onChange={setPicked} />
@@ -192,18 +213,13 @@ function Tax({ settlements, onOpen }: { settlements: TaxSettlement[]; onOpen: (s
           <FigureRow label={t('taxDeducted')} value={fmt(y.deducted)} />
           <FigureRow label={t('taxRefunded')} value={fmt(y.refunded)} />
           <div style={{ borderTop: '1px solid var(--c-line)', paddingTop: 8 }}><FigureRow strong label={t('taxNet')} value={signedVnd(y.net)} /></div>
+          {y.waiting !== 0 && <FigureRow label={t('waiting')} value={signedVnd(y.waiting)} color="var(--c-warn)" />}
         </div>
         <p style={hintText}>{t('taxNoBalance')}</p>
         {add}
         <section style={{ ...grid, gap: 10 }}>
           <h3 style={heading}>{t('taxHistory')}</h3>
-          <div style={rowsCard}>
-            {y.settlements.map((s, i) => (
-              <PickRow key={s.id} first={i === 0} Icon={Receipt} title={s.payYm ? t('monthN', { month: month(s) }) : t('payMonthNone')} value={signedVnd(settlementEffect(s))}
-                sub={<><span style={{ display: 'block' }}>{t('taxSummary', { year: s.taxYear })}</span><span style={{ display: 'block', color: s.incomeStatus === 'pending' ? 'var(--c-warn)' : undefined }}>{t(`taxStatus_${s.incomeStatus}`, { month: month(s) })}</span></>}
-                onClick={() => onOpen({ kind: 'settlement', id: s.id }, year)} />
-            ))}
-          </div>
+          {rows(y.settlements)}
         </section>
       </>}
     </div>
@@ -211,10 +227,11 @@ function Tax({ settlements, onOpen }: { settlements: TaxSettlement[]; onOpen: (s
 }
 
 /** Everything about the bonuses: a wide modal on desktop, a page of its own on a phone. */
-export default function BonusDetail({ data, desktop, tab, onTab, onOpen, onClose }: {
+export default function BonusDetail({ data, desktop, tab, taxView, onTab, onOpen, onClose }: {
   data: BonusData & { settlements: TaxSettlement[] }
   desktop: boolean
   tab: BonusTab
+  taxView: TaxView
   onTab: (t: BonusTab) => void
   onOpen: (s: BonusSheet, taxYear?: number) => void
   onClose: () => void
@@ -252,7 +269,7 @@ export default function BonusDetail({ data, desktop, tab, onTab, onOpen, onClose
         </div>
       </div>
       <div key={tab} id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-${tab}`} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', padding: desktop ? '18px 20px 24px' : '16px 16px calc(32px + env(safe-area-inset-bottom, 0px))' }}>
-        {tab === 'overview' ? <Overview data={data} onOpen={onOpen} /> : tab === 'flow' ? <Flow data={data} onOpen={onOpen} /> : <Tax settlements={data.settlements} onOpen={onOpen} />}
+        {tab === 'overview' ? <Overview data={data} onOpen={onOpen} /> : tab === 'flow' ? <Flow data={data} onOpen={onOpen} /> : <Tax settlements={data.settlements} view={taxView} onOpen={onOpen} />}
       </div>
     </DialogShell>
   )

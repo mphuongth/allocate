@@ -789,6 +789,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
   async function handleSave() {
     setError('')
     const ready = prepare()
+    if ('problem' in ready && ready.problem.field === 'bonusPart') { funding.reveal(); return }
     if ('problem' in ready) { setError(problemText(ready.problem), ready.problem.field, ready.problem.dest); return }
     if (dir === 'sell' && sale.view?.isAll && !confirmingAll) { setConfirmingAll(true); return }
     if (ready.createsFund) {
@@ -925,7 +926,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
           )}
 
           {/* On top: further down, a phone would show it only after scrolling. */}
-          {funding.view && <div id={`${idPrefix}-bonusPart`} tabIndex={-1}>{funding.view}</div>}
+          {funding.view}
 
           {/* Asset type — not asked when recording a recurring: it is a bank
               deposit toward its own goal, so neither may change. */}
@@ -1140,6 +1141,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
       testId="addtx-footer" desktop={desktop} compact={!!keyboard} summary={summary}
       error={error && !error.field ? error.message : undefined}
       missing={problem && !problem.live && !error && !submitOff ? problemText(problem) : null}
+      onMissing={problem?.field === 'bonusPart' ? funding.reveal : undefined}
       confirm={confirmingAll && selectedHolding ? {
         title: t(isBankLike(selectedHolding) ? 'confirmAllWithdraw' : 'confirmAllSell', { name: isAllName }), body: t('confirmAllBody'),
         back: t('confirmBack'), yes: t(isBankLike(selectedHolding) ? 'confirmYesWithdraw' : 'confirmYesSell'), onBack: () => setConfirmingAll(false),

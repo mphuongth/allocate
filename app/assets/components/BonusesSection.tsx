@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { ChevronRight, Gift, Plus } from 'lucide-react'
+import { ChevronRight, Clock, Gift, Plus } from 'lucide-react'
 import type { DebtData } from '@/features/dashboard/contracts'
 import type { LedgerTransaction } from '@/features/dashboard/transactionUtils'
 import { bustPlanCaches } from '@/features/planning/planCache'
 import { bonusBalance, bonusYears, flowYear, yearOf, yearStat, type BonusData } from '@/lib/bonuses'
 import { todayIso } from '@/lib/dates'
 import { fmt, fmtCompact, fmtCompactNumber, heroSize } from '@/lib/formatters'
-import { settledYear, type TaxSettlement } from '@/lib/taxSettlements'
+import { settledYear, settlementEffect, waitingSettlements, type TaxSettlement } from '@/lib/taxSettlements'
 import AddTransactionSheet from './AddTransactionSheet'
-import BonusDetail, { YearChange, type BonusSheet, type BonusTab } from './BonusDetail'
+import BonusDetail, { YearChange, type BonusSheet, type BonusTab, type TaxView } from './BonusDetail'
 import BonusFormDialog from './BonusFormDialog'
 import BonusUseDialog, { LinkedUseForm, OwnUseForm, rowButton } from './BonusUseDialog'
 import { BonusTrackingDialog, BonusYearTotalDialog } from './BonusYearDialogs'
@@ -26,15 +26,13 @@ const muted: CSSProperties = { margin: 0, fontSize: 13, color: 'var(--c-muted)',
 const line: CSSProperties = { borderTop: '1px solid var(--c-line)' }
 const openRow: CSSProperties = { ...rowButton, ...line, justifyContent: 'space-between' }
 
-/** What is left to use, and how much of it went. */
+/** What is left to use, this year's money in and out, and how much went since the start. */
 function Balance({ data, onUse }: { data: Loaded; onUse: () => void }) {
   const t = useTranslations('bonuses')
   const locale = useLocale()
   const { left, used, sources, pct } = bonusBalance(data)
   const total = fmt(left)
-  const note = sources > 0 && left === 0 ? t('allUsed')
-    : flowYear(data, yearOf(todayIso())).received === 0 ? t('noneThisYear')
-    : used === 0 ? t('noneUsed') : null
+  const flow = flowYear(data, yearOf(todayIso()))
   const shown = pct === null ? 0 : Math.round(pct)
   return (
     <div data-testid="bonus-balance" style={{ padding: 14, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
@@ -42,16 +40,24 @@ function Balance({ data, onUse }: { data: Loaded; onUse: () => void }) {
         <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--c-muted)' }}>{t('leftTitle')}</div>
         <div className="tabular" style={{ marginTop: 2, fontSize: heroSize(total, 26), fontWeight: 700, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>{total}</div>
       </div>
+      {flow.received > 0 || flow.used > 0 ? (
+        <div data-testid="bonus-this-year" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px 12px', fontSize: 12, color: 'var(--c-muted)' }}>
+          <span style={{ gridColumn: '1 / -1', fontWeight: 600 }}>{t('flowOf', { year: flow.year })}</span>
+          {([['gotIn', flow.received], ['wentOut', flow.used]] as const).map(([key, amount]) => (
+            <span key={key}>{t(key)}<strong className="tabular" style={{ display: 'block', fontSize: 14, color: 'var(--c-ink)', overflowWrap: 'anywhere' }}>{amount < 1e9 ? fmt(amount) : fmtCompact(amount, locale)}</strong></span>
+          ))}
+        </div>
+      ) : <p style={muted}>{t('noFlowYear', { year: flow.year })}</p>}
       {pct !== null && used > 0 && (
         <div style={{ display: 'grid', gap: 5, fontSize: 13 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span style={{ color: 'var(--c-muted)' }}>{t('used')}</span><strong className="tabular">{shown}%</strong></div>
-          <div role="progressbar" aria-label={t('used')} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} style={{ height: 8, borderRadius: 999, overflow: 'hidden', background: 'var(--c-track-soft)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span style={{ color: 'var(--c-muted)' }}>{t('usedSince')}</span><strong className="tabular">{shown}%</strong></div>
+          <div role="progressbar" aria-label={t('usedSince')} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} style={{ height: 8, borderRadius: 999, overflow: 'hidden', background: 'var(--c-track-soft)' }}>
             <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: 'var(--c-progress)' }} />
           </div>
           <span className="tabular" style={{ fontSize: 12, color: 'var(--c-muted)' }}>{fmtCompactNumber(used, locale)} / {fmtCompact(sources, locale)}</span>
         </div>
       )}
-      {note && <p style={muted}>{note}</p>}
+      {sources > 0 && left === 0 && <p style={muted}>{t('allUsed')}</p>}
       {left > 0 && <button type="button" onClick={onUse} className="cn-btn" style={{ minHeight: 44, justifyContent: 'center' }}><Plus size={14} strokeWidth={2.2} aria-hidden />{t('useAction')}</button>}
     </div>
   )
@@ -67,7 +73,7 @@ function History({ data, onStart }: { data: Loaded; onStart: () => void }) {
           <span>{t('yearTotal', { year })}</span><strong className="tabular" style={{ marginLeft: 'auto' }}>{fmt(yearStat(data, year).total)}</strong>
         </div>
       ))}
-      <p style={muted}>{t('historyOnlyState')}</p>
+      <p style={muted}>{t(bonusYears(data).length > 0 ? 'historyOnlyState' : 'empty')}</p>
       <button type="button" onClick={onStart} className="cn-btn" style={{ minHeight: 44, justifyContent: 'center' }}>{t('trackingStart')}</button>
     </div>
   )
@@ -89,22 +95,37 @@ function YearRow({ data }: { data: Loaded }) {
   )
 }
 
-function TaxRow({ settlements, onOpen }: { settlements: TaxSettlement[]; onOpen: () => void }) {
+/** The last year settled, and apart from it whatever still waits for its month's income. */
+function TaxRow({ settlements, onOpen, onOne }: { settlements: TaxSettlement[]; onOpen: (view: TaxView) => void; onOne: (s: TaxSettlement) => void }) {
   const t = useTranslations('bonuses')
   const locale = useLocale()
   if (settlements.length === 0) return null
-  const { year, net } = settledYear(settlements, Math.max(...settlements.map((s) => s.taxYear)))
-  const waiting = settlements.find((s) => s.incomeStatus === 'pending')
-  return (
-    <button type="button" data-testid="bonus-tax" onClick={onOpen} style={openRow}>
+  const waiting = waitingSettlements(settlements), one = waiting.length === 1 ? waiting[0] : null
+  const done = settlements.filter((s) => s.incomeStatus !== 'pending')
+  const { year, net } = settledYear(settlements, Math.max(...(done.length > 0 ? done : settlements).map((s) => s.taxYear)))
+  const sub: CSSProperties = { display: 'block', fontSize: 12, color: 'var(--c-muted)' }
+  const arrow = <ChevronRight size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
+  return <>
+    <button type="button" data-testid="bonus-tax" onClick={() => onOpen({ year })} style={openRow}>
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'block' }}>{t('taxThroughPay')}</span>{' '}
-        <span style={{ display: 'block', fontSize: 12, color: 'var(--c-muted)' }}>{net === 0 ? t('taxEven', { year }) : t(net < 0 ? 'taxTook' : 'taxGave', { year, amount: fmtCompactNumber(Math.abs(net), locale) })}</span>{' '}
-        {waiting && <span style={{ display: 'block', fontSize: 12, color: 'var(--c-warn)' }}>{t('taxWaiting')}</span>}
+        {done.length > 0 && <span style={sub}>{net === 0 ? t('taxEven', { year }) : t(net < 0 ? 'taxTook' : 'taxGave', { year, amount: fmtCompactNumber(Math.abs(net), locale) })}</span>}
       </span>
-      <ChevronRight size={16} aria-hidden style={{ flexShrink: 0, color: 'var(--c-muted)' }} />
+      {arrow}
     </button>
-  )
+    {waiting.length > 0 && (
+      <button type="button" data-testid="bonus-tax-waiting" onClick={() => (one ? onOne(one) : onOpen({ waiting: true }))} style={{ ...rowButton, justifyContent: 'space-between', paddingTop: 4 }}>
+        <span style={{ display: 'flex', gap: 8, minWidth: 0 }}>
+          <Clock size={14} aria-hidden style={{ flexShrink: 0, marginTop: 2, color: 'var(--c-warn)' }} />
+          <span style={{ minWidth: 0 }}>
+            <span style={{ ...sub, fontWeight: 600, color: 'var(--c-warn)' }}>{one ? t('waiting') : t('waitingMany', { count: waiting.length })}</span>{' '}
+            {one && <span style={sub}>{t(settlementEffect(one) < 0 ? 'waitingTake' : 'waitingGive', { amount: fmtCompactNumber(one.amount, locale), month: Number(one.payYm!.slice(5)), year: one.payYm!.slice(0, 4) })} · {t('taxSummary', { year: one.taxYear })}</span>}
+          </span>
+        </span>
+        {arrow}
+      </button>
+    )}
+  </>
 }
 
 /**
@@ -129,6 +150,7 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
   const [tab, setTab] = useState<BonusTab | null>(null)
   const [sheet, setSheet] = useState<BonusSheet | null>(null)
   const [taxYear, setTaxYear] = useState<number>()
+  const [taxView, setTaxView] = useState<TaxView>({})
   const [buying, setBuying] = useState<'bank' | 'fund' | 'gold' | null>(null)
   const [payingId, setPayingId] = useState<string | null>(null)
   const [tx, setTx] = useState<LedgerTransaction | null>(null)
@@ -189,14 +211,14 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
             <Balance data={data} onUse={() => open({ kind: 'use' })} />
             <YearRow data={data} />
           </> : <History data={data} onStart={() => open({ kind: 'tracking' })} />}
-          <TaxRow settlements={data.settlements} onOpen={() => setTab('tax')} />
-          <button type="button" onClick={() => setTab('overview')} style={{ ...openRow, color: 'var(--c-navy)', fontWeight: 500 }}>
+          <TaxRow settlements={data.settlements} onOpen={(view) => { setTaxView(view); setTab('tax') }} onOne={(s) => open({ kind: 'settlement', id: s.id }, s.taxYear)} />
+          <button type="button" onClick={() => { setTaxView({}); setTab('overview') }} style={{ ...openRow, color: 'var(--c-navy)', fontWeight: 500 }}>
             {t('seeAll')}<ChevronRight size={16} aria-hidden style={{ flexShrink: 0 }} />
           </button>
         </div>
       )}
 
-      {data && tab && <BonusDetail data={data} desktop={desktop} tab={tab} onTab={setTab} onOpen={open} onClose={() => setTab(null)} />}
+      {data && tab && <BonusDetail data={data} desktop={desktop} tab={tab} taxView={taxView} onTab={(next) => { setTaxView({}); setTab(next) }} onOpen={open} onClose={() => setTab(null)} />}
 
       {data && sheet?.kind === 'bonus' && (
         <BonusFormDialog data={data} bonus={data.bonuses.find((b) => b.id === sheet.id)} desktop={desktop}

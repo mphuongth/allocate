@@ -251,6 +251,16 @@ it('stores a settlement with its pay period, and names a month without a plan', 
   expect([res.status, (await res.json()).code]).toEqual([409, 'tax_income'])
 })
 
+it('saves a settlement the income already holds together with that income', async () => {
+  h.answers = { edit_settlement_with_income: [ok(ID)] }
+  const body = { ...taxInput, income_status: 'included', plan_income_vnd: 50_000_000 }
+  expect((await oneTax.PUT(req('PUT', body), at('id', ID))).status).toBe(200)
+  expect(h.ops.map((o) => o.payload)).toEqual([{ p_id: ID, p_row: { ...taxRow, income_status: 'included' }, p_income_vnd: 50_000_000 }])
+  expect((await oneTax.PUT(req('PUT', { ...body, income_status: 'adjusted' }), at('id', ID))).status).toBe(400)
+  h.answers = { edit_settlement_with_income: [ok(null)] }
+  expect((await oneTax.PUT(req('PUT', body), at('id', ID))).status).toBe(404)
+})
+
 describe('editWithBonusPart', async () => {
   const { editWithBonusPart } = await import('@/lib/bonusesServer')
   const { createSupabaseServerClient } = await import('@/lib/supabase-server')

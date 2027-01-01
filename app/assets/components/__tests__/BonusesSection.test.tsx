@@ -81,20 +81,20 @@ describe('the card, by state', () => {
 
   it('C: received, not used: all of it is left', async () => {
     await show(tracked)
-    expect(words(screen.getByTestId('bonus-balance'))).toBe('Tiền thưởng còn lại100.000.000 ₫Bạn chưa ghi nhận khoản sử dụng nào.Ghi nhận sử dụng')
+    expect(words(screen.getByTestId('bonus-balance'))).toBe('Tiền thưởng còn lại100.000.000 ₫Dòng tiền 2027Đã nhận100.000.000 ₫Đã dùng0 ₫Ghi nhận sử dụng')
   })
 
   it('shows what is used out of everything that came in, with the year and the tax beside it', async () => {
     await show({ ...tracked, bonuses: [tet, bonus('b-2', 'Cũ', '2026-02-01', 80)], uses: [own('u-1', 75)], settlements: [settlement('s-1', 8)] })
-    expect(words(screen.getByTestId('bonus-balance'))).toContain('25.000.000 ₫Đã sử dụng75%75 triệu / 100 triệu ₫')
+    expect(words(screen.getByTestId('bonus-balance'))).toContain('25.000.000 ₫Dòng tiền 2027Đã nhận100.000.000 ₫Đã dùng75.000.000 ₫Đã sử dụng từ khi theo dõi75%75 triệu / 100 triệu ₫')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
     expect(words(screen.getByTestId('bonus-year'))).toBe('Tổng thưởng năm 2027100 triệu ₫Tăng ↑ 25% so với cùng kỳ năm trước')
-    expect(words(screen.getByTestId('bonus-tax'))).toBe('Quyết toán thuế qua lương Năm 2026 · Trừ 8 triệu ')
+    expect(words(screen.getByTestId('bonus-tax'))).toBe('Quyết toán thuế qua lương Năm 2026 · Đã trừ 8 triệu')
   })
 
   it('D: all used: the history stays', async () => {
     await show({ ...tracked, uses: [own('u-1', 100)] })
-    expect(words(screen.getByTestId('bonus-balance'))).toContain('0 ₫Đã sử dụng100%')
+    expect(words(screen.getByTestId('bonus-balance'))).toContain('Đã sử dụng từ khi theo dõi100%')
     expect(screen.getByText('Bạn đã sử dụng hết tiền thưởng hiện có.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ghi nhận sử dụng' })).toBeNull()
   })
@@ -102,7 +102,7 @@ describe('the card, by state', () => {
   it('E: a new year with nothing received: last year\'s money is still there', async () => {
     await show({ ...tracked, bonuses: [bonus('b-1', 'Tết', '2026-02-01', 40)], tracking: { startYear: 2026, opening: 0 }, uses: [own('u-1', 15, '2026-03-01')] })
     expect(words(screen.getByTestId('bonus-balance'))).toContain('25.000.000 ₫')
-    expect(screen.getByText('Bạn chưa nhận thêm tiền thưởng trong năm nay.')).toBeInTheDocument()
+    expect(screen.getByText('Chưa phát sinh dòng tiền thưởng trong năm 2027.')).toBeInTheDocument()
     expect(words(screen.getByTestId('bonus-year'))).toMatch(/^Tổng thưởng năm 2026/)
   })
 
@@ -226,13 +226,31 @@ describe('using the money', () => {
   it('opens the normal form for a new deposit, with the bonus as the source', async () => {
     await start('Gửi tiết kiệm')
     await press(/^Tạo giao dịch mới/)
-    await waitFor(() => expect(words(screen.getByTestId('bonus-funding'))).toMatch(/^Nguồn tiềnTiền thưởngTiền thưởng khả dụng100\.000\.000 ₫/))
+    await waitFor(() => expect(words(screen.getByTestId('bonus-funding'))).toMatch(/^Nguồn tiềnToàn bộ từ tiền thưởngKết hợp với nguồn tiền khácTiền thưởng khả dụng100\.000\.000 ₫/))
     const form = dialog()
     await user.click(within(form).getByRole('button', { name: 'Không kỳ hạn' }))
     await user.type(within(form).getByLabelText(/^Số tiền/), '30000000')
     await user.click(screen.getByTestId('addtx-submit'))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({ url: '/api/v1/investment-transactions', method: 'POST', body: { asset_type: 'bank', amount_vnd: 30 * M, bonus_vnd: 30 * M } })
+  })
+
+  it('takes the user to what is wrong from the end of the form, and sends nothing', async () => {
+    await start('Gửi tiết kiệm')
+    await press(/^Tạo giao dịch mới/)
+    const form = dialog()
+    await user.click(within(form).getByRole('button', { name: 'Không kỳ hạn' }))
+    await user.type(within(form).getByLabelText(/^Số tiền/), '30000000')
+    await user.click(within(form).getByLabelText('Kết hợp với nguồn tiền khác'))
+    await user.click(screen.getByTestId('addtx-submit'))
+    const part = within(form).getByLabelText('Số tiền từ tiền thưởng')
+    expect(part).toHaveFocus()
+    expect(part).toHaveAccessibleDescription('Hãy nhập số tiền từ tiền thưởng.')
+    await user.type(part, '40000000')
+    within(form).getByLabelText(/^Số tiền \(/).focus()
+    await user.click(within(form).getByTestId('funding-missing'))
+    expect(part).toHaveFocus()
+    expect(sent).toEqual([])
   })
 
   it('opens the payment form of the chosen debt, and records one payment', async () => {
@@ -245,6 +263,19 @@ describe('using the money', () => {
     await press(viMessages.debts.confirm)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(sent).toEqual([expect.objectContaining({ url: '/api/v1/debts/d-1/payments', method: 'POST', body: expect.objectContaining({ amount_vnd: 10 * M, bonus_vnd: 10 * M }) })])
+  })
+
+  it('a debt payment larger than the balance says why at its button, and is paid from two sources', async () => {
+    await start('Trả nợ', { ...tracked, uses: [own('u-1', 96)] })
+    await press(/^Tạo giao dịch mới/)
+    await press(/^Vay mua xe/)
+    await user.click(await within(dialog()).findByTestId('funding-missing'))
+    await press(viMessages.debts.confirm)
+    expect(sent).toEqual([])
+    await press(/^Dùng tối đa 4\.000\.000/)
+    await press(viMessages.debts.confirm)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ body: { amount_vnd: 10 * M, bonus_vnd: 4 * M } })
   })
 
   it('unlinking keeps the transaction and says so', async () => {
@@ -305,6 +336,40 @@ describe('the detail', () => {
   })
 })
 
+describe('what waits on the card', () => {
+  const done = settlement('s-1', 8), refund = (id: string, taxYear: number, millions: number) => settlement(id, millions, { taxYear, kind: 'refund', payYm: '2027-07', incomeStatus: 'pending' })
+
+  it('keeps one waiting refund of another year apart from the year already settled, and opens it', async () => {
+    await show({ ...tracked, settlements: [done, refund('s-2', 2025, 2)] })
+    expect(words(screen.getByTestId('bonus-tax'))).toBe('Quyết toán thuế qua lương Năm 2026 · Đã trừ 8 triệu')
+    expect(words(screen.getByTestId('bonus-tax-waiting'))).toBe('Chờ đối chiếu Hoàn 2 triệu vào T7/2027 · Quyết toán 2025'.replace('Quyết toán 2025', 'Quyết toán năm 2025'))
+    await user.click(screen.getByTestId('bonus-tax-waiting'))
+    expect(within(dialog()).getByLabelText('Năm quyết toán')).toHaveValue('2025')
+    expect(within(dialog()).getByLabelText('Số tiền')).toHaveValue('2.000.000')
+  })
+
+  it('opens the year it names', async () => {
+    await show({ ...tracked, settlements: [done, settlement('s-3', 1, { taxYear: 2025 })] })
+    expect(screen.queryByTestId('bonus-tax-waiting')).toBeNull()
+    await user.click(screen.getByTestId('bonus-tax'))
+    expect(within(dialog()).getByLabelText('Quyết toán thuế')).toHaveValue('2026')
+  })
+
+  it('counts several and lists only those, whatever their year', async () => {
+    await show({ ...tracked, settlements: [done, refund('s-2', 2025, 2), refund('s-4', 2024, 3)] })
+    expect(words(screen.getByTestId('bonus-tax-waiting'))).toBe('2 khoản chờ đối chiếu ')
+    await user.click(screen.getByTestId('bonus-tax-waiting'))
+    expect(within(screen.getByTestId('tax-waiting')).getAllByRole('button', { name: /^Tháng/ })).toHaveLength(2)
+    await press('Xem quyết toán theo năm')
+    expect(within(dialog()).getByLabelText('Quyết toán thuế')).toHaveValue('2026')
+  })
+})
+
+it('says what was used this year although nothing came in', async () => {
+  await show({ ...none, tracking: { startYear: 2026, opening: 70 * M }, uses: [own('u-1', 10)] })
+  expect(words(screen.getByTestId('bonus-balance'))).toMatch(/^Tiền thưởng còn lại60\.000\.000 ₫Dòng tiền 2027Đã nhận0 ₫Đã dùng10.000.000 ₫/)
+})
+
 describe('the yearly tax settlement', () => {
   const pick = async (amount: string, month: string, kind?: string) => {
     await openDetail('Thuế')
@@ -322,7 +387,7 @@ describe('the yearly tax settlement', () => {
     await pick('8000000', '2027-03')
     const apply = await choice(/^Chưa, hãy cập nhật thu nhập/)
     expect(apply).not.toBeChecked()
-    expect(words(apply.closest('label')!)).toContain('Thu nhập hiện tại50.000.000 ₫Thuế bị trừ−8.000.000 ₫Thu nhập sau điều chỉnh42.000.000 ₫')
+    expect(words(apply.closest('label')!)).toContain('Thu nhập hiện tại50.000.000 ₫Thu nhập sau khi lưu42.000.000 ₫Thay đổi−8.000.000 ₫')
     await press('Lưu quyết toán')
     expect(within(dialog()).getByText('Hãy chọn một cách để khoản thuế không bị tính hai lần.')).toBeInTheDocument()
     expect(sent).toEqual([])
@@ -340,7 +405,7 @@ describe('the yearly tax settlement', () => {
     await show(tracked)
     await pick('8000000', '2027-03')
     const included = await choice(/^Đã bao gồm, chỉ lưu thông tin/)
-    expect(words(included.closest('label')!)).toContain('Thay đổi thu nhập0 ₫Thu nhập sau khi lưu42.000.000 ₫')
+    expect(words(included.closest('label')!)).toContain('Thu nhập hiện tại42.000.000 ₫Thu nhập sau khi lưu42.000.000 ₫Thay đổi0 ₫Khoản quyết toán này đã được phản ánh trong thu nhập bạn nhập.')
     await user.click(included)
     await press('Lưu quyết toán')
     expect(sent[0].body).toMatchObject({ income_status: 'included' })
@@ -350,7 +415,7 @@ describe('the yearly tax settlement', () => {
     plans['2027-03'] = { salary_vnd: 50 * M }
     await show(tracked)
     await pick('3000000', '2027-03', 'Hoàn qua lương')
-    expect(words((await choice(/^Chưa, hãy/)).closest('label')!)).toContain('Thuế được hoàn+3.000.000 ₫Thu nhập sau điều chỉnh53.000.000 ₫')
+    expect(words((await choice(/^Chưa, hãy/)).closest('label')!)).toContain('Thu nhập sau khi lưu53.000.000 ₫Thay đổi+3.000.000 ₫')
   })
 
   it('waits for a month that has no plan yet', async () => {
@@ -369,22 +434,66 @@ describe('the yearly tax settlement', () => {
     expect(sent[0].body).toMatchObject({ pay_ym: '2026-04', income_status: 'history' })
   })
 
-  it('an edit starts again from the income without it, and a delete shows what comes back', async () => {
+  // Typed 58, 8 taken off: the plan lives on 50.
+  const openApplied = async (more: TaxSettlement[] = []) => {
     const s = settlement('s-1', 8)
-    plans['2027-03'] = { salary_vnd: 50 * M, tax_settlements: [s] }
-    await show({ ...tracked, settlements: [s] })
+    plans['2027-03'] = { salary_vnd: 58 * M, tax_settlements: [s, ...more] }
+    await show({ ...tracked, settlements: [s, ...more] })
     await user.click(screen.getByTestId('bonus-tax'))
-    await press(/^Tháng 03\/2027/)
-    await press('Xóa')
-    await waitFor(() => expect(words(screen.getByTestId('delete-ask'))).toContain('Thu nhập tháng 03/202742.000.000 ₫ → 50.000.000 ₫'))
-    await press('Giữ lại')
+    await press(/^Tháng 03\/2027.*8\.000\.000/)
+    await screen.findByTestId('tax-impact')
+  }
+
+  it('compares an edit with the income the plan uses now', async () => {
+    await openApplied()
     await fill('Số tiền', '6000000')
+    expect(words(screen.getByTestId('tax-impact'))).toBe('Tác động đến thu nhập tháng 03/2027Thu nhập hiện tại50.000.000 ₫Thu nhập sau khi lưu52.000.000 ₫Thay đổi+2.000.000 ₫')
+    await user.click(within(dialog()).getByRole('radio', { name: 'Hoàn qua lương' }))
+    expect(words(screen.getByTestId('tax-impact'))).toContain('Thu nhập sau khi lưu64.000.000 ₫Thay đổi+14.000.000 ₫')
+    await user.click(within(dialog()).getByRole('radio', { name: 'Trừ vào lương' }))
     await press('Tiếp tục')
     const apply = await choice(/^Chưa, hãy/)
     expect(apply).toBeChecked()
-    expect(words(apply.closest('label')!)).toContain('44.000.000 ₫')
+    expect(words(apply.closest('label')!)).toContain('Thu nhập hiện tại50.000.000 ₫Quyết toán hiện tại−8.000.000 ₫Quyết toán sau chỉnh sửa−6.000.000 ₫Thu nhập sau khi lưu52.000.000 ₫Thay đổi+2.000.000 ₫')
+    expect(sent).toEqual([])
     await press('Lưu thay đổi')
     expect(sent[0]).toMatchObject({ url: '/api/v1/tax-settlements/s-1', method: 'PUT', body: { amount_vnd: 6 * M, income_status: 'adjusted' } })
+    expect(sent[0].body).not.toHaveProperty('plan_income_vnd')
+  })
+
+  it('keeps the other settlements of the month in every figure', async () => {
+    await openApplied([settlement('s-2', 3, { kind: 'refund' })])
+    await fill('Số tiền', '6000000')
+    expect(words(screen.getByTestId('tax-impact'))).toContain('Thu nhập hiện tại53.000.000 ₫Thu nhập sau khi lưu55.000.000 ₫Thay đổi+2.000.000 ₫')
+  })
+
+  it('lets the income be checked when an applied settlement turns out to be in it already', async () => {
+    await openApplied()
+    await press('Tiếp tục')
+    await user.click(await choice(/^Đã bao gồm/))
+    const actual = within(dialog()).getByLabelText('Thu nhập thực nhận tháng 03/2027')
+    expect(actual).toHaveValue('50.000.000')
+    expect(words((await choice(/^Đã bao gồm/)).closest('label')!)).toContain('Thu nhập sau khi lưu50.000.000 ₫Thay đổi0 ₫')
+    await user.clear(actual)
+    await press('Lưu thay đổi')
+    expect(sent).toEqual([])
+    await user.type(actual, '51000000')
+    expect(words((await choice(/^Đã bao gồm/)).closest('label')!)).toContain('Thu nhập sau khi lưu51.000.000 ₫Thay đổi+1.000.000 ₫')
+    await press('Lưu thay đổi')
+    expect(sent[0].body).toMatchObject({ income_status: 'included', plan_income_vnd: 51 * M })
+  })
+
+  it('shows what a delete gives back', async () => {
+    await openApplied()
+    await press('Xóa')
+    expect(words(screen.getByTestId('delete-ask'))).toContain('Thu nhập hiện tại50.000.000 ₫Thu nhập sau khi xóa58.000.000 ₫Thay đổi+8.000.000 ₫')
+  })
+
+  it('shows the month given back when it keeps no month at all', async () => {
+    await openApplied()
+    await user.selectOptions(within(dialog()).getByLabelText('Kỳ lương thực tế'), '')
+    expect(screen.queryByTestId('tax-impact')).toBeNull()
+    expect(words(screen.getByTestId('tax-undo'))).toContain('Thu nhập tháng 03/202750.000.000 ₫ → 58.000.000 ₫ (+8.000.000 ₫)')
   })
 
   it('moved to another month, undoes the old one and asks again', async () => {
@@ -395,9 +504,10 @@ describe('the yearly tax settlement', () => {
     await user.click(screen.getByTestId('bonus-tax'))
     await press(/^Tháng 03\/2027/)
     await user.selectOptions(within(dialog()).getByLabelText('Kỳ lương thực tế'), '2027-04')
+    await waitFor(() => expect(words(screen.getByTestId('tax-there'))).toContain('Thu nhập tháng 04/202760.000.000 ₫ → 52.000.000 ₫ (−8.000.000 ₫)'))
     await press('Tiếp tục')
     expect(await choice(/^Chưa, hãy/)).not.toBeChecked()
-    expect(words(screen.getByTestId('tax-undo'))).toContain('Thu nhập tháng 03/202742.000.000 ₫ → 50.000.000 ₫')
+    expect(words(screen.getByTestId('tax-undo'))).toContain('Thu nhập tháng 03/202742.000.000 ₫ → 50.000.000 ₫ (+8.000.000 ₫)')
   })
 })
 
@@ -410,13 +520,37 @@ describe('useBonusFunding', () => {
   const state = () => JSON.parse(screen.getByRole('status').textContent!)
   const at = { date: '2027-06-30' }
 
-  it('pays all of a new purchase, or only a part of one the balance cannot cover', async () => {
-    probe({ ...tracked, uses: [own('u-1', 90)] }, { ...at, fromBonus: true, amount: 15 * M })
-    await waitFor(() => expect(state()[0]).toMatch(/Bạn còn 10\.000\.000/))
-    await user.click(screen.getByLabelText('Một phần tiền đến từ nguồn khác'))
-    await user.type(screen.getByLabelText('Phần từ tiền thưởng'), '10000000')
+  const figures = () => words(screen.getByTestId('bonus-funding'))
+
+  it('pays a whole purchase, and says what is left', async () => {
+    probe({ ...none, tracking: { startYear: 2027, opening: 70 * M } }, { ...at, fromBonus: true, amount: 10 * M })
+    await waitFor(() => expect(state()).toEqual([null, 10 * M]))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(figures()).toContain('Từ tiền thưởng10.000.000 ₫Tiền thưởng còn lại60.000.000 ₫')
+  })
+
+  it('takes one choice and one number to mix two sources', async () => {
+    probe({ ...none, tracking: { startYear: 2027, opening: 70 * M } }, { ...at, fromBonus: true, amount: 10 * M })
+    await waitFor(() => expect(state()).toEqual([null, 10 * M]))
+    await user.click(screen.getByLabelText('Kết hợp với nguồn tiền khác'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    const field = screen.getByLabelText('Số tiền từ tiền thưởng')
+    await user.type(field, '6000000')
+    expect(state()).toEqual([null, 6 * M])
+    expect(figures()).toContain('Tổng giá trị giao dịch10.000.000 ₫Từ tiền thưởng6.000.000 ₫Từ nguồn khác4.000.000 ₫Tiền thưởng còn lại64.000.000 ₫')
+    await user.type(field, '0')
+    expect(state()[0]).toMatch(/không được vượt quá giá trị giao dịch 10\.000\.000/)
+    expect(field).toHaveAccessibleDescription(/không được vượt quá/)
+    await user.click(screen.getByRole('button', { name: /^Điều chỉnh về 10\.000\.000/ }))
     expect(state()).toEqual([null, 10 * M])
-    expect(screen.getByText(/5\.000\.000\s₫ còn lại đến từ nguồn tiền khác\./)).toBeInTheDocument()
+  })
+
+  it('offers the most there is for a purchase the balance cannot cover, and changes nothing by itself', async () => {
+    probe({ ...tracked, uses: [own('u-1', 96)] }, { ...at, fromBonus: true, amount: 15 * M })
+    await waitFor(() => expect(state()[0]).toMatch(/khả dụng chỉ còn 4\.000\.000/))
+    await user.click(screen.getByRole('button', { name: /^Dùng tối đa 4\.000\.000/ }))
+    expect(state()).toEqual([null, 4 * M])
+    expect(figures()).toContain('Từ nguồn khác11.000.000 ₫Tiền thưởng còn lại0 ₫')
   })
 
   it('gives back what a smaller purchase no longer takes', async () => {
@@ -425,11 +559,14 @@ describe('useBonusFunding', () => {
     expect(screen.getByText(/^5\.000\.000\s₫ trở lại số dư tiền thưởng\.$/)).toBeInTheDocument()
   })
 
-  it('asks again how a purchase paid from two sources is split once it is smaller than the bonus part', async () => {
-    probe({ ...tracked, uses: [linked('u-1', 20, 50)] }, { ...at, sourceId: 'tx-1', amount: 15 * M })
-    await waitFor(() => expect(state()[0]).toMatch(/Hãy nhập lại phần từ tiền thưởng/))
-    await user.type(screen.getByLabelText('Phần từ tiền thưởng trong số tiền mới'), '12000000')
-    expect(state()).toEqual([null, 12 * M])
+  it('asks how a purchase paid from two sources is split once it is smaller than the bonus part', async () => {
+    probe({ ...none, tracking: { startYear: 2027, opening: 70 * M }, uses: [linked('u-1', 6, 10)] }, { ...at, sourceId: 'tx-1', amount: 5 * M })
+    await waitFor(() => expect(state()[0]).toMatch(/không được vượt quá giá trị giao dịch 5\.000\.000/))
+    expect(screen.getByLabelText('Số tiền từ tiền thưởng')).toHaveValue('6.000.000')
+    expect(figures()).toContain('Khả dụng cho giao dịch này70.000.000 ₫')
+    await user.click(screen.getByRole('button', { name: /^Điều chỉnh về 5\.000\.000/ }))
+    expect(state()).toEqual([null, 5 * M])
+    expect(figures()).toContain('Tiền thưởng còn lại65.000.000 ₫')
   })
 
   it('says nothing about a purchase no bonus paid for', async () => {

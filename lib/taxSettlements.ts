@@ -42,12 +42,14 @@ export function monthIncome(salary: number, settlements: TaxSettlement[]) {
   return { base: salary, adjustment, available: salary + adjustment }
 }
 
-/** Every settlement of one tax year, newest pay period first. */
+export const waitingSettlements = (settlements: TaxSettlement[]) => settlements.filter((s) => s.incomeStatus === 'pending').sort((a, b) => (a.payYm ?? '').localeCompare(b.payYm ?? ''))
+
+/** Every settlement of one tax year, newest pay period first. What still waits for its month is summed apart. */
 export function settledYear(settlements: TaxSettlement[], year: number) {
   const own = settlements.filter((s) => s.taxYear === year).sort((a, b) => (b.payYm ?? '').localeCompare(a.payYm ?? ''))
-  const of = (kind: TaxSettlement['kind']) => own.filter((s) => s.kind === kind).reduce((sum, s) => sum + s.amount, 0)
+  const of = (kind: TaxSettlement['kind']) => own.filter((s) => s.kind === kind && s.incomeStatus !== 'pending').reduce((sum, s) => sum + s.amount, 0)
   const deducted = of('deduction'), refunded = of('refund')
-  return { year, deducted, refunded, net: refunded - deducted, settlements: own }
+  return { year, deducted, refunded, net: refunded - deducted, waiting: waitingSettlements(own).reduce((sum, s) => sum + settlementEffect(s), 0), settlements: own }
 }
 
 /** Validate a settlement body, or throw ValidationError. */

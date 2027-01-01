@@ -500,3 +500,29 @@ end;
 $function$;
 revoke all on function public.set_plan_income(uuid, bigint, jsonb) from public, anon;
 grant execute on function public.set_plan_income(uuid, bigint, jsonb) to authenticated;
+
+-- A settlement that turns out to be in the income already, with what that income is:
+-- taking its effect away alone would quietly raise the month. Null when there is none.
+create or replace function public.edit_settlement_with_income(p_id uuid, p_row jsonb, p_income_vnd bigint)
+ returns uuid language plpgsql set search_path to ''
+as $function$
+declare
+  v_new    public.tax_settlements;
+  v_others bigint;
+begin
+  select * into v_new from public.tax_settlements where settlement_id = p_id and user_id = auth.uid() for update;
+  if not found then return null; end if;
+  v_new := jsonb_populate_record(v_new, p_row);
+  update public.tax_settlements set tax_year = v_new.tax_year, kind = v_new.kind, amount_vnd = v_new.amount_vnd, pay_year = v_new.pay_year,
+    pay_month = v_new.pay_month, income_status = v_new.income_status, note = v_new.note, updated_at = now() where settlement_id = p_id and user_id = auth.uid();
+  select coalesce(sum(case kind when 'refund' then amount_vnd else -amount_vnd end), 0) into v_others from public.tax_settlements
+   where user_id = auth.uid() and pay_year = v_new.pay_year and pay_month = v_new.pay_month and income_status = 'adjusted';
+  if p_income_vnd - v_others <= 0 then raise exception 'tax_income_negative: no income left' using errcode = 'check_violation'; end if;
+  update public.monthly_plans set salary_vnd = p_income_vnd - v_others, updated_at = now()
+   where user_id = auth.uid() and year = v_new.pay_year and month = v_new.pay_month;
+  if not found then raise exception 'tax_income: the month has no plan' using errcode = 'check_violation'; end if;
+  return p_id;
+end;
+$function$;
+revoke all on function public.edit_settlement_with_income(uuid, jsonb, bigint) from public, anon;
+grant execute on function public.edit_settlement_with_income(uuid, jsonb, bigint) to authenticated;

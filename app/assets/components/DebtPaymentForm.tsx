@@ -11,6 +11,7 @@ import DateInput from '@/components/ui/DateInput'
 import PendingButton from '@/components/ui/PendingButton'
 import { useBonusFunding } from './BonusFunding'
 import { Field, fmtIsoDate } from './debtShared'
+import { MissingLine } from './tradeUi'
 
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}`
 
@@ -171,12 +172,13 @@ export default function DebtPaymentForm({ debt, payment, fromBonus, busy, onCanc
       {funding.view}
       {!fromBonus && <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTracked')}</p>}
       {/* In view while the fields above scroll, so what it records and the button are seen together. */}
-      <div style={{ display: 'flex', gap: 8, minHeight: 60, position: 'sticky', bottom: 0, padding: '8px 0', background: 'var(--c-card-2)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 60, position: 'sticky', bottom: 0, padding: '8px 0', background: 'var(--c-card-2)' }}>
+        {ok && funding.problem && <MissingLine onClick={funding.reveal}>{funding.problem}</MissingLine>}
         <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={onCancel}>
           {t('cancel')}
         </button>
-        <PendingButton pending={busy} pendingLabel={t('saving')} disabled={!ok || busy || funding.problem !== null} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }}
-          onClick={() => onSubmit({ paid_date: date, amount_vnd: amountNum, kind, interest_vnd: statementInterest, closes_period: closesPeriod, ...(funding.part !== undefined && { bonus_vnd: funding.part }) })}>
+        <PendingButton pending={busy} pendingLabel={t('saving')} disabled={!ok || busy || funding.problem === ''} aria-disabled={funding.problem ? true : undefined} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', opacity: funding.problem ? 0.55 : undefined }}
+          onClick={() => funding.problem ? funding.reveal() : onSubmit({ paid_date: date, amount_vnd: amountNum, kind, interest_vnd: statementInterest, closes_period: closesPeriod, ...(funding.part !== undefined && { bonus_vnd: funding.part }) })}>
           {t('confirm')}
         </PendingButton>
       </div>
