@@ -9,6 +9,8 @@ import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
 import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
+import { useBonusFunding } from './BonusFunding'
+import { refusedCode } from './bonusForm'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
@@ -118,6 +120,8 @@ interface Props {
   record?: RecordContext | null
   /** The plan line this is recorded for: the form shows where it leaves the line. */
   planLine?: PlanLineContext | null
+  /** Paid for with bonus money: the form says so, and records both in one save. */
+  fromBonus?: boolean
   /** The opener says itself that it was saved. */
   ownToast?: boolean
   /** 'YYYY-MM' of the plan the form was opened from. */
@@ -140,7 +144,7 @@ interface Request { url: string; method: 'POST' | 'PUT'; payload: Record<string,
 // wrappers: only ever one of them is on screen.
 const TITLE_ID = 'add-transaction-title'
 
-export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm, ownToast }: Props) {
+export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm, ownToast, fromBonus }: Props) {
   // A deposit larger than planned: only the planned part is this month's saving,
   // unless the user says all of it is.
   const [wholeCounts, setWholeCounts] = useState(false)
@@ -149,6 +153,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
   const tc = useTranslations('common')
   const ts = useTranslations('saleEdit')
   const tb = useTranslations('openingBalance')
+  const tBonus = useTranslations('bonuses')
   const isVI = useLocale() === 'vi'
 
   const [mounted, setMounted] = useState(open)
@@ -618,6 +623,11 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
     : funds.find(f => f.id === fundId)
   const unitRule = fundUnitRule(addingFund ? newFund : { code: selectedFund?.code, type: selectedFund?.fund_type })
 
+  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, unitRule })
+  // What is paid in all, and the part of it a bonus pays or has paid.
+  const paid = assetType === 'fund' ? purchase.total ?? 0 : assetType === 'bank' ? Number(bankAmount.replace(/\./g, '')) || 0 : Math.round((Number(goldQty) || 0) * (Number(goldPrice) || 0))
+  const funding = useBonusFunding({ fromBonus: open && fromBonus && !existing, sourceId: existingId, amount: paid, date })
+
   async function submitTransaction({ url, method, payload, summary }: Request) {
     // The button only turns off on the next render; two taps in one frame both get
     // here, and the second would record the purchase twice.
@@ -646,7 +656,8 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
         const d = await res.json()
         if (d.code === 'part_of_sale') setPaidFor(existingId ?? null)
         if (d.code?.startsWith?.('opening_balance_')) { setOpeningAnswer(null); setRecordedAnswer(null); setBalanceReload((n) => n + 1) }
-        const text = d.code?.startsWith?.('opening_balance_') ? tb('changed') : d.code === 'transfer_refused' ? t('transferRefused') : d.code === 'part_of_sale' ? ts('linkedNote') : apiErrorText(d.error, isVI) ?? tc('error')
+        const refused = refusedCode(d.code)
+        const text = refused ? tBonus(`refused_${refused}`) : d.code?.startsWith?.('opening_balance_') ? tb('changed') : d.code === 'transfer_refused' ? t('transferRefused') : d.code === 'part_of_sale' ? ts('linkedNote') : apiErrorText(d.error, isVI) ?? tc('error')
         if (isFutureDateError(d.error)) setError(text, 'date')
         else setError(text)
         return
@@ -697,6 +708,7 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
 
   // The request this form would send now, or what it still lacks. Read on every
   // render, so the button and the message beside it always agree with the save.
+  const fundingGap = funding.problem === null ? null : { problem: { field: 'bonusPart' as const, key: 'bonusPart' } }
   function prepare(): { problem: TxProblem } | { request: Request; createsFund?: boolean } {
     const lacks = (key: string, live = false) => ({ problem: { field: errorField(key), key, live } })
     if (dir === 'sell') {
@@ -724,6 +736,8 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
         if (asked) return { problem: { field: 'openingBalance', key: asked } }
         r.payload.opening_part_vnd = partAt(recorded, recordedNext.amount, recordedSaid.more === true)
       } else if (countedYm) r.payload.plan_month = countedYm
+      if (fundingGap && !inMove) return fundingGap
+      if (funding.part !== undefined) r.payload.bonus_vnd = funding.part
       return { request: { url: `/api/v1/investment-transactions/${existing.transaction_id}`, method: 'PUT', payload: inMove ? outsideMove(r.payload, provisional) : r.payload } }
     }
 
@@ -763,10 +777,14 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
       r.payload.recurring_saving_id = record.savingId
       Object.assign(r.payload, replaces)
     }
+    if (fromBonus) {
+      if (fundingGap) return fundingGap
+      r.payload.bonus_vnd = funding.part
+    }
     return { request: { url: '/api/v1/investment-transactions', method: 'POST', payload: r.payload, summary }, createsFund }
   }
 
-  const problemText = (p: TxProblem) => p.field === 'openingBalance' ? tb(p.key, { amount: fmt(opening?.amount_vnd ?? 0) }) : (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
+  const problemText = (p: TxProblem) => p.field === 'bonusPart' ? funding.problem || tBonus('loading') : p.field === 'openingBalance' ? tb(p.key, { amount: fmt(opening?.amount_vnd ?? 0) }) : (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
 
   async function handleSave() {
     setError('')
@@ -834,7 +852,6 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
     if (held) { goalBeforePick.current ??= goalId; setGoalId(held.goalId ?? '') }
     setError('')
   }
-  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, unitRule })
   const traded = dir === 'sell' ? saleSummary(sale, t, isVI) : buySummary({
     assetType, purchase, fee: Number(fee) || 0, nav: Number(nav) || selectedFund?.nav || 0, navConfirmed, unitsTyped: units !== '',
     unitRule, goldUnit, goldQty, goldPrice, bankAmount: Number(bankAmount) || 0, rate: effectiveRate, maturity: chosenBook ? chosenBook.expiryDate ?? '' : depositType === 'flex' ? '' : maturity,
@@ -906,6 +923,9 @@ export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved
               {t('recordContext', { name: record.name, amount: formatIntVN(String(record.planned ?? record.amount)), month: `${record.ym.slice(5)}/${record.ym.slice(0, 4)}` })}
             </div>
           )}
+
+          {/* On top: further down, a phone would show it only after scrolling. */}
+          {funding.view && <div id={`${idPrefix}-bonusPart`} tabIndex={-1}>{funding.view}</div>}
 
           {/* Asset type — not asked when recording a recurring: it is a bank
               deposit toward its own goal, so neither may change. */}

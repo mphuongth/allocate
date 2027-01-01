@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
+import { bonusRefusal } from '@/lib/bonuses'
+import { parseIncomeStatuses } from '@/lib/taxSettlements'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -95,23 +97,30 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   let planId: string
   let cleanSalary: number
+  // Which of the month's tax settlements the new figure already holds.
+  let statuses: ReturnType<typeof parseIncomeStatuses>
   try {
     planId = validateUUID(id, 'plan_id')
     cleanSalary = validateAmount(body.salary_vnd, 'salary_vnd')
     if (cleanSalary <= 0) throw new ValidationError('Salary must be positive')
+    statuses = parseIncomeStatuses(body.tax_statuses)
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
   }
 
-  const { data: plan, error } = await supabase
-    .from('monthly_plans')
-    .update({ salary_vnd: cleanSalary, updated_at: new Date().toISOString() })
-    .eq('id', planId)
-    .eq('user_id', user.id)
-    .select()
-    .single()
+  const { data: plan, error } = statuses
+    ? await supabase.rpc('set_plan_income', { p_plan_id: planId, p_salary_vnd: cleanSalary, p_statuses: statuses }).single()
+    : await supabase
+      .from('monthly_plans')
+      .update({ salary_vnd: cleanSalary, updated_at: new Date().toISOString() })
+      .eq('id', planId)
+      .eq('user_id', user.id)
+      .select()
+      .single()
 
+  const refused = bonusRefusal(error)
+  if (refused) return NextResponse.json(refused, { status: 409 })
   if (error || !plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
   return NextResponse.json(plan)
 }

@@ -10,6 +10,8 @@ import RecurringManager from './RecurringManager'
 import { useParkDca } from './useParkDca'
 import DebtInstallmentNote from './DebtInstallmentNote'
 import { FixedSplitNote } from './planNotes'
+import { IncomeDetails, PendingTax } from './IncomeTax'
+import type { TaxAnswers } from '@/lib/taxSettlements'
 import AddInsuranceMemberModal from '@/app/assets/components/AddInsuranceMemberModal'
 import { EditIcon, TrashIcon } from './planningIcons'
 import { PlanLineItem } from './planningRows'
@@ -20,7 +22,7 @@ import { type GoalItem } from '@/lib/planning'
 import { usePlanningDerivations } from '../usePlanningDerivations'
 import { usePlanningActions, type OverrideType } from '../usePlanningActions'
 import { useContributionSheet } from './useContributionSheet'
-import { monthLabel as formatMonthLabel, monthInText, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, monthInText, fixedExpenseRow, insuranceRow, planIncome, savedPercent, savedPercentNote } from '@/features/planning/planModel'
 import { useGoalPlan, type RecurringTarget } from './useGoalPlan'
 import PlanOverview from './PlanOverview'
 import InsurancePlanNote from './InsurancePlanNote'
@@ -64,7 +66,7 @@ interface Props {
   onPlanCreated: (plan: MonthlyPlan) => void
   onPlanDeleted: () => void
   // The server took the save: show the new figure without waiting for a reload.
-  onIncomeSaved: (salaryVnd: number) => void
+  onIncomeSaved: (salaryVnd: number, answers?: TaxAnswers) => void
   onOtherExpenseSaved: (row: OtherExpense) => void
   onOtherExpenseDeleted: (id: string) => void
   onRefresh: () => void
@@ -119,7 +121,8 @@ export default function MobilePlanningView({
   })
   const fixedLineCount = fixedExpenses.length + debtInstallments.length
   const saved = { goals: totalGoals, insurance: totalInsurance, challenge: challenge.view.savedVnd }
-  const savedPct = plan ? savedPercent(saved, plan.salary_vnd) : null
+  const income = plan ? planIncome(plan).available : 0
+  const savedPct = plan ? savedPercent(saved, income) : null
 
   // ─── Skip/restore handlers ─────────────────────────────────────────────────
   // Shared with the desktop view via usePlanningActions so both surfaces stay
@@ -179,7 +182,7 @@ export default function MobilePlanningView({
           the screen: at 320px a card's content pushed it off the right edge. */}
       <div style={{ padding: '4px clamp(0px, calc((100vw - 320px) * 0.4), 16px) 100px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
         {loading ? (
-          <MobilePlanningSkeleton income={plan?.salary_vnd} isVI={isVI} />
+          <MobilePlanningSkeleton income={plan ? income : undefined} isVI={isVI} />
         ) : error ? (
           <PlanErrorState isVI={isVI} onRetry={onRetry} />
         ) : !plan ? (
@@ -188,11 +191,14 @@ export default function MobilePlanningView({
           <>
             {/* Salary card */}
             <SalaryCard
-              amount={plan.salary_vnd}
+              amount={income}
+              details={<IncomeDetails plan={plan} isVI={isVI} />}
               isVI={isVI}
               onEdit={() => setSheet({ type: 'salary' })}
               onDelete={() => setSheet({ type: 'delete-plan' })}
             />
+
+            <PendingTax plan={plan} isVI={isVI} onSaved={onIncomeSaved} />
 
             {/* Summary strip */}
             <div data-testid="mobile-summary-strip" style={{
@@ -218,7 +224,7 @@ export default function MobilePlanningView({
 
             <AdjustAllocation
               desktop={false} isVI={isVI} planId={plan.id} month={month} year={year}
-              income={plan.salary_vnd} remaining={remaining} byGoal={byGoal} otherExpenses={otherExpenses}
+              income={income} taxed={planIncome(plan).adjustment < 0} remaining={remaining} byGoal={byGoal} otherExpenses={otherExpenses}
               recurringOverrides={recurringSavingOverrides}
               locked={{ fixed: totalFixed - totalDebt, debt: totalDebt, insurance: totalInsurance, challenge: challenge.view.savedVnd }}
               onSaved={onRefresh}
@@ -228,7 +234,7 @@ export default function MobilePlanningView({
 
             {/* Allocation summary card */}
             <AllocationSummaryCard
-              salary={plan.salary_vnd}
+              salary={income}
               totalGoals={totalGoals}
               totalFixed={totalFixed}
               totalInsurance={totalInsurance}

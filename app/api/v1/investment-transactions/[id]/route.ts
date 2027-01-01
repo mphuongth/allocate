@@ -3,7 +3,9 @@ import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateAmount, validateBankCode, validateDate, validateEnum, validateNotes, validateRate, validateUUID, validateYearMonth } from '@/lib/validation'
 import { monthStart, movedYm } from '@/lib/planPeriod'
 import { parseTradeDetails } from '@/lib/tradeInput'
-import { readJsonBody } from '@/lib/apiBody'
+import { readJsonBody, type JsonBody } from '@/lib/apiBody'
+import { bonusRefusal } from '@/lib/bonuses'
+import { editWithBonusPart, type Client } from '@/lib/bonusesServer'
 import { completedGoalError } from '@/lib/assertOwned'
 import { isFutureInvestmentDate } from '@/lib/dates'
 import { subtypeResetFields } from '@/lib/assetTypeFields'
@@ -47,7 +49,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
-  const body = parsed.body
+  const { bonus_vnd: bonusPart, ...body } = parsed.body
+  const edit = () => editTransaction(supabase, user, id, body)
+  return bonusPart === undefined ? edit() : editWithBonusPart(supabase, user.id, 'transaction_id', id, bonusPart, edit)
+}
+
+async function editTransaction(supabase: Client, user: { id: string }, id: string, body: JsonBody): Promise<NextResponse> {
   const { goal_id, asset_type, investment_date, amount_vnd, unit_price, units, interest_rate, expiry_date, notes, fund_id, bank_code, target_fund_id, accumulating, top_up_lock_days, affects_progress, plan_month, opening_part_vnd } = body
 
   let txId: string
@@ -339,7 +346,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
     if (bookErr || !row) {
-      const refusal = openingBalanceRefusal(bookErr)
+      const refusal = openingBalanceRefusal(bookErr) ?? bonusRefusal(bookErr)
       if (refusal) return NextResponse.json(refusal, { status: 409 })
       if (bookErr?.message?.startsWith('accumulating top-up: ')) {
         return NextResponse.json(
@@ -445,7 +452,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .eq('user_id', user.id)
       .select()
       .single()
-  const refusal = openingBalanceRefusal(error)
+  const refusal = openingBalanceRefusal(error) ?? bonusRefusal(error)
   if (refusal) return NextResponse.json(refusal, { status: 409 })
 
   // A deposit that has already been settled for merge cannot have its amount or

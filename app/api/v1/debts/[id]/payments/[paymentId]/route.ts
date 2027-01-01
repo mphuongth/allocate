@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
-import { readJsonBody } from '@/lib/apiBody'
+import { readJsonBody, type JsonBody } from '@/lib/apiBody'
 import { todayIso } from '@/lib/dates'
+import { bonusRefusal } from '@/lib/bonuses'
+import { editWithBonusPart, type Client } from '@/lib/bonusesServer'
 import { debtPaymentsOf, debtTermsOf, ledgerExcess, parsePaymentInput, paymentDraftOf, type DebtRow, type PaymentInput } from '@/lib/debts'
 
 const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(*)'
@@ -20,7 +22,12 @@ export async function PATCH(
 
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
+  const { bonus_vnd: bonusPart, ...body } = parsed.body
+  const edit = () => editPayment(supabase, user, id, paymentId, body)
+  return bonusPart === undefined ? edit() : editWithBonusPart(supabase, user.id, 'payment_id', paymentId, bonusPart, edit)
+}
 
+async function editPayment(supabase: Client, user: { id: string }, id: string, paymentId: string, body: JsonBody): Promise<NextResponse> {
   const today = todayIso()
   let debtId: string
   let payId: string
@@ -28,7 +35,7 @@ export async function PATCH(
   try {
     debtId = validateUUID(id, 'debt_id')
     payId = validateUUID(paymentId, 'payment_id')
-    input = parsePaymentInput(parsed.body, today)
+    input = parsePaymentInput(body, today)
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
@@ -52,7 +59,10 @@ export async function PATCH(
   if (excess > 0) return NextResponse.json({ error: `The payment is ${excess} more than is owed.`, excess_vnd: excess }, { status: 400 })
 
   const { data, error } = await write(input)
-  if (error) return fail('write', error.code)
+  if (error) {
+    const refused = bonusRefusal(error)
+    return refused ? NextResponse.json(refused, { status: 409 }) : fail('write', error.code)
+  }
   if (!data || data.length === 0) return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
 
   // Another payment may have come in meanwhile (see the POST route): if together

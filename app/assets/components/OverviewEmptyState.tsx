@@ -69,11 +69,11 @@ function ActionRow({ Icon, title, desc }: { Icon: typeof Target; title: string; 
   )
 }
 
-export function OverviewEmptyState({ onAddGoal, onAddAsset, onAddInsurance }: { onAddGoal: () => void; onAddAsset: (kind: AssetKind) => void; onAddInsurance: () => void }) {
+export function OverviewEmptyState({ refreshKey, onAddGoal, onAddAsset, onAddInsurance }: { refreshKey?: number; onAddGoal: () => void; onAddAsset: (kind: AssetKind) => void; onAddInsurance: () => void }) {
   const t = useTranslations('dashboard')
   const [picking, setPicking] = useState(false)
   // A planned month is a start made already: say so rather than begin again.
-  const income = useMonthIncome()
+  const income = useMonthIncome(refreshKey)
   const planned = typeof income === 'number'
 
   return (

@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { DebtData } from '@/features/dashboard/contracts'
 import { previewPayment } from '@/lib/debts'
@@ -10,11 +11,15 @@ import { todayIso } from '@/lib/dates'
 import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DebtDialog, fmtIsoDate } from './debtShared'
 import DebtPaymentForm, { OwedAfter, PreviewRow, type PaymentBody } from './DebtPaymentForm'
 import { iconHit } from './iconHit'
+import { BonusRefundNote } from './BonusFunding'
+import { refusedCode } from './bonusForm'
 
 interface Props {
   debt: DebtData
   /** Centred modal on desktop, bottom sheet on a phone. */
   desktop: boolean
+  /** Opened from the bonus section to record one payment made with bonus money: only the form, then it closes. */
+  payFromBonus?: boolean
   onClose: () => void
   onEdit: () => void
   onChanged: () => void
@@ -25,11 +30,12 @@ interface Props {
  * interest by lib/debts), recording the next payment, and deleting. Reads the
  * debt from props, so a refresh after a write shows the new balance in place.
  */
-export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onChanged }: Props) {
+export default function DebtDetailDialog({ debt, desktop, payFromBonus = false, onClose, onEdit, onChanged }: Props) {
   const t = useTranslations('debts')
+  const tBonus = useTranslations('bonuses')
   const uid = useId()
   // 'new', or the id of the recorded payment being corrected.
-  const [paying, setPaying] = useState<string | null>(null)
+  const [paying, setPaying] = useState<string | null>(payFromBonus ? 'new' : null)
   const [confirmPayment, setConfirmPayment] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,7 +51,8 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
         // An overpayment is refused with the excess, said here in the user's
         // language rather than the route's.
         if (typeof j?.excess_vnd === 'number') throw new Error(t('overpaid', { amount: fmt(j.excess_vnd) }))
-        throw new Error(j?.error || t('error'))
+        const refused = refusedCode(j?.code)
+        throw new Error(refused ? tBonus(`refused_${refused}`) : j?.error || t('error'))
       }
       after()
       onChanged()
@@ -62,7 +69,12 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
     method: editing ? 'PATCH' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }, () => setPaying(null))
+  }, () => {
+    setPaying(null)
+    if (!payFromBonus) return
+    toast.success(tBonus('paidDebt'))
+    onClose()
+  })
 
   const deletePayment = (paymentId: string) =>
     send(`/api/v1/debts/${debt.debtId}/payments/${paymentId}`, { method: 'DELETE' }, () => setConfirmPayment(null))
@@ -118,18 +130,18 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
           </div>
         )}
 
-        {debt.status !== 'paid_off' && paying === null && (
+        {debt.status !== 'paid_off' && paying === null && !payFromBonus && (
           <button type="button" className="cn-btn primary" style={{ justifyContent: 'center' }} onClick={() => openPayment('new')}>
             {t('logPayment')}
           </button>
         )}
         {paying !== null && (
-          <DebtPaymentForm key={paying} debt={debt} payment={editing} busy={busy} onCancel={() => setPaying(null)} onSubmit={recordPayment} />
+          <DebtPaymentForm key={paying} debt={debt} payment={editing} fromBonus={payFromBonus} busy={busy} onCancel={() => (payFromBonus ? onClose() : setPaying(null))} onSubmit={recordPayment} />
         )}
 
         {error && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>}
 
-        <section>
+        {!payFromBonus && <section>
           <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600 }}>{t('history')}</h4>
           {debt.payments.length === 0 ? (
             <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('noPayments')}</p>
@@ -165,6 +177,7 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
                         <div style={{ fontSize: 12, fontWeight: 600 }}>{t('previewDeleteTitle')}</div>
                         <OwedAfter label={t('previewAfter')} before={without.owedBefore} after={without.owedAfter} />
                         <PreviewRow label={t('previewNext')} value={without.nextDueDate ? fmtIsoDate(without.nextDueDate) : t('previewDone')} />
+                        <BonusRefundNote sourceIds={[p.paymentId]} />
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmPayment(null)}>
                             {t('cancel')}
@@ -181,11 +194,12 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
               ))}
             </ul>
           )}
-        </section>
+        </section>}
 
-        {confirmDelete ? (
+        {payFromBonus ? null : confirmDelete ? (
           <div style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid var(--c-neg)', borderRadius: 12 }}>
             <p style={{ margin: 0, fontSize: 12 }}>{t('deleteConfirm')}</p>
+            <BonusRefundNote sourceIds={debt.payments.map((p) => p.paymentId)} />
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmDelete(false)}>
                 {t('cancel')}

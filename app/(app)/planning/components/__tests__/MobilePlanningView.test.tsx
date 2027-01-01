@@ -133,6 +133,15 @@ const defaultProps = {
 }
 
 describe('MobilePlanningView — no plan', () => {
+  it('plans with the income after the yearly tax settlement, and edits the base it started from', async () => {
+    const tax = { id: 't', taxYear: 2025, kind: 'deduction' as const, amount: 8_000_000, payYm: '2026-05', incomeStatus: 'adjusted' as const, note: null }
+    render(<MobilePlanningView {...defaultProps} plan={{ ...basePlan, salary_vnd: 50_000_000, tax_settlements: [tax] }} />)
+    expect(screen.getByText('42000000 ₫', { selector: 'div' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit income' }))
+    expect(screen.getByTestId('mobile-salary-input')).toHaveValue('50.000.000')
+    expect(screen.getByText('Base income, before the tax settlement (VND)')).toBeInTheDocument()
+  })
+
   it('shows month label in no-plan state', () => {
     render(<MobilePlanningView {...defaultProps} />)
     expect(screen.getAllByText(/May 2026/).length).toBeGreaterThan(0)

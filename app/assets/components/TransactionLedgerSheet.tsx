@@ -17,6 +17,7 @@ import { displayYm, otherPlanYm, ymOf } from '@/lib/planPeriod'
 import { ASSET_TYPES, type AssetType, type LedgerTransaction, closedCycleLabel, isClosedCycle, isWithdrawal, mayCarryRecurringLink, txActionLabel, txKind, txPrimaryName, fmtTxDate, renewalLines } from '@/features/dashboard/transactionUtils'
 import { toast } from 'sonner'
 import { deleteTransaction } from './deleteTransaction'
+import { BonusRefundNote } from './BonusFunding'
 import { RecordedBalanceDelete, loadRecordedBalance } from './RecordedBalance'
 import { recordedProblem, type RecordedBalance } from '@/lib/openingBalances'
 import { useDialogMount } from '@/components/ui/useDialogMount'
@@ -1070,6 +1071,7 @@ export default function TransactionLedgerSheet({ open, desktop, locale, onClose,
               </div>
             )}
             {recorded && <RecordedBalanceDelete recorded={recorded} />}
+            {!isWithdrawal(confirmTx) && <BonusRefundNote sourceIds={[confirmTx.transaction_id]} />}
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={closeConfirm} className="cn-btn" style={{ flex: 1, justifyContent: 'center' }}>{tc(deleteBlocked ? 'close' : 'cancel')}</button>
               {!deleteBlocked && <PendingButton

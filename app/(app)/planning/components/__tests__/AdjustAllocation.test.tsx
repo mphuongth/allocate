@@ -47,6 +47,13 @@ describe('AdjustAllocation', () => {
     expect(confirm()).toBeEnabled()
   })
 
+  it('says it is the tax settlement that left the month short, and changes nothing by itself', () => {
+    show({ income: 42_000_000, remaining: -6_000_000, taxed: true })
+    expect(screen.getByTestId('plan-deficit')).toHaveTextContent(/Kế hoạch tháng này đang thiếu 6\.000\.000 ₫ sau khi điều chỉnh thuế\./)
+    expect(screen.getByRole('button', { name: 'Điều chỉnh kế hoạch' })).toBeInTheDocument()
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
   it('says nothing when nothing can be adjusted', () => {
     show({ remaining: 0, byGoal: [], otherExpenses: [] })
     expect(screen.queryByTestId('plan-balance')).not.toBeInTheDocument()

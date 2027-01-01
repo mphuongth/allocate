@@ -21,6 +21,8 @@ interface Props {
   month: number
   year: number
   income: number
+  /** A tax settlement was taken off that income. */
+  taxed?: boolean
   remaining: number
   byGoal: GoalRow[]
   otherExpenses: OtherExpense[]
@@ -36,7 +38,7 @@ function linkedHere(desktop: boolean): boolean {
 
 /** How the month stands against its income, and the way to change it. */
 export default function AdjustAllocation(props: Props) {
-  const { isVI, remaining, income } = props
+  const { isVI, remaining, income, taxed } = props
   // The dashboard's alert links straight to the dialog. Both layouts are mounted, so
   // only the visible one answers; then the address forgets it, or Back would reopen it.
   const [open, setOpen] = useState(() => remaining < 0 && linkedHere(props.desktop))
@@ -51,7 +53,8 @@ export default function AdjustAllocation(props: Props) {
             <AlertTriangle size={18} color="var(--c-neg)" style={{ flexShrink: 0, marginTop: 1 }} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--c-neg)', fontVariantNumeric: 'tabular-nums' }}>
-                {isVI ? `Kế hoạch đang thiếu ${fmt(-remaining)}` : `This plan is ${fmt(-remaining)} short`}
+                {taxed ? (isVI ? `Kế hoạch tháng này đang thiếu ${fmt(-remaining)} sau khi điều chỉnh thuế.` : `This month's plan is ${fmt(-remaining)} short after the tax settlement.`)
+                  : isVI ? `Kế hoạch đang thiếu ${fmt(-remaining)}` : `This plan is ${fmt(-remaining)} short`}
               </div>
               <div style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--c-ink-2)', fontVariantNumeric: 'tabular-nums' }}>
                 {isVI ? `Đã phân bổ ${fmt(income - remaining)} trên thu nhập ${fmt(income)}.` : `${fmt(income - remaining)} allocated from an income of ${fmt(income)}.`}
@@ -59,7 +62,7 @@ export default function AdjustAllocation(props: Props) {
             </div>
           </div>
           <button type="button" onClick={() => setOpen(true)} className="cn-btn primary" style={{ flex: '0 0 auto', minHeight: 44, padding: '10px 16px', fontSize: 13 }}>
-            {isVI ? 'Điều chỉnh phân bổ' : 'Adjust allocation'}
+            {taxed ? (isVI ? 'Điều chỉnh kế hoạch' : 'Adjust the plan') : isVI ? 'Điều chỉnh phân bổ' : 'Adjust allocation'}
           </button>
         </div>
       )}
