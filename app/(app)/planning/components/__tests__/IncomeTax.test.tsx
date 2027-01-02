@@ -60,7 +60,7 @@ describe('IncomeTaxAnswers, when the income is edited', () => {
     const [answers, setAnswers] = useState<TaxAnswers>(answersOf(p))
     const [typed, setTyped] = useState(String(salary * M))
     const num = follows ? Number(typed) : salary * M
-    return <><IncomeTaxAnswers plan={p} salary={num} answers={answers} onChange={setAnswers} onSalary={setTyped} isVI /><output data-testid="typed">{typed}</output><output data-testid="problem">{answersProblem(p, num, answers, true)}</output></>
+    return <><IncomeTaxAnswers plan={p} salary={num} answers={answers} onChange={setAnswers} onSalary={setTyped} isVI /><input aria-label="salary" value={typed} onChange={(e) => setTyped(e.target.value)} /><output data-testid="typed">{typed}</output><output data-testid="problem">{answersProblem(p, num, answers, true)}</output></>
   }
   it('starts from what each settlement says now, and shows what the month will have', async () => {
     render(<Form p={plan(50, tax('a'), tax('b', { kind: 'refund', amount: 3 * M, incomeStatus: 'included' }))} salary={55} />)
@@ -95,6 +95,24 @@ describe('IncomeTaxAnswers, when the income is edited', () => {
     expect(text('income-after')).toBe('Thu nhập khả dụng55.000.000 ₫')
     await pick(/^Đã bao gồm/)
     expect(text('typed')).toBe('55000000')
+  })
+  const type = async (digits: string) => { await userEvent.clear(screen.getByLabelText('salary')); await userEvent.type(screen.getByLabelText('salary'), digits) }
+  it('leaves an income the user typed as it is, whatever is answered after it', async () => {
+    render(<Form follows p={plan(58, tax('a', { amount: 6 * M }))} salary={58} />)
+    await type('70000000')
+    await pick(/^Đã bao gồm/)
+    expect(text('typed')).toBe('70000000')
+    expect(text('income-after')).toBe('Thu nhập khả dụng70.000.000 ₫')
+    await pick(/^Chưa bao gồm/)
+    expect(text('typed')).toBe('70000000')
+    expect(text('income-after')).toBe('Thu nhập khả dụng64.000.000 ₫')
+  })
+  it('does so too where the income from before the tax would be asked for', async () => {
+    render(<Form follows p={plan(55, tax('a', { amount: 6 * M, incomeStatus: 'included' }))} salary={55} />)
+    await type('70000000')
+    await pick(/^Chưa bao gồm/)
+    expect(text('typed')).toBe('70000000')
+    expect(screen.queryByTestId('income-base-ask')).toBeNull()
   })
   it('never answers for the user, and refuses an income below the tax', () => {
     const { unmount } = render(<Form p={plan(50, tax('a', { incomeStatus: 'pending' }))} salary={50} />)

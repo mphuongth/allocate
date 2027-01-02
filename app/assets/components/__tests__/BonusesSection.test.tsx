@@ -680,6 +680,37 @@ describe('the yearly tax settlement', () => {
     expect(words(screen.getByTestId('tax-undo'))).toContain('Thu nhập tháng 03/202750.000.000 ₫ → 58.000.000 ₫ (+8.000.000 ₫)')
   })
 
+  describe('a refund the month needs to cover its tax', () => {
+    const refund = settlement('s-1', 8, { kind: 'refund' }), deduction = settlement('s-2', 12)
+    const open = async (id: string, salary: number) => {
+      plans['2027-03'] = { salary_vnd: salary * M, tax_settlements: [refund, deduction] }
+      await show({ ...tracked, settlements: [refund, deduction] })
+      await user.click(screen.getByTestId('bonus-tax'))
+      await press(id === 's-1' ? /^Tháng 03\/2027.*8\.000\.000/ : /^Tháng 03\/2027.*12\.000\.000/)
+      await screen.findByTestId('tax-impact')
+    }
+    const why = /Tháng 03\/2027 sẽ không đủ/
+    it('is not deleted or moved away while the month would fall below zero, and says why', async () => {
+      await open('s-1', 5)
+      await user.selectOptions(screen.getByLabelText('Kỳ lương thực tế'), '2027-04')
+      expect(screen.getByRole('alert')).toHaveTextContent(why)
+      await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+      expect(sent).toEqual([])
+      await user.click(screen.getByRole('button', { name: 'Xóa' }))
+      expect(screen.getByTestId('delete-ask')).toHaveTextContent(why)
+      expect(screen.queryByRole('button', { name: 'Xóa quyết toán' })).toBeNull()
+    })
+    it('goes when the income covers the tax without it', async () => {
+      await open('s-1', 20)
+      await user.click(screen.getByRole('button', { name: 'Xóa' }))
+      expect(screen.getByTestId('delete-ask')).not.toHaveTextContent(why)
+    })
+    it('never stops the tax itself from going, which only leaves more', async () => {
+      await open('s-2', 5)
+      await user.click(screen.getByRole('button', { name: 'Xóa' }))
+      expect(screen.getByTestId('delete-ask')).not.toHaveTextContent(why)
+    })
+  })
   it('moved to another month, undoes the old one and asks again', async () => {
     const s = settlement('s-1', 8)
     plans['2027-03'] = { salary_vnd: 50 * M, tax_settlements: [s] }
