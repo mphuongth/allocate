@@ -1707,6 +1707,8 @@
     "opening": "Tiền thưởng còn lại khi bắt đầu theo dõi",
     "openingHint": "Không bắt buộc. Số này chỉ cộng vào số dư, không tính vào tổng thưởng của năm nào.",
     "afterSaving": "Sau khi lưu",
+    "trackingLeftOut": "Không tính vào số dư",
+    "trackingCountAll": "Chọn năm {year} để tính cả {count, plural, =1 {khoản này} other {các khoản này}}.",
     "trackingCounted": "Khoản thưởng tính vào số dư",
     "trackingHistory": "Khoản thưởng chỉ để thống kê",
     "trackingKeeps": "Không có khoản thưởng, khoản sử dụng hay giao dịch nào bị xóa.",
