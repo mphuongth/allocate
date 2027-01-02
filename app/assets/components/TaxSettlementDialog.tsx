@@ -37,7 +37,7 @@ function payMonths(today: string, ...more: (string | null)[]): string[] {
 export default function TaxSettlementDialog({ settlement: given, data: opened, defaultYear, desktop, onClose, onSaved }: {
   settlement?: TaxSettlement; data: { bonuses: Bonus[]; settlements: TaxSettlement[] }; defaultYear?: number; desktop: boolean; onClose: () => void
   /** What was stored, and whether under a year it was not in before; null after a delete. */
-  onSaved: (stored: { taxYear: number; moved: boolean } | null) => Promise<void>
+  onSaved: (stored: { taxYear: number; moved: boolean } | null) => void
 }) {
   const t = useTranslations('bonuses')
   const [old] = useState(given)

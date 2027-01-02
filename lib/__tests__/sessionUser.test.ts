@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { AuthRetryableFetchError } from '@supabase/supabase-js'
+import { AUTH_DEADLINE_MS, AuthUnavailableError } from '../authOutage'
 import { getSessionUser, resetSigningKeyCache } from '../sessionUser'
 
 // Every page load asked Supabase Auth "who is this?" up to three times — the
@@ -40,7 +42,7 @@ describe('getSessionUser', () => {
     })
 
     await expect(getSessionUser(client, URL_)).resolves.toEqual({
-      id: 'user-1', email: 'a@example.com', displayName: 'An',
+      id: 'user-1', email: 'a@example.com', displayName: 'An', providers: [],
     })
   })
 
@@ -49,6 +51,15 @@ describe('getSessionUser', () => {
     const { client } = verified({ sub: 'user-1', email: 'a@example.com', user_metadata: { full_name: 'An Nguyen' } })
 
     expect((await getSessionUser(client, URL_))?.displayName).toBe('An Nguyen')
+  })
+
+  it('says how the account signs in, and sign-up name only where no other was chosen', async () => {
+    stubJwksFetch()
+    const { client } = verified({
+      sub: 'user-1', app_metadata: { provider: 'google', providers: ['google', 'email', 3] }, user_metadata: { full_name: 'An Nguyen', display_name: '' },
+    })
+
+    await expect(getSessionUser(client, URL_)).resolves.toMatchObject({ providers: ['google', 'email'], displayName: 'An Nguyen' })
   })
 
   it('never asks the Auth server who the user is', async () => {
@@ -112,6 +123,26 @@ describe('getSessionUser', () => {
     const client = { auth: { getClaims: vi.fn().mockRejectedValue(new Error('boom')) } }
 
     await expect(getSessionUser(client, URL_)).resolves.toBeNull()
+  })
+
+  // An expired token is renewed by Auth. When Auth cannot be reached, "no user" sent
+  // someone who was signed in to the login page.
+  it('does not take an Auth outage for "signed out"', async () => {
+    stubJwksFetch()
+    const { client } = clientReturning({ data: null, error: new AuthRetryableFetchError('fetch failed', 503) })
+
+    await expect(getSessionUser(client, URL_)).rejects.toBeInstanceOf(AuthUnavailableError)
+  })
+
+  it('gives up on an Auth service that never answers', async () => {
+    vi.useFakeTimers()
+    try {
+      stubJwksFetch()
+      const client = { auth: { getClaims: () => new Promise<never>(() => {}) } }
+      const outcome = expect(getSessionUser(client, URL_)).rejects.toBeInstanceOf(AuthUnavailableError)
+      await vi.advanceTimersByTimeAsync(AUTH_DEADLINE_MS)
+      await outcome
+    } finally { vi.useRealTimers() }
   })
 
   it('reports no user for a token without a subject', async () => {

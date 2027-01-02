@@ -46,7 +46,7 @@ interface Source { id: string; kind: 'transaction' | 'payment'; date: string; am
 
 /** What was the bonus money used for? An asset or a debt goes on in Cairn's own form for it. */
 export default function BonusUseDialog({ data, debts, desktop, onClose, onSaved, onBuy, onPay }: {
-  data: BonusData; debts: DebtData[]; desktop: boolean; onClose: () => void; onSaved: () => Promise<void>
+  data: BonusData; debts: DebtData[]; desktop: boolean; onClose: () => void; onSaved: () => void
   onBuy: (asset: 'bank' | 'fund' | 'gold') => void
   onPay: (debtId: string) => void
 }) {
@@ -111,7 +111,7 @@ function LinkList({ category, onPick }: { category: UseCategory; onPick: (s: Sou
   )
 }
 
-function LinkForm({ data, source, desktop, onBack, onClose, onSaved }: { data: BonusData; source: Source; desktop: boolean; onBack: () => void; onClose: () => void; onSaved: () => Promise<void> }) {
+function LinkForm({ data, source, desktop, onBack, onClose, onSaved }: { data: BonusData; source: Source; desktop: boolean; onBack: () => void; onClose: () => void; onSaved: () => void }) {
   const t = useTranslations('bonuses')
   const available = availableOn(data, source.date)
   const [amount, setAmount] = useState(String(Math.min(source.free, available) || source.free))
@@ -139,7 +139,7 @@ function LinkForm({ data, source, desktop, onBack, onClose, onSaved }: { data: B
 
 /** Spending, a gift, anything else: the bonus balance is all it changes. */
 export function OwnUseForm({ data, use, category: opened, desktop, onBack, onClose, onSaved }: {
-  data: BonusData; use?: BonusUse; category: (typeof OWN_CATEGORIES)[number]; desktop: boolean; onBack?: () => void; onClose: () => void; onSaved: () => Promise<void>
+  data: BonusData; use?: BonusUse; category: (typeof OWN_CATEGORIES)[number]; desktop: boolean; onBack?: () => void; onClose: () => void; onSaved: () => void
 }) {
   const t = useTranslations('bonuses')
   const [others] = useState({ ...data, uses: data.uses.filter((u) => u.id !== use?.id) })
@@ -189,7 +189,7 @@ export function OwnUseForm({ data, use, category: opened, desktop, onBack, onClo
 
 /** The part a bonus paid of something recorded elsewhere: change it, or say it was other money. */
 export function LinkedUseForm({ data, use: given, desktop, onShow, onClose, onSaved }: {
-  data: BonusData; use: BonusUse; desktop: boolean; onShow: () => void; onClose: () => void; onSaved: () => Promise<void>
+  data: BonusData; use: BonusUse; desktop: boolean; onShow: () => void; onClose: () => void; onSaved: () => void
 }) {
   const t = useTranslations('bonuses')
   const [use] = useState(given)

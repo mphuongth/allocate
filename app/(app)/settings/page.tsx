@@ -1,6 +1,7 @@
 import SettingsClient from './SettingsClient'
 import { getTranslations } from 'next-intl/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { getSessionUser } from '@/lib/sessionUser'
 import type { Metadata } from 'next'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,17 +27,18 @@ function getDisplayName(email: string, userMetaName?: string): string {
 
 export default async function SettingsPage() {
   const supabase = await createSupabaseServerClient()
-  // An Auth outage throws (lib/supabase-server.ts). The proxy already let this
-  // visitor in, so render without the profile details rather than an error page.
-  const user = await supabase.auth.getUser().then(({ data }) => data.user, () => null)
+  // From the signed token, never by asking Auth: the whole page waited on that answer,
+  // the sign-out button with it. An outage throws; the proxy already let this visitor
+  // in, so render without the profile details rather than an error page.
+  const user = await getSessionUser(supabase).catch(() => null)
   const email = user?.email ?? ''
 
   return (
     <SettingsClient
       email={email}
       initials={getInitials(email)}
-      displayName={getDisplayName(email, user?.user_metadata?.display_name || user?.user_metadata?.full_name)}
-      canChangePassword={user?.app_metadata?.providers?.includes('email') ?? false}
+      displayName={getDisplayName(email, user?.displayName)}
+      canChangePassword={user?.providers.includes('email') ?? false}
     />
   )
 }

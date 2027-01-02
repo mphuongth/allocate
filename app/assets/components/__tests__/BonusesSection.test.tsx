@@ -36,13 +36,17 @@ let stored: Loaded
 let plans: Record<string, { salary_vnd: number; tax_settlements?: TaxSettlement[] }>
 let sources: object[]
 let answer: { status: number; code?: string }
+/** What the next read of the list waits for, and whether the service worker answers it from its copy. */
+let reading: Promise<void> | null
+let copied: boolean
 let sent: { url: string; method: string; body: Record<string, unknown> | null }[]
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-06-30T12:00:00+07:00') })
-  plans = {}; sources = []; sent = []; answer = { status: 200 }; toasts.length = 0; bust.mockClear(); changed.mockClear(); incomeChanged.mockClear()
-  const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
+  plans = {}; sources = []; sent = []; answer = { status: 200 }; reading = null; copied = false; toasts.length = 0; bust.mockClear(); changed.mockClear(); incomeChanged.mockClear()
+  const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(copied ? { 'sw-cached-at': '1' } : {}), json: async () => body })
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method) { sent.push({ url, method: init.method, body: init.body ? JSON.parse(init.body as string) : null }); return reply({ code: answer.code }, answer.status) }
+    if (url === '/api/v1/bonuses') await reading
     if (url === '/api/v1/bonuses') return answer.status === 500 ? reply(null, 500) : reply({ ...stored, bonuses: withNet(stored.bonuses, stored.settlements, '2027-06-30') })
     if (url === '/api/v1/bonuses/uses') return reply({ sources })
     const month = url.match(/monthly-plans\?month=(\d+)&year=(\d+)/)
@@ -209,6 +213,50 @@ describe('a bonus', () => {
     expect(within(dialog()).queryByRole('button', { name: 'Xóa khoản thưởng' })).toBeNull()
     await press('Xem các khoản sử dụng')
     expect(screen.getByRole('tab', { name: 'Dòng tiền' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+describe('the year the money is followed from, on 02/01/2027', () => {
+  beforeEach(() => { vi.setSystemTime(new Date('2027-01-02T12:00:00+07:00')) })
+  // For 2027, received two days before it: the year received is what counts, not the year it is for.
+  const december = bonus('b-12', 'Thưởng cuối năm', '2026-12-30', 50, { year: 2027 })
+  const january = bonus('b-1', 'Thưởng Tết', '2027-01-01', 20)
+  const year = () => within(dialog()).getByLabelText('Bắt đầu theo dõi dòng tiền thưởng từ năm')
+  const left = () => words(screen.getByTestId('tracking-effect'))
+  const begin = async (data: Partial<Loaded>) => { await show({ ...none, ...data }); await press('Bắt đầu theo dõi', section()) }
+
+  it('starts from the year the only bonus was received in, and leaves nothing out', async () => {
+    await begin({ bonuses: [december] })
+    expect(year()).toHaveValue('2026')
+    expect(screen.queryByTestId('tracking-left-out')).toBeNull()
+    expect(left()).toContain('Số dư còn lại50.000.000 ₫')
+  })
+
+  it('starts from the latest one received, names the earlier one it leaves out, and how to count it', async () => {
+    await begin({ bonuses: [december, january] })
+    expect(year()).toHaveValue('2027')
+    expect(words(screen.getByTestId('tracking-left-out'))).toBe('Không tính vào số dưThưởng cuối năm · 30/12/202650.000.000 ₫Chọn năm 2026 để tính cả khoản này.')
+    expect(left()).toContain('Số dư còn lại20.000.000 ₫')
+    await user.selectOptions(year(), '2026')
+    expect(screen.queryByTestId('tracking-left-out')).toBeNull()
+    expect(left()).toContain('Số dư còn lại70.000.000 ₫')
+  })
+
+  it('names the year that counts all of them when several are left out', async () => {
+    await begin({ bonuses: [january, december, bonus('b-0', 'Dự án', '2025-06-01', 10)] })
+    expect(words(screen.getByTestId('tracking-left-out'))).toBe('Không tính vào số dưThưởng cuối năm · 30/12/202650.000.000 ₫Dự án · 01/06/202510.000.000 ₫Chọn năm 2025 để tính cả các khoản này.')
+  })
+
+  it('starts from this year when no bonus was received', async () => {
+    await begin({ yearTotals: [{ year: 2026, amount: 200 * M, note: null }] })
+    expect(year()).toHaveValue('2027')
+  })
+
+  it('keeps the year already stored', async () => {
+    await show({ ...none, bonuses: [december, january], tracking: { startYear: 2025, opening: 0 } })
+    await openDetail('Dòng tiền')
+    await press('Theo dõi dòng tiền từ năm 2025. Thay đổi')
+    expect(year()).toHaveValue('2025')
   })
 })
 
@@ -789,5 +837,58 @@ describe('useBonusFunding', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.queryByTestId('bonus-funding')).toBeNull()
     expect(state()).toEqual([null, null])
+  })
+})
+
+describe('after a save, while the list is read again', () => {
+  const addBonus = async () => {
+    await press('Thêm', section())
+    await press('Thưởng Tết')
+    await fill('Số tiền nhận', '20000000')
+    await press('Lưu khoản thưởng')
+  }
+
+  it('closes the form with its message, and says the figures behind it are on their way', async () => {
+    await show(tracked)
+    let arrive = () => {}
+    reading = new Promise((r) => { arrive = r })
+    await addBonus()
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(section()).toHaveTextContent('Đang cập nhật số liệu…')
+
+    stored = { ...tracked, bonuses: [tet, bonus('b-2', 'Thưởng Tết', '2027-06-30', 20)] }
+    arrive()
+    await waitFor(() => expect(words(screen.getByTestId('bonus-balance'))).toContain('120.000.000 ₫'))
+    expect(section()).not.toHaveTextContent('Đang cập nhật')
+  })
+
+  it('closes a delete too', async () => {
+    await show(tracked)
+    await openDetail('Tổng quan')
+    await press(/^Thưởng Tết/)
+    reading = new Promise(() => {})
+    await press('Xóa')
+    await press('Xóa khoản thưởng')
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    expect(screen.queryByTestId('delete-ask')).toBeNull()
+    expect(screen.getByTestId('bonus-detail')).toHaveTextContent('Đang cập nhật số liệu…')
+  })
+
+  it.each([['the read fails', async () => { answer = { status: 500 } }], ['an old copy comes back', async () => { copied = true }]])('says the figures are old when %s, and reads them again when asked', async (_, breakIt) => {
+    await show(tracked)
+    let arrive = () => {}
+    reading = new Promise((r) => { arrive = r })
+    await addBonus()
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    await breakIt()
+    arrive()
+    expect(await screen.findByText('Đã lưu, nhưng chưa tải được số liệu mới.')).toBeInTheDocument()
+
+    answer = { status: 200 }; copied = false
+    stored = { ...tracked, bonuses: [tet, bonus('b-2', 'Thưởng Tết', '2027-06-30', 20)] }
+    await press('Tải lại', section())
+    await waitFor(() => expect(words(screen.getByTestId('bonus-balance'))).toContain('120.000.000 ₫'))
+    expect(screen.queryByText('Đã lưu, nhưng chưa tải được số liệu mới.')).toBeNull()
   })
 })

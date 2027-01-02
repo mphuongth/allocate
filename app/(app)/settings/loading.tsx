@@ -42,7 +42,7 @@ function SectionSk({ rows = 3 }: { rows?: number }) {
 /**
  * Route-level Suspense fallback for /settings. Settings renders synchronously
  * from server props (no client data fetch), so the only tab-switch delay is the
- * server `getUser()` round-trip — this skeleton fills exactly that gap with a
+ * trip to the server — this skeleton fills exactly that gap with a
  * profile card + preference sections instead of a dead tap. Mobile and desktop
  * both get a variant. See loading design §04.
  */

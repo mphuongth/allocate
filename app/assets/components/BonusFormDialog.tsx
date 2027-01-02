@@ -18,11 +18,11 @@ const SUGGESTIONS = ['suggestTet', 'suggest13', 'suggestPerformance', 'suggestPr
 export default function BonusFormDialog({ bonus: given, data, desktop, onClose, onSaved, onShowFlow }: {
   bonus?: Bonus; data: BonusData & { settlements: TaxSettlement[] }; desktop: boolean; onClose: () => void
   /** With the day it was received. */
-  onSaved: (received: string) => Promise<void>
+  onSaved: (received: string) => void
   onShowFlow: () => void
 }) {
   const t = useTranslations('bonuses')
-  // As it was on opening: once deleted it leaves the list while the form still closes.
+  // As it was on opening: the list can be read again while the form is open.
   const [bonus] = useState(given)
   const [name, setName] = useState(bonus?.name ?? '')
   const [amount, setAmount] = useState(bonus ? String(bonus.amount) : '')
