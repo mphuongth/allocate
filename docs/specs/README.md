@@ -16,10 +16,10 @@ Spec mô tả app **hoạt động thế nào**, đọc từ code. Đây không 
 
 ## Giới hạn của bản này
 
-- Spec mô tả code trên `main` sau khi merge PR #963 (commit `02b9b66`).
+- Spec mô tả code trên `main` sau khi merge PR #966 (commit `67074c7`).
 - Spec không tự cập nhật khi code đổi. Bản này được đối chiếu bằng cách đọc code, chưa kiểm lại từng dòng trên app.
-- Prototype dùng cùng code đó (tới PR #962, chưa có hai sửa nhỏ của #963).
-- Bộ E2E đầy đủ (239 test) chỉ mới chạy trên code của PR #956. Code sau đó (PR #958 đến #963) đã qua unit test, test database và nhóm E2E smoke trên CI, chưa chạy lại bộ đầy đủ.
+- Prototype dùng cùng code đó (tới PR #962, chưa có các sửa của #963 đến #966).
+- Bộ E2E đầy đủ (239 test) chỉ mới chạy trên code của PR #956. Code sau đó (PR #958 đến #966) đã qua unit test, test database và nhóm E2E smoke trên CI, chưa chạy lại bộ đầy đủ.
 - Trong prototype: giá quỹ và giá vàng là số mẫu, email được giả lập trên trang, không tải được file (báo cáo PDF, file mẫu nhập liệu).
 - Một số trạng thái chưa chụp được (ví dụ: đang tải của phần lớn nút, đáo hạn sổ tích luỹ, file PDF báo cáo).
 - Các lỗi trong spec được tìm bằng cách đọc code. 4 lỗi ở mục dưới đã tái hiện trên app và đã sửa; các lỗi khác chưa tái hiện, trừ khi spec ghi rõ.

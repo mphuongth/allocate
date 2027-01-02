@@ -145,6 +145,8 @@ API: `GET/POST /api/v1/savings-challenges`, `PATCH/DELETE …/{id}`, `…/{id}/d
 - Quyết toán chưa đối chiếu hiện thành dòng "Chờ đối chiếu" riêng.
 - "Xem chi tiết và lịch sử" mở 3 tab: Tổng quan (từng năm, so sánh tối đa 5 năm), Dòng tiền, Thuế. Desktop: dialog. Mobile: toàn màn hình.
 
+- Mọi form trong mục này đóng ngay khi đã lưu hoặc xoá. Trong lúc đọc lại số liệu: "Đang cập nhật số liệu…". Không đọc được: "Đã lưu, nhưng chưa tải được số liệu mới." và nút "Tải lại".
+
 ### Ghi khoản thưởng
 
 | Trường | Quy tắc |
@@ -157,8 +159,13 @@ API: `GET/POST /api/v1/savings-challenges`, `PATCH/DELETE …/{id}`, `…/{id}/d
 | Ghi chú | Tuỳ chọn |
 
 - Năm đó đã có tổng nhập tay thì form hỏi: tổng đã bao gồm khoản này chưa. Phải trả lời mới lưu được, để không tính hai lần.
-- Khoản thưởng đầu tiên nhận trong năm nay: lưu xong, app mời bắt đầu theo dõi dòng tiền.
+- Khoản thưởng đầu tiên nhận trong năm nay: lưu xong và đã có số liệu mới, app mời bắt đầu theo dõi dòng tiền. Khoản nhận năm trước thì không tự mời.
 - Không xoá hoặc giảm được khoản thưởng khi tiền đó đã dùng và số dư sẽ âm. Form kể các khoản sử dụng liên quan.
+
+### Bắt đầu theo dõi dòng tiền
+
+- Chọn năm bắt đầu và nhập số còn lại lúc đó (tuỳ chọn). Chưa từng theo dõi: điền sẵn năm **nhận** của khoản thưởng gần nhất, chưa có khoản nào thì năm nay. Đang sửa: giữ năm đã lưu.
+- Năm đang chọn bỏ khoản thưởng nào ra khỏi số dư thì form kể tên, ngày nhận, số tiền, và nói chọn năm nào để tính cả.
 
 ### Số dư và so sánh năm
 

@@ -60,6 +60,7 @@ Artboard: `publicOffline.dc.html`. Chữ tiếng Anh viết cứng. Nút "Go bac
 ## D. Cài đặt `/settings`
 Artboard: `Settings.dc.html`, `M-Settings.dc.html`, `publicSettingsLoading.dc.html`.
 Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản).
+- Tên, email và cách đăng nhập đọc từ token của phiên (`lib/sessionUser.ts`), trang không chờ Supabase Auth.
 - Desktop: tiêu đề "Tùy chọn", 2 cột. Trái: Hồ sơ, Tùy chỉnh, Lạm phát, Sổ tiết kiệm, Đăng xuất, phiên bản. Phải: Đồng bộ giá, Dữ liệu, Tài khoản.
 - Mobile: một cột. Ngôn ngữ và Giao diện là sheet chọn rồi bấm "Áp dụng". Desktop bấm là áp dụng ngay.
 
@@ -76,6 +77,14 @@ Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản)
 | Đổi mật khẩu | Chỉ hiện với tài khoản email. Kiểm tra mật khẩu cũ bằng một client tạm, mật khẩu mới ≥ 8. | Supabase Auth | `publicSettingsPassword`, `publicSettingsPasswordError`, `publicM-SettingsPassword` |
 | Xóa tài khoản | Hộp thoại kể tên các dữ liệu sẽ mất, gồm cả khoản thưởng. Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "Mất kết nối nên chưa rõ tài khoản đã xóa hay chưa.". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
 | Đăng xuất | Chỉ trình duyệt này (`scope: local`), xóa cache, về login. Lỗi: toast, không xóa. | Supabase Auth | trong trang |
+
+## E. Khi Supabase Auth chậm hoặc không trả lời
+Code: `lib/authOutage.ts`, `proxy.ts`, `lib/supabase-server.ts`.
+- Server chờ tối đa 15 giây khi hỏi "người dùng là ai" hoặc làm mới phiên. Quá hạn thì tính là lỗi dịch vụ, không tính là đã đăng xuất.
+- API: trả 500, màn hình báo lỗi tải và cho thử lại. Tổng quan tự thử lại một lần trước khi báo.
+- Mở trang trong app khi phiên đã hết hạn mà không làm mới được: trang "Chưa kết nối được" (503) với nút "Thử lại", không chuyển về đăng nhập.
+- `/auth/login`, `/auth/signup`: vẫn hiện form.
+- Chưa có giới hạn này: `/auth/callback` (đổi `code` lấy phiên) và nút Đăng xuất.
 
 ## Chưa chắc / cần xác nhận
 - Supabase production có bắt xác nhận email không? Local là không (`enable_confirmations = false`), nên màn "Kiểm tra email" không xuất hiện ở local.
