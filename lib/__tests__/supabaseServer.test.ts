@@ -4,6 +4,7 @@ import {
   AuthRetryableFetchError,
   AuthSessionMissingError,
 } from '@supabase/supabase-js'
+import { AUTH_DEADLINE_MS, AuthUnavailableError } from '../authOutage'
 
 // Every API route asks `supabase.auth.getUser()` and answers 401 when the user
 // comes back null. But getUser also comes back null when Supabase Auth simply
@@ -62,7 +63,7 @@ describe('createSupabaseServerClient().auth.getUser', () => {
       data: { user: null },
       error: new AuthRetryableFetchError('fetch failed', 0),
     })
-    const { createSupabaseServerClient, AuthUnavailableError } = await import('../supabase-server')
+    const { createSupabaseServerClient } = await import('../supabase-server')
     const supabase = await createSupabaseServerClient()
 
     await expect(supabase.auth.getUser()).rejects.toBeInstanceOf(AuthUnavailableError)
@@ -73,7 +74,7 @@ describe('createSupabaseServerClient().auth.getUser', () => {
       data: { user: null },
       error: new AuthApiError('too many requests', 429, 'over_request_rate_limit'),
     })
-    const { createSupabaseServerClient, AuthUnavailableError } = await import('../supabase-server')
+    const { createSupabaseServerClient } = await import('../supabase-server')
     const supabase = await createSupabaseServerClient()
 
     await expect(supabase.auth.getUser()).rejects.toBeInstanceOf(AuthUnavailableError)
@@ -84,9 +85,22 @@ describe('createSupabaseServerClient().auth.getUser', () => {
       data: { user: null },
       error: new AuthApiError('internal error', 500, 'unexpected_failure'),
     })
-    const { createSupabaseServerClient, AuthUnavailableError } = await import('../supabase-server')
+    const { createSupabaseServerClient } = await import('../supabase-server')
     const supabase = await createSupabaseServerClient()
 
     await expect(supabase.auth.getUser()).rejects.toBeInstanceOf(AuthUnavailableError)
+  })
+
+  // Nothing bounded the wait: a screen kept its skeleton for as long as Auth hung.
+  it('throws when Auth never answers, instead of waiting with it', async () => {
+    vi.useFakeTimers()
+    try {
+      h.getUser.mockReturnValue(new Promise(() => {}))
+      const { createSupabaseServerClient } = await import('../supabase-server')
+      const supabase = await createSupabaseServerClient()
+      const outcome = expect(supabase.auth.getUser()).rejects.toBeInstanceOf(AuthUnavailableError)
+      await vi.advanceTimersByTimeAsync(AUTH_DEADLINE_MS)
+      await outcome
+    } finally { vi.useRealTimers() }
   })
 })

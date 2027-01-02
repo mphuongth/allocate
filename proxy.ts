@@ -2,7 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 import { buildContentSecurityPolicy, localSupabaseConnectExtra } from '@/lib/csp'
 import { safeNextPath } from '@/lib/nextPath'
-import { getSessionUser } from '@/lib/sessionUser'
+import { getSessionUser, type SessionUser } from '@/lib/sessionUser'
+import { AuthUnavailableError, authUnavailablePage, withAuthDeadline } from '@/lib/authOutage'
+import { DEFAULT_LOCALE, isAppLocale } from '@/lib/locale'
 
 const PUBLIC_PAGES = new Set(['/', '/privacy', '/terms'])
 
@@ -77,9 +79,22 @@ export async function proxy(request: NextRequest) {
   // sends its holder here, and believing the signature would bounce them back
   // into an app whose every API call 401s. These pages are visited rarely
   // enough that the round-trip costs nothing that matters.
-  const user = isAuthEntry
-    ? (await supabase.auth.getUser()).data.user
-    : await getSessionUser(supabase)
+  let user: Pick<SessionUser, 'id'> | null
+  try {
+    user = isAuthEntry
+      ? (await withAuthDeadline(supabase.auth.getUser())).data.user
+      : await getSessionUser(supabase)
+  } catch (e) {
+    if (!(e instanceof AuthUnavailableError)) throw e
+    // Auth did not answer. At the two doors the form is still the thing to show;
+    // anywhere else, "sign in" would be the wrong thing to ask of someone who is.
+    if (isAuthEntry) return withCsp(response)
+    const locale = request.cookies.get('locale')?.value
+    return withCsp(new NextResponse(authUnavailablePage(isAppLocale(locale) ? locale : DEFAULT_LOCALE), {
+      status: 503,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    }))
+  }
 
   if (isAuthEntry) {
     // Signed out: the form is exactly what they came for.

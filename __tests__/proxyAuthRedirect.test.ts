@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { AuthRetryableFetchError } from '@supabase/supabase-js'
 
 // The session the mocked Supabase server client will report for the next call.
 let currentUser: { id: string } | null = null
@@ -11,6 +12,8 @@ let currentUser: { id: string } | null = null
 // device, password changed): the token in the cookie still carries a good
 // signature until it expires, but Supabase Auth no longer honours it.
 let sessionRevoked = false
+// Auth itself does not answer: an expired token cannot be renewed.
+let authDown = false
 const getUserSpy = vi.fn(async () => ({ data: { user: sessionRevoked ? null : currentUser } }))
 
 vi.mock('@supabase/ssr', () => ({
@@ -18,7 +21,8 @@ vi.mock('@supabase/ssr', () => ({
     auth: {
       getUser: getUserSpy,
       getClaims: async () =>
-        currentUser ? { data: { claims: { sub: currentUser.id } }, error: null } : { data: null, error: null },
+        authDown ? { data: null, error: new AuthRetryableFetchError('fetch failed', 503) }
+        : currentUser ? { data: { claims: { sub: currentUser.id } }, error: null } : { data: null, error: null },
     },
   }),
 }))
@@ -137,5 +141,29 @@ describe('proxy — a session ended elsewhere, with a token that still verifies'
 
   it('is shown the sign-up form too', async () => {
     expect((await get('/auth/signup')).headers.get('location')).toBeNull()
+  })
+})
+
+describe('proxy — Supabase Auth does not answer while a session needs renewing', () => {
+  beforeEach(() => { currentUser = { id: 'user-1' }; authDown = true })
+  afterEach(() => { authDown = false })
+
+  it('says so and offers the same page again, instead of asking a signed-in person to sign in', async () => {
+    const res = await get('/dashboard?goal=g1')
+
+    expect(res.status).toBe(503)
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const html = await res.text()
+    expect(html).toContain('Chưa kết nối được')
+    expect(html).toContain('Bạn chưa bị đăng xuất')
+    // An empty address is the page being looked at.
+    expect(html).toContain('<a href="">Thử lại</a>')
+  })
+
+  it('speaks the language the app is set to', async () => {
+    const res = await proxy(new NextRequest(new URL('http://localhost/settings'), { headers: { cookie: 'locale=en' } }))
+
+    expect(await res.text()).toContain('Try again')
   })
 })

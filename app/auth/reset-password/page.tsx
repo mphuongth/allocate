@@ -13,7 +13,7 @@ export default async function ResetPasswordPage() {
   const recoveringId = (await cookies()).get(RECOVERY_COOKIE)?.value
   if (!recoveringId) redirect(DEAD_LINK_PATH)
 
-  const user = await getSessionUser(await createSupabaseServerClient())
+  const user = await getSessionUser(await createSupabaseServerClient()).catch(() => null)
   if (user?.id !== recoveringId) redirect(DEAD_LINK_PATH)
 
   return (
