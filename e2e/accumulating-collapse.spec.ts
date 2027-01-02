@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Book-level renewal for accumulating ("Loại 2") deposits: at maturity the whole
 // book COLLAPSES into one fresh lump. This closes the loop on the design call
@@ -19,7 +20,7 @@ import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 // history snapshot carrying real interest, so nothing is double-counted and the
 // lineage is preserved.
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings')

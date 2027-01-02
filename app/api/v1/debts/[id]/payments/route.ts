@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
-import { debtPaymentsOf, debtTermsOf, ledgerExcess, overpaidBy, parsePaymentInput, type DebtRow } from '@/lib/debts'
+import { debtPaymentsOf, debtTermsOf, ledgerExcess, overpaidBy, parsePaymentInput, paymentDraftOf, type DebtRow } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
+import { bonusRefusal, parseBonusPart } from '@/lib/bonuses'
+import { recordFromBonus } from '@/lib/bonusesServer'
 
-const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(payment_id, paid_date, amount_vnd, created_at)'
+const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(*)'
 
-// Record one installment paid on a debt. The balance it leaves is derived on
+// Record one payment on a debt. The balance it leaves is derived on
 // read (lib/debts), so nothing else is written here.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -20,10 +22,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   let debtId: string
   let input
+  let bonusPart: number | null
   const today = todayIso()
   try {
     debtId = validateUUID(id, 'debt_id')
     input = parsePaymentInput(parsed.body, today)
+    bonusPart = parseBonusPart(parsed.body.bonus_vnd, input.amount_vnd)
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
@@ -47,18 +51,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const row = debt as unknown as DebtRow
   const excess = overpaidBy(debtTermsOf(row), debtPaymentsOf(row),
-    { id: 'new', paidDate: input.paid_date, amount: input.amount_vnd }, today)
+    { id: 'new', ...paymentDraftOf(input) }, today)
   if (excess > 0) {
     return NextResponse.json({ error: `The payment is ${excess} more than is owed.`, excess_vnd: excess }, { status: 400 })
   }
 
-  const { data: payment, error } = await supabase
-    .from('debt_payments')
-    .insert({ debt_id: debtId, ...input })
-    .select('payment_id')
-    .single()
+  const { data: payment, error } = bonusPart !== null
+    ? await recordFromBonus(supabase, 'debt_payments', { debt_id: debtId, ...input }, bonusPart)
+    : await supabase
+      .from('debt_payments')
+      .insert({ debt_id: debtId, ...input })
+      .select('payment_id')
+      .single()
 
   if (error) {
+    const refused = bonusRefusal(error)
+    if (refused) return NextResponse.json(refused, { status: 409 })
     console.error('[debts] payment insert failed', { code: (error as { code?: string }).code })
     return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
   }

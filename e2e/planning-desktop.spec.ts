@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { businessYearMonth } from '../lib/dates'
 
 // Force desktop viewport for every test in this file
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -8,9 +9,7 @@ test.use({ viewport: { width: 1280, height: 800 } })
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
 
-const today = new Date()
-const MONTH = today.getMonth() + 1
-const YEAR = today.getFullYear()
+const { month: MONTH, year: YEAR } = businessYearMonth()
 
 // Presence/render coverage (DTopBar title, month picker + prev/next, empty state,
 // summary strip Income/Outflow/Remaining + the remaining = income − outflow math,

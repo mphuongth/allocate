@@ -9,6 +9,7 @@ import {
   savedPercentNote,
   savedPercent,
   planRemaining,
+  planIncome,
 } from '../planModel'
 import type { FixedExpense, InsuranceMember } from '../contracts'
 import type { GoalItem, GoalRow } from '@/lib/planning'
@@ -242,5 +243,14 @@ describe('words for the month and the savings share', () => {
   it('says that the insurance set-aside is part of the savings share', () => {
     expect(savedPercentNote({ goals: 18_000_000, insurance: 4_500_000, challenge: 0 }, true)).toMatch(/^\(mục tiêu .+ \+ bảo hiểm .+\) ÷ thu nhập$/)
     expect(savedPercentNote({ goals: 0, insurance: 0, challenge: 0 }, true)).toBe('(mục tiêu + bảo hiểm + thử thách tiết kiệm) ÷ thu nhập')
+  })
+})
+
+describe('planIncome', () => {
+  it('is what was typed, less a tax settlement it does not hold yet', () => {
+    const s = (incomeStatus: 'adjusted' | 'included' | 'pending') => ({ id: incomeStatus, taxYear: 2026, kind: 'deduction' as const, amount: 8_000_000, payYm: '2027-03', incomeStatus, bonusId: null, note: null })
+    expect(planIncome({ salary_vnd: 50_000_000 }).available).toBe(50_000_000)
+    expect(planIncome({ salary_vnd: 50_000_000, tax_settlements: [s('adjusted'), s('pending')] }).available).toBe(42_000_000)
+    expect(planIncome({ salary_vnd: 42_000_000, tax_settlements: [s('included')] }).available).toBe(42_000_000)
   })
 })

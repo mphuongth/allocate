@@ -102,10 +102,10 @@ describe('UnallocatedSection — where a gold price comes from', () => {
   it('gold-price-source: names the source and the age of the price on a gold row', () => {
     const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString()
     const { rerender } = render(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={twoHoursAgo} />)
-    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · 2h ago')
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · recorded 2h ago')
 
     rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={twoHoursAgo} desktopCard />)
-    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · 2h ago')
+    expect(screen.getByTestId('unallocated-row')).toHaveTextContent('DOJI price · recorded 2h ago')
 
     // No price stored: the row is valued at what was paid, so no source is claimed.
     rerender(<UnallocatedSection {...baseProps} nonFunds={[gold]} goldPriceUpdatedAt={null} />)

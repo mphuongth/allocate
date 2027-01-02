@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { samplePrices } from '@/lib/priceSource'
 import { MUTED, NAVY } from './landingSample'
 
 // The landing page's "what does this actually look like?" section.
@@ -209,7 +210,7 @@ export function LandingProductTour() {
             className="lp-tour-caption"
             style={{ fontSize: 14.5, color: MUTED_ON_NAVY, lineHeight: 1.65, textAlign: 'center', maxWidth: 560, margin: '22px auto 0' }}
           >
-            {t(current.bodyKey)}
+            {t(current.bodyKey === 'tourSettingsBody' && samplePrices() ? 'tourSettingsBodySample' : current.bodyKey)}
           </p>
         </div>
       </div>

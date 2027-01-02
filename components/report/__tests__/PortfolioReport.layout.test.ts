@@ -117,7 +117,7 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
     for (const f of loose) {
       const [at] = pagesWith(pages, f.fundName)
       const card = pages[at].split(f.fundName)[1]
-      expect(card, f.fundName).toMatch(/^\s*10,00 CCQ · NAV 12\.000,00\s₫\s+Giá trị hiện tại\s+120\.000\s₫\s+Lãi\/lỗ chưa thực hiện\s+\+20\.000\s₫/)
+      expect(card, f.fundName).toMatch(/^\s*10,00 CCQ · NAV 12\.000,00\s₫\s+Giá trị hiện tại\s+120\.000\s₫\s+Lãi\/lỗ đang giữ \(chưa thực hiện\)\s+\+20\.000\s₫/)
     }
     // No heading is left alone at the foot of a page.
     for (const title of ['Mục tiêu tiết kiệm', 'Đầu tư chưa phân bổ']) {
@@ -150,7 +150,7 @@ describe('PortfolioReport — pages', { timeout: 60_000 }, () => {
   it('prints a profit of nothing without a sign', async () => {
     const profit = { contributed: 100_000, withdrawn: 0, costHeld: 100_000, realized: 0, unrealized: 20_000, total: 20_000, percentage: 20 }
     const text = (await pagesOf({ data: dataWith([{ ...goal('Nhà', 1), profit }]), locale: 'vi' })).join('\n')
-    expect(text).toMatch(/Lãi\/lỗ đã thực hiện\s+0\s₫/)
+    expect(text).toMatch(/Trong đó, lãi\/lỗ đã thực hiện\s+0\s₫/)
   })
 
   it('prints a name with line breaks on one line', async () => {

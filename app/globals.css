@@ -367,6 +367,8 @@ html:has(.lp-root) { color-scheme: light; }
   white-space: nowrap;
 }
 .cn-btn:hover { background: var(--c-card-2); }
+/* Buttons that choose something (tabs, chips) keep their own colours, so the lock dims them. */
+.cn-locked:disabled button { opacity: .5; cursor: not-allowed; }
 .cn-btn:disabled { color: var(--c-disabled-ink); cursor: not-allowed; }
 .cn-btn.primary { background: var(--c-btn-primary); color: var(--c-btn-ink); border-color: var(--c-btn-primary); }
 .cn-btn.primary:hover { background: var(--c-btn-primary-hover); border-color: var(--c-btn-primary-hover); }
@@ -502,6 +504,11 @@ input.cn-date-covered { color: transparent !important; }
 .cairn-loader .s1 { width: 100%; height: calc(var(--s) * 0.30); animation-delay: 0s; }
 .cairn-loader .s2 { width: 70%;  height: calc(var(--s) * 0.26); animation-delay: 0.18s; }
 .cairn-loader .s3 { width: 42%;  height: calc(var(--s) * 0.22); animation-delay: 0.36s; }
+
+/* A row just stored, in the list behind its form. */
+@keyframes row-saved { from, 40% { background-color: var(--c-navy-tint); } }
+.row-saved { animation: row-saved 2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .row-saved { animation: none; } }
 
 @keyframes cairn-pulse {
   0%, 70%, 100% { opacity: 0.2; transform: translateY(2%) scaleX(0.94); }

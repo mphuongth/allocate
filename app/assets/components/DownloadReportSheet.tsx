@@ -11,6 +11,7 @@ import { useDialogA11y } from '@/components/ui/useDialogA11y'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
 import { clickAway } from '@/components/ui/clickAway'
 import { SHEET_FILL } from '@/components/ui/sheetFill'
+import { lifetimeGainLabel } from '@/lib/profitLabels'
 
 interface Props {
   open: boolean
@@ -66,7 +67,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
     asOf: 'Tính đến',
     netWorth: 'Tài sản ròng',
     currentVal: 'Giá trị hiện tại',
-    pl: 'Lãi / Lỗ tổng',
+    pl: lifetimeGainLabel(true),
     goals: 'Mục tiêu đang theo dõi',
     sections: 'Nội dung báo cáo',
     includes: ['Tổng quan tài sản ròng', 'Chi tiết từng mục tiêu', 'Phân bổ theo loại tài sản', 'Khoản chưa phân bổ', 'Khoản nợ và cho vay', 'Lịch sử giao dịch'],
@@ -84,7 +85,7 @@ export default function DownloadReportSheet({ open, onClose, data, onExport, des
     asOf: 'As of',
     netWorth: 'Net worth',
     currentVal: 'Current value',
-    pl: 'Total P/L',
+    pl: lifetimeGainLabel(false),
     goals: 'Goals tracked',
     sections: 'Report includes',
     includes: ['Net worth overview', 'Per-goal breakdown', 'Asset type allocation', 'Unallocated holdings', 'Debts and money lent', 'Transaction history'],

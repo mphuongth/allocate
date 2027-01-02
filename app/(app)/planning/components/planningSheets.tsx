@@ -17,6 +17,8 @@ import { TrashIcon } from './planningIcons'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import type { MonthlyPlan, OtherExpense } from '@/features/planning/contracts'
 import { NewPlanNote, DeletePlanNote } from './planNotes'
+import { IncomeTaxAnswers, answersOf, answersProblem, incomeFieldLabel } from './IncomeTax'
+import type { TaxAnswers } from '@/lib/taxSettlements'
 import { monthInText } from '@/features/planning/planModel'
 import { X } from 'lucide-react'
 import { useDialogMount, useResetOnOpen } from '@/components/ui/useDialogMount'
@@ -100,7 +102,7 @@ export function SalarySheet({
   month: number
   year: number
   onPlanCreated: (p: MonthlyPlan) => void
-  onIncomeSaved: (salaryVnd: number) => void
+  onIncomeSaved: (salaryVnd: number, answers?: TaxAnswers) => void
   onToast: (msg: string) => void
 }) {
   const isVI = useLocale() === 'vi'
@@ -116,21 +118,24 @@ export function SalarySheet({
   // from cache and refetches in the background, so the sheet can be opened on a
   // cached salary and have the server's land underneath it. Re-seeding then is
   // what stops a save writing the stale number back.
-  useResetOnOpen(open, () => setValue(null), plan)
+  const [answers, setAnswers] = useState<TaxAnswers>({})
+  useResetOnOpen(open, () => { setValue(null); setAnswers(answersOf(plan)) }, plan)
 
   async function handleSave() {
     const num = Number(value)
     if (!value || isNaN(num) || num <= 0) { setError(isVI ? 'Vui lòng nhập thu nhập hợp lệ' : 'Please enter a valid income'); return }
+    const problem = answersProblem(plan, num, answers, isVI)
+    if (problem) { setError(problem); return }
     setError('')
     setSaving(true)
-    const r = await saveIncome({ planId: plan?.id, month, year, salaryVnd: num })
+    const r = await saveIncome({ planId: plan?.id, month, year, salaryVnd: num, taxStatuses: answers })
     if (!r.ok) {
       setError(r.networkError ? (isVI ? 'Lỗi kết nối' : 'Connection error') : (r.error ?? 'Error'))
       setSaving(false)
       return
     }
     if (plan) {
-      onIncomeSaved(num)
+      onIncomeSaved(num, answers)
       onToast(isVI ? 'Đã lưu thu nhập' : 'Income saved')
     } else {
       onPlanCreated(r.data as MonthlyPlan)
@@ -146,7 +151,7 @@ export function SalarySheet({
     <Sheet open={open} onClose={onClose} title={label}>
       <div style={{ display: 'grid', gap: 14 }}>
         <label style={{ fontSize: 13, color: 'var(--c-muted)', display: 'block' }}>
-          {isVI ? 'Thu nhập tháng (VND)' : 'Monthly income (VND)'}
+          {incomeFieldLabel(answers, isVI) ?? (isVI ? 'Thu nhập tháng (VND)' : 'Monthly income (VND)')}
         </label>
         {error && <p style={{ color: 'var(--c-neg)', fontSize: 13 }}>{error}</p>}
         <input
@@ -165,6 +170,7 @@ export function SalarySheet({
           autoFocus
         />
         {!plan && suggestedIncome && suggestedIncomeFrom && typed === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
+        <IncomeTaxAnswers plan={plan} salary={Number(value) || 0} answers={answers} onChange={setAnswers} onSalary={setValue} isVI={isVI} />
         {!plan && <NewPlanNote isVI={isVI} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button

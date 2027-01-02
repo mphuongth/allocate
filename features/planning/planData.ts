@@ -45,7 +45,7 @@ export function planDataFrom(p: any): PlanData & { plan: MonthlyPlan } {
     monthlyOverride: insOverrideMap.get(m.member_id),
   }))
 
-  const plan = { id: p.id, month: p.month, year: p.year, salary_vnd: p.salary_vnd }
+  const plan = { id: p.id, month: p.month, year: p.year, salary_vnd: p.salary_vnd, tax_settlements: p.tax_settlements ?? [] }
   return {
     plan,
     investments: p.fund_investments ?? [],

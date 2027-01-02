@@ -15,7 +15,8 @@ import type { ContributionStatus } from '@/lib/planning'
 import { businessYearMonth } from '@/lib/dates'
 import { fmtCompact } from '@/lib/formatters'
 import { insuranceNextDueDate } from '@/lib/finance'
-import type { FixedExpense, InsuranceMember } from './contracts'
+import { monthIncome } from '@/lib/taxSettlements'
+import type { FixedExpense, InsuranceMember, MonthlyPlan } from './contracts'
 
 // ─── Month labels ────────────────────────────────────────────────────────────
 
@@ -183,6 +184,9 @@ export function debtInstallmentNote(isVI: boolean): string {
 }
 
 // ─── Summary ─────────────────────────────────────────────────────────────────
+
+/** The month's income as it can be planned with: what was typed, and a yearly tax settlement it does not hold yet. */
+export const planIncome = (plan: Pick<MonthlyPlan, 'salary_vnd' | 'tax_settlements'>) => monthIncome(plan.salary_vnd, plan.tax_settlements ?? [])
 
 /**
  * What is left of the month's income: income minus what the plan allocates,

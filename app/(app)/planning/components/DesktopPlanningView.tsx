@@ -32,7 +32,9 @@ import { FixedSplitNote, NewPlanNote, DeletePlanNote } from './planNotes'
 import { useGoalPlan, type RecurringTarget } from './useGoalPlan'
 import PlanOverview from './PlanOverview'
 import InsurancePlanNote from './InsurancePlanNote'
-import { monthLabel as formatMonthLabel, monthInText, fixedExpenseRow, insuranceRow, savedPercent, savedPercentNote } from '@/features/planning/planModel'
+import { monthLabel as formatMonthLabel, monthInText, fixedExpenseRow, insuranceRow, planIncome, savedPercent, savedPercentNote } from '@/features/planning/planModel'
+import { IncomeDetails, IncomeTaxAnswers, PendingTax, answersOf, answersProblem, incomeFieldLabel } from './IncomeTax'
+import type { TaxAnswers } from '@/lib/taxSettlements'
 import { saveIncome, deletePlan, saveOtherExpense } from '../planActions'
 import { useDeleteOtherExpense } from './useDeleteOtherExpense'
 import { relationshipLabel } from '@/app/assets/components/insuranceShared'
@@ -92,7 +94,7 @@ interface Props {
   onPlanCreated: (p: MonthlyPlan) => void
   onPlanDeleted: () => void
   // The server took the save: show the new figure without waiting for a reload.
-  onIncomeSaved: (salaryVnd: number) => void
+  onIncomeSaved: (salaryVnd: number, answers?: TaxAnswers) => void
   onOtherExpenseSaved: (row: OtherExpense) => void
   onOtherExpenseDeleted: (id: string) => void
   onRefresh: () => void
@@ -120,6 +122,7 @@ export default function DesktopPlanningView({
   // null = not touched yet: the field shows the suggestion, including one that
   // arrives while the form is already open.
   const [typedIncome, setIncomeVal] = useState<string | null>(null)
+  const [taxAnswers, setTaxAnswers] = useState<TaxAnswers>({})
   const incomeVal = typedIncome ?? (suggestedIncome ? String(suggestedIncome) : '')
   const [saving, setSaving] = useState(false)
   const [otherModal, setOtherModal] = useState<OtherExpense | Record<string, never> | null>(null)
@@ -143,7 +146,8 @@ export default function DesktopPlanningView({
     challengeSavedVnd: challenge.view.savedVnd,
   })
   const saved = { goals: totalGoalAmount, insurance: insTotal, challenge: challenge.view.savedVnd }
-  const savedPct = (plan && savedPercent(saved, plan.salary_vnd)) ?? 0
+  const income = plan ? planIncome(plan).available : 0
+  const savedPct = (plan && savedPercent(saved, income)) ?? 0
 
   const monthLabel = formatMonthLabel(month, year, isVI)
   const shortLabel = formatMonthLabel(month, year, isVI, { short: true })
@@ -164,12 +168,14 @@ export default function DesktopPlanningView({
   async function handleSetIncome() {
     const num = Number(incomeVal)
     if (!incomeVal || isNaN(num) || num <= 0) return
+    const problem = answersProblem(plan, num, taxAnswers, isVI)
+    if (problem) { toast.error(problem); return }
     setSaving(true)
     try {
-      const r = await saveIncome({ planId: plan?.id, month, year, salaryVnd: num })
+      const r = await saveIncome({ planId: plan?.id, month, year, salaryVnd: num, taxStatuses: taxAnswers })
       if (!r.ok) { toast.error(failMsg); return }
       if (plan) {
-        setShowIncome(false); onIncomeSaved(num); onToast(isVI ? 'Đã cập nhật thu nhập' : 'Income updated')
+        setShowIncome(false); onIncomeSaved(num, taxAnswers); onToast(isVI ? 'Đã cập nhật thu nhập' : 'Income updated')
       } else {
         const p = r.data as MonthlyPlan
         setShowIncome(false)
@@ -319,7 +325,7 @@ export default function DesktopPlanningView({
         <div className="xl:flex-1 xl:overflow-y-auto" style={{ padding: '20px 24px 40px', minWidth: 0 }}>
           {loading ? (
             <div data-testid="planning-loading">
-              <DesktopPlanningSkeleton income={plan?.salary_vnd} isVI={isVI} />
+              <DesktopPlanningSkeleton income={plan ? income : undefined} isVI={isVI} />
             </div>
           ) : error ? (
             /* Error state — distinct from the "no plan yet" empty state */
@@ -372,6 +378,8 @@ export default function DesktopPlanningView({
             </div>
           ) : (
             <>
+              <div className="empty:hidden" style={{ marginBottom: 20, maxWidth: 560 }}><PendingTax plan={plan} isVI={isVI} onSaved={onIncomeSaved} /></div>
+
               {/* Summary strip */}
               <div
                 data-testid="planning-summary-strip"
@@ -381,11 +389,11 @@ export default function DesktopPlanningView({
                 {([
                   {
                     l: isVI ? 'Thu nhập' : 'Income',
-                    v: plan.salary_vnd,
+                    v: income,
                     c: 'var(--c-ink)',
                     extra: (
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <button onClick={() => { setIncomeVal(String(plan.salary_vnd)); setShowIncome(true) }} aria-label={isVI ? 'Sửa thu nhập' : 'Edit income'} style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
+                        <button onClick={() => { setIncomeVal(String(plan.salary_vnd)); setTaxAnswers(answersOf(plan)); setShowIncome(true) }} aria-label={isVI ? 'Sửa thu nhập' : 'Edit income'} style={{ padding: 6, border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: 6, color: 'var(--c-muted)', display: 'flex' }}>
                           <EditIcon size={15} />
                         </button>
                         <PlanMenu isVI={isVI} onDelete={() => setShowDelete(true)} />
@@ -406,13 +414,16 @@ export default function DesktopPlanningView({
                     {k.extra}
                   </div>
                 ))}
+                {plan.tax_settlements?.some((s) => s.incomeStatus === 'adjusted' || s.incomeStatus === 'included') && (
+                  <div style={{ gridColumn: '1 / -1', background: 'var(--c-card)', padding: '0 18px' }}><div style={{ maxWidth: 420 }}><IncomeDetails plan={plan} isVI={isVI} /></div></div>
+                )}
                 <PlanOverview totals={goalPlan.totals} savedNote={savedPercentNote(saved, isVI)} isVI={isVI} pad={18} />
               </div>
 
               <div className="empty:hidden" style={{ marginBottom: 20 }}>
                 <AdjustAllocation
                   desktop isVI={isVI} planId={plan.id} month={month} year={year}
-                  income={plan.salary_vnd} remaining={remaining} byGoal={byGoal} otherExpenses={otherExpenses}
+                  income={income} taxed={planIncome(plan).adjustment < 0} remaining={remaining} byGoal={byGoal} otherExpenses={otherExpenses}
                   recurringOverrides={recurringSavingOverrides}
                   locked={{ fixed: fixedTotal - totalDebt, debt: totalDebt, insurance: insTotal, challenge: challenge.view.savedVnd }}
                   onSaved={onRefresh}
@@ -596,7 +607,7 @@ export default function DesktopPlanningView({
           <div data-testid="planning-alloc-rail" className="w-full px-6 pb-10 xl:w-[280px] xl:shrink-0 xl:overflow-y-auto xl:pt-5 xl:pr-5 xl:pl-1 xl:border-l" style={{ borderColor: 'var(--c-line)' }}>
             <AllocationCard
               month={ownMonth}
-              salary={plan.salary_vnd}
+              salary={income}
               totalGoalAmount={totalGoalAmount}
               fixedTotal={fixedTotal}
               insTotal={insTotal}
@@ -619,7 +630,7 @@ export default function DesktopPlanningView({
         >
           <div style={{ display: 'grid', gap: 14 }}>
             <label style={{ display: 'grid', gap: 6 }}>
-              <span style={labelStyle}>{isVI ? 'Thu nhập tháng (VND)' : 'Monthly income (VND)'}</span>
+              <span style={labelStyle}>{incomeFieldLabel(taxAnswers, isVI) ?? (isVI ? 'Thu nhập tháng (VND)' : 'Monthly income (VND)')}</span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -631,6 +642,7 @@ export default function DesktopPlanningView({
               />
             </label>
             {!plan && suggestedIncome && suggestedIncomeFrom && typedIncome === null && <SuggestedIncomeNote from={suggestedIncomeFrom} isVI={isVI} />}
+            <IncomeTaxAnswers plan={plan} salary={Number(incomeVal) || 0} answers={taxAnswers} onChange={setTaxAnswers} onSalary={setIncomeVal} isVI={isVI} />
             {!plan && <NewPlanNote isVI={isVI} />}
             {incomeVal && Number(incomeVal) > 0 && (
               <div style={{ background: 'var(--c-navy-tint)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--c-navy)', fontVariantNumeric: 'tabular-nums' }}>

@@ -221,7 +221,13 @@ export function GoldKindFields({ provider, setProvider, kind, setKind }: {
   )
 }
 
-export function DateAndNote({ date, setDate, note, setNote, between }: {
+/** Fields that belong to a whole move: shown, but changed there. */
+export function Locked({ when, children }: { when: boolean; children: ReactNode }) {
+  return <fieldset disabled={when} className="cn-locked" style={{ display: 'contents' }}>{children}</fieldset>
+}
+
+export function DateAndNote({ date, setDate, note, setNote, between, dateLocked = false }: {
+  dateLocked?: boolean
   date: string
   setDate: (v: string) => void
   note?: string
@@ -234,7 +240,7 @@ export function DateAndNote({ date, setDate, note, setNote, between }: {
     <>
       <div>
         <label htmlFor={f.id} style={labelStyle}>{t('date')}</label>
-        <DateInput {...f.input} type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
+        <DateInput {...f.input} type="date" value={date} disabled={dateLocked} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
         {f.error}
       </div>
       {between}
@@ -270,11 +276,16 @@ export interface Summary {
 
 const tone = (v?: 'pos' | 'neg') => (v ? `var(--c-${v})` : undefined)
 
+/** What stops the save, beside the button; pressing it goes to the field. */
+export function MissingLine({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return <button type="button" data-testid="funding-missing" onClick={onClick} style={{ flexBasis: '100%', minHeight: 44, padding: 0, border: 'none', background: 'none', textAlign: 'left', fontFamily: 'inherit', fontSize: 12, lineHeight: 1.45, color: 'var(--c-ink)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{children}</button>
+}
+
 /**
  * The result above the buttons, and the buttons. Outside the scrolling form, so
  * both are in reach however long it is.
  */
-export function TradeFooter({ summary, compact, desktop, error, missing, confirm, onCancel, cancelLabel, onSubmit, submitLabel, pending, pendingLabel, blocked, off, icon, submitTestId, testId }: {
+export function TradeFooter({ summary, compact, desktop, error, missing, onMissing, confirm, onCancel, cancelLabel, onSubmit, submitLabel, pending, pendingLabel, blocked, off, icon, submitTestId, testId }: {
   summary?: Summary | null
   /** The keyboard has half the screen: only the result itself. */
   compact?: boolean
@@ -282,6 +293,8 @@ export function TradeFooter({ summary, compact, desktop, error, missing, confirm
   error?: string
   /** What the form still needs, in words. */
   missing?: string | null
+  /** Takes the user to the field it is about, when that can be out of sight. */
+  onMissing?: () => void
   /** Asked before a sale that leaves nothing. */
   confirm?: { title: string; body: string; back: string; yes: string; onBack: () => void } | null
   onCancel: () => void
@@ -367,7 +380,7 @@ export function TradeFooter({ summary, compact, desktop, error, missing, confirm
     <div data-testid={testId} style={box}>
       {error && <p role="alert" data-testid="form-error" style={{ margin: 0, fontSize: 13, color: 'var(--c-neg)' }}>{error}</p>}
       {result}
-      {missing && !compact && <p data-testid="trade-missing" style={{ margin: 0, fontSize: 12, lineHeight: 1.4, color: 'var(--c-muted)' }}>{missing}</p>}
+      {missing && onMissing ? <MissingLine onClick={onMissing}>{missing}</MissingLine> : missing && !compact && <p data-testid="trade-missing" style={{ margin: 0, fontSize: 12, lineHeight: 1.4, color: 'var(--c-muted)' }}>{missing}</p>}
       <div style={{ display: 'flex', gap: 8 }}>{back(cancelLabel, onCancel)}{submit(submitLabel)}</div>
     </div>
   )

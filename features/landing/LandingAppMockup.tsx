@@ -1,7 +1,8 @@
 import { useLocale, useTranslations } from 'next-intl'
-import { Calendar, TrendingUp, Settings } from 'lucide-react'
-import { fmtCompact, fmtShare } from '@/lib/formatters'
-import { CANVAS, GAIN, GAIN_PCT, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, POS_TINT } from './landingSample'
+import { ArrowLeftRight, Calendar, TrendingUp, Settings } from 'lucide-react'
+import { fmt, fmtCompact, fmtPct } from '@/lib/formatters'
+import { CANVAS, GAIN, GAIN_PCT, GOALS, INK, KPI_VALUES, LINE, MUTED, NAVY, NAVY_TINT, NET_WORTH, POS, TREND } from './landingSample'
+import { lifetimeGainLabel } from '@/lib/profitLabels'
 
 // A scaled-down still of the real Overview screen, drawn in CSS for the landing hero.
 //
@@ -42,22 +43,22 @@ function MountainsIcon({ size = 12 }: { size?: number }) {
 
 export function LandingAppMockup() {
   const locale = useLocale()
+  const isVi = locale === 'vi'
   const t = useTranslations('landing')
   const tNav = useTranslations('nav')
   const tDash = useTranslations('dashboard')
 
   const navItems = [
     { label: tNav('dashboard'), icon: <MountainsIcon />, active: true },
+    { label: tNav('transactions'), icon: <ArrowLeftRight size={12} strokeWidth={1.8} />, active: false },
     { label: tNav('planning'), icon: <Calendar size={12} strokeWidth={1.8} />, active: false },
     { label: tNav('funds'), icon: <TrendingUp size={12} strokeWidth={1.8} />, active: false },
     { label: tNav('settings'), icon: <Settings size={12} strokeWidth={1.8} />, active: false },
   ]
 
   const kpis = [
-    { l: tDash('invested'), v: KPI_VALUES.invested },
-    { l: tDash('currentValue'), v: KPI_VALUES.current },
+    { l: tDash('moneyPutIn'), v: KPI_VALUES.contributed },
     { l: tDash('totalAssets'), v: KPI_VALUES.assets },
-    { l: tDash('liabilities'), v: KPI_VALUES.liabilities },
   ]
 
   return (
@@ -108,36 +109,31 @@ export function LandingAppMockup() {
         <div style={{ flex: 1, background: CANVAS, padding: '13px 15px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {/* Page header */}
           <div style={{ marginBottom: 12, borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
-            <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{tDash('overview')} · {t('sampleFigures')}</div>
+            <div style={{ fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: MUTED, fontWeight: 600, marginBottom: 2 }}>{t('mockAsOf')}</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: INK, letterSpacing: '-0.025em' }}>{tDash('greeting', { name: t('mockUserFirstName') })}</div>
           </div>
 
           {/* Net-worth card — label, value, P&L chip, sparkline, range pills, 2×2 KPI grid */}
           <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 10, padding: '11px 12px', marginBottom: 12 }}>
             <div style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: MUTED, marginBottom: 4 }}>{tDash('netWorth')}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(NET_WORTH, locale)}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6 }}>
-              <span style={{ padding: '2px 6px', borderRadius: 999, fontSize: 9, fontWeight: 600, background: POS_TINT, color: POS }}>+{fmtShare(GAIN_PCT, locale === 'vi')}</span>
-              <span style={{ fontSize: 9.5, color: POS, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>+{fmtCompact(GAIN, locale)}</span>
-              <span style={{ fontSize: 9, color: MUTED }}>{tDash('overall')}</span>
+            <div style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmt(NET_WORTH)}</div>
+            <div style={{ fontSize: 9.5, fontWeight: 500, color: MUTED, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
+              <span>{lifetimeGainLabel(isVi)}:</span>{' '}
+              <span style={{ color: POS }}>+{fmtCompact(GAIN, locale)} ({fmtPct(GAIN_PCT, isVi)})</span>
             </div>
-            {/* Sparkline */}
-            <svg style={{ height: 26, display: 'block', marginTop: 10, width: '100%' }} viewBox="0 0 380 26" preserveAspectRatio="none">
-              <polyline points="0,21 32,19 63,20 95,17 127,15 158,12 190,10 222,8 253,7 285,4 317,2 348,1 380,0" fill="none" stroke={POS} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-              <polyline points="0,21 32,19 63,20 95,17 127,15 158,12 190,10 222,8 253,7 285,4 317,2 348,1 380,0 380,26 0,26" fill={POS_TINT} stroke="none"/>
+            {/* The chart: net worth or total assets, and the period */}
+            <div style={{ display: 'inline-flex', gap: 2, padding: 2, marginTop: 10, borderRadius: 6, background: '#f0eee7', fontSize: 8.5, fontWeight: 600 }}>
+              <span style={{ padding: '2px 8px', borderRadius: 4, background: '#fff', color: NAVY }}>{isVi ? 'Tài sản ròng' : 'Net worth'}</span>
+              <span style={{ padding: '2px 8px', color: MUTED }}>{tDash('totalAssets')}</span>
+            </div>
+            <svg style={{ height: 40, display: 'block', marginTop: 6, width: '100%' }} viewBox="0 0 380 40" preserveAspectRatio="none">
+              <polyline points={TREND} fill="none" stroke={POS} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            {/* Range pills */}
             <div style={{ display: 'flex', gap: 3, marginTop: 5 }}>
               {['1M', '3M', '6M', '1Y', 'All'].map(r => (
-                <span key={r} style={{
-                  flex: 1, textAlign: 'center', padding: '3px 0', borderRadius: 4,
-                  fontSize: 9, fontWeight: 600,
-                  background: r === '1Y' ? NAVY_TINT : 'transparent',
-                  color: r === '1Y' ? NAVY : MUTED,
-                }}>{r}</span>
+                <span key={r} style={{ flex: 1, textAlign: 'center', padding: '3px 0', borderRadius: 4, fontSize: 9, fontWeight: 600, background: r === '1Y' ? NAVY_TINT : 'transparent', color: r === '1Y' ? NAVY : MUTED }}>{r}</span>
               ))}
             </div>
-            {/* KPI 2×2 grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1, marginTop: 11, background: LINE, borderRadius: 8, overflow: 'hidden' }}>
               {kpis.map(k => (
                 <div key={k.l} style={{ background: '#fff', padding: '7px 9px' }}>
@@ -145,6 +141,14 @@ export function LandingAppMockup() {
                   <div style={{ fontSize: 10.5, fontWeight: 600, color: INK, marginTop: 1, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(k.v, locale)}</div>
                 </div>
               ))}
+              <div style={{ gridColumn: '1 / -1', background: '#fff', padding: '6px 9px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontSize: 8, color: MUTED }}>{tDash('liabilities')}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 600, color: INK, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(KPI_VALUES.liabilities, locale)}</span>
+              </div>
+              <div style={{ gridColumn: '1 / -1', background: '#fff', padding: '6px 9px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontSize: 8, color: MUTED }}>{t('mockLent')}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 600, color: INK, fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(KPI_VALUES.lent, locale)}</span>
+              </div>
             </div>
           </div>
 

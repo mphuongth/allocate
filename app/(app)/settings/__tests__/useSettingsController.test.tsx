@@ -178,6 +178,17 @@ describe('useSettingsController — profile', () => {
 // ─── Price sync ──────────────────────────────────────────────────────────────
 
 describe('useSettingsController — price sync', () => {
+  // The trial has fixed sample prices: "✓ updated" would claim an outside source.
+  it('does not claim a real sync when the prices are samples', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SAMPLE_PRICES', '1')
+    refreshPricesMock.mockResolvedValue({ ok: true })
+    const { result } = await mounted()
+    expect(result.current.syncStatusLabel).toContain('lastSyncedSample')
+    await act(async () => { await result.current.runSync() })
+    expect(result.current.syncStatusLabel).toBe('syncUpdatedSample')
+    vi.unstubAllEnvs()
+  })
+
   it('reports success and advances the last-sync time', async () => {
     refreshPricesMock.mockResolvedValue({ ok: true })
     const { result } = await mounted()

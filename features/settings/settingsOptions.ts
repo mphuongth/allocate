@@ -12,6 +12,7 @@
 
 import { Sun, Moon, Settings, Globe, TrendingUp, Coins, type LucideIcon } from 'lucide-react'
 import type { ThemeChoice } from '@/components/layout/ThemeProvider'
+import { samplePrices } from '@/lib/priceSource'
 
 /** next-intl's `t` for the 'settings' namespace, as the views already hold it. */
 export type Translate = (key: string) => string
@@ -70,8 +71,9 @@ export interface PriceSource {
 
 /** What a price sync refreshes, as listed under the Sync now button. */
 export function priceSources(t: Translate): PriceSource[] {
+  const sample = samplePrices()
   return [
-    { key: 'nav',  label: t('fundNav'),   note: t('fundNavNote'), color: 'var(--c-accent-fund)', Icon: TrendingUp },
-    { key: 'gold', label: t('goldPrice'), note: t('goldNote'),    color: 'var(--c-fund-gold)', Icon: Coins },
+    { key: 'nav',  label: t('fundNav'),   note: t(sample ? 'priceNoteSample' : 'fundNavNote'), color: 'var(--c-accent-fund)', Icon: TrendingUp },
+    { key: 'gold', label: t(sample ? 'goldPriceSample' : 'goldPrice'), note: t(sample ? 'priceNoteSample' : 'goldNote'),    color: 'var(--c-fund-gold)', Icon: Coins },
   ]
 }

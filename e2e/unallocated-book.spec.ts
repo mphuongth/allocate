@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Accumulating ("Loại 2") books in the Unallocated list. A book is normally goal-
 // assigned, but an unallocated one (created without a goal) must read as ONE row
 // (its tranches rolled up), and assigning it must move the WHOLE book to the goal
 // — the /assign route cascades a book's goal atomically, never splitting it.
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings')

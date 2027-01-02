@@ -105,13 +105,13 @@ export function PlanErrorState({ isVI, onRetry }: { isVI: boolean; onRetry?: () 
 
 // ─── SalaryCard ───────────────────────────────────────────────────────────────
 
-export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number; isVI: boolean; onEdit: () => void; onDelete: () => void }) {
+export function SalaryCard({ amount, details, isVI, onEdit, onDelete }: { amount: number; /** What the figure is made of, when there is more to it. */ details?: React.ReactNode; isVI: boolean; onEdit: () => void; onDelete: () => void }) {
   return (
     <div style={{
       background: 'var(--c-card)', border: '1px solid var(--c-line)',
-      borderRadius: 16, boxShadow: 'var(--shadow-card)',
-      padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12,
+      borderRadius: 16, boxShadow: 'var(--shadow-card)', padding: '14px 16px',
     }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <div style={{
         width: 36, height: 36, borderRadius: 8,
         background: 'var(--c-navy-tint)', color: 'var(--c-navy)',
@@ -141,6 +141,8 @@ export function SalaryCard({ amount, isVI, onEdit, onDelete }: { amount: number;
         </button>
         <PlanMenu isVI={isVI} touch onDelete={onDelete} />
       </div>
+      </div>
+      {details}
     </div>
   )
 }

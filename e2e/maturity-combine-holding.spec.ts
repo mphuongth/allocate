@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, businessYearMonth, todayIso } from '../lib/dates'
 
 // "Ví chờ gộp" (merge holding pool) — PR4 of "Gộp nhiều nguồn". An earlier-
 // maturing deposit can be settled with "Để dành gộp": it is closed by a held
@@ -19,7 +20,7 @@ import { chooseMaturity, expectRenewalCommitted } from './helpers/maturity'
 // Desktop viewport — the flow is driven from the goal-detail panel (same place
 // the merge spec opens it).
 
-const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+const iso = (offsetDays: number) => addDaysIso(todayIso(), offsetDays)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings') // unmount DashboardClient
@@ -397,9 +398,7 @@ test.describe('Term-deposit maturity — "Ví chờ gộp" holding pool', () => 
 test.describe('Term-deposit holding pool — Plan-page invariant', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  const now = new Date()
-  const PMONTH = now.getMonth() + 1
-  const PYEAR = now.getFullYear()
+  const { month: PMONTH, year: PYEAR } = businessYearMonth()
   const YM = `${PYEAR}-${String(PMONTH).padStart(2, '0')}`
 
   // Navigate to the Plan page for the current month and wait for its data.

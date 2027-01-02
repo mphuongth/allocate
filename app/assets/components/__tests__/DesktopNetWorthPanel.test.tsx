@@ -47,7 +47,7 @@ describe('DesktopNetWorthPanel — zero-percent-has-no-sign (#833)', () => {
   it('shows a return that rounds to zero in a neutral chip', () => {
     const flat = { netWorth: { ...data.netWorth, overallProfitLoss: -90, overallProfitLossPercentage: -0.001 } } as unknown as DashboardData
     renderPanel({ data: flat })
-    expect(screen.getByText('0.00%')).toHaveStyle({ color: 'var(--c-muted)' })
+    expect(screen.getByText(/0\.00%/)).toHaveStyle({ color: 'var(--c-muted)' })
   })
 })
 
@@ -99,12 +99,16 @@ describe('DesktopNetWorthPanel', () => {
 
   // Desktop/mobile copy parity: the panel hardcodes its Vietnamese labels while
   // the mobile NetWorthCard pulls the same strings from messages/vi.json. They
-  // used to drift ("tổng" vs "tổng thể"). Pin the desktop side to the canonical
+  // used to drift. Pin the desktop side to the canonical
   // wording so the two viewports read identically.
+  it('shows what is held now and everything since the start, as the mobile card does', () => {
+    renderPanel({ locale: 'vi', data: { netWorth: { ...data.netWorth, overallProfitLoss: 8_138_296, overallProfitLossPercentage: 0.53, profit: { contributed: 1_548_137_956, withdrawn: 710_150_210, costHeld: 854_500_695, realized: 16_512_949, unrealized: -8_374_653, total: 8_138_296, percentage: 0.53 } } } as unknown as DashboardData })
+    expect(screen.getByTestId('profit-held')).toHaveTextContent('-8,4 triệu ₫')
+    expect(screen.getByTestId('profit-lifetime')).toHaveTextContent('(+0,53%)')
+  })
+
   it('uses the canonical Vietnamese labels (matches the mobile card)', () => {
     renderPanel({ locale: 'vi' })
-    // overall-P&L suffix — must be "tổng thể", not the old "tổng"
-    expect(screen.getByText('tổng thể')).toBeInTheDocument()
     // total-assets KPI label — correct Vietnamese casing
     expect(screen.getByText('Tổng tài sản')).toBeInTheDocument()
   })

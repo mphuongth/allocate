@@ -2,35 +2,27 @@
 
 import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { DebtData } from '@/features/dashboard/contracts'
 import { previewPayment } from '@/lib/debts'
 import { fmt } from '@/lib/formatters'
 import { todayIso } from '@/lib/dates'
-import AmountInput from '@/components/ui/AmountInput'
-import PendingButton from '@/components/ui/PendingButton'
-import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DebtDialog, Field, fmtIsoDate } from './debtShared'
+import { DEBT_STATUS_COLOR, DEBT_STATUS_KEY, DebtDialog, fmtIsoDate } from './debtShared'
+import DebtPaymentForm, { OwedAfter, PreviewRow, type PaymentBody } from './DebtPaymentForm'
 import { iconHit } from './iconHit'
-import DateInput from '@/components/ui/DateInput'
+import { BonusRefundNote } from './BonusFunding'
+import { refusedCode } from './bonusForm'
 
 interface Props {
   debt: DebtData
   /** Centred modal on desktop, bottom sheet on a phone. */
   desktop: boolean
+  /** Opened from the bonus section to record one payment made with bonus money: only the form, then it closes. */
+  payFromBonus?: boolean
   onClose: () => void
   onEdit: () => void
   onChanged: () => void
-}
-
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}`
-
-function PreviewRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0 12px', fontSize: 12, fontWeight: strong ? 600 : undefined }}>
-      <span style={{ color: strong ? undefined : 'var(--c-muted)' }}>{label}</span>
-      <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-    </div>
-  )
 }
 
 /**
@@ -38,14 +30,13 @@ function PreviewRow({ label, value, strong = false }: { label: string; value: st
  * interest by lib/debts), recording the next payment, and deleting. Reads the
  * debt from props, so a refresh after a write shows the new balance in place.
  */
-export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onChanged }: Props) {
+export default function DebtDetailDialog({ debt, desktop, payFromBonus = false, onClose, onEdit, onChanged }: Props) {
   const t = useTranslations('debts')
+  const tBonus = useTranslations('bonuses')
   const uid = useId()
   // 'new', or the id of the recorded payment being corrected.
-  const [paying, setPaying] = useState<string | null>(null)
+  const [paying, setPaying] = useState<string | null>(payFromBonus ? 'new' : null)
   const [confirmPayment, setConfirmPayment] = useState<string | null>(null)
-  const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(() => todayIso())
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -60,7 +51,8 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
         // An overpayment is refused with the excess, said here in the user's
         // language rather than the route's.
         if (typeof j?.excess_vnd === 'number') throw new Error(t('overpaid', { amount: fmt(j.excess_vnd) }))
-        throw new Error(j?.error || t('error'))
+        const refused = refusedCode(j?.code)
+        throw new Error(refused ? tBonus(`refused_${refused}`) : j?.error || t('error'))
       }
       after()
       onChanged()
@@ -71,16 +63,18 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
     }
   }
 
-  const editing = paying !== null && paying !== 'new' ? paying : undefined
-  const openPayment = (p?: DebtData['payments'][number]) => {
-    setAmount(String(p?.amount ?? Math.min(debt.monthlyPayment, debt.outstanding))); setDate(p?.paidDate ?? todayIso())
-    setPaying(p?.paymentId ?? 'new'); setConfirmPayment(null); setError(null)
-  }
-  const recordPayment = () => send(`/api/v1/debts/${debt.debtId}/payments${editing ? `/${editing}` : ''}`, {
+  const editing = paying === 'new' ? undefined : debt.payments.find((p) => p.paymentId === paying)
+  const openPayment = (id: string) => { setPaying(id); setConfirmPayment(null); setError(null) }
+  const recordPayment = (body: PaymentBody) => send(`/api/v1/debts/${debt.debtId}/payments${editing ? `/${editing.paymentId}` : ''}`, {
     method: editing ? 'PATCH' : 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ paid_date: date, amount_vnd: Number(amount) }),
-  }, () => setPaying(null))
+    body: JSON.stringify(body),
+  }, () => {
+    setPaying(null)
+    if (!payFromBonus) return
+    toast.success(tBonus('paidDebt'))
+    onClose()
+  })
 
   const deletePayment = (paymentId: string) =>
     send(`/api/v1/debts/${debt.debtId}/payments/${paymentId}`, { method: 'DELETE' }, () => setConfirmPayment(null))
@@ -89,18 +83,6 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
 
   const color = DEBT_STATUS_COLOR[debt.status]
   const today = todayIso()
-  const amountNum = Number(amount)
-  const preview = paying && amountNum > 0 && date && date <= today ? previewPayment(debt, today, { paidDate: date, amount: amountNum }, editing) : null
-  const canPay = preview !== null && preview.excess === 0 && !busy
-  const due = editing ? null : debt.nextDueDate
-  const notes = preview && preview.excess === 0 ? [
-    ...(preview.owedAfter === 0 ? [t('previewSettles')]
-      : amountNum < debt.monthlyPayment ? [t('previewPartial', { amount: fmt(debt.monthlyPayment) })]
-      : amountNum > debt.monthlyPayment ? [t('previewOver', { amount: fmt(debt.monthlyPayment) })] : []),
-    ...(due && date < due ? [t('previewEarly', { date: fmtIsoDate(due) })] : due && date > due ? [t('previewLate', { date: fmtIsoDate(due) })] : []),
-    ...(debt.payments.some((p) => p.paymentId !== editing && p.paidDate > date) ? [t('previewLater')] : []),
-    t('previewEstimate'),
-  ] : []
   // Three columns on desktop; on a phone a third of the sheet is too narrow
   // for "24.000.000 ₫", so each stat is a label-and-amount row instead. The
   // amount never wraps either way: a lone "₫" under the number reads as broken.
@@ -135,6 +117,12 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
           {stat(t('monthly'), fmt(debt.monthlyPayment))}
         </div>
 
+        {!!debt.periodPaid && debt.status !== 'paid_off' && (
+          <div data-testid="debt-part-paid" style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--c-card-2)', fontSize: 12, lineHeight: 1.5 }}>
+            {t('partPaid', { period: debt.currentPeriod ?? 0, paid: fmt(debt.periodPaid), short: fmt(debt.periodShort ?? 0) })}
+          </div>
+        )}
+
         {debt.unpaidInterest > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--c-warn-tint)', fontSize: 12 }}>
             <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}>{t('unpaidInterest')}</span>
@@ -142,54 +130,18 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
           </div>
         )}
 
-        {debt.status !== 'paid_off' && paying === null && (
-          <button type="button" className="cn-btn primary" style={{ justifyContent: 'center' }} onClick={() => openPayment()}>
+        {debt.status !== 'paid_off' && paying === null && !payFromBonus && (
+          <button type="button" className="cn-btn primary" style={{ justifyContent: 'center' }} onClick={() => openPayment('new')}>
             {t('logPayment')}
           </button>
         )}
         {paying !== null && (
-          <div style={{ display: 'grid', gap: 10, padding: 14, background: 'var(--c-card-2)', borderRadius: 12 }}>
-            {editing && <div style={{ fontSize: 13, fontWeight: 600 }}>{t('editPaymentTitle')}</div>}
-            <Field id={`${uid}-amount`} label={t('paymentAmount')}>
-              <AmountInput id={`${uid}-amount`} className="cn-input" value={amount} onChange={setAmount} />
-            </Field>
-            <Field id={`${uid}-date`} label={t('paymentDate')}>
-              <DateInput id={`${uid}-date`} type="date" className="cn-input" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
-            </Field>
-            {preview && preview.excess > 0 && (
-              <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{t('previewExcess', { amount: fmt(preview.excess) })}</div>
-            )}
-            {preview && preview.excess === 0 && (
-              <div data-testid="payment-preview" style={{ display: 'grid', gap: 5, padding: 12, borderRadius: 10, background: 'var(--c-card)', border: '1px solid var(--c-line)' }}>
-                <div style={{ fontSize: 12, fontWeight: 600 }}>{t('previewTitle')}</div>
-                <PreviewRow label={t('previewTotal')} value={fmt(amountNum)} />
-                <PreviewRow label={t('previewPrincipal')} value={fmt(preview.principal)} />
-                <PreviewRow label={t('previewInterest')} value={fmt(preview.interest)} />
-                <PreviewRow label={t(editing ? 'previewBeforeEdit' : 'previewBefore')} value={fmt(preview.owedBefore)} />
-                <PreviewRow label={t(editing ? 'previewAfterEdit' : 'previewAfter')} value={fmt(preview.owedAfter)} strong />
-                <PreviewRow label={t('previewNext')} value={preview.nextDueDate ? fmtIsoDate(preview.nextDueDate) : t('previewDone')} />
-                <PreviewRow label={t('previewNetWorth')} value={signed(preview.owedBefore - preview.owedAfter)} />
-                <ul style={{ margin: '4px 0 0', paddingLeft: 16, listStyle: 'disc', display: 'grid', gap: 3, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>
-                  {notes.map((n) => <li key={n}>{n}</li>)}
-                </ul>
-              </div>
-            )}
-            <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTracked')}</p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setPaying(null)}>
-                {t('cancel')}
-              </button>
-              <PendingButton pending={busy} pendingLabel={t('saving')} onClick={recordPayment} disabled={!canPay}
-                className="cn-btn primary" style={{ flex: 2, justifyContent: 'center' }}>
-                {t('confirm')}
-              </PendingButton>
-            </div>
-          </div>
+          <DebtPaymentForm key={paying} debt={debt} payment={editing} fromBonus={payFromBonus} busy={busy} onCancel={() => (payFromBonus ? onClose() : setPaying(null))} onSubmit={recordPayment} />
         )}
 
         {error && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>}
 
-        <section>
+        {!payFromBonus && <section>
           <h4 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600 }}>{t('history')}</h4>
           {debt.payments.length === 0 ? (
             <p style={{ margin: 0, fontSize: 12, color: 'var(--c-muted)' }}>{t('noPayments')}</p>
@@ -202,10 +154,15 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
                     <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>
                       {t('paymentSplit', { principal: fmt(p.principal), interest: fmt(p.interest) })}
                     </div>
+                    {p.kind && (
+                      <div style={{ fontSize: 11, color: 'var(--c-muted)' }}>
+                        {p.kind === 'extra_principal' ? t('pay_extra') : t('periodN', { period: p.period ?? 0 })} · {t(p.statementInterest != null ? 'byStatement' : 'estimated')}
+                      </div>
+                    )}
                   </div>
                   <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmt(p.amount)}</div>
                   <button type="button" className="cn-btn ghost" style={{ ...iconHit, padding: 6, flexShrink: 0 }} aria-label={t('editPayment')}
-                    disabled={busy} onClick={() => openPayment(p)}>
+                    disabled={busy} onClick={() => openPayment(p.paymentId)}>
                     <Pencil size={14} />
                   </button>
                   <button type="button" className="cn-btn ghost" style={{ ...iconHit, padding: 6, flexShrink: 0 }} aria-label={t('deletePayment')}
@@ -218,8 +175,9 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
                       <div data-testid="payment-delete" style={{ flexBasis: '100%', display: 'grid', gap: 8, padding: 12, border: '1px solid var(--c-neg)', borderRadius: 12 }}>
                         <p style={{ margin: 0, fontSize: 12 }}>{t('deletePaymentConfirm', { amount: fmt(p.amount), date: fmtIsoDate(p.paidDate) })}</p>
                         <div style={{ fontSize: 12, fontWeight: 600 }}>{t('previewDeleteTitle')}</div>
-                        <PreviewRow label={t(editing ? 'previewAfterEdit' : 'previewAfter')} value={fmt(without.owedAfter)} strong />
-                        <PreviewRow label={t('previewNetWorth')} value={signed(without.owedBefore - without.owedAfter)} />
+                        <OwedAfter label={t('previewAfter')} before={without.owedBefore} after={without.owedAfter} />
+                        <PreviewRow label={t('previewNext')} value={without.nextDueDate ? fmtIsoDate(without.nextDueDate) : t('previewDone')} />
+                        <BonusRefundNote sourceIds={[p.paymentId]} />
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmPayment(null)}>
                             {t('cancel')}
@@ -236,11 +194,12 @@ export default function DebtDetailDialog({ debt, desktop, onClose, onEdit, onCha
               ))}
             </ul>
           )}
-        </section>
+        </section>}
 
-        {confirmDelete ? (
+        {payFromBonus ? null : confirmDelete ? (
           <div style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid var(--c-neg)', borderRadius: 12 }}>
             <p style={{ margin: 0, fontSize: 12 }}>{t('deleteConfirm')}</p>
+            <BonusRefundNote sourceIds={debt.payments.map((p) => p.paymentId)} />
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="cn-btn ghost" style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }} onClick={() => setConfirmDelete(false)}>
                 {t('cancel')}

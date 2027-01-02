@@ -7,13 +7,16 @@ const profit = { contributed: 42_000_000, withdrawn: 0, costHeld: 43_450_000, re
 describe('ProfitDetails', () => {
   it('shows what was made, what is on paper, and on how much money', () => {
     render(<ProfitDetails profit={profit} isVi />)
-    expect(screen.getByTestId('profit-realized')).toHaveTextContent('Lãi/lỗ đã thực hiện+1.450.000 ₫')
-    expect(screen.getByTestId('profit-unrealized')).toHaveTextContent('Lãi/lỗ chưa thực hiện+5.800.000 ₫')
-    expect(screen.getByTestId('profit-total')).toHaveTextContent('Tổng lãi/lỗ+7.250.000 ₫')
+    expect(screen.getByTestId('profit-realized')).toHaveTextContent('Trong đó, lãi/lỗ đã thực hiện+1.450.000 ₫')
+    expect(screen.getByTestId('profit-unrealized')).toHaveTextContent('Lãi/lỗ đang giữ (chưa thực hiện)+5.800.000 ₫')
+    expect(screen.getByTestId('profit-total')).toHaveTextContent('Lãi/lỗ từ trước đến nay+7.250.000 ₫')
     expect(screen.getByTestId('profit-contributed')).toHaveTextContent('Vốn góp thực tế42.000.000 ₫')
     expect(screen.getByTestId('profit-cost')).toHaveTextContent('Giá vốn còn nắm giữ43.450.000 ₫')
+    // The whole first, then its two parts.
+    const ids = [...document.querySelectorAll('[data-testid^="profit-"] dt')].map((e) => e.parentElement!.dataset.testid)
+    expect(ids.slice(0, 3)).toEqual(['profit-total', 'profit-realized', 'profit-unrealized'])
     expect(screen.queryByTestId('profit-withdrawn')).not.toBeInTheDocument()
-    expect(screen.getByText(/\+17,26% = tổng lãi\/lỗ ÷ vốn góp thực tế. Đây không phải lãi suất theo năm/)).toBeInTheDocument()
+    expect(screen.getByText(/\+17,26% = lãi\/lỗ từ trước đến nay ÷ vốn góp thực tế. Đây không phải lãi suất theo năm/)).toBeInTheDocument()
   })
 
   it('words a goal its own way, and says when some interest was never recorded', () => {

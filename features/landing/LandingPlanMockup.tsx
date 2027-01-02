@@ -29,7 +29,8 @@ export function LandingPlanMockup() {
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: NAVY }}>{tPlan('rowRemaining')}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(PLAN.remaining, locale)}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: PLAN.remaining < 0 ? '#946015' : NAVY, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>{fmtCompact(PLAN.remaining, locale)}</div>
+            {PLAN.remaining < 0 && <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>{t('mockPlanOver')}</div>}
           </div>
         </div>
 
@@ -39,15 +40,15 @@ export function LandingPlanMockup() {
           <div key={row.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 0', borderBottom: `1px solid ${LINE}` }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: INK }}>{t(row.key)}</div>
-              <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{row.sub}</div>
+              <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{row.sub === 'mockSubRecurring' ? t(row.sub) : row.sub}</div>
             </div>
             <div style={{ fontSize: 13, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>{fmtCompact(row.amount, locale)}</div>
           </div>
         ))}
 
         {/* What the month costs before any goal: without these the total does not add up. */}
-        {([['rowFixedExpenses', PLAN.fixedExpenses], ['rowInsurance', PLAN.insurance]] as const).map(([key, amount], i) => (
-          <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 0', borderBottom: i === 0 ? `1px solid ${LINE}` : 'none' }}>
+        {([['rowFixedExpenses', PLAN.fixedExpenses], ['rowInsurance', PLAN.insurance], ['rowOtherExpenses', PLAN.other]] as const).map(([key, amount], i) => (
+          <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 0', borderBottom: i < 2 ? `1px solid ${LINE}` : 'none' }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: INK }}>{tPlan(key)}</div>
             <div style={{ fontSize: 13, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>{fmtCompact(amount, locale)}</div>
           </div>

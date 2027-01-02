@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
 import { expectRenewalCommitted } from './helpers/maturity'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // PR3 — cluster auto-detection on the dashboard "Cần xử lý" card. When a goal has
 // two (or more) bank deposits maturing close together, the card surfaces a one-tap
@@ -15,7 +16,7 @@ import { expectRenewalCommitted } from './helpers/maturity'
 // removes the sibling from the goal's holdings (the merge is an internal transfer,
 // no double-count).
 
-const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+const iso = (offsetDays: number) => addDaysIso(todayIso(), offsetDays)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings') // unmount DashboardClient

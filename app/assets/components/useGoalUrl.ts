@@ -7,6 +7,9 @@ import { useSearchParams } from 'next/navigation'
 // goal can step back onto it instead of adding or guessing one.
 const FROM_OVERVIEW = 'goalFromOverview'
 
+export type LinkedGoalTab = 'calculator' | 'history'
+const TABS: Record<string, LinkedGoalTab | undefined> = { forecast: 'calculator', history: 'history' }
+
 /**
  * The open goal, kept in the address: /dashboard?goal=<id> (#867).
  *
@@ -53,6 +56,6 @@ export function useGoalUrl() {
   }
 
   /** The tab to open on, and a key that changes each time it is asked for. */
-  const goalTab = params.get('tab') === 'forecast' ? 'calculator' as const : undefined
+  const goalTab = TABS[params.get('tab') ?? '']
   return { goalId, goalTab, goalTabKey: goalTab ? asked : 0, openGoal, closeGoal, sheetGoalId: sheet.goalId, sheetKey: sheet.opening }
 }

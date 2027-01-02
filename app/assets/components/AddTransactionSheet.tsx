@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef, useId } from 'react'
+import Link from 'next/link'
 import { X, TrendingUp, Building2, Coins, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { iconHit } from './iconHit'
 import { useLocale, useTranslations } from 'next-intl'
@@ -8,19 +9,24 @@ import { toast } from 'sonner'
 import DialogShell from '@/components/ui/DialogShell'
 import { useKeyboardViewport } from '@/components/ui/useKeyboardViewport'
 import { todayIso } from '@/lib/dates'
+import { useBonusFunding } from './BonusFunding'
+import { refusedCode } from './bonusForm'
 import { formatIntVN } from '@/lib/numberFormat'
 import { fundSaveErrorKey } from '@/features/funds/fundListModel'
 import PlanLinePreview from './PlanLinePreview'
-import { OpeningBalanceNotice } from './OpeningBalance'
+import { NO_ANSWER, OpeningBalanceChoice, openingBalanceProblem, useOpeningBalance } from './OpeningBalance'
+import { NO_RECORDED_ANSWER, RecordedBalanceEdit, RecordedBalanceNote, recordedAnswerProblem, useRecordedBalance, type RecordedAnswer } from './RecordedBalance'
+import { partAt } from '@/lib/openingBalances'
 import PlanMonthChoice from './PlanMonthChoice'
 import { ymOf } from '@/lib/planPeriod'
-import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, leavesPlanLine, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
+import { lastRecording, sameTermMaturity, displayIsoDate, readPurchase, buildBuyPayload, buildEditPayload, outsideMove, isBankLabel, listTopUpBooks, defaultBookChoice, matchingRecurring, buildRecordTopUp, recordDefaultChoice, recordFolds, errorField, leavesPlanLine, type PlanLineContext, type RecordContext, type TxForm, type BookCandidateRow, type TopUpBook } from './addTransactionModel'
 import { BuyFundFields, BuyBankFields, DepositTargetPicker, NEW_FUND_ID, buySummary } from './addTransactionForms'
 import LoadError from './LoadError'
+import EditSaleSheet from './EditSaleSheet'
 import AssetPicker, { type AssetOption } from './AssetPicker'
 import { collectHoldings, fundTitle, holdingOption, type Holding } from './holdings'
 import { MoneyDestination, SaleFields, saleMessage, saleSummary, useSale } from './SaleForm'
-import { DateAndNote, GoldAmountFields, GoldKindFields, Segmented, TradeFooter, inputStyle, labelStyle } from './tradeUi'
+import { DateAndNote, GoldAmountFields, GoldKindFields, Locked, Segmented, TradeFooter, inputStyle, labelStyle } from './tradeUi'
 import { isBankLike, type TxProblem } from './saleModel'
 import { savedToast } from './savedToast'
 import { fmt, fmtNav } from '@/lib/formatters'
@@ -114,6 +120,8 @@ interface Props {
   record?: RecordContext | null
   /** The plan line this is recorded for: the form shows where it leaves the line. */
   planLine?: PlanLineContext | null
+  /** Paid for with bonus money: the form says so, and records both in one save. */
+  fromBonus?: boolean
   /** The opener says itself that it was saved. */
   ownToast?: boolean
   /** 'YYYY-MM' of the plan the form was opened from. */
@@ -136,13 +144,16 @@ interface Request { url: string; method: 'POST' | 'PUT'; payload: Record<string,
 // wrappers: only ever one of them is on screen.
 const TITLE_ID = 'add-transaction-title'
 
-export default function AddTransactionSheet({ open, onClose, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm, ownToast }: Props) {
+export default function AddTransactionSheet({ open, onClose: closeSheet, onSaved, onStale, desktop, existing, prefill, depositOnly, pendingRecurring, record, planLine, planYm: openedYm, ownToast, fromBonus }: Props) {
   // A deposit larger than planned: only the planned part is this month's saving,
   // unless the user says all of it is.
   const [wholeCounts, setWholeCounts] = useState(false)
   const t = useTranslations('addTx')
   const tFunds = useTranslations('funds')
   const tc = useTranslations('common')
+  const ts = useTranslations('saleEdit')
+  const tb = useTranslations('openingBalance')
+  const tBonus = useTranslations('bonuses')
   const isVI = useLocale() === 'vi'
 
   const [mounted, setMounted] = useState(open)
@@ -173,6 +184,27 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   const dateYm = ymOf(date)
   const otherMonth = dir === 'buy' && !!planYm && !!dateYm && dateYm !== planYm
   const countedYm = otherMonth && !keepsPlanYm ? dateYm : planYm
+  // The month may already count money of this saving that was never recorded.
+  const [balanceReload, setBalanceReload] = useState(0)
+  const savingId = open && record ? record.savingId : null
+  const recordedYm = countedYm || record?.ym || ''
+  const datesBalance = useOpeningBalance(savingId, recordedYm !== record?.ym ? recordedYm : '', balanceReload)
+  // The plan's own month is asked about too when the day files the money elsewhere:
+  // the day offered is today's, and a past month's money would count twice.
+  const plansBalance = useOpeningBalance(savingId, record?.ym ?? '', balanceReload)
+  const opening = datesBalance ?? plansBalance
+  const openingYm = ymOf(opening?.month)
+  // The answer is about one month's balance; another month asks again. Money already
+  // there belongs to the month it is in, so filing it elsewhere takes that answer back.
+  const [openingAnswer, setOpeningAnswer] = useState<{ id: string } & typeof NO_ANSWER | null>(null)
+  const answer = opening && openingAnswer?.id === opening.id && !(openingAnswer.same && openingYm !== recordedYm) ? openingAnswer : NO_ANSWER
+  // Corrected later, such a deposit still shares its money with that month.
+  const recorded = useRecordedBalance(open && existing?.asset_type === 'bank' ? existing.transaction_id : null, balanceReload)
+  // Said about one amount; another asks again.
+  const [recordedAnswer, setRecordedAnswer] = useState<{ amount: string } & RecordedAnswer | null>(null)
+  // The page asked for from this form, held until the user agrees to lose what is typed.
+  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  useResetOnOpen(open, () => { setOpeningAnswer(null); setRecordedAnswer(null); setLeaveTo(null) })
   const [note, setNote] = useState('')
   const [noteTouched, setNoteTouched] = useState(false)
 
@@ -235,6 +267,9 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // Selling everything is asked once more, with what it leads to.
   const [confirmingAll, setConfirmingAll] = useState(false)
 
+  const recordedSaid = recordedAnswer?.amount === bankAmount ? recordedAnswer : NO_RECORDED_ANSWER
+  const recordedNext = { amount: Number(bankAmount.replace(/\./g, '')) || 0, rate: rate ? Number(rate) : null, date, expiry: depositType === 'flex' ? null : maturity || null }
+
   const [saving, setSaving] = useState(false)
   // `field` names the input a refused save is about; without one it is the
   // server's answer to the whole form, shown above the buttons (#880).
@@ -260,6 +295,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       setMounted(true)
       typed.current = false
       setAsking(false)
+      setMoveSaved(false)
       // Fetch funds + goals in parallel
       Promise.all([
         fetch('/api/funds').then(r => r.json()),
@@ -291,6 +327,29 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // A purchase another asset's sale paid for is half of a move: its amount and day
+  // are changed there, on both sides at once. Only a hint, so a failed look-up
+  // changes nothing; the route refuses such an edit itself, and that answer locks them.
+  const [paidFor, setPaidFor] = useState<string | null>(null)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const existingId = open ? existing?.transaction_id : undefined
+  const paidBy = existingId && paidFor === existingId ? existingId : null
+  const inMove = paidBy !== null
+  const provisional = !!existing?.units_estimated
+  // The move was saved while this form still held something of its own to save. The
+  // opener hears of it when the form is left: told at once, some would close it.
+  const [moveSaved, setMoveSaved] = useState(false)
+  const onClose = () => { closeSheet(); if (moveSaved) onSaved?.() }
+  useEffect(() => {
+    if (!existingId) return
+    let stale = false
+    fetch(`/api/v1/investment-transactions?paid_for=${existingId}&limit=1`)
+      .then((r) => r.json())
+      .then((d) => { if (!stale) setPaidFor(d.transactions?.[0]?.moved_to_fund_tx_id === existingId ? existingId : null) })
+      .catch(() => {})
+    return () => { stale = true }
+  }, [existingId])
 
   // Edit mode: prefill the form from the existing investment. Only fund / bank
   // / gold are editable here (the asset types this sheet supports); the ledger
@@ -564,6 +623,11 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     : funds.find(f => f.id === fundId)
   const unitRule = fundUnitRule(addingFund ? newFund : { code: selectedFund?.code, type: selectedFund?.fund_type })
 
+  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, unitRule })
+  // What is paid in all, and the part of it a bonus pays or has paid.
+  const paid = assetType === 'fund' ? purchase.total ?? 0 : assetType === 'bank' ? Number(bankAmount.replace(/\./g, '')) || 0 : Math.round((Number(goldQty) || 0) * (Number(goldPrice) || 0))
+  const funding = useBonusFunding({ fromBonus: open && fromBonus && !existing, sourceId: existingId, amount: paid, date })
+
   async function submitTransaction({ url, method, payload, summary }: Request) {
     // The button only turns off on the next render; two taps in one frame both get
     // here, and the second would record the purchase twice.
@@ -590,13 +654,16 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       }
       if (!res.ok) {
         const d = await res.json()
-        const text = d.code === 'transfer_refused' ? t('transferRefused') : apiErrorText(d.error, isVI) ?? tc('error')
+        if (d.code === 'part_of_sale') setPaidFor(existingId ?? null)
+        if (d.code?.startsWith?.('opening_balance_')) { setOpeningAnswer(null); setRecordedAnswer(null); setBalanceReload((n) => n + 1) }
+        const refused = refusedCode(d.code)
+        const text = refused ? tBonus(`refused_${refused}`) : d.code?.startsWith?.('opening_balance_') ? tb('changed') : d.code === 'transfer_refused' ? t('transferRefused') : d.code === 'part_of_sale' ? ts('linkedNote') : apiErrorText(d.error, isVI) ?? tc('error')
         if (isFutureDateError(d.error)) setError(text, 'date')
         else setError(text)
         return
       }
       const saved = await res.json().catch(() => null)
-      onClose()
+      closeSheet()
       onSaved?.(summary)
       if (!existing && !ownToast) savedToast(t, saved, () => onSaved?.())
     } catch {
@@ -641,6 +708,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
   // The request this form would send now, or what it still lacks. Read on every
   // render, so the button and the message beside it always agree with the save.
+  const fundingGap = funding.problem === null ? null : { problem: { field: 'bonusPart' as const, key: 'bonusPart' } }
   function prepare(): { problem: TxProblem } | { request: Request; createsFund?: boolean } {
     const lacks = (key: string, live = false) => ({ problem: { field: errorField(key), key, live } })
     if (dir === 'sell') {
@@ -663,21 +731,33 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       const r = buildEditPayload(form, existing)
       if (!r.ok) return lacks(r.errorKey)
       if (wrongDate) return wrongDate
-      if (countedYm) r.payload.plan_month = countedYm
-      return { request: { url: `/api/v1/investment-transactions/${existing.transaction_id}`, method: 'PUT', payload: r.payload } }
+      if (recorded) {
+        const asked = recordedAnswerProblem(recorded, recordedNext, recordedSaid)
+        if (asked) return { problem: { field: 'openingBalance', key: asked } }
+        r.payload.opening_part_vnd = partAt(recorded, recordedNext.amount, recordedSaid.more === true)
+      } else if (countedYm) r.payload.plan_month = countedYm
+      if (fundingGap && !inMove) return fundingGap
+      if (funding.part !== undefined) r.payload.bonus_vnd = funding.part
+      return { request: { url: `/api/v1/investment-transactions/${existing.transaction_id}`, method: 'PUT', payload: inMove ? outsideMove(r.payload, provisional) : r.payload } }
     }
+
+    // Which money it is comes before how it is filed. Last to be asked for: the
+    // answer depends on the amount.
+    const asked = record && opening ? openingBalanceProblem(answer) : null
+    const undecided = asked && { problem: { field: 'openingBalance' as const, key: asked } }
+    const replaces = opening && answer.same ? { replaces_opening_balance_id: opening.id } : null
 
     const summary = assetType === 'bank' ? { amount: Number(bankAmount), bookName: chosenBook ? (chosenBook.name || null) : null } : undefined
     // Recording a recurring into its linked book: the recurring's own top-up.
     if (record && asksTarget) {
       const rt = buildRecordTopUp({ ...record, ym: countedYm || record.ym }, bookChoice, { bankAmount, rate: effectiveRate, date })
-      if (rt) return !rt.ok ? lacks(rt.errorKey) : wrongDate ?? { request: { url: rt.url, method: 'POST', payload: rt.payload, summary } }
+      if (rt) return !rt.ok ? lacks(rt.errorKey) : wrongDate ?? undecided ?? { request: { url: rt.url, method: 'POST', payload: { ...rt.payload, ...replaces }, summary } }
     }
 
     // Recording a recurring into a new deposit that holds more than the month:
     // the month is folded in, and the deposit is not tied to the plan — only the
     // folded part is this month's saving (lib/recurringFold).
-    const folds = !!record && asksTarget && recordFolds(record, bookChoice, bankAmount, wholeCounts)
+    const folds = !!record && asksTarget && !replaces && recordFolds(record, bookChoice, bankAmount, wholeCounts)
 
     const createsFund = assetType === 'fund' && addingFund
     if (createsFund) {
@@ -688,19 +768,28 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     const r = buildBuyPayload(form, folds ? null : prefill?.plan_id ?? null)
     if (!r.ok) return lacks(r.errorKey)
     if (wrongDate) return wrongDate
+    if (undecided) return undecided
     if (prefill?.plan_id && countedYm) r.payload.plan_month = countedYm
     if (folds && record) r.payload.folds_recurring_saving_id = record.savingId
     // Any other deposit is tied to the saving it is recorded for, so it counts
     // toward the month at whatever amount.
-    else if (record?.planId && asksTarget) r.payload.recurring_saving_id = record.savingId
+    else if (record?.planId && asksTarget) {
+      r.payload.recurring_saving_id = record.savingId
+      Object.assign(r.payload, replaces)
+    }
+    if (fromBonus) {
+      if (fundingGap) return fundingGap
+      r.payload.bonus_vnd = funding.part
+    }
     return { request: { url: '/api/v1/investment-transactions', method: 'POST', payload: r.payload, summary }, createsFund }
   }
 
-  const problemText = (p: TxProblem) => (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
+  const problemText = (p: TxProblem) => p.field === 'bonusPart' ? funding.problem || tBonus('loading') : p.field === 'openingBalance' ? tb(p.key, { amount: fmt(opening?.amount_vnd ?? 0) }) : (dir === 'sell' && !p.dest ? saleMessage(p, selectedHolding, t, isVI) : t(p.key))
 
   async function handleSave() {
     setError('')
     const ready = prepare()
+    if ('problem' in ready && ready.problem.field === 'bonusPart') { funding.reveal(); return }
     if ('problem' in ready) { setError(problemText(ready.problem), ready.problem.field, ready.problem.dest); return }
     if (dir === 'sell' && sale.view?.isAll && !confirmingAll) { setConfirmingAll(true); return }
     if (ready.createsFund) {
@@ -728,7 +817,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
   // same-amount deposit would count as.
   const recurringMatch = asksTarget && !record ? matchingRecurring(pendingRecurring, bankAmount) : null
   // Larger than planned, into a deposit of its own: how much of it is the month's?
-  const recordAsksWhole = !!record && asksTarget && bankFormReady && recordFolds(record, bookChoice, bankAmount)
+  const recordAsksWhole = !!record && !answer.same && asksTarget && bankFormReady && recordFolds(record, bookChoice, bankAmount)
   const entered = Number((assetType === 'bank' ? bankAmount : amount).replace(/\./g, '')) || 0
   const countedNow = recordAsksWhole && !wholeCounts && record ? record.amount : entered
   // A planned DCA buy that was never recorded: the row exists, the purchase does not.
@@ -764,7 +853,6 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     if (held) { goalBeforePick.current ??= goalId; setGoalId(held.goalId ?? '') }
     setError('')
   }
-  const purchase = readPurchase({ amount, units, nav, selectedFundNav: selectedFund?.nav, fee, feeIncluded, unitRule })
   const traded = dir === 'sell' ? saleSummary(sale, t, isVI) : buySummary({
     assetType, purchase, fee: Number(fee) || 0, nav: Number(nav) || selectedFund?.nav || 0, navConfirmed, unitsTyped: units !== '',
     unitRule, goldUnit, goldQty, goldPrice, bankAmount: Number(bankAmount) || 0, rate: effectiveRate, maturity: chosenBook ? chosenBook.expiryDate ?? '' : depositType === 'flex' ? '' : maturity,
@@ -782,6 +870,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       <label style={labelStyle}>{t('goal')}</label>
       <select aria-label={t('goal')}
         data-testid="addtx-goal-select"
+        disabled={!!recorded}
         value={goalId}
         onChange={(e) => { goalBeforePick.current = null; setGoalId(e.target.value) }}
         style={inputStyle}
@@ -794,7 +883,34 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     </div>
   )
 
+  // With nothing typed here there is nothing left to do. Otherwise the form stays,
+  // with what the move now says in its locked fields.
+  async function afterMove() {
+    setMoveOpen(false)
+    if (!typed.current) { closeSheet(); onSaved?.(); return }
+    setMoveSaved(true)
+    try {
+      const res = await fetch(`/api/v1/investment-transactions/${existingId}/sale`)
+      const leg = (await res.json()).sale.legs.find((l: { purchaseId: string }) => l.purchaseId === existingId)
+      setDate(leg.date)
+      setAmount(String(leg.amount))
+      setBankAmount(String(leg.amount))
+      if (assetType === 'gold') { setGoldUnit('chi'); setGoldQty(String(leg.units)); setGoldPrice(String(leg.unitPrice)) }
+      else if (!provisional && leg.units != null) { setUnits(String(leg.units)); setNav(String(leg.unitPrice)) }
+    } catch { /* Shown as it was; those fields are not sent. */ }
+  }
+
   const formBody = (
+        <>
+        {inMove && (
+          <div data-testid="linked-purchase" style={{ display: 'grid', gap: 10, marginBottom: 16, background: 'var(--c-navy-tint)', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5 }}>
+            <span>{ts('linkedNote')}</span>
+            {provisional && <span>{ts('linkedNav')}</span>}
+            {moveSaved && <span role="status">{ts('linkedPending')}</span>}
+            <button type="button" className="cn-btn primary" style={{ justifyContent: 'center', minHeight: 44 }} onClick={() => setMoveOpen(true)}>{ts('linkedOpen')}</button>
+          </div>
+        )}
+        {recorded && <RecordedBalanceNote recorded={recorded} />}
         <FormErrorProvider value={{ idPrefix, field: fieldError?.field ?? null, message: fieldError?.message ?? '' }}>
         {/* Any edit answers the complaint; the next save checks again. */}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }} onChange={() => { if (error) setError('') }} onInputCapture={() => setConfirmingAll(false)} onClickCapture={() => setConfirmingAll(false)}>
@@ -809,16 +925,19 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             </div>
           )}
 
-          {record && <OpeningBalanceNotice savingId={record.savingId} ym={countedYm || record.ym} />}
+          {/* On top: further down, a phone would show it only after scrolling. */}
+          {funding.view}
 
           {/* Asset type — not asked when recording a recurring: it is a bank
               deposit toward its own goal, so neither may change. */}
+          <Locked when={inMove || !!recorded}>
           {!record && (
             <Segmented
               label={t('assetType')} hideLabel value={assetType} onChange={handleAssetTypeChange}
               options={ASSET_TYPES.map(({ v, Icon, enLabel, viLabel, color, bg }) => ({ v, Icon, color, bg, label: isVI ? viLabel : enLabel }))}
             />
           )}
+          </Locked>
 
           {/* Direction — hidden when editing (investments only) */}
           {!existing && !depositOnly && (
@@ -838,12 +957,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {dir === 'buy' && assetType === 'fund' && (
             <>
               {/* With no fund to choose from, the new fund is the only question. */}
+              <Locked when={inMove}>
               {!(addingFund && funds.length === 0) && (
                 <AssetPicker
                   field="fund" label={t('pickFund')} testId="buy-fund" options={fundOptions}
                   value={heldKey ?? (selectedFund || addingFund ? fundId : '')} onChange={pickFund} onOpen={() => setChangingFund(true)}
                 />
               )}
+              </Locked>
               {addingFund && (
                 <NewFundFields
                   value={newFund}
@@ -858,7 +979,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
                 fund={selectedFund} amount={amount} setAmount={setAmount} units={units} setUnits={setUnits}
                 nav={nav} navConfirmed={navConfirmed} setNav={(v, confirmed) => { setNav(v); setNavConfirmed(confirmed) }}
                 fee={fee} setFee={setFee} feeIncluded={feeIncluded} setFeeIncluded={setFeeIncluded}
-                purchase={purchase} rule={unitRule}
+                purchase={purchase} rule={unitRule} amountLocked={inMove || !!recorded?.fixed} priceLocked={inMove && !provisional}
               />
             </>
           )}
@@ -882,14 +1003,14 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
             <BuyBankFields
               banks={banks} bankCode={bankCode} setBankCode={setBankCode}
               depositType={depositType} setDepositType={(v) => { setDepositType(v); setError('') }}
-              bankAmount={bankAmount} setBankAmount={setBankAmount}
+              bankAmount={bankAmount} setBankAmount={(v) => { setBankAmount(v); setRecordedAnswer(null) }}
               rate={effectiveRate} setRate={setRate}
               maturity={maturity} setMaturity={setMaturity} date={date}
               topUpLockDays={topUpLockDays} setTopUpLockDays={setTopUpLockDays}
               funds={funds} targetFundId={targetFundId}
               setTargetFundId={(v) => { setTargetFundId(v); setTargetTouched(true) }}
               joining={asksTarget && !!chosenBook} bookRate={chosenBook?.rate ?? null}
-              lockType={Boolean(existing?.deposit_group_id)}
+              lockType={Boolean(existing?.deposit_group_id)} amountLocked={inMove || !!recorded?.fixed}
               inputStyle={inputStyle} labelStyle={labelStyle}
             />
           )}
@@ -920,10 +1041,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           {dir === 'buy' && assetType === 'gold' && (
             <>
               <GoldKindFields provider={goldProvider} setProvider={setGoldProvider} kind={goldKind} setKind={setGoldKind} />
-              <GoldAmountFields
+              <Locked when={inMove}><GoldAmountFields
                 value={{ goldUnit, goldQty, goldPrice }} testPrefix="buy-gold" priceHint={t('goldTotalSame')}
                 onChange={(p) => { if (p.goldUnit) setGoldUnit(p.goldUnit); if (p.goldQty !== undefined) setGoldQty(p.goldQty); if (p.goldPrice !== undefined) setGoldPrice(p.goldPrice) }}
-              />
+              /></Locked>
             </>
           )}
 
@@ -946,16 +1067,34 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
 
           {(dir === 'buy' || selectedHolding) && (
             <DateAndNote
-              date={date} setDate={setDate}
+              date={date} setDate={setDate} dateLocked={inMove}
               note={dir === 'buy' ? shownNote : note}
               // A gold purchase keeps its brand there, and a book's withdrawal has nowhere to keep one.
               setNote={(dir === 'buy' && assetType === 'gold') || (dir === 'sell' && selectedHolding?.depositGroupId) ? undefined : (v) => { setNoteTouched(true); setNote(v) }}
-              between={otherMonth && <PlanMonthChoice dateYm={dateYm} planYm={planYm} keepsPlanYm={keepsPlanYm} onChange={setKeepsPlanYm} labelStyle={labelStyle} />}
+              between={otherMonth && !recorded && <PlanMonthChoice dateYm={dateYm} planYm={planYm} keepsPlanYm={keepsPlanYm} onChange={setKeepsPlanYm} labelStyle={labelStyle} />}
             />
           )}
 
           {dir === 'sell' && (
             <MoneyDestination sale={sale} goalId={selectedHolding?.goalId ?? null} idPrefix={idPrefix} error={shownError?.dest && shownError.field ? { field: shownError.field, message: shownError.message } : null} />
+          )}
+
+          {recorded && (
+            <RecordedBalanceEdit recorded={recorded} next={recordedNext} answer={recordedSaid}
+              onChange={(next) => { setRecordedAnswer({ amount: bankAmount, ...next }); setError('') }} />
+          )}
+
+          {record && opening && bankFormReady && (
+            <OpeningBalanceChoice
+              balance={opening} ym={openingYm} countedYm={recordedYm} amount={entered}
+              contributed={recordedYm === record.ym ? record.contributed ?? 0 : null}
+              answer={answer} onChange={(next) => {
+                setOpeningAnswer({ id: opening.id, ...next })
+                if (next.same && openingYm === planYm) setKeepsPlanYm(true)
+                setError('')
+              }}
+              onCheck={(e, href) => { if (typed.current) { e.preventDefault(); setLeaveTo(href); setAsking(true) } else closeSheet() }}
+            />
           )}
 
           {planLine && dir === 'buy' && (!record || bankFormReady) && (
@@ -969,6 +1108,11 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
           />
         </div>
         </FormErrorProvider>
+        {/* What is typed there is not typed here. */}
+        <div style={{ display: 'contents' }} onInput={(e) => e.stopPropagation()}>
+          <EditSaleSheet saleId={moveOpen ? paidBy : null} desktop={!!desktop} onClose={() => setMoveOpen(false)} onSaved={afterMove} />
+        </div>
+        </>
   )
 
   // Outside the scrolling body, so Save is in reach however long the form is (#908).
@@ -986,8 +1130,10 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
     }}>
       <p id={`${TITLE_ID}-discard`} style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t('discardTitle')}</p>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</button>
-        <button type="button" autoFocus onClick={() => setAsking(false)} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', minHeight: 44 }}>{t('keepEditing')}</button>
+        {leaveTo
+          ? <Link href={leaveTo} onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</Link>
+          : <button type="button" onClick={onClose} className="cn-btn" style={{ flex: 1, justifyContent: 'center', minHeight: 44, color: 'var(--c-neg)' }}>{t('discard')}</button>}
+        <button type="button" autoFocus onClick={() => { setAsking(false); setLeaveTo(null) }} className="cn-btn primary" style={{ flex: 2, justifyContent: 'center', minHeight: 44 }}>{t('keepEditing')}</button>
       </div>
     </div>
   ) : (
@@ -995,6 +1141,7 @@ export default function AddTransactionSheet({ open, onClose, onSaved, onStale, d
       testId="addtx-footer" desktop={desktop} compact={!!keyboard} summary={summary}
       error={error && !error.field ? error.message : undefined}
       missing={problem && !problem.live && !error && !submitOff ? problemText(problem) : null}
+      onMissing={problem?.field === 'bonusPart' ? funding.reveal : undefined}
       confirm={confirmingAll && selectedHolding ? {
         title: t(isBankLike(selectedHolding) ? 'confirmAllWithdraw' : 'confirmAllSell', { name: isAllName }), body: t('confirmAllBody'),
         back: t('confirmBack'), yes: t(isBankLike(selectedHolding) ? 'confirmYesWithdraw' : 'confirmYesSell'), onBack: () => setConfirmingAll(false),

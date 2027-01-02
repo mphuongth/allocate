@@ -69,7 +69,7 @@ export function attentionItems(data: DashboardData | null, month: MonthStanding 
   }
   for (const d of data.debts ?? []) {
     if (d.status !== 'overdue' && d.status !== 'due_soon') continue
-    items.push({ id: `debt:${d.debtId}`, kind: 'debt', level: byDate(d.nextDueDate), date: d.nextDueDate, amount: Math.min(d.monthlyPayment, d.outstanding), targetId: d.debtId, name: d.debtName })
+    items.push({ id: `debt:${d.debtId}`, kind: 'debt', level: byDate(d.nextDueDate), date: d.nextDueDate, amount: d.periodShort ?? Math.min(d.monthlyPayment, d.outstanding), targetId: d.debtId, name: d.debtName })
   }
   for (const l of data.loansGiven ?? []) {
     if (l.status !== 'overdue' && l.status !== 'due_soon') continue

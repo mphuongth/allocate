@@ -8,7 +8,7 @@ import { todayIso } from '@/lib/dates'
 import AmountInput from '@/components/ui/AmountInput'
 import DecimalInput from '@/components/ui/DecimalInput'
 import PendingButton from '@/components/ui/PendingButton'
-import { DebtDialog, Field } from './debtShared'
+import { DebtDialog, Field, dialogFooter } from './debtShared'
 import { loanBody, loanErrorMessage } from './loanGivenShared'
 import DateInput from '@/components/ui/DateInput'
 
@@ -128,7 +128,7 @@ export default function LoanGivenFormDialog({ loan, desktop, onClose, onSaved }:
         </Field>
         {!loan && <p style={{ margin: 0, fontSize: 11, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('cashNotTrackedLent')}</p>}
         {error && <div role="alert" style={{ fontSize: 12, color: 'var(--c-neg)' }}>{error}</div>}
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <div style={{ display: 'flex', gap: 8, ...dialogFooter(desktop) }}>
           <button type="button" onClick={onClose} className="cn-btn ghost"
             style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--c-line)' }}>
             {t('cancel')}

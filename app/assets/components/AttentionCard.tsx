@@ -71,11 +71,11 @@ function wording(item: AttentionItem, isVi: boolean): { title: string; lines: st
       }
     }
     case 'fund_price': return isVi
-      ? { title: 'Giá quỹ đã cũ', lines: [`${listed(item.names, true)} · cập nhật lần cuối ${fmtIsoDate(item.date!)}`], action: 'Cập nhật' }
-      : { title: 'Fund prices are old', lines: [`${listed(item.names, false)} · last updated ${fmtIsoDate(item.date!)}`], action: 'Update' }
+      ? { title: 'Giá quỹ đã cũ', lines: [`${listed(item.names, true)} · ghi nhận lần cuối ${fmtIsoDate(item.date!)}`], action: 'Cập nhật' }
+      : { title: 'Fund prices are old', lines: [`${listed(item.names, false)} · last recorded ${fmtIsoDate(item.date!)}`], action: 'Update' }
     case 'gold_price': return isVi
-      ? { title: item.date ? 'Giá vàng đã cũ' : 'Chưa có giá vàng', lines: [item.date ? `Cập nhật lần cuối ${fmtIsoDate(item.date)}` : 'Vàng đang được tính theo giá mua'], action: 'Cập nhật' }
-      : { title: item.date ? 'The gold price is old' : 'No gold price yet', lines: [item.date ? `Last updated ${fmtIsoDate(item.date)}` : 'Gold is counted at what it cost'], action: 'Update' }
+      ? { title: item.date ? 'Giá vàng đã cũ' : 'Chưa có giá vàng', lines: [item.date ? `Ghi nhận lần cuối ${fmtIsoDate(item.date)}` : 'Vàng đang được tính theo giá mua'], action: 'Cập nhật' }
+      : { title: item.date ? 'The gold price is old' : 'No gold price yet', lines: [item.date ? `Last recorded ${fmtIsoDate(item.date)}` : 'Gold is counted at what it cost'], action: 'Update' }
     case 'estimate': {
       const p = item.purchase
       return {

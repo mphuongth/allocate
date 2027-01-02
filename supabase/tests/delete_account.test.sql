@@ -65,6 +65,11 @@ begin
   insert into public.loans_given (user_id, borrower_name, principal_vnd, term_months, total_due_vnd, lent_date)
     values (v_user, 'A friend', 5000000, 6, 5000000, v_today) returning loan_id into v_loan;
   insert into public.loan_receipts (loan_id, received_date, amount_vnd) values (v_loan, v_today, 1000000);
+  insert into public.bonuses (user_id, name, amount_vnd, received_date, bonus_year) values (v_user, 'A bonus', 1000000, v_today, 2026);
+  insert into public.bonus_year_totals (user_id, bonus_year, amount_vnd) values (v_user, 2020, 1000000);
+  insert into public.bonus_tracking (user_id, start_year, opening_balance_vnd) values (v_user, 2020, 1000000);
+  insert into public.bonus_uses (user_id, used_date, amount_vnd, category, label) values (v_user, v_today, 1500000, 'spending', 'A trip');
+  insert into public.tax_settlements (user_id, tax_year, kind, amount_vnd, income_status) values (v_user, 2020, 'deduction', 1000, 'history');
 
   -- A month with a day ticked is locked against being removed.
   insert into public.savings_challenges (user_id, year, month, tier) values (v_user, 2026, 9, 1) returning challenge_id into v_month;
@@ -119,6 +124,8 @@ begin
   insert into public.recurring_saving_overrides (plan_id, recurring_saving_id, monthly_amount_override_vnd) values (v_plan, v_saving, 800000);
   insert into public.recurring_amount_history (user_id, saving_id, until_month, amount_vnd) values (v_user, v_saving, '2026-01-01', 700000);
   insert into public.recurring_opening_balances (user_id, saving_id, goal_id, name, month, amount_vnd) values (v_user, v_saving, v_goal, 'Opening', '2026-02-01', 700000);
+  insert into public.opening_balance_deposits (balance_id, transaction_id, user_id, amount_vnd)
+    select id, v_book, v_user, 100000 from public.recurring_opening_balances where saving_id = v_saving;
   insert into public.recurring_off_periods (user_id, saving_id, kind, from_month) values (v_user, v_saving, 'paused', '2099-01-01');
   insert into public.recurring_saving_fulfillments (user_id, recurring_saving_id, ym, amount_vnd, deposit_tx_id)
     values (v_user, v_saving, '2026-01', 1000000, v_book);

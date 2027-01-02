@@ -6,7 +6,7 @@ import { debtPaymentsOf, debtTermsOf, ledgerExcess, parseDebtInput, type DebtRow
 import { todayIso } from '@/lib/dates'
 
 const TERM_COLUMNS = ['debt_name', 'kind', 'lender', 'principal_vnd', 'interest_method', 'annual_rate_pct', 'term_months', 'monthly_payment_vnd', 'first_due_date'] as const
-const TERMS_AND_PAYMENTS = `${TERM_COLUMNS.join(', ')}, debt_payments(payment_id, paid_date, amount_vnd, created_at)`
+const TERMS_AND_PAYMENTS = `${TERM_COLUMNS.join(', ')}, debt_payments(*)`
 
 // Edit replaces the whole agreement: the form always sends every field, and a
 // debt's terms only make sense together (a method without its rate, a term

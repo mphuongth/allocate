@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { businessYearMonth } from '../lib/dates'
 
 const cleanup = makeCleanupStack()
 test.afterEach(() => cleanup.run())
@@ -14,9 +15,7 @@ test.afterEach(() => cleanup.run())
 // props) can't prove stay here: creating a plan via the salary input (POST →
 // re-render), and month navigation that refetches a different month's data.
 
-const today = new Date()
-const MONTH = today.getMonth() + 1
-const YEAR = today.getFullYear()
+const { month: MONTH, year: YEAR } = businessYearMonth()
 const NEXT_YEAR = MONTH === 12 ? YEAR + 1 : YEAR
 
 test('create monthly plan by entering salary', async ({ page }) => {

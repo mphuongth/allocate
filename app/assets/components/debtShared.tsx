@@ -87,7 +87,8 @@ export function DebtDialog({ desktop, titleId, title, closeLabel, onClose, dismi
         </button>
       </div>
       <div style={{
-        overflowY: 'auto', display: 'grid', gap,
+        // A focused field stops above the sticky footer, not under it.
+        overflowY: 'auto', scrollPaddingBottom: 84, display: 'grid', gap,
         ...(desktop ? { padding: '18px 20px' } : { flex: 1, overflowX: 'hidden', overscrollBehavior: 'contain', padding: '4px 16px 32px' }),
       }}>
         {children}
@@ -95,6 +96,13 @@ export function DebtDialog({ desktop, titleId, title, closeLabel, onClose, dismi
     </DialogShell>
   )
 }
+
+/** A dialog's buttons, held at its bottom edge over the padding of the scrolling body. */
+export const dialogFooter = (desktop: boolean): CSSProperties => ({
+  minHeight: desktop ? undefined : 67, position: 'sticky', bottom: desktop ? -18 : -32, marginBottom: desktop ? -18 : -32, zIndex: 1,
+  padding: `10px 0 ${desktop ? '16px' : 'calc(12px + env(safe-area-inset-bottom, 0px))'}`,
+  background: 'var(--c-card)', borderTop: '1px solid var(--c-line)',
+})
 
 export function Field({ id, label, children, hint }: { id: string; label: string; children: ReactNode; hint?: string }) {
   return (

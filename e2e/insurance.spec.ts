@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import * as api from './helpers/api'
 import { makeCleanupStack } from './helpers/cleanup'
+import { addDaysIso, todayIso } from '../lib/dates'
 
 // Insurance members are managed from the dashboard now — the legacy Settings
 // insurance tab (/settings?tab=insurance) was removed. Covers add (with the
@@ -118,7 +119,7 @@ test('delete a logged payment from the history and the saved progress drops', as
   cleanup.add(() => api.deleteInsuranceMember(member.member_id))
 
   // Seed an ad-hoc logged contribution in the current cycle.
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIso()
   const saving = await api.createInsuranceSaving({
     insurance_member_id: member.member_id,
     amount_saved_vnd: 1_500_000,
@@ -153,14 +154,12 @@ test('delete a logged payment from the history and the saved progress drops', as
 
 test('undo mark-paid restores the due date and clears the settlement', async ({ page }) => {
   await api.deleteAllInsuranceMembersByName('E2E Undo Paid')
-  const due = new Date()
-  due.setDate(due.getDate() + 60)
-  const dueISO = due.toISOString().slice(0, 10)
+  const due = addDaysIso(todayIso(), 60)
   const member = await api.createInsuranceMember({
     member_name: 'E2E Undo Paid',
     relationship: 'Self',
     annual_payment_vnd: 12_000_000,
-    payment_date: dueISO,
+    payment_date: due,
   })
   cleanup.add(() => api.deleteInsuranceMember(member.member_id))
 
@@ -206,7 +205,7 @@ test('undo mark-paid restores the due date and clears the settlement', async ({ 
       .eq('member_id', member.member_id)
       .single()
     return data
-  }, { timeout: 10_000 }).toMatchObject({ payment_date: dueISO, last_payment_date: null })
+  }, { timeout: 10_000 }).toMatchObject({ payment_date: due, last_payment_date: null })
 })
 
 test('delete an insurance member', async ({ page }) => {

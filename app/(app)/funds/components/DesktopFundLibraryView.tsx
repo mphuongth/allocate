@@ -26,6 +26,7 @@ import { useFundMutations } from './useFundMutations'
 import type { SortKey, TypeFilter } from '@/features/funds/contracts'
 import SupportedFundSelect from '@/features/funds/SupportedFundSelect'
 import { TYPE_META, TYPE_FILTERS, FORM_TYPES, filterAndSortFunds, fundSaveErrorKey, nextSort, priceTerm, priceUpdatedAt } from '@/features/funds/fundListModel'
+import { samplePrices } from '@/lib/priceSource'
 
 // ─── Design constants ─────────────────────────────────────────────────────────
 
@@ -324,7 +325,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
 
   // Table state
   // The prototype has no live price feed and says so instead of naming a source.
-  const priceNote = t(process.env.NEXT_PUBLIC_SAMPLE_PRICES ? 'priceNoteSample' : 'priceNote')
+  const priceNote = t(samplePrices() ? 'priceNoteSample' : 'priceNote')
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [sortKey, setSortKey] = useState<SortKey>('code')
@@ -392,7 +393,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
       const updated = results.filter((r: { nav?: number }) => r.nav !== undefined).length
       const failed = results.filter((r: { error?: string }) => r.error).length
       await reload()
-      addToast(t('navRefreshDone', { updated, failed }), failed === 0 || updated > 0)
+      addToast(t(samplePrices() ? 'navRefreshSample' : 'navRefreshDone', { updated, failed }), failed === 0 || updated > 0)
     } catch {
       addToast(t('toastRefreshFailed'), false)
     } finally {
@@ -515,7 +516,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
   return (
     <div data-testid="desktop-funds" className="hidden md:flex" style={{ flex: 1, minHeight: 0, overflow: 'hidden', flexDirection: 'column' }}>
       {/* Background-sync pill while NAV prices refresh */}
-      <SyncPill label={t('syncingPrices')} show={refreshing} />
+      <SyncPill label={t(samplePrices() ? 'syncingSample' : 'syncingPrices')} show={refreshing} />
 
       {/* Toast notifications */}
       <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 300, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -760,7 +761,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
           <div style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--c-accent-fund)', color: 'var(--c-btn-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1, fontSize: 11, fontWeight: 700 }}>i</div>
           <div style={{ fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
             <span style={{ fontWeight: 600, color: 'var(--c-navy)' }}>{t('navInfoTitle')}: </span>
-            {t('navInfoDesc')}
+            {t(samplePrices() ? 'priceNoteSample' : 'navInfoDesc')}
           </div>
         </div>
       </div>
@@ -845,7 +846,7 @@ export default function DesktopFundLibraryView({ funds, setFunds, goals, loading
               />
               <span style={{ display: 'grid', gap: 2 }}>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{t(pricesAtMarket ? 'priceAutoSyncLabel' : 'navAutoSyncLabel')}</span>
-                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t('navAutoSyncHint')}</span>
+                <span style={{ fontSize: 11, color: 'var(--c-muted)' }}>{t(samplePrices() ? 'navAutoSyncHintSample' : 'navAutoSyncHint')}</span>
               </span>
             </label>
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>

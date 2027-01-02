@@ -13,6 +13,7 @@ import { businessYearMonth } from '@/lib/dates'
 import { MONTH_SETTLE_MS, READ_RETRY_DELAYS_MS, READ_RETRY_WINDOW_MS } from '@/lib/readPacing'
 import { useSavingsChallenge } from '@/features/challenge/useSavingsChallenge'
 import { monthLabel } from '@/features/planning/planModel'
+import type { TaxAnswers } from '@/lib/taxSettlements'
 import { planDataFrom, type PlanData } from '@/features/planning/planData'
 import { bustPlanCaches, planCacheKey } from '@/features/planning/planCache'
 import { clearOverviewCache, onOverviewChanged } from '@/features/dashboard/overviewData'
@@ -322,10 +323,10 @@ export default function PlanningClient() {
   // server's answer to the save carries it. Show that at once and re-read the
   // plan behind it: the full read seeds DCA rows and runs some fifteen queries,
   // seconds in which the page showed a skeleton instead of what was just saved.
-  function handleIncomeSaved(salaryVnd: number) {
+  function handleIncomeSaved(salaryVnd: number, answers: TaxAnswers = {}) {
     clearOverviewCache()
     if (!isShown()) { bustPlanCaches(); return }
-    setPlan((p) => p && { ...p, salary_vnd: salaryVnd })
+    setPlan((p) => p && { ...p, salary_vnd: salaryVnd, tax_settlements: p.tax_settlements?.map((s) => ({ ...s, incomeStatus: answers[s.id] ?? s.incomeStatus })) })
     void fetchPlan({ force: true, quiet: true })
   }
 

@@ -1,4 +1,5 @@
 import type { OtherExpense } from '@/features/planning/contracts'
+import type { TaxAnswers } from '@/lib/taxSettlements'
 
 // Monthly-plan mutation network calls shared by MobilePlanningView and
 // DesktopPlanningView (#467). Each request (set/create income, delete plan, save
@@ -39,14 +40,16 @@ export async function saveIncome(params: {
   month: number
   year: number
   salaryVnd: number
+  /** Which of the month's tax settlements that figure holds. */
+  taxStatuses?: TaxAnswers
 }): Promise<PlanActionResult> {
-  const { planId, month, year, salaryVnd } = params
+  const { planId, month, year, salaryVnd, taxStatuses } = params
   try {
     if (planId) {
       const res = await fetch(`/api/v1/monthly-plans/${planId}`, {
         method: 'PUT',
         headers: JSON_HEADERS,
-        body: JSON.stringify({ salary_vnd: salaryVnd }),
+        body: JSON.stringify({ salary_vnd: salaryVnd, ...(taxStatuses && Object.keys(taxStatuses).length > 0 && { tax_statuses: taxStatuses }) }),
       })
       if (!res.ok) return { ok: false, error: await errorBody(res) }
       return { ok: true }

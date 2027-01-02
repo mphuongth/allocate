@@ -10,6 +10,7 @@ export type DeleteFailureCode =
   | 'renewal_history'       // this deposit's closed cycles still point at it
   | 'book_anchor'           // an accumulating book's later instalments are filed under it
   | 'transfer_linked'       // the money went into another tracked asset; that purchase goes first
+  | 'source_renewed'        // the deposit the money came from has been renewed since
   | 'not_found'             // already gone
   | 'delete_failed'         // the server tried and failed
   | 'network'               // the request never got an answer
@@ -53,7 +54,7 @@ export async function deleteTransaction(txId: string): Promise<DeleteResult> {
 // the client did not, and the actionable half of the change was invisible.
 export const DELETE_FAILURE_CODES: readonly DeleteFailureCode[] = [
   'settlement_consumed', 'merge_target', 'settlement_pending',
-  'referenced', 'withdrawal_invariant', 'renewal_history', 'book_anchor', 'transfer_linked', 'not_found', 'delete_failed', 'network', 'unknown',
+  'referenced', 'withdrawal_invariant', 'renewal_history', 'book_anchor', 'transfer_linked', 'source_renewed', 'not_found', 'delete_failed', 'network', 'unknown',
 ]
 
 function isFailureCode(v: unknown): v is DeleteFailureCode {

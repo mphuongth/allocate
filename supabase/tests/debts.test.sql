@@ -228,6 +228,28 @@ begin
     raise exception 'a foreign delete must not remove the payment';
   end if;
 
+  -- ── What a payment is (20270103000001) ─────────────────────────────────────
+  if not exists (select 1 from public.debt_payments where debt_id = v_loan and kind is null and not closes_period) then
+    raise exception 'a payment recorded without a kind must keep none';
+  end if;
+  insert into public.debt_payments (debt_id, paid_date, amount_vnd, kind, interest_vnd, closes_period)
+    values (v_loan, '2027-03-15', 1000000, 'installment', 1000000, true);
+  declare
+    v_bad text;
+  begin
+    foreach v_bad in array array[
+      $q$'fee', null, false$q$, $q$'installment', 1000001, false$q$, $q$'installment', -1, false$q$,
+      $q$'extra_principal', null, true$q$, $q$null, null, true$q$]
+    loop
+      v_failed := false;
+      begin
+        execute format('insert into public.debt_payments (debt_id, paid_date, amount_vnd, kind, interest_vnd, closes_period) values (%L, ''2027-03-16'', 1000000, %s)', v_loan, v_bad);
+      exception when check_violation then v_failed := true;
+      end;
+      if not v_failed then raise exception 'a payment of shape % must be refused', v_bad; end if;
+    end loop;
+  end;
+
   -- ── A payment goes with its debt ───────────────────────────────────────────
   delete from public.debts where debt_id = v_loan;
   if exists (select 1 from public.debt_payments where debt_id = v_loan) then

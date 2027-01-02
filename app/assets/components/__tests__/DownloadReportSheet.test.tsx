@@ -33,7 +33,7 @@ describe('DownloadReportSheet — structure', () => {
     render(<DownloadReportSheet open data={sampleData} onClose={noop} onExport={noop} />)
     expect(screen.getByText('Net worth')).toBeInTheDocument()
     expect(screen.getByText('Current value')).toBeInTheDocument()
-    expect(screen.getByText(/total p\/l/i)).toBeInTheDocument()
+    expect(screen.getByText(/gain\/loss since the start/i)).toBeInTheDocument()
     expect(screen.getByText(/goals tracked/i)).toBeInTheDocument()
   })
 

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import * as api from './helpers/api'
+import { addDaysIso, businessYearMonth, todayIso } from '../lib/dates'
 
 // Recurring auto-top-up into an accumulating ("Loại 2") book. A recurring saving
 // is linked to a book's anchor; "recording" this month materializes it as a real
@@ -10,7 +11,7 @@ import * as api from './helpers/api'
 // drives the topup endpoint and asserts (1) the tranche joined the book and
 // (2) the goal's progress value did NOT jump by an extra recurring amount.
 
-const iso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+const iso = (d: number) => addDaysIso(todayIso(), d)
 
 async function gotoFreshDashboard(page: Page) {
   await page.goto('/settings')
@@ -34,11 +35,11 @@ async function goalProgressValue(page: Page, goalId: string): Promise<number> {
 test.describe('Recurring auto-top-up into an accumulating book', () => {
   test('recording a book-linked recurring adds a tranche and is not double-counted', async ({ page }) => {
     test.slow()
-    const now = new Date()
+    const { month, year } = businessYearMonth()
     const RECURRING = 5_000_000
-    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const ym = todayIso().slice(0, 7)
     const goal = await api.createGoal({ goal_name: 'E2E Topup Goal', target_amount: 200_000_000 })
-    const plan = await api.createMonthlyPlan({ month: now.getMonth() + 1, year: now.getFullYear(), salary_vnd: 40_000_000 })
+    const plan = await api.createMonthlyPlan({ month, year, salary_vnd: 40_000_000 })
     // A live book (future maturity) so a top-up is accepted.
     const anchor = await (await page.request.post('/api/v1/investment-transactions', {
       data: { asset_type: 'bank', accumulating: true, goal_id: goal.goal_id, notes: 'E2E Topup Book', amount_vnd: 20_000_000, interest_rate: 3.0, investment_date: iso(-100), expiry_date: iso(60) },
@@ -82,8 +83,7 @@ test.describe('Recurring auto-top-up into an accumulating book', () => {
   })
 
   test('topping up a matured book via the recurring is rejected', async ({ page }) => {
-    const now = new Date()
-    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const ym = todayIso().slice(0, 7)
     const goal = await api.createGoal({ goal_name: 'E2E Topup Matured Goal', target_amount: 100_000_000 })
     const anchor = await (await page.request.post('/api/v1/investment-transactions', {
       data: { asset_type: 'bank', accumulating: true, goal_id: goal.goal_id, notes: 'E2E Topup Matured', amount_vnd: 10_000_000, interest_rate: 3.0, investment_date: iso(-100), expiry_date: iso(30) },

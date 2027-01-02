@@ -18,6 +18,7 @@ import InsuranceCard from './components/InsuranceCard'
 import InsuranceDetailSheet from './components/InsuranceDetailSheet'
 import DebtsSection from './components/DebtsSection'
 import LoansGivenSection from './components/LoansGivenSection'
+import BonusesSection from './components/BonusesSection'
 import { SellWithdrawSheet, type SellItem } from './components/SellWithdrawSheet'
 import GoalDetailSheet from './components/GoalDetailSheet'
 import { useGoalUrl } from './components/useGoalUrl'
@@ -50,6 +51,7 @@ import {
   mergeClusterSummaries,
   goalSiblingInvRows,
   goalHeldSiblings,
+  hasSoldEverything,
   findFund,
   nonFundToSellItem,
   sellItemForFund,
@@ -71,12 +73,14 @@ import DesktopInsuranceDetail from './components/DesktopInsuranceDetail'
 import InsuranceEmpty from './components/InsuranceEmpty'
 import AddInsuranceMemberModal from './components/AddInsuranceMemberModal'
 import OverviewNotice from './components/OverviewNotice'
+import SoldEverythingCard from './components/SoldEverythingCard'
 import FirstInvestmentCard from './components/FirstInvestmentCard'
 import { OverviewEmptyState } from './components/OverviewEmptyState'
 import SortDropdown from './components/SortDropdown'
 import DashboardColumns from './components/DashboardColumns'
 import DesktopGoalDetail from './components/DesktopGoalDetail'
 import type { FundBreakdownItem, NonFundUnallocatedItem } from '@/features/dashboard/contracts'
+import { fmtFundPriceTime } from '@/lib/priceSource'
 
 // The very query Tailwind's `md:` compiles to, so this and the CSS-toggled chrome
 // around it cannot pick different layouts. Read as a store, not in an effect: the
@@ -97,7 +101,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const t = useTranslations('dashboard')
   const tc = useTranslations('common')
   const locale = useLocale()
-  const { userName, setMobileTopBar } = useNavigation()
+  const { userName, setMobileTopBar, openTransactions } = useNavigation()
   const isDesktop = useIsDesktop()
   const router = useRouter()
   // A debt or loan opened from an alert; its section shows the dialog.
@@ -278,6 +282,25 @@ export default function DashboardClient({ userId }: { userId: string }) {
   }
 
   const isEmpty = isDashboardEmpty(data)
+  const soldEverything = !!data && hasSoldEverything(data)
+  // The last asset has just gone: what the zero means is told by one card, which may
+  // be far above where the sale was made. No other save moves the page.
+  const soldCard = useRef<HTMLElement>(null)
+  const heldSomething = useRef(false)
+  useEffect(() => {
+    if (!data) return
+    const justSold = heldSomething.current && soldEverything
+    heldSomething.current = !soldEverything && !isEmpty
+    if (!justSold) return
+    if (!isDesktop && selectedGoalId) closeGoal()
+    // After the sheet is gone and the page behind it can move again. Not cancelled by
+    // the next set of figures: a save can bring two in a row.
+    setTimeout(() => {
+      soldCard.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      soldCard.current?.focus({ preventScroll: true })
+    }, 350)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per set of figures
+  }, [data])
   // Completed goals leave the tracked list (#650): they are archives, not
   // something to fund, and leaving them in the grid makes "3 goals tracked" a
   // lie. They keep their own section below — and every transaction they ever
@@ -393,6 +416,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         {!loading && !updating && !error && isEmpty && (
           <>
             <OverviewEmptyState
+              refreshKey={historyKey}
               onAddGoal={() => setShowGoalForm(true)}
               onAddAsset={addFirstInvestment}
               onAddInsurance={() => setShowAddInsurance(true)}
@@ -405,6 +429,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
             {/* So can money lent out. */}
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
               <LoansGivenSection desktop={isDesktop} loans={[]} onChanged={refreshAfterSave} />
+            </div>
+            <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
+              <BonusesSection desktop={isDesktop} debts={[]} onChanged={refreshAfterSave} onIncomeChanged={() => fetchData({ force: true })} onOpenDebt={setOpenDebtId} refreshKey={historyKey} />
             </div>
           </>
         )}
@@ -459,11 +486,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <DashboardColumns
                 revealKey={selectedGoal?.goalId ?? (selectedInsurance ? `ins:${selectedInsurance.insuranceId}` : null)}
                 main={<>
+                {soldEverything && data.netWorth.profit && <SoldEverythingCard ref={soldCard} profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} style={{ marginBottom: 24 }} />}
                 {/* Everything that needs doing, most pressing first */}
                 <AttentionCard
                   items={attention}
                   isVi={isVi}
-                  clear={month !== undefined && !stale && !needsFirstInvestment(data)}
+                  clear={month !== undefined && !stale && !needsFirstInvestment(data) && !soldEverything}
                   onAct={actOn}
                   clusters={mergeClusters}
                   onMergeCluster={resolveById}
@@ -585,6 +613,11 @@ export default function DashboardClient({ userId }: { userId: string }) {
                   <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
                 </section>
 
+                {/* Bonuses — a log, in no figure above */}
+                <section style={{ marginBottom: 24 }}>
+                  <BonusesSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} onIncomeChanged={() => fetchData({ force: true })} onOpenDebt={setOpenDebtId} refreshKey={historyKey} />
+                </section>
+
                 {/* Recent activity — last section */}
                 <section style={{ marginBottom: 24 }}>
                   <RecentActivityCard
@@ -668,11 +701,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 />
               </div>
 
+              {soldEverything && data.netWorth.profit && <SoldEverythingCard ref={soldCard} profit={data.netWorth.profit} onAdd={addFirstInvestment} onHistory={() => openTransactions(isDesktop ? 'desktop' : 'mobile')} />}
               {/* Everything that needs doing, most pressing first */}
               <AttentionCard
                 items={attention}
                 isVi={isVi}
-                clear={month !== undefined && !stale && !needsFirstInvestment(data)}
+                clear={month !== undefined && !stale && !needsFirstInvestment(data) && !soldEverything}
                 onAct={actOn}
                 clusters={mergeClusters}
                 onMergeCluster={resolveById}
@@ -832,6 +866,9 @@ export default function DashboardClient({ userId }: { userId: string }) {
               {/* Money lent out */}
               <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
 
+              {/* Bonuses — a log, in no figure above */}
+              <BonusesSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} onIncomeChanged={() => fetchData({ force: true })} onOpenDebt={setOpenDebtId} refreshKey={historyKey} />
+
               {/* Recent activity — last section */}
               <RecentActivityCard
                 locale={locale}
@@ -840,10 +877,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
                 onChanged={refreshAfterSave}
               />
 
-              {/* NAV updated footer */}
+              {/* How fresh the fund prices are */}
               {data.netWorth.navUpdatedAt && (
                 <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--c-muted)', marginTop: 24 }}>
-                  {t('navUpdated')} {fmtTimeAgo(data.netWorth.navUpdatedAt, locale)}
+                  {fmtFundPriceTime(data.netWorth.navUpdatedAt, isVi)}
                 </p>
               )}
             </div>
@@ -940,6 +977,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
           open={!!resolveDep}
           inv={resolveDep?.inv ?? null}
           goalId={resolveDep?.goalId ?? null}
+          goalName={data?.goals.find((g) => g.goalId === resolveDep?.goalId)?.goalName}
           siblingDeposits={resolveDep?.siblings}
           heldSiblings={resolveDep?.heldSiblings}
           isVi={isVi}
@@ -952,6 +990,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         <MaturityResolveModal
           inv={resolveDep.inv}
           goalId={resolveDep.goalId ?? null}
+          goalName={data?.goals.find((g) => g.goalId === resolveDep.goalId)?.goalName}
           siblingDeposits={resolveDep.siblings}
           heldSiblings={resolveDep.heldSiblings}
           isVi={isVi}
