@@ -1709,6 +1709,8 @@
     "opening": "Bonus money left when tracking begins",
     "openingHint": "Optional. It is added to the balance only, not to any year's total.",
     "afterSaving": "After saving",
+    "trackingLeftOut": "Not in the balance",
+    "trackingCountAll": "Choose {year} to count {count, plural, =1 {this bonus} other {these bonuses}} too.",
     "trackingCounted": "Bonuses in the balance",
     "trackingHistory": "Bonuses for statistics only",
     "trackingKeeps": "No bonus, use or transaction is deleted.",

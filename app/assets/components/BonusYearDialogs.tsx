@@ -7,7 +7,7 @@ import { todayIso } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
 import AmountInput from '@/components/ui/AmountInput'
 import { Field, fmtIsoDate } from './debtShared'
-import { Choice, EntryDialog, hintText, yearOptions } from './bonusForm'
+import { Choice, EntryDialog, hintText, noteBox, yearOptions } from './bonusForm'
 import { FigureRow, figureCard } from './saleFigures'
 
 interface Props { data: BonusData; desktop: boolean; onClose: () => void; onSaved: () => void }
@@ -87,12 +87,15 @@ export function BonusTrackingDialog({ data: opened, desktop, onClose, onSaved }:
   const [data] = useState(opened)
   const now = data.tracking
   const thisYear = yearOf(todayIso())
-  const [startYear, setStartYear] = useState(now?.startYear ?? thisYear)
+  // By the day received, which is what the balance counts by; a bonus can be for another year.
+  const receivedLast = data.bonuses.map((b) => b.receivedDate).sort().at(-1)
+  const [startYear, setStartYear] = useState(now?.startYear ?? (receivedLast ? yearOf(receivedLast) : thisYear))
   const [opening, setOpening] = useState(now?.opening ? String(now.opening) : '')
   const next = { ...data, tracking: { startYear, opening: Number(opening) || 0 } }
   const short = bonusShortfall(next)
   const before = bonusBalance(data), after = bonusBalance(next)
   const counted = (from?: number) => (from ? data.bonuses.filter((b) => yearOf(b.receivedDate) >= from).length : 0)
+  const leftOut = data.bonuses.filter((b) => yearOf(b.receivedDate) < startYear).sort((a, b) => b.receivedDate.localeCompare(a.receivedDate))
   const row = (label: string, was: string, is: string, strong?: boolean) => <FigureRow strong={strong} label={label} value={now && was !== is ? `${was} → ${is}` : is} />
   return (
     <EntryDialog
@@ -109,6 +112,15 @@ export function BonusTrackingDialog({ data: opened, desktop, onClose, onSaved }:
           </select>
           {f.error('start')}
         </Field>
+        {leftOut.length > 0 && (
+          <div role="status" data-testid="tracking-left-out" style={{ ...noteBox, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 }}>
+            <strong>{t('trackingLeftOut')}</strong>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4, maxHeight: 132, overflowY: 'auto' }}>
+              {leftOut.map((b) => <FigureRow key={b.id} label={`${b.name} · ${fmtIsoDate(b.receivedDate)}`} value={fmt(b.amount)} />)}
+            </div>
+            <span>{t('trackingCountAll', { year: String(yearOf(leftOut.at(-1)!.receivedDate)), count: leftOut.length })}</span>
+          </div>
+        )}
         <Field id={f.id('opening')} label={t('opening')} hint={t('openingHint')}>
           <AmountInput id={f.id('opening')} className="cn-input" placeholder="0" value={opening} onChange={(v) => { setOpening(v); f.touch('start') }} />
         </Field>

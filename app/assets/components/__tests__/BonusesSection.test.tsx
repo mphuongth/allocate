@@ -216,6 +216,50 @@ describe('a bonus', () => {
   })
 })
 
+describe('the year the money is followed from, on 02/01/2027', () => {
+  beforeEach(() => { vi.setSystemTime(new Date('2027-01-02T12:00:00+07:00')) })
+  // For 2027, received two days before it: the year received is what counts, not the year it is for.
+  const december = bonus('b-12', 'Thưởng cuối năm', '2026-12-30', 50, { year: 2027 })
+  const january = bonus('b-1', 'Thưởng Tết', '2027-01-01', 20)
+  const year = () => within(dialog()).getByLabelText('Bắt đầu theo dõi dòng tiền thưởng từ năm')
+  const left = () => words(screen.getByTestId('tracking-effect'))
+  const begin = async (data: Partial<Loaded>) => { await show({ ...none, ...data }); await press('Bắt đầu theo dõi', section()) }
+
+  it('starts from the year the only bonus was received in, and leaves nothing out', async () => {
+    await begin({ bonuses: [december] })
+    expect(year()).toHaveValue('2026')
+    expect(screen.queryByTestId('tracking-left-out')).toBeNull()
+    expect(left()).toContain('Số dư còn lại50.000.000 ₫')
+  })
+
+  it('starts from the latest one received, names the earlier one it leaves out, and how to count it', async () => {
+    await begin({ bonuses: [december, january] })
+    expect(year()).toHaveValue('2027')
+    expect(words(screen.getByTestId('tracking-left-out'))).toBe('Không tính vào số dưThưởng cuối năm · 30/12/202650.000.000 ₫Chọn năm 2026 để tính cả khoản này.')
+    expect(left()).toContain('Số dư còn lại20.000.000 ₫')
+    await user.selectOptions(year(), '2026')
+    expect(screen.queryByTestId('tracking-left-out')).toBeNull()
+    expect(left()).toContain('Số dư còn lại70.000.000 ₫')
+  })
+
+  it('names the year that counts all of them when several are left out', async () => {
+    await begin({ bonuses: [january, december, bonus('b-0', 'Dự án', '2025-06-01', 10)] })
+    expect(words(screen.getByTestId('tracking-left-out'))).toBe('Không tính vào số dưThưởng cuối năm · 30/12/202650.000.000 ₫Dự án · 01/06/202510.000.000 ₫Chọn năm 2025 để tính cả các khoản này.')
+  })
+
+  it('starts from this year when no bonus was received', async () => {
+    await begin({ yearTotals: [{ year: 2026, amount: 200 * M, note: null }] })
+    expect(year()).toHaveValue('2027')
+  })
+
+  it('keeps the year already stored', async () => {
+    await show({ ...none, bonuses: [december, january], tracking: { startYear: 2025, opening: 0 } })
+    await openDetail('Dòng tiền')
+    await press('Theo dõi dòng tiền từ năm 2025. Thay đổi')
+    expect(year()).toHaveValue('2025')
+  })
+})
+
 describe('using the money', () => {
   const start = async (kind: string, data = tracked) => { await show(data); await press('Ghi nhận sử dụng', section()); await press(new RegExp(`^${kind}`)) }
 
