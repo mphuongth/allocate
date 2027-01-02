@@ -4,6 +4,8 @@ import { ValidationError, validateUUID } from '@/lib/validation'
 import { readJsonBody } from '@/lib/apiBody'
 import { debtPaymentsOf, debtTermsOf, ledgerExcess, overpaidBy, parsePaymentInput, paymentDraftOf, type DebtRow } from '@/lib/debts'
 import { todayIso } from '@/lib/dates'
+import { bonusRefusal, parseBonusPart } from '@/lib/bonuses'
+import { recordFromBonus } from '@/lib/bonusesServer'
 
 const DEBT_COLUMNS = 'debt_id, debt_name, kind, lender, principal_vnd, interest_method, annual_rate_pct, term_months, monthly_payment_vnd, first_due_date, debt_payments(*)'
 
@@ -20,10 +22,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   let debtId: string
   let input
+  let bonusPart: number | null
   const today = todayIso()
   try {
     debtId = validateUUID(id, 'debt_id')
     input = parsePaymentInput(parsed.body, today)
+    bonusPart = parseBonusPart(parsed.body.bonus_vnd, input.amount_vnd)
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
@@ -52,13 +56,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: `The payment is ${excess} more than is owed.`, excess_vnd: excess }, { status: 400 })
   }
 
-  const { data: payment, error } = await supabase
-    .from('debt_payments')
-    .insert({ debt_id: debtId, ...input })
-    .select('payment_id')
-    .single()
+  const { data: payment, error } = bonusPart !== null
+    ? await recordFromBonus(supabase, 'debt_payments', { debt_id: debtId, ...input }, bonusPart)
+    : await supabase
+      .from('debt_payments')
+      .insert({ debt_id: debtId, ...input })
+      .select('payment_id')
+      .single()
 
   if (error) {
+    const refused = bonusRefusal(error)
+    if (refused) return NextResponse.json(refused, { status: 409 })
     console.error('[debts] payment insert failed', { code: (error as { code?: string }).code })
     return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 })
   }

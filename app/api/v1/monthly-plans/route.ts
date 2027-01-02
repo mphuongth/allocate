@@ -5,6 +5,7 @@ import { readJsonBody } from '@/lib/apiBody'
 import { insuranceCycleTotals } from '@/lib/finance'
 import { previewPlanDca } from '@/lib/planDcaPreview'
 import { debtInstallmentsForMonth, type DebtRow } from '@/lib/debts'
+import { monthSettlements } from '@/lib/bonusesServer'
 import { amountInMonth, offKindIn, rowsOf, tableMissing, type AmountHistoryRow, type OffPeriodRow } from '@/lib/recurringPeriods'
 
 export async function GET(request: NextRequest) {
@@ -57,6 +58,16 @@ export async function GET(request: NextRequest) {
       .limit(1)
       .maybeSingle()
     return NextResponse.json({ ...notFound, previous_salary_vnd: previous?.salary_vnd ?? null, previous_salary_month: previous ? `${previous.year}-${String(previous.month).padStart(2, '0')}` : null }, { status: 404 })
+  }
+
+  // What the month's income has of a yearly tax settlement (lib/taxSettlements). Without
+  // it the income shown would be wrong, so a failed read fails the month.
+  let taxSettlements
+  try {
+    taxSettlements = await monthSettlements(supabase, user.id, yearNum, monthNum)
+  } catch (e) {
+    console.error(`[monthly-plans] plan ${plan.id}: tax settlements failed`, e)
+    return NextResponse.json({ error: 'Failed to fetch plan data' }, { status: 500 })
   }
 
   if (searchParams.get('full') === 'true') {
@@ -214,6 +225,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       ...plan,
+      tax_settlements:         taxSettlements,
       fund_investments:        dca.purchases,
       direct_savings:          savRes.data ?? [],
       fixed_expense_overrides: overridesRes.data ?? [],
@@ -235,7 +247,7 @@ export async function GET(request: NextRequest) {
     })
   }
 
-  return NextResponse.json(plan)
+  return NextResponse.json({ ...plan, tax_settlements: taxSettlements })
 }
 
 export async function POST(request: NextRequest) {

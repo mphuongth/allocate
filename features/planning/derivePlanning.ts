@@ -6,7 +6,7 @@ import type {
   MonthlyPlan, FundInvestment, DirectSaving, FixedExpense, InsuranceMember,
   OtherExpense, RecurringSaving, RecurringSavingOverride, RecurringFulfillment, DcaSkip, Fund, Goal, DebtInstallment,
 } from './contracts'
-import { planRemaining } from './planModel'
+import { planIncome, planRemaining } from './planModel'
 
 // Effective monthly totals. A `override === 0` fixed expense is skipped for the
 // month; an `excluded` insurance member is skipped; otherwise the override (if
@@ -102,7 +102,7 @@ export function derivePlanning(input: PlanningDerivationsInput) {
   const totalOther = otherExpenses.reduce((s, e) => s + e.amount_vnd, 0)
   const totalOutflow = totalGoals + totalFixed + totalInsurance + totalOther
   const challengeSaved = input.challengeSavedVnd ?? 0
-  const remaining = plan ? planRemaining(plan.salary_vnd, totalOutflow, challengeSaved) : 0
+  const remaining = plan ? planRemaining(planIncome(plan).available, totalOutflow, challengeSaved) : 0
 
   return {
     goalsById, resolvedRecurring, skippedDcaInvestments, fulfillments, byGoal,

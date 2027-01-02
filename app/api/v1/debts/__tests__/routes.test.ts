@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   user: { id: 'user-1' } as { id: string } | null,
   results: {} as Record<string, { data: unknown; error: unknown } | { data: unknown; error: unknown }[]>,
   ops: [] as Op[],
+  rpc: [] as { fn: string; args: Record<string, unknown> }[],
+  rpcError: null as { message: string } | null,
 }))
 
 vi.mock('@/lib/supabase-server', () => {
@@ -41,6 +43,7 @@ vi.mock('@/lib/supabase-server', () => {
     createSupabaseServerClient: async () => ({
       auth: { getUser: async () => ({ data: { user: h.user } }) },
       from: (t: string) => chainFor(t),
+      rpc: async (fn: string, args: Record<string, unknown>) => { h.rpc.push({ fn, args }); return { data: h.rpcError ? null : { payment_id: PAY }, error: h.rpcError } },
     }),
   }
 })
@@ -71,6 +74,8 @@ beforeEach(() => {
   h.user = { id: 'user-1' }
   h.results = {}
   h.ops = []
+  h.rpc = []
+  h.rpcError = null
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => vi.restoreAllMocks())
@@ -389,5 +394,34 @@ describe('PATCH /api/v1/debts/[id]/payments/[paymentId]', () => {
     h.results['debts:select'] = { data: row(2_000_000), error: null }
     h.results['debt_payments:update'] = { data: null, error: { code: 'X' } }
     expect((await patch()).status).toBe(500)
+  })
+})
+
+describe('a payment made with a bonus', () => {
+  const owed = { ...validDebt, debt_id: DEBT, lender: null, annual_rate_pct: 0, debt_payments: [] }
+  const pay = { paid_date: '2026-06-05', amount_vnd: 2_000_000, kind: 'installment', interest_vnd: null, closes_period: false }
+  beforeEach(() => { h.results['debts:select'] = { data: owed, error: null } })
+
+  it('writes the payment and the bonus part in one call, and inserts nothing else', async () => {
+    const res = await payments.POST(req('POST', { ...pay, bonus_vnd: 1_500_000 }), params({ id: DEBT }))
+    expect(res.status).toBe(201)
+    expect(h.rpc).toEqual([{ fn: 'record_from_bonus', args: { p_table: 'debt_payments', p_bonus_vnd: 1_500_000, p_row: expect.objectContaining({ debt_id: DEBT, amount_vnd: 2_000_000 }) } }])
+    expect(h.ops.some((o) => o.op === 'insert')).toBe(false)
+  })
+  it('refuses a part above the payment, and says when the balance does not reach', async () => {
+    expect((await payments.POST(req('POST', { ...pay, bonus_vnd: 2_000_001 }), params({ id: DEBT }))).status).toBe(400)
+    expect(h.rpc).toEqual([])
+    h.rpcError = { message: 'bonus_balance: 5 short' }
+    const res = await payments.POST(req('POST', { ...pay, bonus_vnd: 2_000_000 }), params({ id: DEBT }))
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('bonus_balance')
+  })
+  it('says when a smaller payment no longer holds its bonus part', async () => {
+    h.results['debt_payments:select'] = { data: { payment_id: PAY, ...pay }, error: null }
+    h.results['debts:select'] = { data: { ...owed, debt_payments: [{ payment_id: PAY, ...pay }] }, error: null }
+    h.results['debt_payments:update'] = { data: null, error: { message: 'bonus_part: more bonus than the amount paid' } }
+    const res = await payment.PATCH(req('PATCH', { ...pay, amount_vnd: 1_000_000 }), params({ id: DEBT, paymentId: PAY }))
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('bonus_part')
   })
 })

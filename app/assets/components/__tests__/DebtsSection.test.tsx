@@ -27,6 +27,9 @@ const car: DebtData = {
 }
 
 let fetchMock: ReturnType<typeof vi.fn>
+/** The first request that changes something; the bonus part of a payment is only read. */
+const write = () => fetchMock.mock.calls.find((c) => c[1]?.method)!
+const nothingSent = () => expect(fetchMock.mock.calls.filter((c) => c[1]?.method)).toEqual([])
 beforeEach(() => {
   fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }))
   vi.stubGlobal('fetch', fetchMock)
@@ -81,7 +84,7 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, init] = write()
     expect(url).toBe('/api/v1/debts/d-1/payments')
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({
       paid_date: todayIso(), amount_vnd: 2_000_000, kind: 'installment', interest_vnd: null, closes_period: false,
@@ -136,7 +139,7 @@ describe('DebtsSection — detail and payments', () => {
     expect(screen.getByTestId('payment-preview')).toHaveTextContent('Còn nợ sau khi sửa21.000.000 ₫')
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, init] = write()
     expect([url, (init as RequestInit).method]).toEqual(['/api/v1/debts/d-1/payments/p-1', 'PATCH'])
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ paid_date: '2026-11-05', amount_vnd: 3_000_000, kind: 'installment', interest_vnd: null, closes_period: false })
   })
@@ -147,7 +150,7 @@ describe('DebtsSection — detail and payments', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận lần trả' }))
     return r
   }
-  const sent = () => JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
+  const sent = () => JSON.parse((write()[1] as RequestInit).body as string)
 
   it('records part of a period, which stays open', async () => {
     await openForm()
@@ -216,7 +219,7 @@ describe('DebtsSection — detail and payments', () => {
     const { onChanged } = renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Xoá lần trả này' }))
-    expect(fetchMock).not.toHaveBeenCalled()
+    nothingSent()
     const ask = screen.getByTestId('payment-delete')
     expect(ask).toHaveTextContent('Còn nợ sau đó24.000.000 ₫')
     expect(ask).toHaveTextContent('Thay đổi tài sản ròng−2.000.000 ₫')
@@ -229,7 +232,7 @@ describe('DebtsSection — detail and payments', () => {
     const { onChanged } = renderSection([phone])
     await userEvent.click(screen.getByRole('button', { name: /iPhone 16/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Xoá khoản nợ' }))
-    expect(fetchMock).not.toHaveBeenCalled()
+    nothingSent()
     expect(screen.getByText(/Không thể hoàn tác/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Xoá' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
@@ -271,7 +274,7 @@ describe('DebtsSection — adding a debt', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, init] = write()
     expect(url).toBe('/api/v1/debts')
     expect((init as RequestInit).method).toBe('POST')
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({
@@ -305,8 +308,8 @@ describe('DebtsSection — adding a debt', () => {
     const dialog = screen.getByRole('dialog', { name: 'Sửa khoản nợ' })
     expect(within(dialog).getByLabelText('Tên khoản nợ')).toHaveValue('iPhone 16')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    const [url, init] = fetchMock.mock.calls[0]
+    await waitFor(() => expect(write()).toBeDefined())
+    const [url, init] = write()
     expect(url).toBe('/api/v1/debts/d-1')
     expect((init as RequestInit).method).toBe('PUT')
     expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ debt_name: 'iPhone 16', lender: 'FE Credit', first_due_date: '2026-11-05' })

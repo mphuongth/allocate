@@ -87,7 +87,8 @@ export function DebtDialog({ desktop, titleId, title, closeLabel, onClose, dismi
         </button>
       </div>
       <div style={{
-        overflowY: 'auto', display: 'grid', gap,
+        // A focused field stops above the sticky footer, not under it.
+        overflowY: 'auto', scrollPaddingBottom: 84, display: 'grid', gap,
         ...(desktop ? { padding: '18px 20px' } : { flex: 1, overflowX: 'hidden', overscrollBehavior: 'contain', padding: '4px 16px 32px' }),
       }}>
         {children}

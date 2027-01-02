@@ -6,6 +6,8 @@ import { creditedYm, monthStart, planIdOfMonth } from '@/lib/planPeriod'
 import { isFutureInvestmentDate } from '@/lib/dates'
 import { classifyAccumulatingTopUp } from '@/lib/accumulatingTopUp'
 import { readJsonBody } from '@/lib/apiBody'
+import { bonusRefusal, parseBonusPart } from '@/lib/bonuses'
+import { recordFromBonus } from '@/lib/bonusesServer'
 import { openingBalanceRefusal } from '@/lib/openingBalances'
 import { contentionError } from '@/lib/contention'
 import { archivedGoalError, completedGoalError, ownershipError } from '@/lib/assertOwned'
@@ -181,7 +183,7 @@ export async function POST(request: NextRequest) {
   const parsed = await readJsonBody(request)
   if (!parsed.ok) return parsed.response
   const body = parsed.body
-  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id, recurring_saving_id, plan_month, move_into, replaces_opening_balance_id } = body
+  const { goal_id, asset_type, transaction_type = 'investment', investment_date, amount_vnd, unit_price, units, interest_rate, notes, fund_id, plan_id, expiry_date, parent_transaction_id, principal_withdrawn, units_withdrawn, affects_progress, accumulating, tops_up_deposit_id, bank_code, top_up_lock_days, held_for_merge, merge_target_goal_id, merge_anchor_inv_id, target_fund_id, folds_recurring_saving_id, recurring_saving_id, plan_month, move_into, replaces_opening_balance_id, bonus_vnd } = body
 
   const isWithdrawal = transaction_type === 'withdrawal'
 
@@ -224,6 +226,8 @@ export async function POST(request: NextRequest) {
   let details: ReturnType<typeof parseTradeDetails> = {}
   // The tracked asset a sale's money goes into, written together with the sale.
   let moveInto: ReturnType<typeof parseMoveInto> | null = null
+  // The part of this purchase a bonus pays for (lib/bonuses).
+  let bonusPart: number | null = null
 
   try {
     cleanTxType = validateEnum(transaction_type, ['investment', 'withdrawal'] as const, 'transaction_type')
@@ -303,6 +307,11 @@ export async function POST(request: NextRequest) {
     if (cleanHeldForMerge) {
       if (merge_target_goal_id) cleanMergeTargetGoalId = validateUUID(merge_target_goal_id, 'merge_target_goal_id')
       if (merge_anchor_inv_id) cleanMergeAnchorInvId = validateUUID(merge_anchor_inv_id, 'merge_anchor_inv_id')
+    }
+    bonusPart = parseBonusPart(bonus_vnd, cleanAmount)
+    // Money that was inside Cairn already did not come from a bonus.
+    if (bonusPart !== null && (isWithdrawal || cleanFoldSavingId || cleanReplacesId || cleanAssetType === 'stock')) {
+      throw new ValidationError('bonus_vnd applies only to a new purchase')
     }
   } catch (e) {
     if (e instanceof ValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
@@ -641,10 +650,12 @@ export async function POST(request: NextRequest) {
     ? await supabase.rpc('record_over_opening_balance', { p_balance_id: cleanReplacesId, p_deposit: row }).single()
     : moveInto
     ? await supabase.rpc('record_transfer', { p_withdrawal: row, p_purchase: moveInto })
+    : bonusPart !== null
+    ? await recordFromBonus(supabase, 'investment_transactions', row, bonusPart)
     : await supabase.from('investment_transactions').insert(row).select().single()
 
   if (error) {
-    const refusal = openingBalanceRefusal(error)
+    const refusal = openingBalanceRefusal(error) ?? bonusRefusal(error)
     if (refusal) return NextResponse.json(refusal, { status: 409 })
     if (error.message?.startsWith('accumulating top-up: ')) {
       return NextResponse.json({ error: error.message.slice('accumulating top-up: '.length), code: 'top_up_locked_near_maturity' }, { status: 400 })

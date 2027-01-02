@@ -8,6 +8,7 @@
 // keep working.
 
 import type { OffKind } from '@/lib/recurringPeriods'
+import type { TaxSettlement } from '@/lib/taxSettlements'
 
 export type { DcaPlanLine } from '@/lib/planning'
 
@@ -15,7 +16,10 @@ export interface MonthlyPlan {
   id: string
   month: number
   year: number
+  /** What the user typed. What the month really has is `planIncome` (planModel). */
   salary_vnd: number
+  /** The yearly tax settlements that come through this month's pay. */
+  tax_settlements?: TaxSettlement[]
 }
 
 export interface FundInvestment {

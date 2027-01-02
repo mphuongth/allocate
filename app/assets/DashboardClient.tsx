@@ -416,6 +416,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
         {!loading && !updating && !error && isEmpty && (
           <>
             <OverviewEmptyState
+              refreshKey={historyKey}
               onAddGoal={() => setShowGoalForm(true)}
               onAddAsset={addFirstInvestment}
               onAddInsurance={() => setShowAddInsurance(true)}
@@ -430,7 +431,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <LoansGivenSection desktop={isDesktop} loans={[]} onChanged={refreshAfterSave} />
             </div>
             <div style={{ maxWidth: 640, margin: '24px auto 0', padding: '0 16px' }}>
-              <BonusesSection desktop={isDesktop} />
+              <BonusesSection desktop={isDesktop} debts={[]} onChanged={refreshAfterSave} onIncomeChanged={() => fetchData({ force: true })} onOpenDebt={setOpenDebtId} refreshKey={historyKey} />
             </div>
           </>
         )}
@@ -614,7 +615,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
                 {/* Bonuses — a log, in no figure above */}
                 <section style={{ marginBottom: 24 }}>
-                  <BonusesSection desktop={isDesktop} />
+                  <BonusesSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} onIncomeChanged={() => fetchData({ force: true })} onOpenDebt={setOpenDebtId} refreshKey={historyKey} />
                 </section>
 
                 {/* Recent activity — last section */}
@@ -866,7 +867,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <LoansGivenSection desktop={isDesktop} loans={data.loansGiven ?? []} onChanged={refreshAfterSave} openId={openLoanId} onOpenChange={setOpenLoanId} />
 
               {/* Bonuses — a log, in no figure above */}
-              <BonusesSection desktop={isDesktop} />
+              <BonusesSection desktop={isDesktop} debts={data.debts ?? []} onChanged={refreshAfterSave} onIncomeChanged={() => fetchData({ force: true })} onOpenDebt={setOpenDebtId} refreshKey={historyKey} />
 
               {/* Recent activity — last section */}
               <RecentActivityCard

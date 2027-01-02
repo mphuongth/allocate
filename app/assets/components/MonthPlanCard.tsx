@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { CalendarDays, ChevronRight } from 'lucide-react'
 import { businessYearMonth } from '@/lib/dates'
 import { fmt } from '@/lib/formatters'
+import { planIncome } from '@/features/planning/planModel'
 
 /**
  * This month's income in the plan; null without one, undefined while not known.
@@ -23,8 +24,9 @@ export function useMonthIncome(refreshKey?: number | string): number | null | un
       .then(async (r) => {
         if (r.status === 404) return null
         if (!r.ok) return undefined
-        const income = Number((await r.json())?.salary_vnd)
-        return Number.isFinite(income) ? income : undefined
+        const plan = await r.json()
+        const income = Number(plan?.salary_vnd)
+        return Number.isFinite(income) ? planIncome({ ...plan, salary_vnd: income }).available : undefined
       })
       .then((v) => { if (current) setSalary(v) })
       .catch(() => {})
