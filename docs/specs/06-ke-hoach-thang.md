@@ -131,6 +131,7 @@ Artboard: `planMenus`, `planMenusM`.
   - "Chi tiết thu nhập": thu nhập cơ sở, từng khoản quyết toán, "Thu nhập khả dụng".
   - Khoản đang chờ: thẻ hỏi một lần thu nhập vừa nhập đã bao gồm khoản thuế chưa, kèm số sẽ có sau mỗi lựa chọn.
   - Form thu nhập hỏi lại cho từng khoản. Nhãn ô nhập đổi theo: "Thu nhập cơ sở, chưa tính quyết toán thuế" hoặc "Thu nhập thực nhận, đã gồm quyết toán thuế".
+  - Đổi câu trả lời: số do app điền sẵn được tính lại, số người dùng tự gõ thì giữ nguyên.
   - Đổi từ "đã bao gồm" sang "chưa bao gồm" mà app không chắc thu nhập trước quyết toán thì ô để trống, có nút "Dùng X". Không lưu được nếu thuế lớn hơn thu nhập.
   - Thuế làm kế hoạch thiếu tiền: có báo số thiếu và nút "Điều chỉnh kế hoạch".
 - Xoá (`DeletePlanNote` trong `planNotes.tsx`), "Không hoàn tác được.":
@@ -244,4 +245,3 @@ Artboard: `planMenus`, `planMenusM`.
 8. Thanh "Đã góp cho mục tiêu" ở thẻ phân bổ desktop tính đã góp / kế hoạch, nên khoản góp vượt che khoản còn thiếu. Thanh ở phần tóm tắt cộng theo từng khoản. Hai thanh có thể lệch nhau.
 9. Phần giải thích ghi "Còn lại: thu nhập trừ tổng phân bổ", nhưng số này còn trừ tiền thử thách.
 10. Hộp xoá "Khoản khác" luôn ghi "kế hoạch tháng này", kể cả khi đang xem tháng khác.
-11. Form thu nhập: sửa số lương rồi mới đổi câu trả lời về quyết toán thì số vừa gõ bị thay bằng số tính từ lương đã lưu (`choose` trong `IncomeTax.tsx`). Số mới hiện ngay trong ô, nhưng nếu không để ý có thể lưu sai thu nhập.

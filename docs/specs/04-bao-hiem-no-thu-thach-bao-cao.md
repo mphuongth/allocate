@@ -193,6 +193,7 @@ Ghi khoản thuế của một năm mà công ty trừ vào lương hoặc hoàn
 - Đổi từ `included` sang `adjusted` phải xác nhận "Thu nhập trước quyết toán", để thuế không bị trừ hai lần. App chỉ điền sẵn khi số đã lưu còn khớp với thu nhập hiện tại. Nếu không khớp, app để trống và đưa số gợi ý, người dùng phải bấm mới dùng.
 - Quyết toán **không bao giờ** đổi số dư tiền thưởng.
 - Gắn với một khoản thưởng thì có "Thực nhận sau thuế" = số tiền nhận − các khoản bị trừ + các khoản được hoàn. Kỳ lương chưa tới thì chưa tính. Kết quả nhỏ hơn 0 thì không lưu được.
+- Không xoá hoặc chuyển tháng được khoản **hoàn** thuế `adjusted` khi bỏ nó đi làm thu nhập tháng đó âm. Form nói tháng nào thiếu và thiếu bao nhiêu; database cũng chặn. Khoản **bị trừ** thì luôn bỏ được.
 - Xoá khoản thưởng: các khoản quyết toán vẫn giữ, chỉ mất liên kết. Xoá kế hoạch tháng: khoản `adjusted` và `included` của tháng đó về "Chờ đối chiếu".
 - Lưu xong, tab Thuế chuyển tới năm vừa lưu và tô nền dòng đó trong chốc lát.
 
@@ -216,4 +217,3 @@ Database từ chối thì trả 409 kèm mã, ví dụ `bonus_balance` (không �
 ## Phát hiện khi đọc code
 - Trạng thái bảo hiểm `ready` ("Đã tích lũy đủ") **không bao giờ xảy ra**: `insuranceStatus` không trả về giá trị này. Phần giao diện cho nó (`InsuranceCard.tsx`, `DesktopInsuranceDetail.tsx`) là code chết. Người đã tích lũy đủ 100% nhưng chưa đóng phí không thấy thông báo này.
 - Tên file báo cáo là `allocate-report-<ngày>.pdf`, trong khi sản phẩm tên Cairn (`lib/generateReport.ts`, `app/api/v1/report/route.ts`).
-- Xoá hoặc chuyển tháng một khoản **hoàn** thuế đang `adjusted` không kiểm tra lại tháng cũ. Nếu tháng đó còn khoản bị trừ lớn hơn lương thì thu nhập có thể âm (`20270107000001_bonus_cash_flow.sql`). Hiếm gặp, chưa tái hiện trên app.
