@@ -75,6 +75,8 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
   const nets = [...new Set([bonusId, old?.bonusId])].flatMap((id) => data.bonuses.filter((b) => b.id === id)).map((b) => ({ bonus: b, ...bonusNet(b.amount, withIt(b.id), today) }))
   // What its month lives on today, and what it has without it.
   const undo = undoes && oldIncome !== null ? { now: oldIncome + settlementEffect(old!), after: oldIncome } : null
+  // A refund may be what covers the tax of the month it leaves (20270110000001).
+  const needed = undo && old!.kind === 'refund' && undo.after < 0 ? t('taxStillNeeded', { month: fmtIsoDate(undoes!), short: fmt(-undo.after) }) : null
   // Still taken into the same month: an edit replaces its effect there, and adds none.
   const replaces = !!undoes && !moved
   // In the month's income already: taken off as it stands, it would go twice.
@@ -143,9 +145,10 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
     deleteConfirm: t('taxDelete'), deleted: t('taxDeleted'),
   }
   return (
-    <EntryDialog {...common} text={text} next={step || !payYm ? undefined : next} onBack={step ? () => setStep(null) : undefined}
+    <EntryDialog {...common} text={text} next={step || !payYm ? undefined : next} onBack={step ? () => setStep(null) : undefined} deleteBlocked={needed ?? undefined}
       wrong={{
         amount: value > 0 ? null : t('amountPositive'),
+        month: moved ? needed : null,
         bonus: nets.some((n) => n.lowest < 0) ? t('refused_bonus_net') : null,
         actual: corrects && !(Number(actual) > 0) ? t('amountPositive') : null,
         before: !rebases ? null : !(Number(before) > 0) ? t('beforeNeeded') : rebased <= 0 ? t('refused_tax_income_negative') : null,
@@ -163,10 +166,11 @@ export default function TaxSettlementDialog({ settlement: given, data: opened, d
           {f.error('amount')}
         </Field>
         <Field id={f.id('month')} label={t('payMonth')} hint={payYm ? undefined : t('payMonthHint')}>
-          <select id={f.id('month')} className="cn-input" value={payYm} onChange={(e) => setPayYm(e.target.value)}>
+          <select {...f.input('month')} value={payYm} onChange={(e) => { setPayYm(e.target.value); f.touch('month') }}>
             {payMonths(today, old?.payYm ?? null).map((m) => <option key={m} value={m}>{t('monthN', { month: fmtIsoDate(m) })}</option>)}
             <option value="">{t('payMonthNone')}</option>
           </select>
+          {f.error('month')}
         </Field>
         {data.bonuses.length > 0 && (
           <Field id={f.id('bonus')} label={t('taxOfBonus')} hint={t('taxOfBonusHint')}>

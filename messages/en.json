@@ -1824,6 +1824,7 @@
     "refused_bonus_year_total": "The year total is less than the bonuses inside it.",
     "refused_tax_income": "That month no longer has a plan to match. Try again.",
     "refused_tax_income_negative": "The tax taken is more than the income of that month.",
+    "taxStillNeeded": "Without this refund, {month} cannot cover the tax taken ({short} short). Correct that month's income or deduction first.",
     "taxImpact": "Effect on the {month} income",
     "taxThere": "If the {month} income does not hold it yet:",
     "taxNow": "Settlement now",
