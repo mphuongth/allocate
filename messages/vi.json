@@ -1825,6 +1825,7 @@
     "refused_bonus_year_total": "Tổng cả năm nhỏ hơn các khoản nằm trong đó.",
     "refused_tax_income": "Tháng này không còn kế hoạch để đối chiếu. Hãy thử lại.",
     "refused_tax_income_negative": "Khoản thuế bị trừ đang lớn hơn thu nhập của tháng.",
+    "taxStillNeeded": "Tháng {month} sẽ không đủ tiền cho khoản thuế bị trừ nếu thiếu khoản hoàn này (thiếu {short}). Hãy sửa thu nhập hoặc khoản bị trừ của tháng đó trước.",
     "taxImpact": "Tác động đến thu nhập tháng {month}",
     "taxThere": "Nếu thu nhập tháng {month} chưa gồm khoản này:",
     "taxNow": "Quyết toán hiện tại",

@@ -132,11 +132,13 @@ export function IncomeTaxAnswers({ plan, salary, answers, onChange, onSalary, is
   if (settlements.length === 0) return null
   const { available } = monthIncome(salary, withAnswers(settlements, answers))
   const wanted = incomeFor(plan!, answers)
+  // Only a figure filled in from here follows the answers. One the user typed is theirs.
+  const typed = salary > 0 && salary !== wanted.hint
   function choose(s: TaxSettlement, v: TaxAnswers[string]) {
     const next = { ...answers, [s.id]: v }
     onChange(next)
-    // A settlement that waited says nothing about the figure: it stays as typed.
-    if (s.incomeStatus !== 'pending') onSalary(String(incomeFor(plan!, next).salary ?? ''))
+    // A settlement that waited says nothing about the figure: it stays as it is.
+    if (!typed && s.incomeStatus !== 'pending') onSalary(String(incomeFor(plan!, next).salary ?? ''))
   }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
