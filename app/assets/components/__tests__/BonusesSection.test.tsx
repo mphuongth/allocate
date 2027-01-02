@@ -36,13 +36,17 @@ let stored: Loaded
 let plans: Record<string, { salary_vnd: number; tax_settlements?: TaxSettlement[] }>
 let sources: object[]
 let answer: { status: number; code?: string }
+/** What the next read of the list waits for, and whether the service worker answers it from its copy. */
+let reading: Promise<void> | null
+let copied: boolean
 let sent: { url: string; method: string; body: Record<string, unknown> | null }[]
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-06-30T12:00:00+07:00') })
-  plans = {}; sources = []; sent = []; answer = { status: 200 }; toasts.length = 0; bust.mockClear(); changed.mockClear(); incomeChanged.mockClear()
-  const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
+  plans = {}; sources = []; sent = []; answer = { status: 200 }; reading = null; copied = false; toasts.length = 0; bust.mockClear(); changed.mockClear(); incomeChanged.mockClear()
+  const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(copied ? { 'sw-cached-at': '1' } : {}), json: async () => body })
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method) { sent.push({ url, method: init.method, body: init.body ? JSON.parse(init.body as string) : null }); return reply({ code: answer.code }, answer.status) }
+    if (url === '/api/v1/bonuses') await reading
     if (url === '/api/v1/bonuses') return answer.status === 500 ? reply(null, 500) : reply({ ...stored, bonuses: withNet(stored.bonuses, stored.settlements, '2027-06-30') })
     if (url === '/api/v1/bonuses/uses') return reply({ sources })
     const month = url.match(/monthly-plans\?month=(\d+)&year=(\d+)/)
@@ -789,5 +793,58 @@ describe('useBonusFunding', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.queryByTestId('bonus-funding')).toBeNull()
     expect(state()).toEqual([null, null])
+  })
+})
+
+describe('after a save, while the list is read again', () => {
+  const addBonus = async () => {
+    await press('Thêm', section())
+    await press('Thưởng Tết')
+    await fill('Số tiền nhận', '20000000')
+    await press('Lưu khoản thưởng')
+  }
+
+  it('closes the form with its message, and says the figures behind it are on their way', async () => {
+    await show(tracked)
+    let arrive = () => {}
+    reading = new Promise((r) => { arrive = r })
+    await addBonus()
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(section()).toHaveTextContent('Đang cập nhật số liệu…')
+
+    stored = { ...tracked, bonuses: [tet, bonus('b-2', 'Thưởng Tết', '2027-06-30', 20)] }
+    arrive()
+    await waitFor(() => expect(words(screen.getByTestId('bonus-balance'))).toContain('120.000.000 ₫'))
+    expect(section()).not.toHaveTextContent('Đang cập nhật')
+  })
+
+  it('closes a delete too', async () => {
+    await show(tracked)
+    await openDetail('Tổng quan')
+    await press(/^Thưởng Tết/)
+    reading = new Promise(() => {})
+    await press('Xóa')
+    await press('Xóa khoản thưởng')
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    expect(screen.queryByTestId('delete-ask')).toBeNull()
+    expect(screen.getByTestId('bonus-detail')).toHaveTextContent('Đang cập nhật số liệu…')
+  })
+
+  it.each([['the read fails', async () => { answer = { status: 500 } }], ['an old copy comes back', async () => { copied = true }]])('says the figures are old when %s, and reads them again when asked', async (_, breakIt) => {
+    await show(tracked)
+    let arrive = () => {}
+    reading = new Promise((r) => { arrive = r })
+    await addBonus()
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    await breakIt()
+    arrive()
+    expect(await screen.findByText('Đã lưu, nhưng chưa tải được số liệu mới.')).toBeInTheDocument()
+
+    answer = { status: 200 }; copied = false
+    stored = { ...tracked, bonuses: [tet, bonus('b-2', 'Thưởng Tết', '2027-06-30', 20)] }
+    await press('Tải lại', section())
+    await waitFor(() => expect(words(screen.getByTestId('bonus-balance'))).toContain('120.000.000 ₫'))
+    expect(screen.queryByText('Đã lưu, nhưng chưa tải được số liệu mới.')).toBeNull()
   })
 })

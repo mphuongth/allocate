@@ -10,7 +10,7 @@ import { Field, fmtIsoDate } from './debtShared'
 import { Choice, EntryDialog, hintText, yearOptions } from './bonusForm'
 import { FigureRow, figureCard } from './saleFigures'
 
-interface Props { data: BonusData; desktop: boolean; onClose: () => void; onSaved: () => Promise<void> }
+interface Props { data: BonusData; desktop: boolean; onClose: () => void; onSaved: () => void }
 
 /** A year remembered only as a sum: written, corrected, or given up for its single bonuses. */
 export function BonusYearTotalDialog({ year: given, data: opened, desktop, onClose, onSaved }: Props & { year?: number }) {

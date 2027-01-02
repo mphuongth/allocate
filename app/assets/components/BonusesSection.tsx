@@ -157,14 +157,20 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
   const [payingId, setPayingId] = useState<string | null>(null)
   const [tx, setTx] = useState<LedgerTransaction | null>(null)
   const asked = useRef(0)
-  // The first bonus received this year is money to follow: the start is offered right after it, once.
-  const offerStart = useRef(false)
+  // Something was stored that the figures on the page do not have yet.
+  const [behind, setBehind] = useState<'reading' | 'failed' | null>(null)
+  const savedSince = useRef(false)
 
   const load = useCallback(async () => {
     const seq = ++asked.current
-    const next = await fetch('/api/v1/bonuses', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    const next = await fetch('/api/v1/bonuses', { cache: 'no-store' }).then((r) => (
+      // The service worker answers a read that got nowhere from its copy, which a save has made old.
+      r.ok && !(savedSince.current && r.headers.has('sw-cached-at')) ? r.json() : null
+    )).catch(() => null)
     if (seq !== asked.current) return null
     setFailed(!next)
+    if (next) savedSince.current = false
+    setBehind(savedSince.current ? 'failed' : null)
     const read: Loaded | null = next && { bonuses: next.bonuses ?? [], yearTotals: next.yearTotals ?? [], tracking: next.tracking ?? null, uses: next.uses ?? [], settlements: next.settlements ?? [] }
     if (read) setData(read)
     return read
@@ -172,10 +178,11 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
   // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the await
   useEffect(() => { load() }, [load, refreshKey])
 
-  const reload = async () => { await load() }
+  /** Reads the figures again after a save, and says so until they are here. */
+  const reload = () => { savedSince.current = true; setBehind('reading'); return load() }
   const close = () => setSheet(null)
   const open = (s: BonusSheet, year?: number) => { setTaxYear(year); setSheet(s) }
-  const elsewhere = () => { load(); onChanged() }
+  const elsewhere = () => { reload(); onChanged() }
   const use = sheet?.kind === 'useDetail' ? data?.uses.find((u) => u.id === sheet.id) : undefined
   const paying = debts.find((d) => d.debtId === payingId)
   // No bonus money, now or before: tax settled through a salary does not need any.
@@ -191,6 +198,9 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
     setTaxView((v) => ({ ...(stored.moved ? { year: stored.taxYear } : v), saved: id }))
   }
 
+  /** The first bonus received this year is money to follow: the start is offered once its figures are in, if nothing else was opened. */
+  const offerStart = (next: Loaded | null) => { if (next) setSheet((s) => s ?? { kind: 'tracking' }) }
+
   async function showSource() {
     if (!use?.source) return
     if (use.source.debtId) { close(); setTab(null); onOpenDebt(use.source.debtId); return }
@@ -199,6 +209,13 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
     close()
     setTx(found.transactions[0])
   }
+
+  const freshness = behind && (
+    <div role="status" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0 8px', fontSize: 12, lineHeight: 1.4, color: behind === 'failed' ? 'var(--c-warn)' : 'var(--c-muted)' }}>
+      <span>{t(behind === 'failed' ? 'savedNotRead' : 'rereading')}</span>
+      {behind === 'failed' && <button type="button" onClick={reload} className="cn-btn ghost hit-44" style={{ fontSize: 12, padding: '4px 8px', color: 'var(--c-navy)' }}>{t('readAgain')}</button>}
+    </div>
+  )
 
   return (
     <section data-testid="bonuses-section">
@@ -211,7 +228,7 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
             </button>
           )}
         </div>
-        {!isEmpty && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('trackOnly')}</p>}
+        {freshness || !isEmpty && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.4 }}>{t('trackOnly')}</p>}
       </div>
 
       {failed && !data ? <LoadError isVI={locale === 'vi'} onRetry={load} compact /> : isEmpty ? (
@@ -237,12 +254,15 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
         </div>
       )}
 
-      {data && tab && <BonusDetail data={data} desktop={desktop} tab={tab} taxView={taxView} onTaxView={setTaxView} onTab={(next) => { setTaxView({}); setTab(next) }} onOpen={open} onClose={() => setTab(null)} />}
+      {data && tab && <BonusDetail data={data} freshness={freshness} desktop={desktop} tab={tab} taxView={taxView} onTaxView={setTaxView} onTab={(next) => { setTaxView({}); setTab(next) }} onOpen={open} onClose={() => setTab(null)} />}
 
       {data && sheet?.kind === 'bonus' && (
         <BonusFormDialog data={data} bonus={data.bonuses.find((b) => b.id === sheet.id)} desktop={desktop}
-          onClose={() => { setSheet(offerStart.current ? { kind: 'tracking' } : null); offerStart.current = false }}
-          onSaved={(received) => { offerStart.current = !sheet.id && !data.tracking && yearOf(received) === yearOf(todayIso()); return reload() }}
+          onClose={close}
+          onSaved={(received) => {
+            const first = !sheet.id && !data.tracking && yearOf(received) === yearOf(todayIso())
+            reload().then((next) => { if (first) offerStart(next) })
+          }}
           onShowFlow={() => { close(); setTab('flow') }} />
       )}
       {data && sheet?.kind === 'total' && <BonusYearTotalDialog data={data} year={sheet.year} desktop={desktop} onClose={close} onSaved={reload} />}
@@ -257,7 +277,7 @@ export default function BonusesSection({ desktop, debts, onChanged, onIncomeChan
       {data && sheet?.kind === 'settlement' && (
         <TaxSettlementDialog data={data} settlement={data.settlements.find((s) => s.id === sheet.id)} defaultYear={taxYear} desktop={desktop} onClose={close}
           // The month's income may have moved, on every screen that shows it.
-          onSaved={async (stored) => { bustPlanCaches(); showSaved(await load(), stored); onIncomeChanged() }} />
+          onSaved={async (stored) => { bustPlanCaches(); showSaved(await reload(), stored); onIncomeChanged() }} />
       )}
 
       {/* Cairn's own forms, with the bonus as the source of the money. */}
