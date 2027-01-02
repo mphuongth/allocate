@@ -3,9 +3,10 @@
 ## A. Landing `/` (`app/page.tsx`)
 Artboard: `Landing.dc.html`, `publicM-Landing.dc.html`.
 - Vào được khi chưa đăng nhập. Đã đăng nhập thì chuyển `/dashboard`. Auth lỗi thì vẫn hiện trang.
-- Bố cục: thanh nav dính (liên kết Xem trước, Tính năng, Cách hoạt động, Kế hoạch tháng; nút VI/EN; Đăng nhập; Bắt đầu ngay) → hero + mockup → tour 4 màn hình (tab, ảnh thật trong `public/tour`, mobile đổi ảnh dưới 640px) → 6 tính năng → 3 bước → giới thiệu kế hoạch tháng → CTA → footer (chính sách, điều khoản).
+- Bố cục: thanh nav dính (liên kết Xem trước, Tính năng, Cách hoạt động, Kế hoạch tháng; nút VI/EN; Đăng nhập; Bắt đầu ngay) → hero + mockup → tour 4 màn hình (tab, ảnh thật trong `public/tour`, mobile đổi ảnh dưới 640px; ảnh chụp từ tài khoản mẫu) → 6 tính năng → 3 bước → giới thiệu kế hoạch tháng → CTA → footer (chính sách, điều khoản).
 - Hero: nút "Bắt đầu miễn phí" (tới `/auth/signup`) và liên kết "Tìm hiểu thêm". Nút "Thử với dữ liệu mẫu" chỉ hiện khi có biến `NEXT_PUBLIC_DEMO_URL`, và mở địa chỉ đó. CTA cuối trang cũng có nút này.
-- Cam kết ở hero: "Cairn chỉ giúp bạn ghi nhận và lập kế hoạch tài chính. Không giữ tiền, không thực hiện giao dịch thay bạn." Mockup ghi "Số liệu mẫu".
+- Cam kết ở hero: "Cairn chỉ giúp bạn ghi nhận và lập kế hoạch tài chính. Không giữ tiền, không thực hiện giao dịch thay bạn." Mockup dùng đúng số của tài khoản mẫu (`features/landing/landingSample.ts`) và ghi "Số liệu mẫu tính đến 27/12/2026".
+- Phần quỹ nói Cairn lấy giá mới khi bật tự động cập nhật, không hứa giá mới mỗi ngày. Bản thử (`NEXT_PUBLIC_SAMPLE_PRICES`) có câu riêng: đang dùng giá mẫu.
 - Trang luôn ở chế độ sáng, dù app đang chọn chế độ tối.
 - Màn ≤760px: các liên kết nav nằm thành một hàng riêng dưới logo, cuộn ngang được.
 - Mobile (≤640px): mockup điện thoại thay mockup desktop, 1 cột. Tab của tour là một hàng cuộn ngang, tab đang chọn tự cuộn vào tầm nhìn.
@@ -53,6 +54,7 @@ Artboard: `publicOffline.dc.html`. Chữ tiếng Anh viết cứng. Nút "Go bac
 - Thanh này hiện trong app khi email đang đăng nhập trùng biến `NEXT_PUBLIC_DEMO_EMAIL`. Không đặt biến thì không hiện.
 - Mobile: lần đầu hiện đầy đủ, có nút "Thu gọn". Khi sang trang khác hoặc ở lần mở sau thì chỉ còn một dòng "Dữ liệu mẫu" và nút "Xem thêm". Không tắt hẳn được. Đã xem hay chưa lưu ở `localStorage` (`cairn-demo-seen`). Desktop luôn hiện đầy đủ.
 - Câu chữ: "Bạn đang dùng dữ liệu mẫu. Hãy khám phá Cairn mà không cần nhập thông tin tài chính thật."
+- Mobile dùng câu ngắn: "Dữ liệu mẫu, không cần nhập thông tin thật.", "Tạo tài khoản", "Trang giới thiệu".
 - "Tạo tài khoản của tôi" tới `/auth/signup`; "Quay lại trang giới thiệu" tới `/`. Cả hai đăng xuất trình duyệt này (`scope: local`) và xóa cache trước khi chuyển. Lỗi: toast "Đăng xuất thất bại", ở lại trang.
 
 ## D. Cài đặt `/settings`
@@ -68,11 +70,11 @@ Code: `app/(app)/settings/` (`useSettingsController.ts` dùng chung cho 2 bản)
 | Giao diện | Sáng / Tối / Hệ thống | — | `publicM-SettingsAppearance` |
 | Tỉ lệ lạm phát | Ô trống = mặc định 4; nhập 0 = không lạm phát; nhận dấu phẩy; 0–100. Nút Lưu tắt khi sai. | `GET/PUT /api/v1/user-settings` | trong trang |
 | Ngưỡng gửi lại | Như trên, mặc định 8 | như trên | trong trang |
-| Đồng bộ giá | Gọi song song NAV và vàng. Trạng thái: đang tải / đã cập nhật / một phần / quá nhiều / thất bại, giữ 3 giây. Không chạy được NAV nào và vàng lỗi = thất bại. Thành công thì xóa cache tổng quan và quỹ. | `POST /api/v1/funds/refresh-nav`, `POST /api/v1/gold-price/refresh`, `GET /api/v1/prices/last-sync` | `publicSettingsSync` |
+| Đồng bộ giá | Gọi song song NAV và vàng. Trạng thái: đang tải / đã cập nhật / một phần / quá nhiều / thất bại, giữ 3 giây. Không chạy được NAV nào và vàng lỗi = thất bại. Thành công thì xóa cache tổng quan và quỹ. Bản thử ghi "✓ Đã nạp giá mẫu (mô phỏng)". | `POST /api/v1/funds/refresh-nav`, `POST /api/v1/gold-price/refresh`, `GET /api/v1/prices/last-sync` | `publicSettingsSync` |
 | Nguồn giá vàng | Bảng giá công khai của DOJI, lấy giá mua vào của nhẫn tròn trơn 9999 (`lib/scrape-gold.ts`) | — | — |
 | Xuất dữ liệu | Mở sheet tải báo cáo PDF (xem spec 04) | `GET /api/v1/dashboard/overview`, `POST /api/v1/report` | — |
 | Đổi mật khẩu | Chỉ hiện với tài khoản email. Kiểm tra mật khẩu cũ bằng một client tạm, mật khẩu mới ≥ 8. | Supabase Auth | `publicSettingsPassword`, `publicSettingsPasswordError`, `publicM-SettingsPassword` |
-| Xóa tài khoản | Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "Mất kết nối nên chưa rõ tài khoản đã xóa hay chưa.". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
+| Xóa tài khoản | Hộp thoại kể tên các dữ liệu sẽ mất, gồm cả khoản thưởng. Phải gõ đúng email (không phân biệt hoa thường). Server dùng `getUser()`, xóa auth user; dữ liệu xóa theo khóa ngoại. Thành công về `/`. Mất mạng: báo "Mất kết nối nên chưa rõ tài khoản đã xóa hay chưa.". | `DELETE /api/v1/account` (204 / 400 / 401 / 500) | `publicSettingsDelete`, `publicM-SettingsDelete` |
 | Đăng xuất | Chỉ trình duyệt này (`scope: local`), xóa cache, về login. Lỗi: toast, không xóa. | Supabase Auth | trong trang |
 
 ## Chưa chắc / cần xác nhận

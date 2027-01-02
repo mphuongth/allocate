@@ -18,6 +18,7 @@ Spec viết từ code. Tên artboard là file `.dc.html` trong prototype. Artboa
 - **Bạn nhập / Tự tính:** mỗi ô số có nhãn cho biết số đó do người dùng gõ hay do app tính.
 - **Đóng form:** đã nhập dở mà bấm ✕, Escape hoặc ra ngoài thì hỏi "Bỏ những gì vừa nhập?". Nút "Huỷ" không hỏi.
 - **Lưu xong:** toast "Đã lưu giao dịch" có "Hoàn tác" trong 8 giây (`savedToast.ts`). Hoàn tác xoá giao dịch vừa tạo; nếu là lần chuyển tài sản thì xoá cả hai phía. Sửa giao dịch không có hoàn tác.
+- **Mở từ mục Tiền thưởng:** form có thêm phần "Nguồn tiền" (toàn bộ từ tiền thưởng, hoặc kết hợp nguồn khác). Sửa một giao dịch đã trả bằng tiền thưởng thì form cũng hiện phần này (spec 04).
 
 ### Trường chung (theo thứ tự)
 
@@ -34,7 +35,7 @@ Spec viết từ code. Tên artboard là file `.dc.html` trong prototype. Artboa
 - CCQ = số tiền / NAV, theo quy tắc của quỹ. Nếu chỉ gõ CCQ và NAV: số tiền = làm tròn(CCQ × NAV).
 - Số người dùng gõ được giữ nguyên. CCQ gõ vào lệch với số tính ra thì chỉ nhắc đối chiếu, có link "Tính lại từ số tiền".
 - **Phí:** có phí thì hỏi "Phí mua được trả thế nào?". "Trả thêm ngoài số tiền mua" (mặc định): cộng vào tổng thanh toán. "Đã nằm trong số tiền mua": trừ phí trước khi tính CCQ. `amount_vnd` lưu tổng đã trả, gồm phí; `fee_vnd` lưu riêng phí.
-- **Trạng thái NAV:** NAV điền sẵn là NAV tham chiếu, chưa phải NAV khớp lệnh. Gõ NAV khác, hoặc tích "Đây là NAV khớp lệnh ghi trên xác nhận", thì là NAV theo xác nhận.
+- **Trạng thái NAV:** NAV điền sẵn là NAV tham chiếu, kèm ngày Cairn ghi nhận, chưa phải NAV khớp lệnh. Gõ NAV khác, hoặc tích "Đây là NAV khớp lệnh ghi trên xác nhận", thì là NAV theo xác nhận.
 - CCQ là **ước tính** (`units_estimated`) khi NAV chưa xác nhận và CCQ không phải do người dùng gõ. Thẻ "Cần xử lý" nhắc cập nhật trong 7 ngày kể từ ngày mua (`lib/depositMove.ts`).
 - "Thêm quỹ đầu tư khác…": Mã quỹ, Loại quỹ, hoặc "Quỹ khác, tự nhập mã…" (cần NAV). Tạo quỹ bằng `POST /api/funds` rồi mới ghi giao dịch. Thử lại thì dùng lại quỹ đã tạo. Trùng mã trả 409.
 
@@ -76,9 +77,25 @@ Spec viết từ code. Tên artboard là file `.dc.html` trong prototype. Artboa
 - Khoản định kỳ liên kết với sổ có kỳ hạn: tiền được ghi thành một khoản không kỳ hạn riêng, chờ đến khi sổ đáo hạn.
 - Sổ mới lớn hơn khoản định kỳ: chỉ phần theo kế hoạch được tính cho tháng (`folds_recurring_saving_id`). Có ô để tính cả số tiền.
 - Lần ghi trước được dùng để điền sẵn ngân hàng, lãi suất, kỳ hạn. Đổi ngày gửi thì ngày đáo hạn điền sẵn đổi theo; ngày do người dùng tự nhập được giữ.
-- Tháng đang ghi đã có trong số dư đầu kỳ của khoản đó thì form cảnh báo: tiền ghi bây giờ được cộng thêm. Nếu là cùng một số tiền, lưu xong hãy bỏ nó khỏi số dư đầu kỳ trong Lịch sử của mục tiêu (spec 03).
+- Tháng đang ghi đã có trong số dư đầu kỳ của khoản đó: form hỏi đây là tiền nào (xem "Ghi khoản đã có trong số dư đầu kỳ" dưới đây).
 - **DCA đã lên kế hoạch** chỉ thành giao dịch khi bấm "Xác nhận đã mua". Trước đó nó không vào tài sản, sổ giao dịch, số đếm hay kiểm tra trùng.
 - Ghi nhận cho một dòng kế hoạch: form cho xem trước dự kiến tháng, đã góp, sau khi lưu, còn thiếu hoặc vượt. Chọn quỹ hay mục tiêu khác thì báo khoản này không tính vào dòng đó.
+
+### Ghi khoản đã có trong số dư đầu kỳ (`OpeningBalance.tsx`, `RecordedBalance.tsx`, `lib/openingBalances.ts`)
+
+Form hỏi "Khoản bạn sắp ghi là tiền nào?". Phải trả lời mới lưu được.
+
+| Trả lời | Kết quả |
+|---|---|
+| Khoản tiền mới | Cộng thêm. Tổng tài sản tăng |
+| Khoản tiền đã có trong số dư đầu kỳ | Phải tích xác nhận. Khoản gửi thay cho số dư đầu kỳ, hết hoặc một phần. Tiền không bị tính hai lần |
+| Chưa chắc | Mở lịch sử của mục tiêu để kiểm tra |
+
+- Form giải thích ba khái niệm: số dư đầu kỳ, đã góp trong tháng, khoản góp mới. Có bảng cho thấy số nào đổi.
+- **Sửa khoản đã thay số dư đầu kỳ:** tăng số tiền thì hỏi phần tăng là tiền mới hay lấy từ số dư còn lại. Giảm thì phần thừa trở lại số dư. Loại tài sản, mục tiêu và tháng kế hoạch bị khoá. Sổ đã tái tục hoặc gộp nhiều tháng thì khoá cả số tiền.
+- **Xoá** thì tiền trở lại số dư đầu kỳ.
+- Đã có giao dịch dựa vào khoản này (rút, chuyển, tái tục, nạp thêm) thì có thể bị chặn. Form kể các giao dịch đó.
+- Số dư đầu kỳ đã đổi từ lúc mở form thì không lưu và báo kiểm tra lại.
 
 ### Tháng góp (`plan_month`, `lib/planPeriod.ts`)
 
@@ -128,7 +145,7 @@ Vàng thiếu số lượng/giá, bán thiếu khoản, thiếu ngày cũng có 
 - Bị chặn khi: vượt số dư, phí và thuế ≥ giá trị bán, thực nhận ≤ 0, ngày tương lai, ngày trước ngày mua hoặc ngày gửi (ngân hàng, vàng).
 - **"Tiền này đi đâu?"** (`MoveIntoFields.tsx`)
   - "Rút khỏi danh mục đang theo dõi" (mặc định): app không theo dõi tiền mặt nên tài sản giảm.
-  - "Chuyển sang tài sản khác đang theo dõi": ghi luôn khoản mua quỹ, gửi tiền hoặc mua vàng. Hai giao dịch được tạo cùng lúc (`move_into`, RPC `record_transfer`), khoản bán lưu khoản mua nó trả tiền ở `moved_to_fund_tx_id`. Không tính là vốn mới. Số chuyển không vượt số thực nhận; phần còn lại rời danh mục. Sổ tích luỹ không có lựa chọn này.
+  - "Chuyển sang tài sản khác đang theo dõi": ghi luôn khoản mua quỹ, gửi tiền hoặc mua vàng. Hai giao dịch được tạo cùng lúc (`move_into`, RPC `record_transfer`), khoản bán lưu khoản mua nó trả tiền ở `moved_to_fund_tx_id`. Không tính là vốn góp mới; lãi/lỗ của lần bán vẫn được ghi nhận. Số chuyển không vượt số thực nhận; phần còn lại rời danh mục. Sổ tích luỹ không có lựa chọn này.
 - Khi mở từ mục tiêu và tiền rời danh mục, có tuỳ chọn "tính vào tiến độ" (`affects_progress`). Tắt đi: tài sản ròng vẫn trừ, thanh tiến độ không trừ (`lib/dashboardOverview.ts`).
 - **API:** `POST /api/v1/investment-transactions` (`transaction_type: withdrawal`, `parent_transaction_id` hoặc `fund_id`). Sổ tích luỹ: `POST /[id]/withdraw-book`.
 
@@ -142,20 +159,27 @@ Vàng thiếu số lượng/giá, bán thiếu khoản, thiếu ngày cũng có 
 - **Nhãn loại** (`features/dashboard/transactionUtils.ts`, `txActionLabel`): Mua quỹ, Gửi tiết kiệm, Mua cổ phiếu, Mua vàng; Bán quỹ, Rút tiết kiệm, Bán cổ phiếu, Bán vàng; Tất toán (rút hết sổ); Tái tục tiết kiệm; Chờ gộp (`held_for_merge`); Đã gộp (`consumed_by_inv_id`).
 - Kỳ gửi đã đóng vẫn có trong sổ, gắn nhãn "Đã tái tục".
 - DCA chưa ghi nhận không có trong sổ (`app/api/v1/investment-transactions/route.ts`).
-- **Trạng thái:** đang tải; lỗi + Thử lại; trống (có nút Dán từ Excel và Thêm); không khớp bộ lọc.
+- **Trạng thái:** đang tải; lỗi + Thử lại; trống (chỉ một bộ nút: Thêm giao dịch, Dán từ Excel; ẩn thanh công cụ); không khớp bộ lọc.
 - **API:** `GET /api/v1/investment-transactions` (page, limit tối đa 1000, asset_type, goal_id, unassigned, from_date, to_date, fund_id, recurring_saving_id, ids, include_history).
 
 ### Chi tiết, sửa, xoá
 
 - **Chi tiết** (`txDetail`, rộng 420): ngày, mục tiêu, giá, số đơn vị, trạng thái (tạm tính / đã ghi nhận / theo NAV khớp lệnh), phí, thuế, giá vốn, lãi/lỗ đã thực hiện, tiền đi đâu, loại vàng, lãi suất, đáo hạn, ghi chú, nút Xoá/Sửa. Mở từ hoạt động gần đây và từ sổ giao dịch.
 - **Lần tái tục** (`lib/renewals.ts`): chi tiết ghi gốc chuyển tiếp, lãi nhập gốc, lãi nhận về, gốc rút ra, tiền thêm vào, gốc kỳ mới. Kỳ đã đóng không sửa, không xoá được.
-- **Sửa khoản rút** (`txEditWithdraw`): chỉ sửa số tiền thực nhận, ngày, ghi chú, tính vào tiến độ; bán quỹ thêm phí và thuế. Gốc hoặc số CCQ đã rút giữ nguyên.
+- **Sửa khoản rút ngân hàng** (`txEditWithdraw`): chỉ sửa số tiền thực nhận, ngày, ghi chú, tính vào tiến độ. Gốc đã rút giữ nguyên.
+- **Sửa lần bán quỹ, vàng, hoặc lần chuyển tài sản** (`EditSaleSheet.tsx`, `lib/saleEdit.ts`):
+  - Sửa được số lượng, giá hoặc NAV, phí, thuế, số nhận được, ngày. Giá vốn và lãi/lỗ tính lại.
+  - Số nhận được thay đổi mà tiền đã chuyển sang tài sản khác thì phải chọn: "Cập nhật toàn bộ lần chuyển", hoặc "Giữ nguyên số tiền đã chuyển" và xác nhận phần chênh lệch đi đâu hoặc lấy từ đâu.
+  - Trước khi lưu có bảng thay đổi: giá trị còn lại, lãi/lỗ, tài sản ròng, vốn góp, mục tiêu.
+  - Hai phía được lưu cùng lúc. Dữ liệu đã đổi từ lúc mở, hoặc có lần bán khác dựa vào số này, thì không lưu gì.
+  - Mở khoản mua thuộc một lần chuyển thì form ghi chú điều đó và có nút "Sửa lần chuyển tài sản".
 - **Dòng Chờ gộp / Đã gộp:** không sửa được.
 - **Cổ phiếu** (`txEditStock`): form riêng trong ledger. Lỗi: số tiền phải > 0, bắt buộc ngày.
 - **Loại khác:** mở form thêm ở chế độ sửa.
 - **Sửa từ khoản nắm giữ** (`EditHoldingSheet`, `txEditPicker`): nhiều giao dịch thì chọn 1. Khoản bán không có trong danh sách này.
-- **Xoá** (`txDeleteConfirm`): hỏi xác nhận. Nếu sổ có khoản định kỳ liên kết thì cảnh báo bỏ liên kết. Nếu là lần chuyển giữa hai tài sản thì báo sẽ bỏ cả khoản bán lẫn khoản mua.
-- **Bị từ chối xoá** (`txDeleteRefused`, `deleteTransaction.ts`): ví dụ còn khoản rút, đang là đích gộp, có lịch sử tái tục, là gốc của sổ tích luỹ, là khoản bán đã trả tiền cho một khoản mua (phải xoá khoản mua).
+- **Xoá** (`txDeleteConfirm`): hỏi xác nhận. Nếu sổ có khoản định kỳ liên kết thì cảnh báo bỏ liên kết. Khoản được trả bằng tiền thưởng thì ghi rõ số tiền thưởng trở lại.
+- **Xoá lần chuyển tài sản** (`UndoMoveDialog.tsx`): xoá từ phía nào cũng mở hộp thoại riêng, kể mọi phần của lần chuyển, số giao dịch sẽ xoá và số liệu sau khi xoá. Đồng ý thì xoá **cả lần chuyển**, gồm mọi quỹ được chia. Bị chặn khi tài sản nhận đã bán, đã rút, đã tái tục, sổ nhận có lần nạp sau, hoặc sổ nguồn đã tái tục; hộp thoại nói lý do và việc cần làm trước, không đổi gì.
+- **Bị từ chối xoá** (`txDeleteRefused`, `deleteTransaction.ts`): ví dụ còn khoản rút, đang là đích gộp, có lịch sử tái tục, là gốc của sổ tích luỹ.
 
 ### Lịch sử một quỹ
 
@@ -182,6 +206,7 @@ Vàng thiếu số lượng/giá, bán thiếu khoản, thiếu ngày cũng có 
 - Trùng = cùng ngày, số tiền (làm tròn), số đơn vị (4 số lẻ). So với sổ giao dịch và với các dòng trên. Dòng trùng không được tích sẵn.
 - Có thể trùng: cùng ngày và 2 trong 3 số (số tiền, số CCQ, NAV) khớp trong mức làm tròn. Dòng ghi "Có thể trùng, số liệu lệch do làm tròn" và cũng không được tích sẵn.
 - Không kiểm tra được trùng thì chưa cho nhập, có nút thử lại.
+- Xem trước có nút "Chọn các dòng không trùng" và "Bỏ chọn tất cả"; dòng tốt ghi "Hợp lệ". Mobile: mỗi dòng là một thẻ, hiện đủ các cột. Chân form luôn trong tầm nhìn.
 - Nhập xong: toast có "Hoàn tác" trong 15 giây.
 - **API:** `POST /api/v1/investment-transactions/batch`, tối đa 500 dòng.
 
@@ -232,6 +257,7 @@ Mobile có `M-` cho Renew, Combine, Move, Withdraw. Khác: `txMaturityDone`, `tx
 ### Quy tắc
 
 - Ngày đáo hạn mới = đáo hạn cũ + kỳ hạn (tháng). Sửa được. Phải sau đáo hạn cũ. Kỳ hạn mặc định là kỳ hạn cũ; không rõ thì 12 tháng.
+- Mở từ một mục tiêu thì form ghi tên mục tiêu và ảnh hưởng tới nó.
 - **Ngân hàng đích:** đổi được khi tái tục, kể cả sổ tích luỹ.
 - **Quá sớm:** chưa đáo hạn và còn > 1 ngày thì khoá tái tục và chuyển quỹ. Rút vẫn được.
 - **Gộp sổ khác:** ngân hàng, không phải sổ tích luỹ, còn gốc, cùng mục tiêu, cùng loại tiền, không thế chấp, lệch đáo hạn trong cửa sổ (mặc định 7 ngày, chỉnh từ 1 đến 90). Sổ đang xử lý mà thế chấp thì không nhận thêm tiền. Chỉ lỗi "ngoài cửa sổ" được "Gộp sớm?". Nhập số tiền thực nhận cho từng sổ.
@@ -264,4 +290,4 @@ Chỉ đọc code, chưa chạy lại trên app (trừ mục 1 và 2, đã tái 
 3. **Lỗi từ server hiện tiếng Anh** trong giao diện tiếng Việt. Một vài lỗi được dịch (ngày tương lai ở `lib/apiErrors.ts`, chuyển tài sản bị từ chối); phần lớn lỗi khác khi thêm, sửa, tái tục hiện nguyên văn. `ParkDcaSheet.tsx` hiện nguyên văn mọi lỗi.
 4. **Ngày đáo hạn trong park DCA hiện dạng `2027-06-23`** (`ParkDcaSheet.tsx:205`), khác định dạng dd/mm/yyyy ở nơi khác.
 5. Nhiều chuỗi trong các sheet (đáo hạn, park, sổ kế nhiệm, gán mục tiêu) viết cứng theo `isVi`, không nằm trong `messages/vi.json`. Khó dịch và khó kiểm thử.
-6. **Thiếu chuỗi dịch trong form sửa của ledger.** `TransactionLedgerSheet.tsx:465` gọi `maturityNotAfterDeposit` trong nhóm `transactions`, nhưng `messages/vi.json` chỉ có khoá này trong nhóm `addTx`. Nhánh này dành cho ngân hàng, còn form đó chỉ mở cho cổ phiếu, nên có thể không bao giờ chạy tới.
+6. **Thiếu chuỗi dịch trong form sửa của ledger.** `TransactionLedgerSheet.tsx:489` gọi `maturityNotAfterDeposit` trong nhóm `transactions`, nhưng `messages/vi.json` chỉ có khoá này trong nhóm `addTx`. Nhánh này dành cho ngân hàng, còn form đó chỉ mở cho cổ phiếu, nên có thể không bao giờ chạy tới.

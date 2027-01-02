@@ -1,4 +1,4 @@
-# Bảo hiểm, Khoản nợ, Cho vay, Thử thách tiết kiệm, Báo cáo
+# Bảo hiểm, Khoản nợ, Cho vay, Thử thách tiết kiệm, Báo cáo, Tiền thưởng
 
 ## 1. Bảo hiểm
 
@@ -27,7 +27,7 @@ API: `POST /api/v1/insurance-members`, `PUT/DELETE …/{id}`.
 
 Artboard: `asDebtForm[M]`, `asDebtDetail[M]`, `asDebtPay[M]`, `asDebtDelete[M]`. Desktop: dialog. Mobile: sheet.
 
-**Danh sách:** tên, "Kỳ {đã trả}/{tổng} · Kỳ tới", còn nợ, trạng thái, tổng còn nợ.
+**Danh sách:** tên, "Đã trả {n}/{tổng} kỳ · Kỳ tới", phần kỳ trả dở ("Kỳ N đã trả X, còn thiếu Y."), còn nợ, trạng thái, tổng còn nợ.
 
 | Trường | Mặc định | Quy tắc |
 |---|---|---|
@@ -44,19 +44,34 @@ Artboard: `asDebtForm[M]`, `asDebtDetail[M]`, `asDebtPay[M]`, `asDebtDelete[M]`.
 **Công thức** (`lib/debts.ts`)
 - Lãi tháng = gốc còn lại × r/12 (giảm dần) hoặc gốc ban đầu × r/12 (phẳng).
 - Gợi ý: không lãi = gốc/kỳ; phẳng = gốc/kỳ + gốc×r/12; giảm dần = công thức niên kim. Làm tròn lên.
-- Mỗi lần trả: trừ lãi trước, rồi gốc.
+- Mỗi lần trả: trừ lãi trước, rồi gốc. Có nhập lãi theo sao kê thì dùng số đó, phần còn lại là gốc.
+- **Một kỳ được tính là đã trả khi tiền đủ**, không phải theo số lần trả. Nhiều lần trả nhỏ có thể gộp thành một kỳ; một lần trả lớn có thể đủ nhiều kỳ. Hạn trả chỉ sang tháng sau khi kỳ hiện tại đã đủ.
+- Trả trước ngày đến hạn: ước tính lãi trọn kỳ.
+- Lần trả ghi trước khi có các loại này (cột `kind` trống) vẫn tính một lần là một kỳ, cho tới khi được sửa.
 - Trạng thái: Quá hạn, Sắp đến hạn (≤ 7 ngày), Đúng hạn, Đã trả xong.
 
 **Chi tiết:** còn nợ, gốc đã trả, lãi đã trả, lãi chưa trả, lịch sử (sửa và xoá được từng lần).
-**Ghi nhận trả kỳ** (`DebtDetailDialog.tsx`, `previewPayment` trong `lib/debts.ts`)
+**Ghi nhận lần trả** (`DebtPaymentForm.tsx`, `previewPayment` trong `lib/debts.ts`)
+
+| Loại khoản trả | Tác dụng |
+|---|---|
+| Trả đủ kỳ | Điền sẵn phần kỳ hiện tại còn thiếu |
+| Trả một phần kỳ | Kỳ vẫn mở và ghi còn thiếu bao nhiêu |
+| Trả thêm gốc | Giảm dư nợ, không tính là đã trả kỳ |
+
+- "Đối chiếu sao kê" (tuỳ chọn): nhập tiền lãi theo sao kê, không lớn hơn số tiền trả. Để trống thì Cairn ước tính.
+- Tiền chưa đủ kỳ thì có ô "Bên cho vay xác nhận kỳ này đã đủ, dù số tiền ít hơn". Chọn ô này thì kỳ đóng, phần chênh lệch không chuyển sang kỳ sau.
+- Trả dư so với kỳ: phần dư trừ vào gốc và tính là trả trước cho kỳ sau.
+- Trả bằng tiền thưởng được, toàn bộ hoặc một phần (mục 6).
+- Nút lưu của form nợ và cho vay luôn trong tầm nhìn khi cuộn.
 - Ngày không ở tương lai. Vượt số còn nợ thì khoá nút lưu và báo số vượt.
-- Trước khi lưu, form hiện: tổng tiền trả, phần gốc, phần lãi, còn nợ trước và sau, kỳ tới, thay đổi của tài sản ròng đang theo dõi.
-- Có ghi chú khi trả ít hơn hoặc nhiều hơn số mỗi kỳ, trả sớm, trả muộn, hoặc trả hết nợ. Luôn nhắc phần gốc và lãi là ước tính, cần so với sao kê.
-- **Sửa một lần trả** (nút bút chì): đổi ngày hoặc số tiền, form so "Còn nợ hiện tại" với "Còn nợ sau khi sửa". Các lần trả sau được chia lại gốc và lãi.
+- Trước khi lưu, form hiện: tổng tiền trả, phần gốc, phần lãi, còn nợ trước và sau, kỳ N đã đủ hay còn thiếu bao nhiêu, hạn trả tiếp theo, thay đổi của tài sản ròng.
+- Có ghi chú khi trả ít hơn hoặc nhiều hơn số mỗi kỳ, trả sớm, trả muộn, hoặc trả hết nợ. Không nhập lãi theo sao kê thì luôn nhắc phần gốc và lãi là ước tính.
+- **Sửa một lần trả** (nút bút chì): đổi loại khoản trả, ngày, số tiền, lãi theo sao kê; form so "Còn nợ hiện tại" với "Còn nợ sau khi sửa". Các lần trả sau được chia lại gốc và lãi.
 - **Xoá một lần trả:** có hỏi lại, kèm số còn nợ sau khi xoá.
 - App không theo dõi tiền mặt, nên trả nợ làm tài sản ròng **tăng** (form có cảnh báo).
 
-**Giới hạn:** mỗi lần trả được đếm là một kỳ, dù trả thiếu. Không có ô phí. Không tính lãi phạt hay lãi lẻ ngày. Trả trước ngày đến hạn thì lãi của kỳ đó chưa phát sinh trong app, nên tiền trừ vào lãi còn thiếu (nếu có) rồi vào gốc.
+**Giới hạn:** không có ô phí. Không tính lãi phạt, lãi lẻ ngày hay phí trả trước hạn.
 
 API: `/api/v1/debts`, `…/{id}`, `…/{id}/payments[/{paymentId}]`. Kỳ trả nợ cũng hiện ở trang Kế hoạch.
 
@@ -108,13 +123,97 @@ API: `GET/POST /api/v1/savings-challenges`, `PATCH/DELETE …/{id}`, `…/{id}/d
 - Sheet xem trước: tài sản ròng, giá trị hiện tại, lãi/lỗ, số mục tiêu, danh sách nội dung.
 - Số liệu đang cũ: khoá nút xuất, yêu cầu tải lại. Lỗi: "Không thể xuất báo cáo…".
 - `POST /api/v1/report {locale}`: server tự tính lại số liệu, render PDF, tối đa 10 lần/phút (429 có Retry-After). Không kiểm tra được giới hạn thì từ chối (503).
-- PDF gồm: tổng quan, phân bổ, từng mục tiêu, khoản chưa phân bổ, nợ và cho vay, lịch sử giao dịch (`components/report/PortfolioReport.tsx`). Không gồm bảo hiểm và kế hoạch tháng.
-- Phần tổng quan ghi vốn góp thực tế, đã rút ra ngoài (nếu có), giá vốn còn nắm giữ, lãi/lỗ đã và chưa thực hiện, tổng và %, kèm ghi chú cách tính (công thức ở spec 03). Từng mục tiêu cũng vậy, với "Vốn đưa vào mục tiêu". Lãi/lỗ của từng tài sản chỉ tính trên phần đang giữ.
+- PDF gồm: tổng quan, phân bổ, từng mục tiêu, khoản chưa phân bổ, nợ và cho vay, lịch sử giao dịch (`components/report/PortfolioReport.tsx`). Không gồm bảo hiểm, tiền thưởng và kế hoạch tháng. Không còn giữ gì thì ghi "Không có tài sản đang theo dõi".
+- Phần tổng quan ghi "Lãi/lỗ từ trước đến nay" và %, "Trong đó, lãi/lỗ đã thực hiện", "Lãi/lỗ đang giữ (chưa thực hiện)", vốn góp thực tế, "Số tiền đã rút khỏi danh mục" (nếu có), giá vốn còn nắm giữ, kèm ghi chú cách tính (công thức ở spec 03). Từng mục tiêu cũng vậy, với "Vốn đưa vào mục tiêu". Lãi/lỗ của từng tài sản chỉ tính trên phần đang giữ.
 - Lịch sử giao dịch in tối đa 500 dòng mới nhất, dùng tên hành động như trong app, gồm cả các kỳ sổ đã đóng (`lib/reportTransactions.ts`).
 
+## 6. Tiền thưởng và quyết toán thuế
+
+**Code:** `BonusesSection.tsx`, `BonusDetail.tsx`, `BonusFormDialog.tsx`, `BonusUseDialog.tsx`, `BonusFunding.tsx`, `BonusYearDialogs.tsx`, `TaxSettlementDialog.tsx` (trong `app/assets/components/`), `lib/bonuses.ts`, `lib/taxSettlements.ts`.
+
+**Dùng để:** ghi tiền thưởng ngoài lương, biết đã dùng vào đâu, còn lại bao nhiêu, và năm nay so với năm trước. Theo dõi riêng, **chưa tính vào tài sản**. Cairn không tính hay dự báo thuế.
+
+### Khối ở Tổng quan
+
+| Trạng thái | Hiển thị |
+|---|---|
+| Trống | "Ghi nhận tiền thưởng", "Nhập lịch sử những năm trước", và dòng "Quyết toán thuế qua lương" |
+| Chỉ có lịch sử | Tổng thưởng của tối đa 3 năm gần nhất, nút "Bắt đầu theo dõi" |
+| Đang theo dõi | "Tiền thưởng còn lại", đã nhận và đã dùng trong năm, % đã sử dụng từ khi theo dõi, nút "Ghi nhận sử dụng", tổng thưởng của năm và so sánh với năm trước, dòng thuế |
+
+- Còn khoản thưởng "Chưa xong thuế" thì có nhắc: "Có thể gồm tiền cần giữ cho thuế".
+- Quyết toán chưa đối chiếu hiện thành dòng "Chờ đối chiếu" riêng.
+- "Xem chi tiết và lịch sử" mở 3 tab: Tổng quan (từng năm, so sánh tối đa 5 năm), Dòng tiền, Thuế. Desktop: dialog. Mobile: toàn màn hình.
+
+### Ghi khoản thưởng
+
+| Trường | Quy tắc |
+|---|---|
+| Tên | Bắt buộc, tối đa 200. Có 4 gợi ý: Thưởng Tết, Tháng 13, Hiệu suất, Thưởng dự án |
+| Số tiền nhận | Số đã về tài khoản, kể cả khi công ty đã trừ thuế. Số nguyên > 0 |
+| Ngày nhận | Không ở tương lai |
+| Năm thưởng | Mặc định theo ngày nhận, đổi được |
+| Tình trạng thuế | "Chưa xong thuế" hoặc "Đã xong". Người dùng tự chọn |
+| Ghi chú | Tuỳ chọn |
+
+- Năm đó đã có tổng nhập tay thì form hỏi: tổng đã bao gồm khoản này chưa. Phải trả lời mới lưu được, để không tính hai lần.
+- Khoản thưởng đầu tiên nhận trong năm nay: lưu xong, app mời bắt đầu theo dõi dòng tiền.
+- Không xoá hoặc giảm được khoản thưởng khi tiền đó đã dùng và số dư sẽ âm. Form kể các khoản sử dụng liên quan.
+
+### Số dư và so sánh năm
+
+- Số dư = số còn lại lúc bắt đầu theo dõi + **số tiền nhận** của các khoản thưởng từ 01/01 của năm bắt đầu − các khoản sử dụng. Thưởng nhận trước năm đó chỉ để thống kê.
+- Số dư không được âm ở bất kỳ ngày nào.
+- Tổng của năm và phần so sánh dùng **thực nhận sau thuế**. Năm đang chạy so với cùng kỳ năm trước. Một trong hai năm chỉ có số tổng nhập tay thì không so cùng kỳ. Năm đã xong so cả năm.
+- Tổng năm nhập tay: tính sau thuế, chỉ để thống kê, không cộng vào số dư. Chuyển lại sang tính theo từng khoản được.
+
+### Ghi nhận sử dụng
+
+| Dùng vào | Cách ghi |
+|---|---|
+| Gửi tiết kiệm, mua quỹ, mua vàng, trả nợ | "Tạo giao dịch mới": ghi giao dịch (hoặc lần trả nợ) và trừ tiền thưởng cùng lúc. Trả toàn bộ, hoặc kết hợp với nguồn khác |
+| Như trên | "Liên kết giao dịch đã có": giao dịch giữ nguyên, chỉ tiền thưởng giảm. Chỉ liên kết được phần chưa liên kết |
+| Chi tiêu cá nhân, biếu tặng, khác | Chỉ trừ tiền thưởng. Không tạo giao dịch, không đổi tài sản |
+
+- Gỡ liên kết: giao dịch giữ nguyên, tiền trở lại số dư thưởng. Xoá giao dịch hoặc lần trả nợ: tiền cũng trở lại, hộp xoá có ghi rõ.
+- Giảm số tiền của giao dịch trả hoàn toàn bằng tiền thưởng thì phần đã dùng giảm theo. Giao dịch có hai nguồn mà số mới nhỏ hơn phần tiền thưởng thì form hỏi lại phần đó.
+
+### Quyết toán thuế qua lương
+
+Ghi khoản thuế của một năm mà công ty trừ vào lương hoặc hoàn qua lương. Trường: năm quyết toán (đến năm nay), hình thức ("Trừ vào lương" / "Hoàn qua lương"), số tiền, kỳ lương thực tế (hoặc "Không nhớ kỳ lương"), khoản thưởng liên quan (tuỳ chọn), ghi chú.
+
+| Trạng thái | Nghĩa | Thu nhập tháng đó (spec 06) |
+|---|---|---|
+| `adjusted` "Đã cập nhật thu nhập" | Thu nhập đã nhập chưa gồm khoản này | Trừ hoặc cộng thêm |
+| `included` "Đã bao gồm trong lương thực nhận" | Thu nhập đã nhập đã gồm khoản này | Giữ nguyên |
+| `pending` "Chờ đối chiếu" | Tháng đó chưa có kế hoạch | Hỏi khi nhập thu nhập |
+| `history` "Chỉ lưu lịch sử" | Không nhớ kỳ lương, hoặc người dùng chọn | Không đổi |
+
+- Cairn không tự đoán `adjusted` hay `included`. Người dùng phải trả lời, và thấy thu nhập trước và sau khi lưu.
+- Đổi từ `included` sang `adjusted` phải xác nhận "Thu nhập trước quyết toán", để thuế không bị trừ hai lần. App chỉ điền sẵn khi số đã lưu còn khớp với thu nhập hiện tại. Nếu không khớp, app để trống và đưa số gợi ý, người dùng phải bấm mới dùng.
+- Quyết toán **không bao giờ** đổi số dư tiền thưởng.
+- Gắn với một khoản thưởng thì có "Thực nhận sau thuế" = số tiền nhận − các khoản bị trừ + các khoản được hoàn. Kỳ lương chưa tới thì chưa tính. Kết quả nhỏ hơn 0 thì không lưu được.
+- Xoá khoản thưởng: các khoản quyết toán vẫn giữ, chỉ mất liên kết. Xoá kế hoạch tháng: khoản `adjusted` và `included` của tháng đó về "Chờ đối chiếu".
+- Lưu xong, tab Thuế chuyển tới năm vừa lưu và tô nền dòng đó trong chốc lát.
+
+### API
+
+| API | Việc |
+|---|---|
+| `GET/POST /api/v1/bonuses`, `PUT/DELETE …/{id}` | Khoản thưởng. `GET` trả cả tổng năm, theo dõi, sử dụng và quyết toán |
+| `PUT /api/v1/bonuses/tracking` | Năm bắt đầu và số còn lại lúc đó |
+| `GET/POST /api/v1/bonuses/uses`, `PUT/DELETE …/{useId}` | Khoản sử dụng. `GET` trả các giao dịch liên kết được |
+| `PUT/DELETE /api/v1/bonuses/year-totals/{year}` | Tổng năm nhập tay |
+| `POST /api/v1/tax-settlements`, `PUT/DELETE …/{id}` | Quyết toán thuế |
+| `bonus_vnd` khi tạo giao dịch hoặc lần trả nợ | Phần trả bằng tiền thưởng |
+
+Database từ chối thì trả 409 kèm mã, ví dụ `bonus_balance` (không đủ số dư), `bonus_year` (chưa trả lời câu hỏi tổng năm), `bonus_net` (thuế lớn hơn khoản thưởng), `tax_income_negative` (thuế lớn hơn thu nhập tháng). Giao diện có câu tiếng Việt cho từng mã.
+
 ## Chưa chắc / cần xác nhận
+- Artboard chưa có màn nào của mục 6; xem trực tiếp trong prototype.
 - Artboard không vẽ trang PDF, chỉ vẽ luồng xuất.
 
 ## Phát hiện khi đọc code
 - Trạng thái bảo hiểm `ready` ("Đã tích lũy đủ") **không bao giờ xảy ra**: `insuranceStatus` không trả về giá trị này. Phần giao diện cho nó (`InsuranceCard.tsx`, `DesktopInsuranceDetail.tsx`) là code chết. Người đã tích lũy đủ 100% nhưng chưa đóng phí không thấy thông báo này.
 - Tên file báo cáo là `allocate-report-<ngày>.pdf`, trong khi sản phẩm tên Cairn (`lib/generateReport.ts`, `app/api/v1/report/route.ts`).
+- Xoá hoặc chuyển tháng một khoản **hoàn** thuế đang `adjusted` không kiểm tra lại tháng cũ. Nếu tháng đó còn khoản bị trừ lớn hơn lương thì thu nhập có thể âm (`20270107000001_bonus_cash_flow.sql`). Hiếm gặp, chưa tái hiện trên app.

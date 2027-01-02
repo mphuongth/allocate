@@ -23,6 +23,7 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 | Phần | Hiển thị | Thao tác |
 |---|---|---|
 | Tóm tắt | "Thu nhập", "Phân bổ dự kiến", "Còn lại chưa phân bổ" (đỏ khi âm), "Tỷ lệ tiết kiệm" | Sửa thu nhập, "⋯" → "Xóa kế hoạch" |
+| Quyết toán thuế | Chỉ có khi tháng có khoản quyết toán qua lương (mục 3): "Chi tiết thu nhập" và câu hỏi cho khoản đang chờ | Trả lời "đã bao gồm" / "chưa bao gồm" |
 | Tiến độ | "Đã góp", "Còn cần góp", thanh và %. "Các con số này được tính thế nào?" (gập) giải thích từng số | Mở/gập |
 | Điều chỉnh phân bổ | "Kế hoạch đang thiếu X" khi vượt thu nhập; nếu không: "Kế hoạch cân bằng với thu nhập." hoặc "Còn X chưa phân bổ." | "Điều chỉnh phân bổ" (mục 5) |
 | Cảnh báo bảo hiểm | Phí dự kiến thiếu, hạn đóng, cần thêm mỗi tháng (chỉ tháng hiện tại) | "Điều chỉnh khoản để dành", "Xem chi tiết" |
@@ -46,6 +47,7 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 - Chi phí cố định = tổng (số riêng của tháng, nếu không thì mặc định; bỏ qua = 0) + kỳ trả nợ.
 - Bảo hiểm = tổng (số riêng, nếu không thì làm tròn(phí năm / 12)), trừ thành viên bị bỏ qua.
 - Phân bổ dự kiến = mục tiêu + cố định + bảo hiểm + khoản khác.
+- Thu nhập khả dụng = thu nhập đã nhập − thuế bị trừ + thuế được hoàn, chỉ với khoản quyết toán `adjusted` (`monthIncome`, `lib/taxSettlements.ts`). "Thu nhập" ở mọi công thức dưới đây và trên Tổng quan là số này.
 - Còn lại chưa phân bổ = thu nhập − phân bổ dự kiến − tiền đã đánh dấu trong thử thách.
 - Tỷ lệ tiết kiệm = làm tròn((mục tiêu + bảo hiểm + thử thách) / thu nhập × 100).
 - Kế hoạch của mục tiêu = DCA của tháng (`plan_dca_amounts`) + tiết kiệm định kỳ.
@@ -98,7 +100,7 @@ Artboard: `planMenus`, `planMenusM`.
 | Bỏ qua {khi} | Chưa góp đồng nào |
 
 - Một khoản có thể ghi nhận nhiều lần trong tháng, số tiền bất kỳ.
-- Khoản định kỳ chỉ được tính khi đã ghi nhận. Các tháng cũ từng được tính mà không ghi nhận nay là số dư đầu kỳ cố định (spec 01): ghi nhận, điều chỉnh, bỏ qua hay xoá khoản định kỳ không làm đổi số này.
+- Khoản định kỳ chỉ được tính khi đã ghi nhận. Các tháng cũ từng được tính mà không ghi nhận nay là số dư đầu kỳ (spec 01): điều chỉnh, bỏ qua hay xoá khoản định kỳ không làm đổi số này. Ghi nhận một tháng như vậy thì form hỏi đó là tiền mới hay tiền đã có (spec 05).
 - Nút ghi nhận mở form Thêm giao dịch (spec 05), điền sẵn phần còn thiếu. Form cho xem trước: dự kiến, "Đã góp trước đó", "Sau khi lưu", "Còn thiếu" hoặc "Vượt kế hoạch".
 - Nhãn "Sổ đã tất toán" / "Sổ đã bị xoá" hiện khi khoản định kỳ mất liên kết sổ. Bấm để xem giải thích.
 
@@ -108,7 +110,7 @@ Artboard: `planMenus`, `planMenusM`.
 |---|---|
 | Bình thường | Điều chỉnh riêng {khi}; Khôi phục mức mặc định (khi có số riêng); Bỏ qua {khi} |
 | Đã bỏ qua | Tính lại {khi} |
-| Trả nợ | Chỉ đọc: "Trả nợ · sửa ở Tổng quan" hoặc "Trả nợ · đã trả" |
+| Trả nợ | Chỉ đọc: "Trả nợ · sửa ở Tổng quan" hoặc "Trả nợ · đã trả". Chỉ ghi "đã trả" khi tiền đã đủ cho kỳ đó (spec 04) |
 
 - Dòng bị bỏ qua hiện 0 và gạch ngang, ở cả desktop và mobile.
 - Dòng bảo hiểm ghi "Phí X/năm · hạn đóng D". Ở tháng hiện tại có thêm "Đã để dành X · hiện còn thiếu Y" và "Dự kiến thiếu Z khi đến hạn" hoặc "Dự kiến đủ khi đến hạn".
@@ -125,9 +127,15 @@ Artboard: `planMenus`, `planMenusM`.
 - Trường "Thu nhập tháng (VND)". Tháng mới được điền sẵn thu nhập của kế hoạch gần nhất trước đó, có ghi rõ lấy từ tháng nào (`previous_salary_vnd`, `previous_salary_month`).
 - Kế hoạch mới gồm sẵn: tiết kiệm định kỳ và DCA đang hoạt động, chi phí cố định, khoản nợ đến kỳ, bảo hiểm. "Không chép từ tháng trước: khoản khác, số tiền điều chỉnh riêng và tiền đã góp."
 - Phải > 0. Desktop khoá nút Lưu. Mobile báo "Vui lòng nhập thu nhập hợp lệ".
+- **Quyết toán thuế trong thu nhập** (`IncomeTax.tsx`; cách ghi khoản quyết toán ở spec 04). Số lương người dùng nhập không bị sửa ngầm.
+  - "Chi tiết thu nhập": thu nhập cơ sở, từng khoản quyết toán, "Thu nhập khả dụng".
+  - Khoản đang chờ: thẻ hỏi một lần thu nhập vừa nhập đã bao gồm khoản thuế chưa, kèm số sẽ có sau mỗi lựa chọn.
+  - Form thu nhập hỏi lại cho từng khoản. Nhãn ô nhập đổi theo: "Thu nhập cơ sở, chưa tính quyết toán thuế" hoặc "Thu nhập thực nhận, đã gồm quyết toán thuế".
+  - Đổi từ "đã bao gồm" sang "chưa bao gồm" mà app không chắc thu nhập trước quyết toán thì ô để trống, có nút "Dùng X". Không lưu được nếu thuế lớn hơn thu nhập.
+  - Thuế làm kế hoạch thiếu tiền: có báo số thiếu và nút "Điều chỉnh kế hoạch".
 - Xoá (`DeletePlanNote` trong `planNotes.tsx`), "Không hoàn tác được.":
   - Sẽ xoá: thu nhập đã nhập, các khoản khác, số tiền điều chỉnh riêng và các khoản đã bỏ qua. DCA chờ mua cũng bị xoá.
-  - Vẫn giữ: mọi giao dịch đã ghi nhận (`plan_id` = null), sổ tiết kiệm, tài sản, các khoản định kỳ, chi phí cố định, bảo hiểm, nợ, kế hoạch tháng khác.
+  - Vẫn giữ: mọi giao dịch đã ghi nhận (`plan_id` = null), sổ tiết kiệm, tài sản, các khoản định kỳ, chi phí cố định, bảo hiểm, nợ, kế hoạch tháng khác. Các khoản quyết toán thuế cũng được giữ, về trạng thái "Chờ đối chiếu".
 
 ## 4. Điều chỉnh riêng một tháng và khoản khác
 
@@ -208,8 +216,8 @@ Artboard: `planMenus`, `planMenusM`.
 
 | API | Dùng cho |
 |---|---|
-| `GET /api/v1/monthly-plans?month&year&full=true` | Tải kế hoạch. Gọi RPC `seed_and_sync_plan_dca` trước; lỗi bất kỳ phần nào → 500. Thêm `readonly=true` thì chỉ đọc |
-| `POST /api/v1/monthly-plans`, `PUT/DELETE /[id]` | Thu nhập, xoá. Trùng tháng → 409 |
+| `GET /api/v1/monthly-plans?month&year&full=true` | Tải kế hoạch. Gọi RPC `seed_and_sync_plan_dca` trước; lỗi bất kỳ phần nào → 500. Thêm `readonly=true` thì chỉ đọc. Trả cả `tax_settlements` của tháng |
+| `POST /api/v1/monthly-plans`, `PUT/DELETE /[id]` | Thu nhập, xoá. Trùng tháng → 409. `PUT` nhận `tax_statuses`: câu trả lời cho từng khoản quyết toán, lưu cùng lúc với thu nhập (RPC `set_plan_income`) |
 | `/[id]/other-expenses[/{expenseId}]` | Khoản khác |
 | Route số riêng (`fixed-expense-overrides`, `recurring-saving-overrides`, `insurance-overrides`, `dca-amounts`), `excluded-insurance`, `dca-skips`, `dca-skips/park` | Theo từng dòng (dưới `/monthly-plans/[id]`) |
 | `/api/v1/fixed-expenses` | Quản lý chi phí cố định |
@@ -236,3 +244,4 @@ Artboard: `planMenus`, `planMenusM`.
 8. Thanh "Đã góp cho mục tiêu" ở thẻ phân bổ desktop tính đã góp / kế hoạch, nên khoản góp vượt che khoản còn thiếu. Thanh ở phần tóm tắt cộng theo từng khoản. Hai thanh có thể lệch nhau.
 9. Phần giải thích ghi "Còn lại: thu nhập trừ tổng phân bổ", nhưng số này còn trừ tiền thử thách.
 10. Hộp xoá "Khoản khác" luôn ghi "kế hoạch tháng này", kể cả khi đang xem tháng khác.
+11. Form thu nhập: sửa số lương rồi mới đổi câu trả lời về quyết toán thì số vừa gõ bị thay bằng số tính từ lương đã lưu (`choose` trong `IncomeTax.tsx`). Số mới hiện ngay trong ô, nhưng nếu không để ý có thể lưu sai thu nhập.

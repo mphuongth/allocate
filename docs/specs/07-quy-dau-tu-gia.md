@@ -24,7 +24,8 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 ### Thư viện: dữ liệu, thao tác, quy tắc
 
 - Mỗi quỹ: mã, tên, loại, giá (2 số lẻ), nguồn và tuổi của giá, DCA (bật/tắt, số tiền, mục tiêu).
-- Dưới giá: "Tự động" hoặc "Nhập tay", rồi "Cập nhật X trước". Từ 7 ngày có thêm "giá cũ" (`FundNavAge`). Thời gian là lúc app ghi nhận giá, không phải ngày quỹ công bố NAV; dòng chú thích trên danh sách nói rõ điều này và nêu nguồn giá.
+- Dưới giá: "Tự động" hoặc "Nhập tay", rồi "Ghi nhận X trước". Từ 7 ngày có thêm "giá cũ" (`FundNavAge`). Thời gian là lúc app ghi nhận giá, không phải ngày quỹ công bố NAV; dòng chú thích trên danh sách nói rõ điều này và nêu nguồn giá.
+- Bản thử (`NEXT_PUBLIC_SAMPLE_PRICES`): nhãn là "Giá mẫu", và các câu về làm mới giá nói rõ đây là mô phỏng.
 - Sắp xếp mặc định theo mã, tăng dần. Tìm theo tên hoặc mã.
 - "Giải thích: DCA, NAV, CCQ": bấm từ để xem định nghĩa.
 - Bật DCA mới chỉ mở ô nhập số tiền, chưa lưu. Bỏ trống thì DCA tắt lại, toast "DCA chưa bật. Hãy nhập số tiền mua mỗi tháng.". Số tiền phải là số nguyên dương. Nếu không lưu được tháng bắt đầu, app tắt lại DCA và báo lỗi.
@@ -110,4 +111,4 @@ Viết theo code. Tên artboard là file `.dc.html` trong prototype.
 ## Phát hiện khi đọc code
 
 1. "Làm mới" không kiểm tra `res.ok` (cả desktop và mobile, `handleRefreshNav`). Khi bị 429/503, người dùng chỉ thấy "Không làm mới được giá", không biết là bị giới hạn tần suất.
-2. Thẻ quỹ mobile luôn ghi nhãn "NAV", kể cả ETF (`MobileFundLibraryView.tsx` dòng 424), trong khi form dùng "Thị giá" cho ETF.
+2. Thẻ quỹ mobile luôn ghi nhãn "NAV", kể cả ETF (`MobileFundLibraryView.tsx` dòng 425), trong khi form dùng "Thị giá" cho ETF.

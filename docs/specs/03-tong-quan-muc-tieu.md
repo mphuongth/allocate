@@ -10,24 +10,26 @@ Artboard: `Main.dc.html` (desktop), `M-Dashboard.dc.html` (mobile).
 **Vào từ:** menu "Tổng quan", `/dashboard?goal=<id>` (mở thẳng một mục tiêu) hoặc `/dashboard?insurance=<id>` (mở thẳng một bảo hiểm). Menu có badge số việc "Cần xử lý". Khi chưa mở Tổng quan, badge không tính các việc về kế hoạch tháng (`components/navigation/useMaturingDepositsCount.ts`).
 
 **Layout**
-- Desktop (từ 768px): tiêu đề "Tổng quan / Xin chào, {tên}", nút "Giao dịch" và "Mục tiêu mới". Từ 1280px là 2 cột. Từ 768 đến 1279px, cột phải xếp lên trên. Cột phải là panel Tài sản ròng; khi chọn mục tiêu hoặc bảo hiểm thì đổi thành chi tiết.
+- Desktop (từ 768px): tiêu đề "Tổng quan / Xin chào, {tên}", nút "Giao dịch" và "Mục tiêu mới". Cả trang chỉ có một thanh cuộn (`DashboardColumns.tsx`). Từ 1280px là 2 cột, cột phải luôn trong tầm nhìn; nếu nó cao hơn màn hình thì có nút "Xem thêm". Từ 768 đến 1279px, cột phải xếp lên trên. Cột phải là panel Tài sản ròng; khi chọn mục tiêu hoặc bảo hiểm thì đổi thành chi tiết.
 - Mobile: 1 cột. Nút "Tải báo cáo PDF" ở góc phải (ẩn khi tài khoản trống).
 
-**Thứ tự khối (mobile):** Tài sản ròng → Cần xử lý → thẻ khoản đầu tiên → Mục tiêu (hoặc thẻ "Bạn chưa có mục tiêu nào") → thẻ Kế hoạch tháng → Thử thách hôm nay → Đã hoàn thành → Chưa phân bổ → Bảo hiểm → Khoản nợ → Cho vay → Hoạt động gần đây → "NAV cập nhật …".
-Desktop giống vậy, trừ: không có thẻ Kế hoạch tháng; Thử thách hôm nay nằm ngay sau Cần xử lý; Tài sản ròng, "Xuất báo cáo" và "NAV cập nhật" nằm ở cột phải.
+**Thứ tự khối (mobile):** Tài sản ròng → Cần xử lý → thẻ khoản đầu tiên → Mục tiêu (hoặc thẻ "Bạn chưa có mục tiêu nào") → thẻ Kế hoạch tháng → Thử thách hôm nay → Đã hoàn thành → Chưa phân bổ → Bảo hiểm → Khoản nợ → Cho vay → Tiền thưởng (spec 04) → Hoạt động gần đây → "Giá quỹ · ghi nhận … trước".
+Desktop giống vậy, trừ: không có thẻ Kế hoạch tháng; Thử thách hôm nay nằm ngay sau Cần xử lý; Tài sản ròng, "Xuất báo cáo" và dòng giờ ghi nhận giá quỹ nằm ở cột phải. Dòng của vàng ghi "Giá DOJI · ghi nhận … trước", hoặc "Theo giá mua · chưa có giá vàng".
 
-**Thẻ Kế hoạch tháng** (`MonthPlanCard.tsx`, chỉ mobile): mở `/planning`. Chưa có kế hoạch thì ghi "Chưa lập kế hoạch. Bắt đầu bằng thu nhập tháng này."; có rồi thì hiện thu nhập. Không đọc được kế hoạch thì ẩn thẻ. Thẻ chỉ đọc, không ghi gì.
+**Thẻ Kế hoạch tháng** (`MonthPlanCard.tsx`, chỉ mobile): mở `/planning`. Chưa có kế hoạch thì ghi "Chưa lập kế hoạch. Bắt đầu bằng thu nhập tháng này."; có rồi thì hiện thu nhập (đã tính quyết toán thuế, spec 06). Không đọc được kế hoạch thì ẩn thẻ. Thẻ chỉ đọc, không ghi gì.
 
 **Thẻ mục tiêu đầu tiên** (`FirstGoalCard.tsx`): hiện khi đã có tài sản nhưng chưa có mục tiêu. Nút "Tạo mục tiêu đầu tiên". Khi mọi mục tiêu đã hoàn thành, thẻ đổi thành "Bạn đã hoàn thành mọi mục tiêu" với nút "Tạo mục tiêu mới".
 
 **Thẻ khoản đầu tiên** (`FirstInvestmentCard.tsx`): hiện khi có mục tiêu nhưng chưa có khoản nào. Bấm nút thì chọn loại: Ngân hàng, Quỹ đầu tư, Vàng (`AssetKindPicker.tsx`). Form mở đúng loại đó và chọn sẵn mục tiêu vừa tạo, hoặc mục tiêu duy nhất.
 
-**API:** `GET /api/v1/dashboard/overview`, `GET /api/v1/dashboard/history?range=1m|3m|6m|1y|all`, `GET /api/v1/dashboard/change?range=…`, `GET /api/v1/investment-transactions?limit=5&include_history=true`, `GET /api/v1/monthly-plans` (chỉ đọc).
+**Thẻ "Hiện bạn không còn tài sản đang theo dõi"** (`SoldEverythingCard.tsx`): hiện khi đã từng góp vốn nhưng nay không còn giữ gì. Ghi "Vốn góp thực tế" và "Số tiền đã rút khỏi danh mục", có nút "Ghi nhận tài sản mới" (hỏi loại tài sản) và "Xem lịch sử giao dịch". Bán xong khoản cuối cùng thì trang cuộn tới thẻ này.
+
+**API:** `GET /api/v1/dashboard/overview`, `GET /api/v1/dashboard/history?range=1m|3m|6m|1y|all`, `GET /api/v1/dashboard/change?range=…`, `GET /api/v1/investment-transactions?limit=5&include_history=true`, `GET /api/v1/monthly-plans` (chỉ đọc). Khối Tiền thưởng tự đọc `GET /api/v1/bonuses`; lỗi ở đó không ảnh hưởng phần còn lại.
 
 | Trạng thái | Hiển thị | Artboard |
 |---|---|---|
 | Đang tải lần đầu | Skeleton | `asLoading` |
-| Trống | "Chưa có tài sản nào". 3 thẻ: "Tạo mục tiêu", "Ghi nhận tài sản đang có", "Lập kế hoạch tháng". "Ghi nhận tài sản đang có" hỏi loại tài sản rồi mới mở form. Đã có kế hoạch tháng này thì tiêu đề là "Kế hoạch tháng đã có" và thẻ kế hoạch hiện thu nhập. Link nhỏ "Thêm quỹ đầu tư", "Thêm Bảo hiểm", "Quản lý trong Cài đặt". Khối Nợ và Cho vay trống | `asEmpty`, `asEmptyM` |
+| Trống | "Chưa có tài sản nào". 3 thẻ: "Tạo mục tiêu", "Ghi nhận tài sản đang có", "Lập kế hoạch tháng". "Ghi nhận tài sản đang có" hỏi loại tài sản rồi mới mở form. Đã có kế hoạch tháng này thì tiêu đề là "Kế hoạch tháng đã có" và thẻ kế hoạch hiện thu nhập. Link nhỏ "Thêm quỹ đầu tư", "Thêm Bảo hiểm", "Quản lý trong Cài đặt". Khối Nợ, Cho vay và Tiền thưởng trống | `asEmpty`, `asEmptyM` |
 | Lỗi tải | Thông báo + "Thử lại" | `asError` |
 | Lưu xong nhưng tải lại lỗi | "Đã lưu, nhưng số liệu bên dưới chưa cập nhật…" | `asError` |
 | Có mục tiêu nhưng chưa có khoản nào | Thẻ "Mục tiêu đã sẵn sàng" | `asFirstInvestmentM` |
@@ -43,15 +45,16 @@ Nhãn: "Tài sản ròng đang theo dõi".
 - Tiết kiệm định kỳ chỉ được tính khi đã ghi nhận thành khoản gửi thật. Ngoại lệ: số dư đầu kỳ của các tháng cũ (`recurring_opening_balances`, spec 01). Ghi nhận hay sửa kế hoạch không làm số dư này đổi.
 - Tổng nợ = gốc còn lại + lãi đã đến hạn chưa trả.
 - Tài sản ròng = Tổng tài sản − Tổng nợ.
+- Tiền thưởng còn lại không nằm trong các số này.
 
 **Lãi/lỗ** (`lib/profit.ts`): tính trên tài sản đầu tư và tiền gửi, không gồm tiền cho vay.
 
 | Số | Cách tính |
 |---|---|
-| Tổng lãi/lỗ | Giá trị hiện tại + tiền đã rút ra ngoài − vốn góp thực tế |
+| Lãi/lỗ từ trước đến nay (tổng) | Giá trị hiện tại + tiền đã rút ra ngoài − vốn góp thực tế |
 | Lãi/lỗ chưa thực hiện | Giá trị hiện tại − giá vốn của phần còn giữ |
-| Lãi/lỗ đã thực hiện | Tổng lãi/lỗ − lãi/lỗ chưa thực hiện |
-| Tỷ lệ % | Tổng lãi/lỗ ÷ vốn góp thực tế |
+| Lãi/lỗ đã thực hiện | Lãi/lỗ từ trước đến nay − lãi/lỗ chưa thực hiện |
+| Tỷ lệ % | Lãi/lỗ từ trước đến nay ÷ vốn góp thực tế |
 
 - Tỷ lệ % không phải lãi suất theo năm và không tính thời gian góp.
 - Bán khoản này chuyển thẳng sang khoản khác (đã liên kết), tiền chờ gộp và gộp sổ không tính là vốn mới. Chuyển giữa hai mục tiêu thì rời mục tiêu này và vào mục tiêu kia.
@@ -67,7 +70,8 @@ Nhãn: "Tài sản ròng đang theo dõi".
   - "Lãi/lỗ từ trước đến nay": tổng lãi/lỗ, kèm tỷ lệ %. Hai dòng có thể ngược dấu.
   - Lãi/lỗ đã thực hiện bằng 0 thì hai số như nhau, chỉ hiện dòng "từ trước đến nay".
   - Không đổi theo mốc thời gian của biểu đồ.
-- "Chi tiết lãi/lỗ và vốn" (`ProfitDetails.tsx`, mở/đóng được): đã thực hiện, chưa thực hiện, tổng, vốn góp thực tế, đã rút ra ngoài (nếu có), giá vốn còn nắm giữ, và giải thích cách tính.
+- "Chi tiết lãi/lỗ và vốn" (`ProfitDetails.tsx`, mở/đóng được), theo thứ tự: "Lãi/lỗ từ trước đến nay"; "Trong đó, lãi/lỗ đã thực hiện"; "Lãi/lỗ đang giữ (chưa thực hiện)"; "Vốn góp thực tế"; "Số tiền đã rút khỏi danh mục" (nếu có); "Giá vốn còn nắm giữ"; rồi giải thích cách tính. Tỷ lệ % ở đây gọi là "Tỷ suất tích lũy".
+- Một đường kẻ tách các số không đổi theo thời gian với biểu đồ và 5 mốc.
 - Chưa có tài sản và lịch sử nào thì mobile ẩn 5 mốc thời gian và phần giải thích thay đổi.
 - Desktop: panel hẹp thì viết gọn các số phụ, rộng thì viết đầy đủ.
 - Mobile: số viết đầy đủ. KPI, phân bổ và phần giải thích cách tính nằm sau nút "Xem chi tiết".
@@ -106,14 +110,14 @@ Một danh sách chung cho mọi việc (`features/dashboard/attention.ts`, `Att
 
 - 3 mức: "Cần làm ngay" (thiếu tiền, đến hạn hôm nay hoặc quá hạn), "Sắp đến hạn", "Nên xem lại" (không có hạn).
 - Sắp theo mức, thiếu kế hoạch lên đầu, rồi theo ngày và số tiền. Hiện 2 việc đầu, phần còn lại sau "Xem thêm {n} việc". Nút này ghi cả số việc cần làm ngay đang bị ẩn.
-- Khi thẻ khoản đầu tiên đang hiện, không ghi "Hiện không có việc nào cần xử lý".
+- Khi thẻ khoản đầu tiên hoặc thẻ "không còn tài sản" đang hiện, không ghi "Hiện không có việc nào cần xử lý".
 
 | Việc | Khi nào | Nút |
 |---|---|---|
 | Kế hoạch tháng này thiếu tiền | Đã phân bổ nhiều hơn thu nhập | "Điều chỉnh" → `/planning?adjust=1` |
 | Khoản góp chưa ghi nhận (đã góp một phần thì ghi "khoản chưa góp đủ") | 7 ngày cuối tháng | "Ghi nhận" → `/planning` |
 | Tiền gửi có kỳ hạn, sổ tích luỹ | Còn ≤ 7 ngày hoặc đã đáo hạn (`lib/maturity.ts`). Một sổ tích luỹ là 1 dòng | "Xử lý" → luồng đáo hạn (`txMaturity*`, xem spec giao dịch) |
-| Trả nợ | Sắp đến hạn hoặc quá hạn | "Ghi trả nợ" → chi tiết nợ |
+| Trả nợ | Sắp đến hạn hoặc quá hạn. Số tiền là phần kỳ đó còn thiếu | "Ghi trả nợ" → chi tiết nợ |
 | Thu tiền cho vay | Sắp đến hạn hoặc quá hạn | "Xử lý" |
 | Phí bảo hiểm | Còn ≤ 30 ngày | "Xử lý" → chi tiết bảo hiểm |
 | Số CCQ còn ước tính | Trong 7 ngày kể từ ngày mua | "Cập nhật" → form sửa |
@@ -175,7 +179,7 @@ Trên thẻ, mục tiêu qua hạn chỉ hiện "Quá hạn".
 Artboard: `asGoalDetail[M]`, `asGoalCalc[M]`, `asGoalHistory[M]`, `asGoalCompleted`.
 Desktop: cột phải. Mobile: sheet toàn màn hình. Mục tiêu không tồn tại: tải lại 1 lần, rồi báo "Không tìm thấy mục tiêu này…".
 
-**Nội dung:** giá trị hiện tại, mục tiêu, hạn, % (nhãn quá hạn nếu qua hạn chưa đạt), "Vốn đưa vào", "Tổng lãi/lỗ", Tỷ suất; "Chi tiết lãi/lỗ và vốn" (như mục 2, tính riêng cho mục tiêu: tiền từ mục tiêu khác chuyển sang là vốn đưa vào, tiền chuyển đi là "Đã chuyển ra khỏi mục tiêu"); "Thêm vào mục tiêu"; "Thêm khoản tiết kiệm định kỳ" (mở form định kỳ, chọn sẵn mục tiêu này); Cơ cấu; thẻ Sức mua; 3 tab. Mục tiêu đã hoàn thành: hiện "Giá trị khi hoàn thành", không có dòng lãi/lỗ và nút thêm.
+**Nội dung:** giá trị hiện tại, mục tiêu, hạn, % (nhãn quá hạn nếu qua hạn chưa đạt), "Vốn đưa vào", "Lãi/lỗ từ trước đến nay", Tỷ suất; "Chi tiết lãi/lỗ và vốn" (như mục 2, tính riêng cho mục tiêu: tiền từ mục tiêu khác chuyển sang là vốn đưa vào, tiền chuyển đi là "Đã chuyển ra khỏi mục tiêu"); "Thêm vào mục tiêu"; "Thêm khoản tiết kiệm định kỳ" (mở form định kỳ, chọn sẵn mục tiêu này); Cơ cấu; thẻ Sức mua; 3 tab. Mục tiêu đã hoàn thành: hiện "Giá trị khi hoàn thành", không có dòng lãi/lỗ và nút thêm.
 
 **Tab Tài sản:** chip "Đang chờ gộp" (có "Bỏ chờ gộp"), danh sách khoản. Mỗi khoản ghi lãi/lỗ chưa thực hiện và đã thực hiện. Dòng của các tháng định kỳ cũ ghi "Số dư đầu kỳ · từng tháng ở mục Lịch sử", chỉ đọc. Tuỳ chọn mỗi khoản (`asHoldingInGoal`): Xử lý đáo hạn, Lịch sử giao dịch, Sửa, Rút tiền/Bán, "Bỏ gán mục tiêu" (`asUnassign`); sổ tích luỹ có "Nạp thêm".
 
@@ -189,7 +193,7 @@ Desktop: cột phải. Mobile: sheet toàn màn hình. Mục tiêu không tồn 
 - Không có hạn: báo mục tiêu chưa có thời hạn và đang giả định số tháng. Chọn 6, 12, 24, 36 hoặc 60 tháng (mặc định 12). Giả định này không được lưu (`GoalAssumedDeadline.tsx`).
 - Có dòng kế hoạch dừng trước hạn thì cảnh báo. Đã qua hạn thì nhắc đặt thời hạn mới.
 
-**Tab Lịch sử:** các giao dịch, tên theo loại (Mua quỹ, Gửi tiết kiệm, Tất toán…). Kỳ gửi đã đóng ghi "Đã tái tục". Lần tái tục ghi rõ gốc chuyển tiếp, lãi nhập gốc và tiền thêm vào. Mỗi tháng trong số dư đầu kỳ là một dòng, có nút "Bỏ khỏi số dư đầu kỳ" và "Hoàn tác" trong 8 giây (`OpeningBalance.tsx`).
+**Tab Lịch sử:** các giao dịch, tên theo loại (Mua quỹ, Gửi tiết kiệm, Tất toán…). Kỳ gửi đã đóng ghi "Đã tái tục". Lần tái tục ghi rõ gốc chuyển tiếp, lãi nhập gốc và tiền thêm vào. Mỗi tháng trong số dư đầu kỳ là một dòng, có nút "Bỏ khỏi số dư đầu kỳ" và "Hoàn tác" trong 8 giây (`OpeningBalance.tsx`). Tháng đã được một khoản gửi thay hết thì không còn dòng này. `/dashboard?goal=…&tab=history` mở thẳng tab này.
 
 **Thẻ Sức mua** (`lib/inflation.ts`)
 - Lạm phát: của mục tiêu → của người dùng → mặc định 4%.
