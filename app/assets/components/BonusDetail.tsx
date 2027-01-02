@@ -227,8 +227,10 @@ function Tax({ data: { settlements, bonuses }, view, onView, onOpen }: { data: L
 }
 
 /** Everything about the bonuses: a wide modal on desktop, a page of its own on a phone. */
-export default function BonusDetail({ data, desktop, tab, taxView, onTaxView, onTab, onOpen, onClose }: {
+export default function BonusDetail({ data, freshness, desktop, tab, taxView, onTaxView, onTab, onOpen, onClose }: {
   data: Loaded
+  /** Said when the figures are older than the last save. */
+  freshness: ReactNode
   desktop: boolean
   tab: BonusTab
   taxView: TaxView
@@ -253,6 +255,7 @@ export default function BonusDetail({ data, desktop, tab, taxView, onTaxView, on
           <h2 id={`${uid}-title`} style={{ flex: 1, margin: 0, fontSize: desktop ? 16 : 18, fontWeight: 700, letterSpacing: '-0.01em' }}>{t('section')}</h2>
           {desktop && <button type="button" onClick={onClose} aria-label={t('close')} className="cn-btn ghost" style={{ ...iconHit, padding: 6 }}><X size={18} /></button>}
         </div>
+        {freshness}
         <div role="tablist" aria-label={t('section')} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 3, padding: 3, borderRadius: 10, background: 'var(--c-card-2)', border: '1px solid var(--c-line)' }}
           onKeyDown={(e) => {
             const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0

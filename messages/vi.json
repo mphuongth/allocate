@@ -1571,6 +1571,9 @@
     "previewStatement": "Gốc và lãi theo số bạn nhập từ sao kê."
   },
   "bonuses": {
+    "rereading": "Đang cập nhật số liệu…",
+    "savedNotRead": "Đã lưu, nhưng chưa tải được số liệu mới.",
+    "readAgain": "Tải lại",
     "section": "Tiền thưởng",
     "trackOnly": "Theo dõi riêng, chưa tính vào tài sản.",
     "add": "Thêm",

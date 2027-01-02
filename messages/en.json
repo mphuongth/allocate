@@ -1570,6 +1570,9 @@
     "previewStatement": "Principal and interest are the figures you took from the statement."
   },
   "bonuses": {
+    "rereading": "Updating the figures…",
+    "savedNotRead": "Saved, but the new figures could not be loaded.",
+    "readAgain": "Load again",
     "section": "Bonuses",
     "trackOnly": "Tracked on its own, not counted in your assets.",
     "add": "Add",

@@ -49,7 +49,7 @@ export function FieldError({ id, children }: { id?: string; children: ReactNode 
   )
 }
 
-export function EntryDialog<F extends string>({ desktop, title, url, editing, wrong, body, text, next, onBack, deleteBlocked, onClose, onSaved, onDeleted, children }: {
+export function EntryDialog<F extends string>({ desktop, title, url, editing, wrong, body, text, next, onBack, deleteBlocked, onClose, onSaved, children }: {
   desktop: boolean
   title: string
   /** Where it is stored: the list for a new one, the row itself when `editing`. */
@@ -65,9 +65,8 @@ export function EntryDialog<F extends string>({ desktop, title, url, editing, wr
   /** Why it cannot be deleted, said in place of the question. */
   deleteBlocked?: ReactNode
   onClose: () => void
-  /** Reads the list again; the form closes once it is back, so no old figure shows behind it. */
-  onSaved: (method: Method) => Promise<void>
-  onDeleted?: () => void
+  /** It is stored. The form closes at once: reading the list again can take long, and is not this form's to wait for. */
+  onSaved: (method: Method) => void
   children: (fields: Fields<F>) => ReactNode
 }) {
   const t = useTranslations('bonuses')
@@ -93,9 +92,8 @@ export function EntryDialog<F extends string>({ desktop, title, url, editing, wr
       const { ok, refused } = await writeBonus(url, method, method === 'DELETE' ? undefined : body())
       if (ok) {
         toast.success(method === 'DELETE' ? text.deleted ?? t('deleted') : text.saved)
-        await onSaved(method)
-        if (method === 'DELETE') (onDeleted ?? onClose)()
-        else onClose()
+        onSaved(method)
+        onClose()
         return
       }
       setFailed(t(refused ? `refused_${refused}` : method === 'DELETE' ? 'deleteFailed' : 'saveFailed'))
